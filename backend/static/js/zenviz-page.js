@@ -121,7 +121,7 @@
           apexcharts: {
             name: 'ApexCharts',
             short: 'ApexCharts',
-            version: '5.3',
+            version: '7.4.0',
             types: ['line', 'bar', 'area', 'scatter', 'pie', 'radar'],
           },
           zen: {
@@ -6652,13 +6652,12 @@
         }
 
         function createDataSelectionState(type = '') {
-          // 网络关系图 / 桑基图的默认映射避开第一列“分类/类别”列，直接使用后面的三列
-          // 作为 来源 → 去向 → 权重，这样示例数据加载后即可直接形成有效关系图。
+          // 三列关系表按 来源 → 去向 → 权重 直接映射 0 / 1 / 2。
           if (type === 'network' || type === 'sankey' || type === 'chord') {
             return {
-              xCol: 1,
-              yCols: [3],
-              targetCol: 2,
+              xCol: 0,
+              yCols: [2],
+              targetCol: 1,
               y1Col: 1,
               y2Col: 2,
             }
@@ -6985,6 +6984,19 @@
           }
         }
 
+        function sanitizePersistedData(source) {
+          if (!source || typeof source !== 'object' || !Array.isArray(source.headers) || !Array.isArray(source.rows)) return null
+          const headers = source.headers.map((value) => String(value ?? ''))
+          const rows = source.rows
+            .filter((row) => Array.isArray(row))
+            .map((row) => {
+              const out = row.slice(0, headers.length).map((value) => String(value ?? ''))
+              while (out.length < headers.length) out.push('')
+              return out
+            })
+          return { headers: headers, rows: rows }
+        }
+
         function saveWorkspaceState() {
           try {
             localStorage.setItem(
@@ -6992,6 +7004,7 @@
               JSON.stringify({
                 version: STORAGE_VERSION,
                 state: Object.fromEntries(GLOBAL_PERSIST_KEYS.map((k) => [k, state[k]])),
+                data: sanitizePersistedData(state.data),
               }),
             )
           } catch (e) {
@@ -7043,6 +7056,8 @@
                       legacyDataSelection[k] = structuredClone(workspace.state[k])
                     }
                   })
+                  const restoredData = sanitizePersistedData(workspace.data)
+                  if (restoredData) state.data = restoredData
                   workspaceLoaded = true
                 }
               } catch (e) {
@@ -7452,22 +7467,61 @@
           }
           const rule = getChartDataRule(state.type)
           let x = Number.isInteger(state.xCol) ? state.xCol : Number(state.xCol)
-          if (!Number.isInteger(x) || x < 0 || x >= count) x = 0
+          if (!Number.isInteger(x) || x < 0 || x >= count || !isUsableCategoryColumn(x)) {
+            x = firstUsableCategoryColumn(-1)
+            if (x === null)
+              x = (d.headers || []).findIndex((_, i) => isUsableCategoryColumn(i))
+            if (x < 0) x = 0
+          }
           state.xCol = x
           if (rule.target) {
-            let target = Number.isInteger(state.targetCol)
-              ? state.targetCol
-              : Number(state.targetCol)
-            if (!Number.isInteger(target) || target < 0 || target >= count || target === x)
-              target = firstUsableCategoryColumn(x)
-            state.targetCol = target
-          } else state.targetCol = null
+            const requestedTarget = Number(state.targetCol)
+            const targetValid =
+              Number.isInteger(requestedTarget) &&
+              requestedTarget >= 0 &&
+              requestedTarget < count &&
+              requestedTarget !== x &&
+              isUsableCategoryColumn(requestedTarget)
+            const requestedYs = Array.isArray(state.yCols) ? state.yCols.map(Number) : []
+            const validYs = requestedYs
+              .filter(
+                (v) =>
+                  Number.isInteger(v) &&
+                  v >= 0 &&
+                  v < count &&
+                  v !== x &&
+                  (!targetValid || v !== requestedTarget) &&
+                  isUsableNumericColumn(v),
+              )
+              .filter((v, i, a) => a.indexOf(v) === i)
+              .slice(0, rule.maxY)
+            if (targetValid && validYs.length) {
+              state.targetCol = requestedTarget
+              state.yCols = validYs
+              return
+            }
+            // 旧版关系图默认曾使用 1 / 2 / 3；三列表上它会整体越界。
+            // 任一角色无效时重新推断完整三元组，优先把第三列作为权重。
+            const numericCandidates = firstUsableNumericColumns(-1, count)
+            const weight =
+              validYs[0] ??
+              (count >= 3 && isUsableNumericColumn(2)
+                ? 2
+                : numericCandidates[0] ?? null)
+            const roleIndexes = (d.headers || [])
+              .map((_, i) => i)
+              .filter((i) => i !== weight && isUsableCategoryColumn(i))
+            state.xCol = roleIndexes[0] ?? x
+            state.targetCol = roleIndexes[1] ?? null
+            state.yCols = weight === null ? [] : [weight]
+            return
+          }
+          state.targetCol = null
           if (rule.pairY) {
             let y1 = Number.isInteger(state.y1Col) ? state.y1Col : Number(state.y1Col)
             let y2 = Number.isInteger(state.y2Col) ? state.y2Col : Number(state.y2Col)
             const excluded = new Set()
             if (rule.x !== 'none') excluded.add(x)
-            if (Number.isInteger(state.targetCol)) excluded.add(state.targetCol)
             const defaults = firstUsableNumericColumns(-1, 8).filter((i) => !excluded.has(i))
             if (!Number.isInteger(y1) || y1 < 0 || y1 >= count || excluded.has(y1))
               y1 = defaults[0] ?? null
@@ -7484,7 +7538,6 @@
           ys = ys.filter((v, i, a) => a.indexOf(v) === i)
           const excluded = new Set()
           if (rule.x !== 'none') excluded.add(x)
-          if (Number.isInteger(state.targetCol)) excluded.add(state.targetCol)
           ys = ys.filter((v) => !excluded.has(v))
           if (fillDefaults && ys.length === 0)
             ys = firstUsableNumericColumns(rule.x === 'none' ? -1 : x, rule.maxY).filter(
@@ -7787,24 +7840,58 @@
         function fontOptionList() {
           return FONT_FAMILY_OPTIONS.map(([value, label]) => [value, label])
         }
-        function palette() {
-          const base = {
-            mono: ['#151515', '#555555', '#777777', '#999999', '#b5b5b5', '#3c3c3c'],
-            culture: ['#7B2D26', '#C66B3D', '#B28A3E', '#5F6B5D', '#6B4C5B', '#8A6A4A'],
-            science: ['#155EEF', '#009688', '#2E7D32', '#6A5ACD', '#F28E2B', '#607487'],
-            editorial: ['#E76F51', '#2A9D8F', '#E9C46A', '#6C5CE7', '#F72585', '#264653'],
+        const ZENVIZ_PALETTES = Object.freeze({
+          mono: Object.freeze(["#151515", "#555555", "#777777", "#999999", "#b5b5b5", "#3c3c3c"]),
+          culture: Object.freeze(["#7B2D26", "#C66B3D", "#B28A3E", "#5F6B5D", "#6B4C5B", "#8A6A4A"]),
+          science: Object.freeze(["#155EEF", "#009688", "#2E7D32", "#6A5ACD", "#F28E2B", "#607487"]),
+          editorial: Object.freeze(["#E76F51", "#2A9D8F", "#E9C46A", "#6C5CE7", "#F72585", "#264653"]),
+        })
+        const ZENVIZ_NEUTRALS = Object.freeze(["#f7f7f7", "#dddddd", "#aaaaaa", "#777777", "#444444"])
+        const ZENVIZ_RAMPS = Object.freeze({
+          correlation: Object.freeze(["#2c7fb8", "#ffffff", "#d73027"]),
+        })
+        function chartUIColor(token) {
+          try {
+            const value = getComputedStyle(document.documentElement).getPropertyValue(token).trim()
+            if (value) return value
+          } catch (e) { /* VM / 非浏览器环境 */ }
+          try { return getComputedStyle(document.body).color } catch (e) { return 'currentColor' }
+        }
+        function chartPaperColor() {
+          try {
+            const value = getComputedStyle(document.documentElement).getPropertyValue('--zen-paper').trim()
+            if (value) return value
+          } catch (e) { /* VM / 非浏览器环境 */ }
+          try { return getComputedStyle(document.body).backgroundColor || 'transparent' } catch (e) { return 'transparent' }
+        }
+        function withAlpha(color, alpha) {
+          const value = String(color || '').trim()
+          const hex = value.replace('#', '')
+          if (/^[0-9a-f]{3}$/i.test(hex)) {
+            const rgb = hex.split('').map((part) => parseInt(part + part, 16))
+            return `rgba(${rgb.join(',')},${alpha})`
           }
-          return base[state.palette] || base.science
+          if (/^[0-9a-f]{6}$/i.test(hex)) {
+            const rgb = [0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16))
+            return `rgba(${rgb.join(',')},${alpha})`
+          }
+          const match = value.match(/^rgba?\(([^)]+)\)$/i)
+          if (match) {
+            const parts = match[1].split(',').map((part) => part.trim())
+            return `rgba(${parts.slice(0, 3).join(',')},${alpha})`
+          }
+          return value
+        }
+        function chartInk() { return chartUIColor('--zen-ink') }
+        function chartPaper() { return chartPaperColor() }
+        function chartInkAlpha(alpha) { return withAlpha(chartInk(), alpha) }
+        function chartPaperAlpha(alpha) { return withAlpha(chartPaper(), alpha) }
+        function palette() {
+          return ZENVIZ_PALETTES[state.palette] || ZENVIZ_PALETTES.science
         }
         function palettePreview(id) {
-          const colors =
-            {
-              mono: ['#151515', '#555555', '#777777', '#999999', '#b5b5b5', '#3c3c3c'],
-              culture: ['#7B2D26', '#C66B3D', '#B28A3E', '#5F6B5D', '#6B4C5B', '#8A6A4A'],
-              science: ['#155EEF', '#009688', '#2E7D32', '#6A5ACD', '#F28E2B', '#607487'],
-              editorial: ['#E76F51', '#2A9D8F', '#E9C46A', '#6C5CE7', '#F72585', '#264653'],
-            }[id] || []
-          return colors.map((c, i) => `<i class="p-${id}-${i}"></i>`).join('')
+          const colors = ZENVIZ_PALETTES[id] || []
+          return colors.map((color) => `<i style="background:${escapeHtml(color)}"></i>`).join('')
         }
         function applyBg(cls) {
           const bg = cls || 'plain'
@@ -8145,7 +8232,7 @@
             hkNote(
               '焦点停在任意输入框里时，<b>I</b> 与 <b>D</b> 不会触发，可以正常打字；带 <b>' +
                 esc(mod) +
-                '</b> 的导出键位不受影响。<br />导出 SVG、打印、以及“样式 → 背景 / 圆角”目前只能点击操作，暂无键位。',
+                '</b> 的导出键位不受影响。<br />导出 SVG、打印，以及“样式 → 背景 / 圆角”目前只能点击操作，暂无键位。',
             ),
           ]
           const grid = $('#shortcuts-body')
@@ -8228,7 +8315,10 @@
             const nextStores = {}
             ENGINE_IDS.forEach((id) => {
               const incoming = incomingEngines[id]
+              const previous = enginePropertyStores[id]
               const store = createEnginePropertyStore(id)
+              // 右侧属性文件只描述外观属性；列映射属于工作区，导入时原样保留。
+              store.dataSelections = structuredClone(previous?.dataSelections || store.dataSelections)
               if (incoming && typeof incoming === 'object') {
                 store.typeStates = sanitizeTypeStates(incoming.typeStates, null, id)
                 store.chartProps = sanitizeChartProps(incoming.chartProps, id)
@@ -8240,7 +8330,6 @@
               saveEngineStore(id)
             })
             loadEnginePropertyStore(state.engine, state.type)
-            loadDataSelectionStore(state.engine, state.type)
             normalizeLayoutPrefs()
             renderInspector()
             applyChartMountLayout()
@@ -8549,42 +8638,42 @@
         }
         function fieldPadding() {
           return `<div class="field"><label>边界留白</label><div class="layout-pad-grid">
-  <div class="layout-pad-cell"><span>上</span><input type="range" min="0" max="180" step="2" value="${state.paddingTop}" data-layout-prop="paddingTop"><input class="layout-value-input" type="number" min="0" max="180" step="2" value="${state.paddingTop}" data-layout-number-prop="paddingTop" aria-label="上边界留白"></div>
-  <div class="layout-pad-cell"><span>右</span><input type="range" min="0" max="180" step="2" value="${state.paddingRight}" data-layout-prop="paddingRight"><input class="layout-value-input" type="number" min="0" max="180" step="2" value="${state.paddingRight}" data-layout-number-prop="paddingRight" aria-label="右边界留白"></div>
-  <div class="layout-pad-cell"><span>下</span><input type="range" min="0" max="180" step="2" value="${state.paddingBottom}" data-layout-prop="paddingBottom"><input class="layout-value-input" type="number" min="0" max="180" step="2" value="${state.paddingBottom}" data-layout-number-prop="paddingBottom" aria-label="下边界留白"></div>
-  <div class="layout-pad-cell"><span>左</span><input type="range" min="0" max="180" step="2" value="${state.paddingLeft}" data-layout-prop="paddingLeft"><input class="layout-value-input" type="number" min="0" max="180" step="2" value="${state.paddingLeft}" data-layout-number-prop="paddingLeft" aria-label="左边界留白"></div>
+  <div class="layout-pad-cell"><span>上</span><input type="range" min="0" max="180" step="2" value="${state.paddingTop}" data-layout-prop="paddingTop" aria-label="上边界留白"><input class="layout-value-input" type="number" min="0" max="180" step="2" value="${state.paddingTop}" data-layout-number-prop="paddingTop" aria-label="上边界留白"></div>
+  <div class="layout-pad-cell"><span>右</span><input type="range" min="0" max="180" step="2" value="${state.paddingRight}" data-layout-prop="paddingRight" aria-label="右边界留白"><input class="layout-value-input" type="number" min="0" max="180" step="2" value="${state.paddingRight}" data-layout-number-prop="paddingRight" aria-label="右边界留白"></div>
+  <div class="layout-pad-cell"><span>下</span><input type="range" min="0" max="180" step="2" value="${state.paddingBottom}" data-layout-prop="paddingBottom" aria-label="下边界留白"><input class="layout-value-input" type="number" min="0" max="180" step="2" value="${state.paddingBottom}" data-layout-number-prop="paddingBottom" aria-label="下边界留白"></div>
+  <div class="layout-pad-cell"><span>左</span><input type="range" min="0" max="180" step="2" value="${state.paddingLeft}" data-layout-prop="paddingLeft" aria-label="左边界留白"><input class="layout-value-input" type="number" min="0" max="180" step="2" value="${state.paddingLeft}" data-layout-number-prop="paddingLeft" aria-label="左边界留白"></div>
  </div></div>`
         }
         function fieldPosition() {
           return `<div class="field"><label>图表位置</label><div class="layout-offset-grid">
-  <div class="layout-offset-cell"><span>上移</span><input type="range" min="0" max="80" step="1" value="${state.positionTop}" data-layout-prop="positionTop"><input class="layout-value-input" type="number" min="0" max="80" step="1" value="${state.positionTop}" data-layout-number-prop="positionTop" aria-label="图表上移"></div>
-  <div class="layout-offset-cell"><span>右移</span><input type="range" min="0" max="80" step="1" value="${state.positionRight}" data-layout-prop="positionRight"><input class="layout-value-input" type="number" min="0" max="80" step="1" value="${state.positionRight}" data-layout-number-prop="positionRight" aria-label="图表右移"></div>
-  <div class="layout-offset-cell"><span>下移</span><input type="range" min="0" max="80" step="1" value="${state.positionBottom}" data-layout-prop="positionBottom"><input class="layout-value-input" type="number" min="0" max="80" step="1" value="${state.positionBottom}" data-layout-number-prop="positionBottom" aria-label="图表下移"></div>
-  <div class="layout-offset-cell"><span>左移</span><input type="range" min="0" max="80" step="1" value="${state.positionLeft}" data-layout-prop="positionLeft"><input class="layout-value-input" type="number" min="0" max="80" step="1" value="${state.positionLeft}" data-layout-number-prop="positionLeft" aria-label="图表左移"></div>
+  <div class="layout-offset-cell"><span>上移</span><input type="range" min="0" max="80" step="1" value="${state.positionTop}" data-layout-prop="positionTop" aria-label="图表上移"><input class="layout-value-input" type="number" min="0" max="80" step="1" value="${state.positionTop}" data-layout-number-prop="positionTop" aria-label="图表上移"></div>
+  <div class="layout-offset-cell"><span>右移</span><input type="range" min="0" max="80" step="1" value="${state.positionRight}" data-layout-prop="positionRight" aria-label="图表右移"><input class="layout-value-input" type="number" min="0" max="80" step="1" value="${state.positionRight}" data-layout-number-prop="positionRight" aria-label="图表右移"></div>
+  <div class="layout-offset-cell"><span>下移</span><input type="range" min="0" max="80" step="1" value="${state.positionBottom}" data-layout-prop="positionBottom" aria-label="图表下移"><input class="layout-value-input" type="number" min="0" max="80" step="1" value="${state.positionBottom}" data-layout-number-prop="positionBottom" aria-label="图表下移"></div>
+  <div class="layout-offset-cell"><span>左移</span><input type="range" min="0" max="80" step="1" value="${state.positionLeft}" data-layout-prop="positionLeft" aria-label="图表左移"><input class="layout-value-input" type="number" min="0" max="80" step="1" value="${state.positionLeft}" data-layout-number-prop="positionLeft" aria-label="图表左移"></div>
  </div></div>`
         }
         function fieldScale(label, key, value) {
           const safeValue =
             value == null || value === '' || !Number.isFinite(Number(value)) ? 100 : value
-          return `<div class="field"><label>${label}</label><div class="layout-scale"><input type="range" min="60" max="180" step="5" value="${safeValue}" data-layout-prop="${key}"><input class="layout-value-input" type="number" min="60" max="180" step="5" value="${safeValue}" data-layout-number-prop="${key}" aria-label="${label}"><span class="layout-value-unit">%</span></div></div>`
+          return `<div class="field"><label>${label}</label><div class="layout-scale"><input type="range" min="60" max="180" step="5" value="${safeValue}" data-layout-prop="${key}" aria-label="${label}"><input class="layout-value-input" type="number" min="60" max="180" step="5" value="${safeValue}" data-layout-number-prop="${key}" aria-label="${label}"><span class="layout-value-unit">%</span></div></div>`
         }
         function field(label, type, key, value) {
-          return `<div class="field"><label>${label}</label><input type="${type}" id="field-${key}" value="${escapeHtml(value ?? '')}"></div>`
+          return `<div class="field"><label for="field-${key}">${label}</label><input type="${type}" id="field-${key}" value="${escapeHtml(value ?? '')}"></div>`
         }
         function fieldNumber(label, key, value) {
-          return `<div class="field"><label>${label}</label><input type="number" step="any" id="field-${key}" value="${value ?? ''}" placeholder="自动"></div>`
+          return `<div class="field"><label for="field-${key}">${label}</label><input type="number" step="any" id="field-${key}" value="${value ?? ''}" placeholder="自动"></div>`
         }
         function fieldRange(label, key, min, max, step, value) {
           const safeValue =
             value == null || value === '' || !Number.isFinite(Number(value)) ? min : value
-          return `<div class="field"><label>${label}</label><div class="range-wrap"><input id="field-${key}" data-prop="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${safeValue}"><input class="range-number" type="number" min="${min}" max="${max}" step="${step}" value="${safeValue}" data-range-number-for="${key}" aria-label="${label}"></div></div>`
+          return `<div class="field"><label for="field-${key}">${label}</label><div class="range-wrap"><input id="field-${key}" data-prop="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${safeValue}"><input class="range-number" type="number" min="${min}" max="${max}" step="${step}" value="${safeValue}" data-range-number-for="${key}" aria-label="${label}"></div></div>`
         }
         function fieldToggle(label, key, value) {
-          return `<div class="field"><label>${label}</label><button class="toggle single ${value ? 'on' : ''}" data-prop-toggle="${key}">${value ? '开启' : '关闭'}</button></div>`
+          return `<div class="field"><label>${label}</label><button class="toggle single ${value ? 'on' : ''}" data-prop-toggle="${key}" aria-label="${label}">${value ? '开启' : '关闭'}</button></div>`
         }
         // 属于“引擎 + 图表”属性（而不是图表私有属性）的开关，例如导出透明背景
         function fieldStateToggle(label, key, value) {
-          return `<div class="field"><label>${label}</label><button class="toggle single ${value ? 'on' : ''}" data-state-toggle="${escapeHtml(key)}">${value ? '开启' : '关闭'}</button></div>`
+          return `<div class="field"><label>${label}</label><button class="toggle single ${value ? 'on' : ''}" data-state-toggle="${escapeHtml(key)}" aria-label="${label}">${value ? '开启' : '关闭'}</button></div>`
         }
         function fieldSelect(label, key, value, opts) {
           return `<div class="field"><label>${label}</label>${zenSelect(key, value, opts, false)}</div>`
@@ -9449,19 +9538,19 @@
             animationDuration: 240,
             animationEasing: 'cubicOut',
             // 开启透明导出时不铺白底，导出的 SVG / PNG 才是真透明
-            backgroundColor: exportTransparent() ? 'transparent' : '#ffffff',
-            textStyle: { fontFamily: getChartFontFamily('xAxis'), color: '#151515' },
+            backgroundColor: exportTransparent() ? 'transparent' : chartPaper(),
+            textStyle: { fontFamily: getChartFontFamily('xAxis'), color: chartInk() },
             color: c,
             tooltip: {
               trigger: 'axis',
-              backgroundColor: '#fff',
-              borderColor: '#151515',
+              backgroundColor: chartPaper(),
+              borderColor: chartInk(),
               textStyle: {
                 fontFamily: getChartFontFamily('tooltip'),
                 fontSize: 10,
-                color: '#151515',
+                color: chartInk(),
               },
-              axisPointer: { type: 'line', lineStyle: { color: 'rgba(21,21,21,.2)' } },
+              axisPointer: { type: 'line', lineStyle: { color: chartInkAlpha(.2) } },
             },
             legend: { show: false, selectedMode: true },
             grid: {
@@ -9470,7 +9559,7 @@
               top: 54,
               bottom: 64,
               containLabel: true,
-              borderColor: 'rgba(21,21,21,.12)',
+              borderColor: chartInkAlpha(.12),
             },
             xAxis: {
               type: 'category',
@@ -9481,14 +9570,14 @@
               nameTextStyle: {
                 fontFamily: getChartFontFamily('xAxis'),
                 fontSize: state.axisSize,
-                color: 'rgba(21,21,21,.5)',
+                color: chartInkAlpha(.5),
               },
-              axisLine: { lineStyle: { color: 'rgba(21,21,21,.35)' } },
+              axisLine: { lineStyle: { color: chartInkAlpha(.35) } },
               axisTick: { show: false },
               axisLabel: {
                 fontFamily: getChartFontFamily('xAxis'),
                 fontSize: state.axisSize,
-                color: 'rgba(21,21,21,.58)',
+                color: chartInkAlpha(.58),
                 rotate: state.rotateLabels,
                 margin: 10,
               },
@@ -9502,14 +9591,14 @@
               nameTextStyle: {
                 fontFamily: getChartFontFamily('yAxis'),
                 fontSize: state.axisSize,
-                color: 'rgba(21,21,21,.5)',
+                color: chartInkAlpha(.5),
               },
               axisLine: { show: false },
               axisTick: { show: false },
               axisLabel: {
                 fontFamily: getChartFontFamily('yAxis'),
                 fontSize: state.axisSize,
-                color: 'rgba(21,21,21,.58)',
+                color: chartInkAlpha(.58),
                 margin: 10,
               },
               min:
@@ -9522,7 +9611,7 @@
                   : undefined,
               splitLine: {
                 show: chartProp('showGrid', state.showGrid),
-                lineStyle: { color: 'rgba(21,21,21,.08)', type: 'solid' },
+                lineStyle: { color: chartInkAlpha(.08), type: 'solid' },
               },
             },
             title: echartsTitle(),
@@ -9580,7 +9669,7 @@
               barMaxWidth: p.barWidth,
               barCategoryGap: p.gap + '%',
               itemStyle: { opacity: state.opacity },
-              label: { show: p.showValues, fontSize: 9, color: '#151515', position: 'top' },
+              label: { show: p.showValues, fontSize: 9, color: chartInk(), position: 'top' },
             }))
             opt.legend.show = false
             opt.yAxis.splitLine.show = p.showGrid
@@ -9635,10 +9724,11 @@
               animation: true,
               tooltip: {
                 trigger: 'item',
-                backgroundColor: '#fff',
-                borderColor: '#151515',
+                backgroundColor: chartPaper(),
+                borderColor: chartInk(),
                 textStyle: { fontFamily: getChartFontFamily('tooltip'), fontSize: 10 },
-                formatter: (params) => `${params.name}<br/>${params.value} · ${params.percent}%`,
+                formatter: (params) =>
+                  `${escapeHtml(params.name)}<br/>${escapeHtml(params.value)} · ${escapeHtml(params.percent)}%`,
               },
               title: echartsTitle(),
               legend: { show: false },
@@ -9656,9 +9746,9 @@
                     show: p.showLabels,
                     fontFamily: getChartFontFamily('xAxis'),
                     fontSize: 10,
-                    color: '#151515',
+                    color: chartInk(),
                   },
-                  itemStyle: { borderColor: '#fff', borderWidth: 1 },
+                  itemStyle: { borderColor: chartPaper(), borderWidth: 1 },
                   data: slices.map((slice, i) => ({
                     name: slice.name,
                     value: slice.value,
@@ -9684,17 +9774,17 @@
                   max: Math.max(...s.series.flatMap((a) => a.data.map(numeric))) || 100,
                 })),
                 axisName: {
-                  color: 'rgba(21,21,21,.65)',
+                  color: chartInkAlpha(.65),
                   fontFamily: getChartFontFamily('xAxis'),
                   fontSize: 9,
                 },
                 splitLine: {
                   show: p.showGrid !== false,
-                  lineStyle: { color: ['rgba(21,21,21,.1)'] },
+                  lineStyle: { color: [chartInkAlpha(.1)] },
                 },
                 splitArea: {
                   show: p.showGrid !== false,
-                  areaStyle: { color: ['rgba(21,21,21,.01)', 'rgba(21,21,21,.035)'] },
+                  areaStyle: { color: [chartInkAlpha(.01), chartInkAlpha(.035)] },
                 },
               },
               series: [
@@ -9722,24 +9812,24 @@
               title: echartsTitle(),
               tooltip: {
                 position: 'top',
-                backgroundColor: '#fff',
-                borderColor: '#151515',
+                backgroundColor: chartPaper(),
+                borderColor: chartInk(),
                 textStyle: { fontFamily: getChartFontFamily('tooltip'), fontSize: 9 },
               },
               grid: { left: 70, right: 28, top: 65, bottom: 55 },
               xAxis: {
                 type: 'category',
                 data: s.labels,
-                axisLine: { lineStyle: { color: 'rgba(21,21,21,.25)' } },
+                axisLine: { lineStyle: { color: chartInkAlpha(.25) } },
                 axisTick: { show: false },
                 axisLabel: {
                   fontFamily: getChartFontFamily('xAxis'),
                   fontSize: 9,
-                  color: 'rgba(21,21,21,.58)',
+                  color: chartInkAlpha(.58),
                 },
                 splitLine: {
                   show: p.showGrid !== false,
-                  lineStyle: { color: 'rgba(21,21,21,.06)' },
+                  lineStyle: { color: chartInkAlpha(.06) },
                 },
               },
               yAxis: {
@@ -9750,11 +9840,11 @@
                 axisLabel: {
                   fontFamily: getChartFontFamily('yAxis'),
                   fontSize: 9,
-                  color: 'rgba(21,21,21,.58)',
+                  color: chartInkAlpha(.58),
                 },
                 splitLine: {
                   show: p.showGrid !== false,
-                  lineStyle: { color: 'rgba(21,21,21,.06)' },
+                  lineStyle: { color: chartInkAlpha(.06) },
                 },
               },
               visualMap: {
@@ -9775,10 +9865,10 @@
                     show: p.showValues,
                     fontFamily: getChartFontFamily('xAxis'),
                     fontSize: 9,
-                    color: '#151515',
+                    color: chartInk(),
                   },
                   itemStyle: {
-                    borderColor: p.showGrid !== false ? '#fff' : 'transparent',
+                    borderColor: p.showGrid !== false ? chartPaper() : 'transparent',
                     borderWidth: p.showGrid !== false ? p.cellGap : 0,
                   },
                 },
@@ -9819,7 +9909,7 @@
                   fontFamily: getChartFontFamily(isX ? 'xAxis' : 'yAxis'),
                   fontSize: state.axisSize,
                   fontWeight: 400,
-                  color: 'rgba(21,21,21,.5)',
+                  color: chartInkAlpha(.5),
                 },
               }
             }
@@ -9868,7 +9958,6 @@
               reportError('图例状态保存失败', e, true)
             }
           })
-          window.addEventListener('resize', resizeHandler, { once: true })
         }
         function mixHex(a, b, t) {
           const parse = (hex) => {
@@ -9878,7 +9967,7 @@
           }
           const ca = parse(a),
             cb = parse(b)
-          if (!ca || !cb) return b || a || '#777777'
+          if (!ca || !cb) return b || a || chartInkAlpha(.5)
           const ratio = Math.max(0, Math.min(1, Number(t) || 0))
           const rgb = ca.map((v, i) => Math.round(v + (cb[i] - v) * ratio))
           return '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('')
@@ -9886,12 +9975,12 @@
         function heatmapColors() {
           // 热图与等值矩阵只受当前图表“配色”控制，不再存在独立色阶选择。
           const colors = palette()
-          if (!colors.length) return ['#f7f7f7', '#dddddd', '#aaaaaa', '#777777', '#444444']
+          if (!colors.length) return ZENVIZ_NEUTRALS.slice()
           const dominant = colors[0]
           const stops = 7
           return Array.from({ length: stops }, (_, i) => {
             const t = 0.06 + (0.94 * i) / (stops - 1)
-            return mixHex('#ffffff', dominant, t)
+            return mixHex(chartPaper(), dominant, t)
           })
         }
 
@@ -9911,8 +10000,8 @@
             animation: true,
             title: echartsTitle(),
             tooltip: {
-              backgroundColor: '#fff',
-              borderColor: '#151515',
+              backgroundColor: chartPaper(),
+              borderColor: chartInk(),
               textStyle: { fontFamily: getChartFontFamily('tooltip'), fontSize: 9 },
             },
             series: [
@@ -9934,10 +10023,10 @@
                 })),
                 links: rows.map((r) => ({ source: r.source, target: r.target, value: r.value })),
                 force: { repulsion: p.repulsion, edgeLength: p.edgeLength },
-                lineStyle: { color: 'rgba(21,21,21,.2)', width: p.lineWidth },
+                lineStyle: { color: chartInkAlpha(.2), width: p.lineWidth },
                 label: {
                   show: p.showLabels,
-                  color: 'rgba(21,21,21,.72)',
+                  color: chartInkAlpha(.72),
                   fontFamily: getChartFontFamily('xAxis'),
                   fontSize: 9,
                 },
@@ -9961,8 +10050,8 @@
             animation: true,
             title: echartsTitle(),
             tooltip: {
-              backgroundColor: '#fff',
-              borderColor: '#151515',
+              backgroundColor: chartPaper(),
+              borderColor: chartInk(),
               textStyle: { fontFamily: getChartFontFamily('tooltip'), fontSize: 9 },
             },
             series: [
@@ -9986,7 +10075,7 @@
                   show: p.showLabels,
                   fontFamily: getChartFontFamily('xAxis'),
                   fontSize: 9,
-                  color: '#151515',
+                  color: chartInk(),
                 },
               },
             ],
@@ -10009,12 +10098,12 @@
               axisLabel: {
                 fontFamily: getChartFontFamily('yAxis'),
                 fontSize: p.axisFont,
-                color: 'rgba(21,21,21,.5)',
+                color: chartInkAlpha(.5),
               },
               nameTextStyle: {
                 fontFamily: getChartFontFamily('xAxis'),
                 fontSize: p.axisFont,
-                color: 'rgba(21,21,21,.5)',
+                color: chartInkAlpha(.5),
               },
             })),
             series: s.labels.map((_, ri) => ({
@@ -10053,17 +10142,17 @@
             xAxis: {
               type: 'category',
               data: s.series.map((a) => a.name),
-              axisLine: { lineStyle: { color: 'rgba(21,21,21,.3)' } },
+              axisLine: { lineStyle: { color: chartInkAlpha(.3) } },
               axisTick: { show: false },
               axisLabel: {
                 fontFamily: getChartFontFamily('xAxis'),
                 fontSize: 9,
-                color: 'rgba(21,21,21,.58)',
+                color: chartInkAlpha(.58),
               },
             },
             yAxis: {
               type: 'value',
-              splitLine: { show: p.showGrid, lineStyle: { color: 'rgba(21,21,21,.08)' } },
+              splitLine: { show: p.showGrid, lineStyle: { color: chartInkAlpha(.08) } },
               axisLabel: { fontFamily: getChartFontFamily('yAxis'), fontSize: 9 },
             },
             series: [
@@ -10093,7 +10182,7 @@
           }
         }
         function contrastGray(hex, factor) {
-          const raw = String(hex || '#808080').replace('#', '')
+          const raw = String(hex || chartInk()).replace('#', '')
           if (!/^[0-9a-f]{6}$/i.test(raw)) return hex
           const f = Math.max(0.5, Math.min(2, Number(factor) || 1))
           const rgb = [0, 2, 4].map((i) => parseInt(raw.slice(i, i + 2), 16))
@@ -10128,14 +10217,14 @@
                 fontSize: 8,
                 interval: Math.max(0, Math.ceil(xs.length / p.resolution) - 1),
               },
-              splitLine: { show: p.showGrid !== false, lineStyle: { color: 'rgba(21,21,21,.06)' } },
+              splitLine: { show: p.showGrid !== false, lineStyle: { color: chartInkAlpha(.06) } },
             },
             yAxis: {
               type: 'category',
               data: series.map((a) => a.name),
               axisTick: { show: false },
               axisLabel: { fontFamily: getChartFontFamily('yAxis'), fontSize: 8 },
-              splitLine: { show: p.showGrid !== false, lineStyle: { color: 'rgba(21,21,21,.06)' } },
+              splitLine: { show: p.showGrid !== false, lineStyle: { color: chartInkAlpha(.06) } },
             },
             visualMap: {
               min: minV,
@@ -10152,10 +10241,10 @@
                 data: vals,
                 label: { show: p.showLabels, fontFamily: getChartFontFamily('xAxis'), fontSize: 7 },
                 itemStyle: {
-                  borderColor: p.showGrid !== false ? '#ffffff' : 'transparent',
+                  borderColor: p.showGrid !== false ? chartPaper() : 'transparent',
                   borderWidth: p.showGrid !== false ? 1 : 0,
                 },
-                emphasis: { itemStyle: { shadowBlur: 3, shadowColor: 'rgba(0,0,0,.08)' } },
+                emphasis: { itemStyle: { shadowBlur: 3, shadowColor: chartInkAlpha(.08) } },
               },
             ],
           }
@@ -10181,7 +10270,7 @@
             const ctx = chart.ctx
             ctx.save()
             ctx.font = `9px ${getChartFontFamily('xAxis')}`
-            ctx.fillStyle = 'rgba(21,21,21,.72)'
+            ctx.fillStyle = chartInkAlpha(.72)
             ctx.textAlign = 'center'
             ctx.textBaseline = 'bottom'
             if (chart.config.type === 'bar') {
@@ -10374,7 +10463,7 @@
               label: '饼图',
               data: slices.map((slice) => slice.value),
               backgroundColor: slices.map((_, i) => c[i % c.length]),
-              borderColor: slices.map(() => '#ffffff'),
+              borderColor: slices.map(() => chartPaper()),
               borderWidth: 1,
               hoverBackgroundColor: slices.map((_, i) => c[i % c.length]),
             }
@@ -10393,13 +10482,13 @@
                 ticks: { display: false },
                 grid: {
                   display: p.showGrid !== false,
-                  color: 'rgba(21,21,21,.1)',
+                  color: chartInkAlpha(.1),
                   circular: p.shape === 'circle',
                 },
-                angleLines: { color: 'rgba(21,21,21,.12)' },
+                angleLines: { color: chartInkAlpha(.12) },
                 pointLabels: {
                   font: { family: getChartFontFamily('xAxis'), size: 9 },
-                  color: 'rgba(21,21,21,.65)',
+                  color: chartInkAlpha(.65),
                 },
               },
             }
@@ -10417,16 +10506,16 @@
                 title: {
                   display: !!state.xTitle,
                   text: state.xTitle,
-                  color: 'rgba(21,21,21,.5)',
+                  color: chartInkAlpha(.5),
                   font: {
                     family: getChartFontFamily('xAxis'),
                     size: state.axisSize,
                     weight: '400',
                   },
                 },
-                grid: { display: p.showGrid ?? true, color: 'rgba(21,21,21,.08)' },
+                grid: { display: p.showGrid ?? true, color: chartInkAlpha(.08) },
                 ticks: {
-                  color: 'rgba(21,21,21,.55)',
+                  color: chartInkAlpha(.55),
                   font: { family: getChartFontFamily('xAxis') },
                   maxRotation: p.rotateLabels ?? 0,
                   minRotation: p.rotateLabels ?? 0,
@@ -10440,16 +10529,16 @@
                 title: {
                   display: !!state.yTitle,
                   text: state.yTitle,
-                  color: 'rgba(21,21,21,.5)',
+                  color: chartInkAlpha(.5),
                   font: {
                     family: getChartFontFamily('yAxis'),
                     size: state.axisSize,
                     weight: '400',
                   },
                 },
-                grid: { display: p.showGrid ?? true, color: 'rgba(21,21,21,.08)' },
+                grid: { display: p.showGrid ?? true, color: chartInkAlpha(.08) },
                 ticks: {
-                  color: 'rgba(21,21,21,.55)',
+                  color: chartInkAlpha(.55),
                   font: { family: getChartFontFamily('yAxis') },
                 },
                 stacked: !!p.stacked,
@@ -10462,16 +10551,16 @@
                 title: {
                   display: !!state.xTitle,
                   text: state.xTitle,
-                  color: 'rgba(21,21,21,.5)',
+                  color: chartInkAlpha(.5),
                   font: {
                     family: getChartFontFamily('xAxis'),
                     size: state.axisSize,
                     weight: '400',
                   },
                 },
-                grid: { display: p.showGrid ?? true, color: 'rgba(21,21,21,.08)' },
+                grid: { display: p.showGrid ?? true, color: chartInkAlpha(.08) },
                 ticks: {
-                  color: 'rgba(21,21,21,.55)',
+                  color: chartInkAlpha(.55),
                   font: { family: getChartFontFamily('xAxis') },
                   maxRotation: p.rotateLabels ?? 0,
                   minRotation: p.rotateLabels ?? 0,
@@ -10482,16 +10571,16 @@
                 title: {
                   display: !!state.yTitle,
                   text: state.yTitle,
-                  color: 'rgba(21,21,21,.5)',
+                  color: chartInkAlpha(.5),
                   font: {
                     family: getChartFontFamily('yAxis'),
                     size: state.axisSize,
                     weight: '400',
                   },
                 },
-                grid: { display: p.showGrid ?? true, color: 'rgba(21,21,21,.08)' },
+                grid: { display: p.showGrid ?? true, color: chartInkAlpha(.08) },
                 ticks: {
-                  color: 'rgba(21,21,21,.55)',
+                  color: chartInkAlpha(.55),
                   font: { family: getChartFontFamily('yAxis') },
                 },
                 stacked: t === 'area' ? !!p.stacked : false,
@@ -10507,7 +10596,7 @@
             common.scales.x.title = {
               display: !!state.xTitle,
               text: state.xTitle,
-              color: 'rgba(21,21,21,.5)',
+              color: chartInkAlpha(.5),
               font: {
                 family: getChartFontFamily('xAxis'),
                 size: state.axisSize,
@@ -10515,7 +10604,7 @@
               },
             }
             common.scales.x.ticks = {
-              color: 'rgba(21,21,21,.55)',
+              color: chartInkAlpha(.55),
               font: { family: getChartFontFamily('xAxis') },
               maxRotation: state.rotateLabels ?? 0,
               minRotation: state.rotateLabels ?? 0,
@@ -10602,10 +10691,7 @@
           if (!chartW || !chartH) throw new Error('ApexCharts 图表容器尺寸无效')
           const safeSeries = s.series.map((a) => ({
             name: a.name,
-            data: a.data.map((v) => {
-              const n = numeric(v)
-              return n === null ? 0 : n
-            }),
+            data: a.data.map((v) => numeric(v)),
           }))
           mount.style.setProperty('--apex-tooltip-font-family', getChartFontFamily('tooltip'))
           mount.style.setProperty('--apex-axis-x-font-family', getChartFontFamily('xAxis'))
@@ -10646,7 +10732,7 @@
             },
             grid: {
               show: p.showGrid ?? state.showGrid,
-              borderColor: 'rgba(21,21,21,.08)',
+              borderColor: chartInkAlpha(.08),
               strokeDashArray: 0,
             },
             legend: { show: false },
@@ -10660,19 +10746,19 @@
                   fontFamily: getChartFontFamily('xAxis'),
                   fontSize: '9px',
                   fontWeight: 400,
-                  color: 'rgba(21,21,21,.5)',
+                  color: chartInkAlpha(.5),
                 },
               },
               labels: {
                 style: {
                   fontFamily: getChartFontFamily('xAxis'),
-                  colors: Array(s.labels.length).fill('rgba(21,21,21,.55)'),
+                  colors: Array(s.labels.length).fill(chartInkAlpha(.55)),
                   fontSize: '9px',
                 },
                 rotate:
                   t === 'bar' || t === 'scatter' ? (p.rotateLabels ?? state.rotateLabels ?? 0) : 0,
               },
-              axisBorder: { color: 'rgba(21,21,21,.25)' },
+              axisBorder: { color: chartInkAlpha(.25) },
               axisTicks: { show: false },
             },
             yaxis: {
@@ -10682,13 +10768,13 @@
                   fontFamily: getChartFontFamily('yAxis'),
                   fontSize: '9px',
                   fontWeight: 400,
-                  color: 'rgba(21,21,21,.5)',
+                  color: chartInkAlpha(.5),
                 },
               },
               labels: {
                 style: {
                   fontFamily: getChartFontFamily('yAxis'),
-                  colors: ['rgba(21,21,21,.55)'],
+                  colors: [chartInkAlpha(.55)],
                   fontSize: '9px',
                 },
               },
@@ -10744,10 +10830,10 @@
               radar: {
                 size: Number.isFinite(Number(p.radius)) ? Number(p.radius) : 58,
                 polygons: {
-                  strokeColors: p.showGrid !== false ? 'rgba(21,21,21,.1)' : 'transparent',
+                  strokeColors: p.showGrid !== false ? chartInkAlpha(.1) : 'transparent',
                   strokeWidth: p.showGrid !== false ? 1 : 0,
-                  connectorColors: p.showGrid !== false ? 'rgba(21,21,21,.12)' : 'transparent',
-                  fill: { colors: ['rgba(21,21,21,.01)', 'rgba(21,21,21,.035)'] },
+                  connectorColors: p.showGrid !== false ? chartInkAlpha(.12) : 'transparent',
+                  fill: { colors: [chartInkAlpha(.01), chartInkAlpha(.035)] },
                 },
               },
             }
@@ -10776,7 +10862,7 @@
                 show: true,
                 style: {
                   fontFamily: getChartFontFamily('xAxis'),
-                  colors: Array(s.labels.length).fill('rgba(21,21,21,.58)'),
+                  colors: Array(s.labels.length).fill(chartInkAlpha(.58)),
                   fontSize: '9px',
                 },
               },
@@ -10795,7 +10881,7 @@
                 polarArea: { rings: { strokeWidth: 1 }, spokes: { strokeWidth: 0 } },
               }
               opt.chart = { ...opt.chart, type: 'polarArea' }
-              opt.stroke = { width: 1, colors: ['#ffffff'] }
+              opt.stroke = { width: 1, colors: [chartPaper()] }
             } else {
               opt.plotOptions = {
                 pie: {
@@ -10804,7 +10890,7 @@
                   expandOnClick: true,
                 },
               }
-              opt.stroke = { width: 1, colors: ['#ffffff'] }
+              opt.stroke = { width: 1, colors: [chartPaper()] }
             }
             opt.fill = { opacity: 1 }
             opt.dataLabels = {
@@ -10844,7 +10930,7 @@
           }
         }
         function drawZenGrid(svg, x0, x1, y0, y1, rows = 5, cols = 8) {
-          const stroke = 'rgba(21,21,21,.075)'
+          const stroke = chartInkAlpha(.075)
           for (let i = 1; i < rows; i++) {
             const y = y0 + ((y1 - y0) * i) / rows
             svg.appendChild(svgEl('line', { x1: x0, y1: y, x2: x1, y2: y, stroke }))
@@ -10902,7 +10988,7 @@
                 'font-family': getChartFontFamily('title'),
                 'font-size': 18,
                 'font-weight': 500,
-                fill: '#151515',
+                fill: chartInk(),
               },
               state.title,
             ),
@@ -10915,14 +11001,14 @@
                 y: 54,
                 'font-family': getChartFontFamily('title'),
                 'font-size': 9,
-                fill: 'rgba(21,21,21,.48)',
+                fill: chartInkAlpha(.48),
                 'letter-spacing': 0.8,
               },
               state.subtitle,
             ),
           )
           svg.appendChild(
-            svgEl('line', { x1: 32, y1: 68, x2: W - 32, y2: 68, stroke: 'rgba(21,21,21,.12)' }),
+            svgEl('line', { x1: 32, y1: 68, x2: W - 32, y2: 68, stroke: chartInkAlpha(.12) }),
           )
         }
         function drawSlope(svg, W, H) {
@@ -10959,7 +11045,7 @@
                 cx: left,
                 cy: y1,
                 r: p.pointSize,
-                fill: '#fff',
+                fill: chartPaper(),
                 stroke: col,
                 'stroke-width': 1.5,
               }),
@@ -10982,7 +11068,7 @@
                   y: y1 + 3,
                   'text-anchor': 'end',
                   'font-size': 9,
-                  fill: 'rgba(21,21,21,.55)',
+                  fill: chartInkAlpha(.55),
                 },
                 s.labels[i],
               ),
@@ -10991,7 +11077,7 @@
               svg.appendChild(
                 svgEl(
                   'text',
-                  { x: right + 12, y: y2 + 3, 'font-size': 9, fill: '#151515' },
+                  { x: right + 12, y: y2 + 3, 'font-size': 9, fill: chartInk() },
                   String(b[i]),
                 ),
               )
@@ -10999,14 +11085,14 @@
           svg.appendChild(
             svgEl(
               'text',
-              { x: left, y: 550, 'font-size': 9, fill: 'rgba(21,21,21,.4)' },
+              { x: left, y: 550, 'font-size': 9, fill: chartInkAlpha(.4) },
               s.series[0].name,
             ),
           )
           svg.appendChild(
             svgEl(
               'text',
-              { x: right, y: 550, 'font-size': 9, fill: 'rgba(21,21,21,.4)' },
+              { x: right, y: 550, 'font-size': 9, fill: chartInkAlpha(.4) },
               s.series[1].name,
             ),
           )
@@ -11024,7 +11110,7 @@
               y1: y,
               x2: x1,
               y2: y,
-              stroke: 'rgba(21,21,21,.28)',
+              stroke: chartInkAlpha(.28),
               'stroke-width': 1.2,
             }),
           )
@@ -11038,7 +11124,7 @@
                 y1: y,
                 x2: x,
                 y2: y + up * p.stemLength,
-                stroke: 'rgba(21,21,21,.45)',
+                stroke: chartInkAlpha(.45),
                 'stroke-width': 1,
               }),
             )
@@ -11058,7 +11144,7 @@
                   y: y + up * (p.stemLength + 15),
                   'text-anchor': 'middle',
                   'font-size': 9,
-                  fill: 'rgba(21,21,21,.6)',
+                  fill: chartInkAlpha(.6),
                 },
                 l,
               ),
@@ -11072,7 +11158,7 @@
                     y: y + up * (p.stemLength - 12),
                     'text-anchor': 'middle',
                     'font-size': 9,
-                    fill: '#151515',
+                    fill: chartInk(),
                   },
                   String(val),
                 ),
@@ -11093,7 +11179,7 @@
           if (p.baseline && min <= 0 && max >= 0) {
             const bx = x0 + ((0 - min) / (max - min || 1)) * (x1 - x0)
             svg.appendChild(
-              svgEl('line', { x1: bx, y1: 95, x2: bx, y2: 520, stroke: 'rgba(21,21,21,.25)' }),
+              svgEl('line', { x1: bx, y1: 95, x2: bx, y2: 520, stroke: chartInkAlpha(.25) }),
             )
           }
           s.labels.forEach((label, i) => {
@@ -11118,7 +11204,7 @@
                   y: y + 3,
                   'text-anchor': 'end',
                   'font-size': 9,
-                  fill: 'rgba(21,21,21,.55)',
+                  fill: chartInkAlpha(.55),
                 },
                 label,
               ),
@@ -11347,13 +11433,13 @@
                   width: w,
                   height: h,
                   fill: 'none',
-                  stroke: 'rgba(21,21,21,.12)',
+                  stroke: chartInkAlpha(.12),
                 }),
               )
             svg.appendChild(
               svgEl(
                 'text',
-                { x: cx + 10, y: cy + 16, 'font-size': 9, fill: 'rgba(21,21,21,.55)' },
+                { x: cx + 10, y: cy + 16, 'font-size': 9, fill: chartInkAlpha(.55) },
                 a.name,
               ),
             )
@@ -11411,7 +11497,7 @@
                 y1: a.y,
                 x2: b.x,
                 y2: b.y,
-                stroke: 'rgba(21,21,21,.18)',
+                stroke: chartInkAlpha(.18),
                 'stroke-width': Math.max(
                   0.5,
                   Math.min(5, Number(p.lineWidth) * (0.7 + Math.sqrt(r.value) * 0.08)),
@@ -11425,7 +11511,7 @@
                 cx: n.x,
                 cy: n.y,
                 r: n.radius,
-                fill: '#fff',
+                fill: chartPaper(),
                 stroke: palette()[i % palette().length],
                 'stroke-width': 1.4,
               }),
@@ -11439,7 +11525,7 @@
                     y: n.y + 3,
                     'text-anchor': 'middle',
                     'font-size': 8,
-                    fill: '#151515',
+                    fill: chartInk(),
                   },
                   n.name,
                 ),
@@ -11478,12 +11564,12 @@
             return den > 0 ? Math.max(-1, Math.min(1, num / den)) : 0
           }
           const colors = palette()
-          const positiveColor = colors[0] || '#155EEF'
-          const negativeColor = colors[Math.max(0, colors.length - 1)] || '#607487'
+          const positiveColor = colors[0] || palette()[0]
+          const negativeColor = colors[Math.max(0, colors.length - 1)] || palette()[palette().length - 1]
           const correlationFill = (v) => {
             const strength = Math.min(1, Math.abs(Number(v) || 0))
             const base = Number(v) >= 0 ? positiveColor : negativeColor
-            return mixHex('#ffffff', base, Math.min(0.92, 0.08 + strength * 0.84 * p.intensity))
+            return mixHex(chartPaper(), base, Math.min(0.92, 0.08 + strength * 0.84 * p.intensity))
           }
           for (let i = 0; i < n; i++) {
             svg.appendChild(
@@ -11494,7 +11580,7 @@
                   y: y0 - 12,
                   'text-anchor': 'middle',
                   'font-size': 8,
-                  fill: 'rgba(21,21,21,.55)',
+                  fill: chartInkAlpha(.55),
                 },
                 names[i],
               ),
@@ -11507,7 +11593,7 @@
                   y: y0 + i * cell + cell / 2 + 3,
                   'text-anchor': 'end',
                   'font-size': 8,
-                  fill: 'rgba(21,21,21,.55)',
+                  fill: chartInkAlpha(.55),
                 },
                 names[i],
               ),
@@ -11524,7 +11610,7 @@
                   width: cell - 3,
                   height: cell - 3,
                   fill: correlationFill(v),
-                  stroke: p.showGrid !== false ? 'rgba(255,255,255,.85)' : 'none',
+                  stroke: p.showGrid !== false ? chartPaperAlpha(.85) : 'none',
                   'stroke-width': p.showGrid !== false ? 1 : 0,
                 }),
               )
@@ -11536,7 +11622,7 @@
                     y: y0 + i * cell + (cell - 3) / 2 + 3,
                     'text-anchor': 'middle',
                     'font-size': 8,
-                    fill: strength > 0.56 ? '#fff' : '#151515',
+                    fill: strength > 0.56 ? chartPaper() : chartInk(),
                   },
                   v.toFixed(p.precision),
                 ),
@@ -11585,7 +11671,7 @@
                     y: y0 - h - 6,
                     'text-anchor': 'middle',
                     'font-size': 8,
-                    fill: 'rgba(21,21,21,.7)',
+                    fill: chartInkAlpha(.7),
                   },
                   String(c),
                 ),
@@ -11671,7 +11757,7 @@
                 cx: x,
                 cy: y,
                 r: p.pointSize,
-                fill: '#fff',
+                fill: chartPaper(),
                 stroke: col,
                 'stroke-width': p.lineWidth,
               }),
@@ -11684,7 +11770,7 @@
                   y: yBottom + 18,
                   'text-anchor': 'middle',
                   'font-size': 8,
-                  fill: 'rgba(21,21,21,.5)',
+                  fill: chartInkAlpha(.5),
                 },
                 d.label,
               ),
@@ -11733,7 +11819,7 @@
                     y: yTop + i * p.rowGap + 3,
                     'text-anchor': 'end',
                     'font-size': 8,
-                    fill: 'rgba(21,21,21,.55)',
+                    fill: chartInkAlpha(.55),
                   },
                   ser.name,
                 ),
@@ -11815,7 +11901,7 @@
                 cx: x2,
                 cy: y2,
                 r: p.nodeSize,
-                fill: '#fff',
+                fill: chartPaper(),
                 stroke: col,
                 'stroke-width': 1.2,
               }),
@@ -11829,14 +11915,14 @@
                     y: y2 - 8,
                     'text-anchor': 'middle',
                     'font-size': 7,
-                    fill: 'rgba(21,21,21,.58)',
+                    fill: chartInkAlpha(.58),
                   },
                   s.labels[i],
                 ),
               )
           }
           svg.appendChild(
-            svgEl('circle', { cx, cy, r: R, fill: 'none', stroke: 'rgba(21,21,21,.12)' }),
+            svgEl('circle', { cx, cy, r: R, fill: 'none', stroke: chartInkAlpha(.12) }),
           )
         }
         function drawChord(svg, W, H) {
@@ -11859,7 +11945,7 @@
               cy,
               r: R,
               fill: 'none',
-              stroke: 'rgba(21,21,21,.10)',
+              stroke: chartInkAlpha(.1),
               'stroke-width': 1,
             }),
           )
@@ -11894,7 +11980,7 @@
                 cx: q.x,
                 cy: q.y,
                 r: p.nodeSize,
-                fill: '#fff',
+                fill: chartPaper(),
                 stroke: col,
                 'stroke-width': 1.5,
               }),
@@ -11911,7 +11997,7 @@
                     'text-anchor':
                       Math.cos(q.a) > 0.35 ? 'start' : Math.cos(q.a) < -0.35 ? 'end' : 'middle',
                     'font-size': 9,
-                    fill: 'rgba(21,21,21,.58)',
+                    fill: chartInkAlpha(.58),
                   },
                   name,
                 ),
@@ -11946,7 +12032,7 @@
                   cx: x,
                   cy: y,
                   r: p.pointSize * (0.75 + norm * 0.9),
-                  fill: '#fff',
+                  fill: chartPaper(),
                   stroke: col,
                   'stroke-width': 1.2,
                   opacity: p.opacity,
@@ -11961,7 +12047,7 @@
                       y: y - 9,
                       'text-anchor': 'middle',
                       'font-size': 8,
-                      fill: 'rgba(21,21,21,.54)',
+                      fill: chartInkAlpha(.54),
                     },
                     s.labels[i] || '',
                   ),
@@ -12009,7 +12095,7 @@
                 cx: x - radius * 0.22,
                 cy: y - radius * 0.28,
                 r: Math.max(1, radius * 0.16),
-                fill: '#fff',
+                fill: chartPaper(),
                 opacity: 0.42,
               }),
             )
@@ -12022,7 +12108,7 @@
                     y: y + radius + 12,
                     'text-anchor': 'middle',
                     'font-size': 7.5,
-                    fill: 'rgba(21,21,21,.50)',
+                    fill: chartInkAlpha(.50),
                   },
                   s.labels[i] || '',
                 ),
@@ -12034,7 +12120,7 @@
               y1: 320,
               x2: baseX + p.spread,
               y2: 320,
-              stroke: 'rgba(21,21,21,.12)',
+              stroke: chartInkAlpha(.12),
               'stroke-width': 1,
             }),
           )
@@ -12108,7 +12194,7 @@
                     y: streamLegendRows()[i]?.y ?? 120 + i * 18,
                     'text-anchor': 'end',
                     'font-size': 8,
-                    fill: 'rgba(21,21,21,.52)',
+                    fill: chartInkAlpha(.52),
                   },
                   item.ser.name,
                 ),
@@ -12125,14 +12211,14 @@
           svg.appendChild(
             svgEl(
               'text',
-              { x: 70, y: 180, 'font-size': p.headlineSize, 'font-weight': 500, fill: '#151515' },
+              { x: 70, y: 180, 'font-size': p.headlineSize, 'font-weight': 500, fill: chartInk() },
               String(Math.round(total)),
             ),
           )
           svg.appendChild(
             svgEl(
               'text',
-              { x: 72, y: 210, 'font-size': 10, 'letter-spacing': 2, fill: 'rgba(21,21,21,.5)' },
+              { x: 72, y: 210, 'font-size': 10, 'letter-spacing': 2, fill: chartInkAlpha(.5) },
               '观测总量',
             ),
           )
@@ -12157,7 +12243,7 @@
                   y: 324 + p.barHeight,
                   'text-anchor': 'middle',
                   'font-size': 9,
-                  fill: 'rgba(21,21,21,.55)',
+                  fill: chartInkAlpha(.55),
                 },
                 s.labels[i],
               ),
@@ -12210,7 +12296,7 @@
                 y1: y,
                 x2: xx,
                 y2: y,
-                stroke: 'rgba(21,21,21,.2)',
+                stroke: chartInkAlpha(.2),
                 'stroke-width': p.stemWidth,
                 opacity: p.opacity,
               }),
@@ -12226,7 +12312,7 @@
                   y: y + 3,
                   'text-anchor': 'end',
                   'font-size': 8,
-                  fill: 'rgba(21,21,21,.55)',
+                  fill: chartInkAlpha(.55),
                 },
                 d.label,
               ),
@@ -12657,21 +12743,27 @@
           if (!f) return
           try {
             const name = f.name.toLowerCase()
+            let emptyWorkbook = false
             if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
               if (!window.XLSX) throw Error('SheetJS 未加载')
               const ab = await f.arrayBuffer()
               const wb = XLSX.read(ab, { type: 'array' })
               const ws = wb.Sheets[wb.SheetNames[0]]
-              const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
+              const aoa = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) : []
               state.data = aoaToData(aoa)
+              emptyWorkbook = !state.data.headers.length && !state.data.rows.length
             } else {
               const raw = await f.text()
               state.data = parseTextData(raw)
             }
             normalizeDataSelection({ fillDefaults: true })
+            schedulePersist()
             renderDataTable()
             const validation = validateDataMapping(state.type)
-            if (validation.valid) {
+            if (emptyWorkbook) {
+              renderChart(false)
+              setStatus('XLSX 工作表为空 · 已载入空表', 'warn')
+            } else if (validation.valid) {
               renderChart()
               setStatus('已导入 · ' + f.name)
             } else {
@@ -12689,7 +12781,7 @@
           const rows = a
             .filter((r) => r.some((v) => String(v ?? '').trim() !== ''))
             .map((r) => r.map((v) => String(v ?? '')))
-          if (!rows.length) return structuredClone(sample)
+          if (!rows.length) return { headers: [], rows: [] }
           const headers = rows.shift().map((v, i) => v || '列' + (i + 1))
           const width = Math.max(headers.length, ...rows.map((r) => r.length))
           while (headers.length < width) headers.push('列' + (headers.length + 1))
@@ -12731,11 +12823,19 @@
           const frame = $('#chart-frame')
           const mount = $('#chart-mount')
           const host = mount?.querySelector('.chartjs-scale-host')
+          if (!frame) throw new Error('图表画布不存在')
+          const designW = Math.max(120, Math.round(Number(state.width) || 1000))
+          const designH = Math.max(120, Math.round(Number(state.height) || 620))
+          const originalParent = frame.parentElement
+          // 导出使用设计尺寸，而不是工作区里适应屏幕后的预览尺寸。
+          const staging = document.createElement('div')
+          staging.style.cssText = `position:fixed;left:-10000px;top:0;width:${designW}px;height:${designH}px;overflow:hidden;pointer-events:none`
           // 抓图前先摘掉工作区的 transform。
           // html2canvas 不解析 CSS transform，chart-mount 上的 scale()/translate()
           // 以及 Chart.js 缩放宿主上的 translate(-50%,-50%) 都会被忽略，
           // 结果就是导出图整体错位、只剩一角（等同于“导出变形”）。
           const saved = [
+            [frame, frame.getAttribute('style')],
             [mount, mount ? mount.getAttribute('style') : null],
             [host, host ? host.getAttribute('style') : null],
           ]
@@ -12757,6 +12857,13 @@
             }
           }
           try {
+            document.body.appendChild(staging)
+            staging.appendChild(frame)
+            frame.style.position = 'absolute'
+            frame.style.left = '0'
+            frame.style.top = '0'
+            frame.style.width = designW + 'px'
+            frame.style.height = designH + 'px'
             if (mount) {
               mount.style.transform = 'none'
               mount.style.left = '0'
@@ -12773,7 +12880,7 @@
             if (transparent) frame.classList.add('is-export-transparent')
             redraw()
             await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-            const factor = exportScaleFactor(frame.offsetWidth, frame.offsetHeight)
+            const factor = exportScaleFactor(designW, designH)
             const canvas = await html2canvas(frame, {
               // html2canvas 省略 backgroundColor 时会默认铺一层不透明白底，
               // 必须显式传 rgba(0,0,0,0) 才能拿到真正透明的画布。
@@ -12785,6 +12892,8 @@
             return { canvas, capped: factor.capped, transparent }
           } finally {
             frame.classList.remove('is-export-transparent')
+            staging.remove()
+            if (originalParent && frame.parentElement !== originalParent) originalParent.appendChild(frame)
             saved.forEach(([el, style]) => {
               if (!el) return
               if (style === null) el.removeAttribute('style')
@@ -12815,10 +12924,8 @@
         async function svgToCanvas({ transparent = exportTransparent() } = {}) {
           const svgString = getRenderedSVGString({ transparent })
           if (!svgString) throw Error('当前图表没有可栅格化的 SVG 画布')
-          const box = /viewBox="([^"]+)"/.exec(svgString)
-          const dims = box ? box[1].trim().split(/\s+/).map(Number) : []
-          const baseW = Math.max(1, Math.round(dims[2] || state.width || 1000))
-          const baseH = Math.max(1, Math.round(dims[3] || state.height || 620))
+          const baseW = Math.max(120, Math.round(Number(state.width) || 1000))
+          const baseH = Math.max(120, Math.round(Number(state.height) || 620))
           return new Promise((resolve, reject) => {
             const img = new Image()
             img.onload = () => {
@@ -12850,14 +12957,181 @@
          * 一起写进文件，否则打开后整张图会被拉伸并偏移，也就是导出“变形”。
          */
         function exportPaperColor() {
-          const paper = getComputedStyle(document.documentElement)
-            .getPropertyValue('--paper')
-            .trim()
-          return /^(#|rgb|hsl)/i.test(paper) ? paper : '#ffffff'
+          return chartPaper()
         }
         function svgNumber(value, fallback) {
           const n = Number.parseFloat(String(value ?? '').replace(/px/i, ''))
           return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback
+        }
+        function svgOverlayBox(position, boxW, boxH, width, height) {
+          const left = 14 + Math.max(0, Math.min(180, Number(state.paddingLeft) || 0))
+          const right = 14 + Math.max(0, Math.min(180, Number(state.paddingRight) || 0))
+          const top = 14 + Math.max(0, Math.min(180, Number(state.paddingTop) || 0))
+          const bottom = 14 + Math.max(0, Math.min(180, Number(state.paddingBottom) || 0))
+          const x = position.includes('right')
+            ? width - right - boxW
+            : position === 'top' || position === 'bottom'
+              ? (width - boxW) / 2
+              : left
+          const y = position.includes('bottom')
+            ? height - bottom - boxH
+            : position === 'left' || position === 'right'
+              ? (height - boxH) / 2
+              : top
+          return { x: Math.max(0, x), y: Math.max(0, y) }
+        }
+        function buildSVGOverlay(width, height) {
+          const overlay = svgEl('g', { 'data-zenviz-overlay': 'workspace' })
+          const titlePosition = state.titlePosition || 'top-left'
+          const title = String(state.title || '')
+          const subtitle = String(state.subtitle || '')
+          if (state.showTitle && title) {
+            const vertical = state.titleOrientation === 'vertical'
+            const titleWidth = vertical
+              ? subtitle
+                ? 42
+                : 24
+              : Math.max(
+                  120,
+                  Array.from(title).length * 17 + 4,
+                  Array.from(subtitle).length * 10 + 4,
+                )
+            const titleHeight = vertical
+              ? Math.max(28, Array.from(title).length * 18 + (subtitle ? 20 : 0))
+              : subtitle
+                ? 40
+                : 24
+            const box = svgOverlayBox(titlePosition, titleWidth, titleHeight, width, height)
+            const anchor = titlePosition.includes('right')
+              ? 'end'
+              : titlePosition === 'top' || titlePosition === 'bottom'
+                ? 'middle'
+                : 'start'
+            const group = svgEl('g', {
+              'data-zenviz-overlay': 'title',
+              transform: `translate(${box.x} ${box.y})`,
+            })
+            const textAttrs = vertical
+              ? { x: 0, y: 16, 'writing-mode': 'vertical-rl', 'text-orientation': 'mixed' }
+              : { x: anchor === 'end' ? titleWidth : anchor === 'middle' ? titleWidth / 2 : 0, y: 16, 'text-anchor': anchor }
+            group.appendChild(
+              svgEl(
+                'text',
+                {
+                  ...textAttrs,
+                  'font-family': getChartFontFamily('title'),
+                  'font-size': 16,
+                  'font-weight': 500,
+                  'letter-spacing': 1,
+                  fill: chartInk(),
+                },
+                title,
+              ),
+            )
+            if (subtitle) {
+              const subAttrs = vertical
+                ? { x: 21, y: 16, 'writing-mode': 'vertical-rl', 'text-orientation': 'mixed' }
+                : {
+                    x: anchor === 'end' ? titleWidth : anchor === 'middle' ? titleWidth / 2 : 0,
+                    y: 34,
+                    'text-anchor': anchor,
+                  }
+              group.appendChild(
+                svgEl(
+                  'text',
+                  {
+                    ...subAttrs,
+                    'font-family': getChartFontFamily('title'),
+                    'font-size': 9,
+                    'letter-spacing': 0.8,
+                    fill: chartInkAlpha(.45),
+                  },
+                  subtitle,
+                ),
+              )
+            }
+            overlay.appendChild(group)
+          }
+          if (!legendVisible()) return overlay
+          const names = currentLegendNames()
+          if (!names.length) return overlay
+          const vertical = state.legendOrientation === 'vertical'
+          const available = Math.max(90, width - 28)
+          const items = names.map((name, index) => ({
+            name: String(name ?? ''),
+            color: palette()[index % palette().length],
+            off: legendSelectionByType[state.type]?.[name] === false,
+            width: Math.min(available, 34 + Array.from(String(name ?? '')).length * 10),
+          }))
+          const rows = []
+          if (vertical) {
+            items.forEach((item) => rows.push([item]))
+          } else {
+            let row = []
+            let used = 0
+            items.forEach((item) => {
+              if (row.length && used + item.width > available) {
+                rows.push(row)
+                row = []
+                used = 0
+              }
+              row.push(item)
+              used += item.width + 7
+            })
+            if (row.length) rows.push(row)
+          }
+          const boxW = Math.min(
+            available + 10,
+            Math.max.apply(null, rows.map((row) => row.reduce((sum, item) => sum + item.width, 0) + (row.length - 1) * 7)) + 10,
+          )
+          const boxH = rows.length * 18 + 8
+          const box = svgOverlayBox(state.legendPosition || 'top', boxW, boxH, width, height)
+          const group = svgEl('g', {
+            'data-zenviz-overlay': 'legend',
+            transform: `translate(${box.x} ${box.y})`,
+          })
+          group.appendChild(
+            svgEl('rect', {
+              x: 0,
+              y: 0,
+              width: boxW,
+              height: boxH,
+              fill: chartPaper(),
+              'fill-opacity': 0.96,
+              stroke: chartInkAlpha(.15),
+              'stroke-width': 1,
+            }),
+          )
+          rows.forEach((row, rowIndex) => {
+            let x = 5
+            row.forEach((item) => {
+              const y = rowIndex * 18 + 5
+              const marker = svgEl('g', { opacity: item.off ? 0.34 : 1 })
+              marker.appendChild(
+                svgEl('rect', { x, y: y + 3, width: 13, height: 2, fill: item.color }),
+              )
+              marker.appendChild(
+                svgEl('rect', { x: x + 4, y: y + 1, width: 5, height: 5, fill: item.color }),
+              )
+              marker.appendChild(
+                svgEl(
+                  'text',
+                  {
+                    x: x + 20,
+                    y: y + 9,
+                    'font-family': getChartFontFamily('legend'),
+                    'font-size': 10,
+                    fill: chartInkAlpha(.65),
+                  },
+                  item.name,
+                ),
+              )
+              group.appendChild(marker)
+              x += item.width + 7
+            })
+          })
+          overlay.appendChild(group)
+          return overlay
         }
         function buildStandaloneSVGString(
           sourceSvg,
@@ -12885,8 +13159,8 @@
                 .trim()
                 .toLowerCase()
               const isPaper =
-                fill === '#ffffff' ||
-                fill === '#fff' ||
+                fill === chartPaper() ||
+                fill === chartPaper() ||
                 fill === 'white' ||
                 fill === 'rgb(255,255,255)' ||
                 fill === 'transparent'
@@ -12911,6 +13185,8 @@
             bg.setAttribute('fill', exportPaperColor())
             clone.insertBefore(bg, clone.firstChild)
           }
+          // 引擎画布通常关闭内置标题和图例；工作区 overlay 必须一并写入独立 SVG。
+          clone.appendChild(buildSVGOverlay(w, h))
           return (
             '<?xml version="1.0" encoding="UTF-8"?>\n' +
             new XMLSerializer().serializeToString(clone)
@@ -12921,9 +13197,8 @@
           if (state.engine === 'zen' && zenSvg?.style.display !== 'none') {
             // 自绘引擎固定画在 1000 × 620 的坐标系里，直接沿用它自己的 viewBox
             const raw = String(zenSvg.getAttribute('viewBox') || '').trim()
-            const box = raw.split(/\s+/).map(Number)
-            const w = box.length === 4 && box[2] > 0 ? box[2] : Number(state.width) || 1000
-            const h = box.length === 4 && box[3] > 0 ? box[3] : Number(state.height) || 620
+            const w = Math.max(120, Math.round(Number(state.width) || 1000))
+            const h = Math.max(120, Math.round(Number(state.height) || 620))
             return buildStandaloneSVGString(zenSvg, w, h, raw || `0 0 ${w} ${h}`, { transparent })
           }
 
@@ -12931,15 +13206,10 @@
           if (mountSvg && (state.engine === 'echarts' || state.engine === 'apexcharts')) {
             // 用布局尺寸（offsetWidth 不含 CSS transform）而不是 getBoundingClientRect，
             // 否则工作区的缩放与位移会被一起写进导出文件。
-            const w = svgNumber(
-              mountSvg.getAttribute('width'),
-              mountSvg.offsetWidth || Number(state.width) || 1000,
-            )
-            const h = svgNumber(
-              mountSvg.getAttribute('height'),
-              mountSvg.offsetHeight || Number(state.height) || 620,
-            )
-            return buildStandaloneSVGString(mountSvg, w, h, undefined, { transparent })
+            const w = Math.max(120, Math.round(Number(state.width) || 1000))
+            const h = Math.max(120, Math.round(Number(state.height) || 620))
+            const viewBox = mountSvg.getAttribute('viewBox') || undefined
+            return buildStandaloneSVGString(mountSvg, w, h, viewBox, { transparent })
           }
 
           return ''
@@ -12953,7 +13223,8 @@
             // 这里只在“导出”时把 Canvas 栅格化，绝不用于图表区域的日常显示。
             let transparent = exportTransparent()
             let size = ''
-            if (!svgString) {
+            const rasterized = !svgString
+            if (rasterized) {
               const shot = await getExportCanvas()
               transparent = shot.transparent
               size = ` · ${shot.canvas.width} × ${shot.canvas.height}`
@@ -12970,7 +13241,12 @@
             a.href = URL.createObjectURL(blob)
             a.click()
             setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-            setStatus('SVG 已导出' + size + (transparent ? ' · 透明背景' : '') + ' · 矢量无限缩放')
+            setStatus(
+              'SVG 已导出' +
+                size +
+                (transparent ? ' · 透明背景' : '') +
+                (rasterized ? ' · Canvas 栅格图兜底（非矢量）' : ' · 矢量 SVG'),
+            )
           } catch (e) {
             reportError('SVG 导出失败', e, true)
           }
@@ -13109,13 +13385,14 @@
           if (!d || !Array.isArray(d.rows) || d.rows.length === 0)
             throw new Error('当前没有可导出的数据，请先导入或编辑数据')
           const type = state.type
+          const props = chartProps[type] || {}
           const libs = new Set()
           const W = Math.max(8, Math.round(((Number(state.width) || 1000) / 96) * 2.54))
           const H = Math.max(6, Math.round(((Number(state.height) || 620) / 96) * 2.54))
           const showTitle = state.showTitle !== false
           const figTitle = showTitle ? state.title || chartNames[type] || 'ZENVIZ' : ''
-          const legendOn = state.showLegend !== false
-          const gridOn = state.showGrid !== false
+          const legendOn = legendVisible()
+          const gridOn = chartProp('showGrid', state.showGrid) !== false
 
           const coordsOf = (data) => {
             const pts = []
@@ -13218,13 +13495,14 @@
                   v,
                 })
               }
-            out.push(
-              '\\draw[white, line width=0.6pt] (0,0) grid (' +
-                (nx * cw).toFixed(3) +
-                ',' +
-                (ny * ch).toFixed(3) +
-                ');',
-            )
+            if (gridOn)
+              out.push(
+                '\\draw[white, line width=0.6pt] (0,0) grid (' +
+                  (nx * cw).toFixed(3) +
+                  ',' +
+                  (ny * ch).toFixed(3) +
+                  ');',
+              )
             out.push(
               '\\draw[black] (0,0) rectangle (' +
                 (nx * cw).toFixed(3) +
@@ -13331,10 +13609,17 @@
             ]
             if (mode === 'bar') {
               extra.unshift('ybar')
-              extra.push('enlarge x limits={abs=0.6}', 'bar width=0.5cm')
+              extra.push(
+                'enlarge x limits={abs=0.6}',
+                'bar width=' + (Number.isFinite(Number(props.barWidth)) ? Number(props.barWidth) : 46) + 'pt',
+              )
             } else {
               extra.push('enlarge x limits=0.08')
             }
+            if (props.yMin != null && props.yMin !== '' && Number.isFinite(Number(props.yMin)))
+              extra.push('ymin=' + texNum(props.yMin))
+            if (props.yMax != null && props.yMax !== '' && Number.isFinite(Number(props.yMax)))
+              extra.push('ymax=' + texNum(props.yMax))
             const lg = legendOpt()
             if (lg && series.length > 1) extra.push(lg)
             if (mode === 'area') {
@@ -13346,17 +13631,32 @@
               const cn = texColorName(si)
               let style,
                 pts = coordsOf(sr.data)
-              if (mode === 'line')
+              if (mode === 'line') {
+                const pointSize = Number.isFinite(Number(props.pointSize)) ? Number(props.pointSize) : 5
+                const lineWidth = Number.isFinite(Number(props.lineWidth)) ? Number(props.lineWidth) : 2
                 style =
                   'color=' +
                   cn +
-                  ', thick, mark=*, mark size=1.6pt' +
-                  (state.smooth ? ', smooth' : '')
-              else if (mode === 'scatter' || mode === 'dot')
-                style = 'only marks, mark=*, mark size=2.2pt, color=' + cn
-              else if (mode === 'lollipop')
-                style = 'ycomb, thick, mark=*, mark size=3pt, color=' + cn
-              else if (mode === 'bar') style = 'ybar, draw=' + cn + ', fill=' + cn + '!65'
+                  ', thick, line width=' +
+                  lineWidth +
+                  'pt' +
+                  (props.showPoints === false ? '' : ', mark=*, mark size=' + pointSize + 'pt') +
+                  (props.smooth ? ', smooth' : '') +
+                  (props.lineType === 'dashed' ? ', dashed' : '')
+              } else if (mode === 'scatter' || mode === 'dot') {
+                const pointSize = Number.isFinite(Number(props.pointSize)) ? Number(props.pointSize) : 5
+                style = 'only marks, mark=*, mark size=' + pointSize + 'pt, color=' + cn
+              } else if (mode === 'lollipop') {
+                const pointSize = Number.isFinite(Number(props.pointSize)) ? Number(props.pointSize) : 6
+                const stemWidth = Number.isFinite(Number(props.stemWidth)) ? Number(props.stemWidth) : 1
+                style =
+                  'ycomb, line width=' +
+                  stemWidth +
+                  'pt, mark=*, mark size=' +
+                  pointSize +
+                  'pt, color=' +
+                  cn
+              } else if (mode === 'bar') style = 'ybar, draw=' + cn + ', fill=' + cn + '!65'
               else if (mode === 'area') {
                 const list = sr.data
                   .map(numeric)
@@ -13377,7 +13677,17 @@
                     texNum(base) +
                     ')'
                 }
-                style = 'color=' + cn + ', fill=' + cn + '!35, thick'
+                const fillOpacity = Number.isFinite(Number(props.fillOpacity))
+                  ? Math.max(0, Math.min(1, Number(props.fillOpacity)))
+                  : 0.18
+                style =
+                  'color=' +
+                  cn +
+                  ', fill=' +
+                  cn +
+                  '!35, fill opacity=' +
+                  fillOpacity +
+                  ', thick'
               }
               if (!pts) return
               lines.push('\\addplot[' + style + '] coordinates {' + pts + '};')
@@ -13401,7 +13711,7 @@
             const slices = getPieSlices().filter((x) => x.value > 0)
             if (!slices.length) throw new Error('饼图没有可绘制的正数值')
             const total = slices.reduce((a, b) => a + b.value, 0)
-            const R = 3,
+            const R = Math.max(1, (Number(props.outerRadius) || 62) / 20),
               L2 = []
             L2.push('% —— 饼图（TikZ 手绘扇区）——')
             if (figTitle)
@@ -13436,7 +13746,7 @@
                   R +
                   'cm) -- cycle;',
               )
-              if (frac >= 0.045)
+              if (props.showLabels && frac >= 0.045)
                 L2.push(
                   '\\node[font=\\scriptsize, align=center] at (' +
                     mid.toFixed(3) +
@@ -13448,33 +13758,35 @@
                 )
               start = end
             })
-            const lx = R + 1.1
-            let ly = slices.length / 2 - 0.25
-            slices.forEach((sl, i) => {
-              const cn = texColorName(i),
-                pct = ((sl.value / total) * 100).toFixed(1)
-              L2.push(
-                '\\draw[fill=' +
-                  cn +
-                  ', draw=none] (' +
-                  lx +
-                  'cm,' +
-                  ly.toFixed(2) +
-                  'cm) rectangle ++(0.35cm,0.35cm);',
-              )
-              L2.push(
-                '\\node[anchor=west, font=\\footnotesize] at (' +
-                  (lx + 0.45) +
-                  'cm,' +
-                  (ly + 0.18).toFixed(2) +
-                  'cm) {' +
-                  texEscapeText(sl.name) +
-                  ' (' +
-                  pct +
-                  '\\%)};',
-              )
-              ly -= 0.72
-            })
+            if (legendOn) {
+              const lx = R + 1.1
+              let ly = slices.length / 2 - 0.25
+              slices.forEach((sl, i) => {
+                const cn = texColorName(i),
+                  pct = ((sl.value / total) * 100).toFixed(1)
+                L2.push(
+                  '\\draw[fill=' +
+                    cn +
+                    ', draw=none] (' +
+                    lx +
+                    'cm,' +
+                    ly.toFixed(2) +
+                    'cm) rectangle ++(0.35cm,0.35cm);',
+                )
+                L2.push(
+                  '\\node[anchor=west, font=\\footnotesize] at (' +
+                    (lx + 0.45) +
+                    'cm,' +
+                    (ly + 0.18).toFixed(2) +
+                    'cm) {' +
+                    texEscapeText(sl.name) +
+                    ' (' +
+                    pct +
+                    '\\%)};',
+                )
+                ly -= 0.72
+              })
+            }
             body.push(...L2)
           } else if (
             type === 'wordfreq' ||
@@ -13550,18 +13862,20 @@
             )
             const mn = nums.length ? Math.min(...nums) : 0
             const mx = nums.length ? Math.max(...nums) : 1
+            const pmin = props.min === '' || !Number.isFinite(Number(props.min)) ? mn : Number(props.min)
+            const pmax = props.max === '' || !Number.isFinite(Number(props.max)) ? mx : Number(props.max)
             const M = s.series.map((a) => a.data)
             body.push(
               ...emitMatrix(
                 xl,
                 yl,
                 M,
-                ['#f7fbff', palette()[0] || '#155EEF'],
-                mn,
-                mx === mn ? mn + 1 : mx,
+                [ZENVIZ_NEUTRALS[0], palette()[0]],
+                pmin,
+                pmax === pmin ? pmin + 1 : pmax,
                 state.xTitle,
                 state.yTitle,
-                false,
+                props.showValues === true,
               ),
             )
           } else if (type === 'boxplot') {
@@ -13623,7 +13937,10 @@
             if (col.length < 2) throw new Error('直方图至少需要 2 个有效数值')
             const mn = Math.min(...col),
               mx = Math.max(...col)
-            const bins = Math.max(5, Math.min(20, Math.round(Math.sqrt(col.length))))
+            const bins = Math.max(
+              2,
+              Math.min(50, Math.round(Number(props.bins) || Math.sqrt(col.length))),
+            )
             const dmin = texNum(mn - (mx - mn) * 0.05 - 0.5),
               dmax = texNum(mx + (mx - mn) * 0.05 + 0.5)
             const cn = texColorName(0)
@@ -13830,7 +14147,7 @@
                 names,
                 names,
                 M,
-                ['#2c7fb8', '#ffffff', '#d73027'],
+                ZENVIZ_RAMPS.correlation,
                 -1,
                 1,
                 '',
