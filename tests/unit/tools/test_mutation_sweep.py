@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,18 @@ pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
 MODULE = REPO / 'tools' / 'mutation_sweep.py'
+
+
+@pytest.fixture(autouse=True)
+def isolated_tempdir(monkeypatch):
+    """Keep this module's temp location independent of import order.
+
+    ``test_fetch_assets`` imports the ``ml_train`` dev script whose ``_env`` sets the global
+    ``tempfile.tempdir`` to ``ml_train/.tmp`` at import. That directory is gitignored and absent on
+    a fresh checkout, so the sweep's ``TemporaryDirectory()`` (no explicit ``dir``) fails there.
+    Reset it to "use the system temp" for every test here; monkeypatch restores the old value.
+    """
+    monkeypatch.setattr(tempfile, 'tempdir', None)
 
 
 @pytest.fixture(scope='module')
