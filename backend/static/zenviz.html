@@ -87,6 +87,10 @@
           <div class="canvas-head-right">
             <div class="stage-title"><strong id="stage-title">研究结果</strong></div>
             <div class="stage-actions">
+              <div class="view-switch" id="view-switch" role="group" aria-label="视图切换">
+                <button class="ghost-btn view-btn" id="view-interactive" type="button" aria-pressed="true">交互</button
+                ><button class="ghost-btn view-btn" id="view-latex" type="button" aria-pressed="false">LaTeX</button>
+              </div>
               <button class="ghost-btn" id="edit-data-btn">编辑数据</button
               ><button class="ghost-btn" id="fullscreen-btn">全屏</button>
             </div>
@@ -105,6 +109,14 @@
                 </div>
               </div>
             </div>
+          </div>
+          <div id="latex-view" hidden>
+            <iframe id="latex-frame" title="LaTeX 编译结果"></iframe>
+            <div class="latex-loading" id="latex-loading" hidden>
+              <span class="latex-spinner" aria-hidden="true"></span>
+              <span id="latex-loading-text">正在准备 LaTeX…</span>
+            </div>
+            <div class="latex-error" id="latex-error" hidden></div>
           </div>
         </div>
       </section>

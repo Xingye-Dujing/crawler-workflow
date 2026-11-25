@@ -45,3 +45,15 @@ def test_studio_files_match_the_shared_core_generator():
             assert expected == actual, (
                 f'{rel} was not generated from zen viz-core; run build.py rather than editing it directly'
             )
+
+
+def test_studio_artifacts_expose_the_view_switch():
+    html = (STATIC / 'zenviz.html').read_text(encoding='utf-8')
+    js = (STATIC / 'js/zenviz-page.js').read_text(encoding='utf-8')
+    css = (STATIC / 'css/zenviz.css').read_text(encoding='utf-8')
+    for token in ('id="view-interactive"', 'id="view-latex"', 'id="latex-view"', 'id="latex-frame"'):
+        assert token in html, token
+    for token in ('function openLatexView()', 'window.ZenVizTex.compile', '/api/visualize/latex-pdf'):
+        assert token in js, token
+    for token in ('.view-btn[aria-pressed=', '#latex-view[hidden]'):
+        assert token in css, token

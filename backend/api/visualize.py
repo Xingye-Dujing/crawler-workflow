@@ -7,8 +7,13 @@ the HTTP preview and the node can never drift apart. Every dependency is reachab
 importing ``app``. Path and behaviour are unchanged.
 """
 
+import base64
+import contextlib
 import logging
+import os
+import tempfile
 
+import pandas as pd
 from core.refs import as_bool
 from flask import Blueprint, jsonify
 
@@ -16,7 +21,9 @@ from api.http import _bad_body, _json_body
 from api.resolution import NoRunDataError, _resolve_dataframe
 from i18n import t
 from services.charts.outputs import build_latex_outputs
-from services.charts.registry import with_chart_defaults
+from services.charts.pdf import compile_pdf
+from services.charts.registry import CHART_TYPES, LATEX_UNBUILDABLE_TYPES, with_chart_defaults
+from services.charts.tikz import LatexChartService
 from services.charts.visualizer import ChartConfigError, VisualizationService, chart_engine
 
 logger = logging.getLogger(__name__)
@@ -130,3 +137,67 @@ def render_visualization():
         # caller cannot even json.parse()).
         logger.warning(t('misc.visualize_failed', err=e))
         return jsonify({'ok': False, 'error': str(e)}), 400
+
+
+def _column_index(value, default: int) -> int:
+    """Studio column positions arrive as JSON numbers; a bad one falls back, never guesses a name."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+@bp.route('/api/visualize/latex-pdf', methods=['POST'])
+def latex_pdf():
+    """Compile the chart studio's LaTeX view without trusting browser-authored TeX.
+
+    The studio sends its data and field positions, never a document. The TikZ source is
+    regenerated here by the same service the visualize node uses, so xelatex only ever
+    reads a file this program wrote — the same refusal the saved-PDF route makes.
+    """
+    data = _json_body()
+    if data is None:
+        return _bad_body()
+    chart_type = str(data.get('type') or '')
+    if chart_type not in CHART_TYPES:
+        return jsonify({'ok': False, 'error': t('api.zenvizBadType', type=chart_type)}), 400
+    if chart_type in LATEX_UNBUILDABLE_TYPES:
+        return jsonify({'ok': False, 'error': t('api.zenvizNoTwin', type=chart_type)}), 400
+    headers, rows = data.get('headers'), data.get('rows')
+    if not isinstance(headers, list) or not headers or not isinstance(rows, list):
+        return jsonify({'ok': False, 'error': t('api.zenvizNoData')}), 400
+    headers = [str(h) for h in headers[:32]]
+    rows = [[str(cell) for cell in row[:32]] for row in rows[:400] if isinstance(row, list)]
+    try:
+        df = pd.DataFrame(rows, columns=headers)
+    except (ValueError, TypeError) as e:
+        return jsonify({'ok': False, 'error': t('api.zenvizBadData', err=str(e))}), 400
+    for name in headers:
+        # A categorical column is fine — the TikZ builder writes it as a label.
+        with contextlib.suppress(ValueError, TypeError):
+            df[name] = pd.to_numeric(df[name], errors='raise')
+    x_field = headers[_column_index(data.get('x_col'), 0) % len(headers)]
+    y_cols = data.get('y_cols')
+    y_cols = y_cols if isinstance(y_cols, list) else [1]
+    y_field = headers[_column_index(y_cols[0] if y_cols else 1, 1) % len(headers)]
+    stack_fields = ','.join(
+        headers[_column_index(col, 1) % len(headers)] for col in y_cols[1:] if isinstance(col, (int, float, str))
+    )
+    try:
+        tex = LatexChartService.to_latex_document(
+            df,
+            chart_type,
+            x=x_field,
+            y=y_field,
+            stack_fields=stack_fields,
+            title=str(data.get('title') or ''),
+        )
+        with tempfile.TemporaryDirectory(prefix='cixi-zenviz-') as out_dir:
+            result, name = compile_pdf(tex, 'zenviz.pdf', out_dir)
+            if 'error' in result:
+                return jsonify({'ok': False, 'error': result['error']}), 500
+            with open(os.path.join(out_dir, name), 'rb') as fh:
+                payload = base64.b64encode(fh.read()).decode('ascii')
+    except (ValueError, KeyError, TypeError) as e:
+        return jsonify({'ok': False, 'error': t('api.zenvizCompileFailed', err=str(e))}), 400
+    return jsonify({'ok': True, 'pdf_base64': payload})

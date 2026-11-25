@@ -8,6 +8,9 @@ chart that emits LaTeX, one that emits neither box (rejected before a run), and 
 PDF is left).
 """
 
+import base64
+import os
+
 import pytest
 from latex_doubles import fake_popen
 from run_wait import run_finished
@@ -232,3 +235,57 @@ class TestTheStagedNameBelongsToOneRun:
             client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'twice'})
             assert run_finished(app_module)
         assert len(_staged_pdfs(data_root / 'data' / 'exports', 'cmpTwice')) == 2
+
+
+class TestZenVizLatexPdfApi:
+    """The studio's LaTeX view gets a server-generated figure, never a browser-chosen document."""
+
+    CHART = {
+        'type': 'bar',
+        'title': '柱',
+        'headers': ['城市', '分数'],
+        'rows': [['Sanya', 3], ['Haikou', 5]],
+        'x_col': 0,
+        'y_cols': [1],
+    }
+
+    def _fake_compile(self, monkeypatch, seen):
+        import api.visualize as studio_view
+
+        def fake(tex, out_name, export_dir):
+            seen.append(tex)
+            assert out_name == 'zenviz.pdf'
+            path = os.path.join(export_dir, out_name)
+            with open(path, 'wb') as fh:
+                fh.write(b'%PDF-1.4 fake')
+            return {'pdf_file': out_name, 'pdf_bytes': 14}, out_name
+
+        monkeypatch.setattr(studio_view, 'compile_pdf', fake)
+
+    def test_compiles_the_server_owned_figure(self, client, monkeypatch):
+        seen = []
+        self._fake_compile(monkeypatch, seen)
+        response = client.post('/api/visualize/latex-pdf', json=self.CHART)
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body['ok'] is True
+        assert base64.b64decode(body['pdf_base64']).startswith(b'%PDF')
+        assert r'\documentclass' in seen[0] and 'Sanya' in seen[0]
+
+    def test_browser_supplied_tex_is_never_compiled(self, client, monkeypatch):
+        seen = []
+        self._fake_compile(monkeypatch, seen)
+        payload = dict(self.CHART, tex=r'\documentclass{standalone}\input{MARKER}\begin{document}x\end{document}')
+        assert client.post('/api/visualize/latex-pdf', json=payload).status_code == 200
+        assert 'MARKER' not in seen[0] and r'\input' not in seen[0]
+
+    def test_unsupported_type_and_missing_data_are_named(self, client, monkeypatch):
+        seen = []
+        self._fake_compile(monkeypatch, seen)
+        bad_type = client.post('/api/visualize/latex-pdf', json=dict(self.CHART, type='model_agreement'))
+        assert bad_type.status_code == 400
+        assert bad_type.get_json()['error']
+        no_data = client.post('/api/visualize/latex-pdf', json={'type': 'bar', 'headers': [], 'rows': []})
+        assert no_data.status_code == 400
+        assert no_data.get_json()['error']
+        assert seen == []

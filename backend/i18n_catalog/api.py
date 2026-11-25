@@ -68,6 +68,7 @@ ZH = {
     'api.diffTwoSources': '对比需要两个数据源（"a" 与 "b"），每个是 dataset_id 或 node_id+workflow_name 或内联 data',
     'api.excelMultiSheet': '工作簿“{name}”有多个非空工作表（{sheets}），一次只能导入一张表，请先拆成单个表再上传',
     'api.exportNotFound': '导出文件不存在（或不允许下载）：{name}',
+    'api.exportBatchDuplicate': '批量下载中有重复的文件：{name}',
     'api.fieldTypeInvalid': '字段 {name} 类型不正确',
     'api.foreignOriginRefused': '本站只服务本机浏览器：这个请求来自“{origin}”，未鉴权又握着真实账号，故拒绝',
     'api.originRefusedLog': ('拒绝跨站来源：{method} {path} host={host} origin={origin} referer={referer}'),
@@ -209,6 +210,11 @@ ZH = {
     'api.updateDownloadFailed': '下载更新失败：{err}',
     'api.updateRestartFailed': '重启并完成更新失败：{err}',
     'api.updateCancelFailed': '取消更新失败：{err}',
+    'api.zenvizBadType': '这个图表类型无法生成 LaTeX 视图：{type}',
+    'api.zenvizNoTwin': '图表 {type} 没有对应的论文 LaTeX 图，无法生成 LaTeX 视图',
+    'api.zenvizNoData': 'LaTeX 视图需要图表数据，请先导入数据并绘制图表',
+    'api.zenvizBadData': 'LaTeX 视图的数据表无法读取：{err}',
+    'api.zenvizCompileFailed': 'LaTeX 图生成失败：{err}',
 }
 
 EN = {
@@ -296,6 +302,7 @@ EN = {
         'workbook "{name}" has several non-empty sheets ({sheets}); one upload imports one sheet — split it first'
     ),
     'api.exportNotFound': 'export file not found (or not downloadable): {name}',
+    'api.exportBatchDuplicate': 'duplicate file in the batch download: {name}',
     'api.fieldTypeInvalid': 'field {name} has the wrong type',
     'api.foreignOriginRefused': (
         'This server answers the local browser only: the request came from "{origin}" '
@@ -473,4 +480,9 @@ EN = {
     'api.updateDownloadFailed': 'The update download failed: {err}',
     'api.updateRestartFailed': 'Could not restart into the update: {err}',
     'api.updateCancelFailed': 'Could not cancel the update: {err}',
+    'api.zenvizBadType': 'LaTeX view is unavailable for chart type: {type}',
+    'api.zenvizNoTwin': 'Chart {type} has no paper LaTeX twin, so no LaTeX view can be generated',
+    'api.zenvizNoData': 'The LaTeX view needs chart data — import data and draw a chart first',
+    'api.zenvizBadData': 'The data table for the LaTeX view could not be read: {err}',
+    'api.zenvizCompileFailed': 'LaTeX figure generation failed: {err}',
 }
