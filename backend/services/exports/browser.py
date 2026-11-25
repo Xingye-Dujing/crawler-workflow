@@ -90,6 +90,24 @@ def resolve_report_path(export_dir: str, name: str) -> str:
     return path if os.path.splitext(path)[1].lower() in ('.html', '.htm') else ''
 
 
+def export_entry(name: str, size: int, mtime: int) -> dict:
+    """One listed export file: the ONE shape every listing serves (flat list and grouped tree).
+
+    ``kind`` labels the row and decides whether the panel offers a report's 查看 door; the
+    ``downloadable`` flag is the SAME rule :func:`resolve_download_path` enforces. A second
+    listing that omitted them offered a download button for a file the server refuses and
+    hid the report viewer, so both listings now share this builder.
+    """
+    extension = os.path.splitext(str(name or ''))[1].lower()
+    return {
+        'name': str(name or ''),
+        'size': int(size or 0),
+        'mtime': int(mtime or 0),
+        'kind': KINDS.get(extension, 'other'),
+        'downloadable': extension not in UNSAFE_DOWNLOADS,
+    }
+
+
 def list_exports(export_dir: str, limit: int = MAX_ENTRIES, offset: int = 0) -> list:
     """Every file in *export_dir*, newest first, with size and mtime.
 
@@ -114,16 +132,7 @@ def list_exports(export_dir: str, limit: int = MAX_ENTRIES, offset: int = 0) -> 
                 stat = entry.stat()
             except OSError:
                 continue
-            extension = os.path.splitext(entry.name)[1].lower()
-            entries.append(
-                {
-                    'name': entry.name,
-                    'size': stat.st_size,
-                    'mtime': int(stat.st_mtime),
-                    'kind': KINDS.get(extension, 'other'),
-                    'downloadable': extension not in UNSAFE_DOWNLOADS,
-                }
-            )
+            entries.append(export_entry(entry.name, stat.st_size, int(stat.st_mtime)))
     entries.sort(key=lambda row: (row['mtime'], row['name']), reverse=True)
     start = max(0, int(offset or 0))
     return entries[start : start + max(1, min(int(limit or MAX_ENTRIES), MAX_ENTRIES))]

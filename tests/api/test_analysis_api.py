@@ -384,7 +384,7 @@ class TestVisualizeRender:
         assert body['ok'] is True
         assert '\\documentclass[border=6pt]{standalone}' in body['latex']
         assert body['latex_file'] == 'ltxfig.txt'
-        written = data_root / 'data' / 'exports' / 'ltxfig.txt'
+        written = data_root / 'data' / 'exports' / '_手动导出' / 'ltxfig.txt'
         assert written.exists() and '\\addplot' in written.read_text(encoding='utf-8')
         dl = client.get('/api/exports/download?name=ltxfig.txt')
         assert dl.status_code == 200
@@ -419,7 +419,7 @@ class TestVisualizeRender:
             },
         ).get_json()
         assert '\\toprule' in on['latex_table'] and '\\bottomrule' in on['latex_table']
-        assert (data_root / 'data' / 'exports' / 'ltxtab-表.txt').exists()
+        assert (data_root / 'data' / 'exports' / '_手动导出' / 'ltxtab-表.txt').exists()
 
     def test_turning_both_latex_add_ons_off_emits_nothing(self, client, paste):
         dataset_id = paste(VIZ_RECORDS, name='ltxoff.csv')
@@ -626,7 +626,7 @@ class TestExportSave:
         assert body['ok'] is True
         assert body['format'] == 'csv'
         assert body['rows'] == 3
-        written = data_root / 'data' / 'exports' / 'api-export.csv'
+        written = data_root / 'data' / 'exports' / '_手动导出' / 'api-export.csv'
         # The answer names the file it wrote, inside the isolated export dir.
         assert Path(body['path']) == written
         assert written.exists()
@@ -641,7 +641,7 @@ class TestExportSave:
             json={'dataset_id': dataset_id, 'filename': 'api-export.json', 'format': 'json'},
         ).get_json()
         assert body['format'] == 'json'
-        raw = (data_root / 'data' / 'exports' / 'api-export.json').read_text(encoding='utf-8')
+        raw = (data_root / 'data' / 'exports' / '_手动导出' / 'api-export.json').read_text(encoding='utf-8')
         assert 'NaN' not in raw
         assert json.loads(raw) == [{'city': 'Sanya', 'likes': None}]
 
@@ -649,7 +649,7 @@ class TestExportSave:
         dataset_id = paste(VIZ_RECORDS, name='infer.csv')
         body = client.post('/api/export/save', json={'dataset_id': dataset_id, 'filename': 'inferred.txt'}).get_json()
         assert body['format'] == 'txt'
-        assert (data_root / 'data' / 'exports' / 'inferred.txt').exists()
+        assert (data_root / 'data' / 'exports' / '_手动导出' / 'inferred.txt').exists()
 
     def test_an_unsupported_format_is_a_400(self, client, paste):
         dataset_id = paste(VIZ_RECORDS, name='bad-format.csv')

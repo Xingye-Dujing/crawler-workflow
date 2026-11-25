@@ -456,9 +456,12 @@ def studio_save_vector():
     name = data.get('name') or 'studio-chart'
     name = re.sub(r'\.(svg|xml)$', '', str(name), flags=re.IGNORECASE)
     filename = sanitize_filename(f'{name}-{uuid.uuid4().hex[:8]}.svg')
-    filepath = os.path.join(paths.active().export_dir, filename)
+    from services.exports.groups import MANUAL_GROUP, ensure_group
+
+    directory = ensure_group(paths.active().export_dir, MANUAL_GROUP)
+    filepath = os.path.join(directory, filename)
     try:
-        os.makedirs(paths.active().export_dir, exist_ok=True)
+        os.makedirs(directory, exist_ok=True)
 
         def _write_text(staged: str) -> None:
             with open(staged, 'w', encoding='utf-8') as handle:
@@ -504,8 +507,10 @@ def studio_save_pdf():
         return jsonify({'ok': False, 'error': t('api.pdfUnregistered', name=name)}), 400
     if row.get('kind') != 'latex':
         return jsonify({'ok': False, 'error': t('api.pdfWrongKind', kind=row.get('kind') or '')}), 400
-    figure = os.path.join(paths.active().export_dir, name)
-    if not os.path.isfile(figure):
+    from services.exports.groups import resolve_listed_member
+
+    figure, _group = resolve_listed_member(paths.active().export_dir, row.get('group') or '', name)
+    if not figure:
         return jsonify({'ok': False, 'error': t('api.pdfMissingFile', name=name)}), 400
 
     job = jobs.start('chart_pdf', lambda: _compile_chart_pdf(name, figure, dict(row)), lang=get_lang())
@@ -518,18 +523,22 @@ def studio_save_pdf():
 
 def _compile_chart_pdf(name: str, figure: str, row: dict) -> tuple[int, dict]:
     """The slow half: read the filed source(s) and run ``xelatex`` off the request thread."""
-    export_dir = paths.active().export_dir
+    root = paths.active().export_dir
+    export_dir = os.path.dirname(figure) or root
     store = get_run_store()
     docs = [_read_text(figure)]
+    from services.exports.groups import resolve_listed_member
+
     for sibling in store.files_for_run(row['run_id'], row.get('node_id') or None, 'latex_table'):
-        path = os.path.join(export_dir, sibling['name'])
-        if os.path.isfile(path):
+        path, _group = resolve_listed_member(root, sibling.get('group') or '', sibling['name'])
+        if path:
             docs.append(_read_text(path))
     out_name = re.sub(r'\.txt$', '', name, flags=re.IGNORECASE) + '.pdf'
     out, staged = pdf.compile_pdf(pdf.compose_tex(docs), out_name, export_dir)
     if 'error' in out:
         return 500, {'ok': False, 'error': out['error']}
-    store.record_file(row['run_id'], str(row.get('node_id') or ''), staged, 'pdf')
+    group = '' if os.path.realpath(export_dir) == os.path.realpath(root) else os.path.basename(export_dir)
+    store.record_file(row['run_id'], str(row.get('node_id') or ''), staged, 'pdf', group=group)
     logger.info(t('misc.chartPdfSaved', name=staged, bytes=out.get('pdf_bytes', 0)))
     return 200, {
         'ok': True,
@@ -570,9 +579,12 @@ def studio_save_image():
     name = data.get('name') or 'studio-chart'
     name = re.sub(r'\.(png|jpe?g|webp)$', '', str(name), flags=re.IGNORECASE)
     filename = sanitize_filename(f'{name}-{uuid.uuid4().hex[:8]}.{ext}')
-    filepath = os.path.join(paths.active().export_dir, filename)
+    from services.exports.groups import MANUAL_GROUP, ensure_group
+
+    directory = ensure_group(paths.active().export_dir, MANUAL_GROUP)
+    filepath = os.path.join(directory, filename)
     try:
-        os.makedirs(paths.active().export_dir, exist_ok=True)
+        os.makedirs(directory, exist_ok=True)
 
         def _write_bytes(staged: str) -> None:
             with open(staged, 'wb') as fh:

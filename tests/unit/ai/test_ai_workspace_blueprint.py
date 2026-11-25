@@ -109,7 +109,20 @@ class TestTheSurface:
         assert response.status_code == 200
         assert response.get_json()['workspace']['folder'] == str(folder.resolve())
         detail = client.get(f'/api/ai/ws/conversations/{created["id"]}').get_json()['conversation']
-        assert detail['workspace_dir'] == str(folder.resolve())
+        # The browser gets the display label, never the absolute path (the path is a server fact).
+        assert 'workspace_dir' not in detail
+        assert detail['workspace_label'] == 'folder'
+
+    def test_the_generic_patch_cannot_rewrite_the_workspace_root(self, client, tmp_path):
+        created = client.post('/api/ai/ws/conversations', json={'title': 'folder'}).get_json()['conversation']
+        response = client.patch(
+            f'/api/ai/ws/conversations/{created["id"]}',
+            json={'title': 'renamed', 'workspace_dir': str(tmp_path)},
+        )
+        assert response.status_code == 200
+        assert response.get_json()['conversation']['title'] == 'renamed'
+        detail = client.get(f'/api/ai/ws/conversations/{created["id"]}').get_json()['conversation']
+        assert detail['title'] == 'renamed' and 'workspace_dir' not in detail
 
     def test_an_unknown_turn_is_named(self, client):
         missing = client.get('/api/ai/ws/turns/turn_nope')

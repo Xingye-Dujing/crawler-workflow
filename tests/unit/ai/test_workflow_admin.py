@@ -1,6 +1,7 @@
 """Saved-workflow management through the domain service, including the delete-only approval rule."""
 
 import json
+import os
 
 import pytest
 from ai.errors import AIError
@@ -170,16 +171,18 @@ def test_workflow_stop_delegates_to_the_run_service(monkeypatch):
     assert result == {'ok': True, 'browsers': 1, 'records': ['r_1']}
 
 
-def test_export_list_and_delete_use_the_export_service(monkeypatch):
+def test_export_list_and_delete_use_the_export_service():
     from ai import tools
+    from runtime import paths
 
-    import services.exports.browser as browser
+    from services.exports.groups import MANUAL_GROUP, ensure_group
 
-    monkeypatch.setattr(browser, 'list_exports', lambda directory, limit=50: [{'name': 'chart.png', 'size': 3}])
-    removed = []
-    monkeypatch.setattr(browser, 'delete_export_file', lambda directory, name: removed.append(name) or True)
+    folder = ensure_group(paths.active().export_dir, MANUAL_GROUP)
+    with open(os.path.join(folder, 'chart.png'), 'wb') as handle:
+        handle.write(b'x')
     listed = tools.tool_export_list({}, {})
-    assert [row['name'] for row in listed['exports']] == ['chart.png']
+    manual = next(group for group in listed['groups'] if group['id'] == MANUAL_GROUP)
+    assert 'chart.png' in manual['files']
     deleted = tools.tool_export_delete({'name': 'chart.png'}, {})
     assert deleted['deleted'] == 'chart.png'
-    assert removed == ['chart.png']
+    assert not os.path.exists(os.path.join(folder, 'chart.png'))

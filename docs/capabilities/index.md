@@ -22,7 +22,7 @@
 | accumulate | `nodeType.accumulate` | data | [docs/capabilities/nodes/accumulate.md](../capabilities/nodes/accumulate.md) | [技能](skills/nodes/accumulate.md) | `tests/unit/capabilities/test_accumulate_manifest.py` | `fe7e9426fd46` |
 | visualize | `nodeType.visualize` | visualize | [docs/capabilities/nodes/visualize.md](../capabilities/nodes/visualize.md) | [技能](skills/nodes/visualize.md) | `tests/unit/capabilities/test_visualize_manifest.py` | `d6fdbfa21c71` |
 | compile | `nodeType.compile` | visualize | [docs/capabilities/nodes/compile.md](../capabilities/nodes/compile.md) | [技能](skills/nodes/compile.md) | `tests/unit/capabilities/test_compile_manifest.py` | `c3d07e4b9f86` |
-| output | `nodeType.output` | output | [docs/capabilities/nodes/output.md](../capabilities/nodes/output.md) | [技能](skills/nodes/output.md) | `tests/unit/capabilities/test_output_manifest.py` | `3c36dc1123b8` |
+| output | `nodeType.output` | output | [docs/capabilities/nodes/output.md](../capabilities/nodes/output.md) | [技能](skills/nodes/output.md) | `tests/unit/capabilities/test_output_manifest.py` | `ec99874d8531` |
 
 ## operator
 

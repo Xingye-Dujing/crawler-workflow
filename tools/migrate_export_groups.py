@@ -52,11 +52,6 @@ def migrate(dry_run: bool = False) -> dict:
     active = paths.active()
     export_dir = active.export_dir
     store = get_run_store()
-    ledger = store.run_ledger()
-    by_name = {}
-    for run in ledger:
-        for file in run.get('files') or []:
-            by_name[str(file.get('name') or '')] = (str(run.get('run_id') or ''), str(file.get('group') or ''))
     flat = [
         name
         for name in sorted(os.listdir(export_dir))
@@ -66,16 +61,19 @@ def migrate(dry_run: bool = False) -> dict:
     ]
     moved = []
     for name in flat:
-        run_id, group = by_name.get(name, ('', ''))
-        if not group:
-            group = str((store.get_run(run_id) or {}).get('export_group') or '') if run_id else ''
+        row = store.find_file(name) or {}
+        run_id = str(row.get('run_id') or '')
+        group = str(row.get('group') or '')
+        if not group and run_id:
+            group = str((store.get_run(run_id) or {}).get('export_group') or '')
         if not group:
             group = LEGACY_GROUP
         source = os.path.join(export_dir, name)
         target_dir = ensure_group(export_dir, group) if not dry_run else os.path.join(export_dir, group)
         target = os.path.join(target_dir, name)
-        moved.append({'old': name, 'new': os.path.join(group, name), 'run_id': run_id, 'group': group})
+        target_name = name
         if dry_run:
+            moved.append({'old': name, 'new': os.path.join(group, name), 'run_id': run_id, 'group': group})
             continue
         os.makedirs(target_dir, exist_ok=True)
         if os.path.exists(target):
@@ -83,11 +81,19 @@ def migrate(dry_run: bool = False) -> dict:
             n = 1
             while os.path.exists(os.path.join(target_dir, f'{stem}-{n}{ext}')):
                 n += 1
-            target = os.path.join(target_dir, f'{stem}-{n}{ext}')
+            target_name = f'{stem}-{n}{ext}'
+            target = os.path.join(target_dir, target_name)
         shutil.move(source, target)
         if run_id:
             store.set_export_group(run_id, group)
-            store.set_file_group(run_id, name, group)
+            if target_name == name:
+                store.set_file_group(run_id, name, group)
+            else:
+                # The ledger row must name the file that now exists; keeping the old basename
+                # pointed it at a path the move had just vacated.
+                store.record_file(run_id, row.get('node_id'), target_name, row.get('kind'), group=group)
+                store.forget_file(name, group='')
+        moved.append({'old': name, 'new': os.path.join(group, target_name), 'run_id': run_id, 'group': group})
     if not dry_run:
         _write_manifest(export_dir, moved)
     return {'dry_run': dry_run, 'moved': len(moved), 'files': moved}

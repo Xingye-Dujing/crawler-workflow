@@ -527,7 +527,7 @@ const workflow = {
             }
         });
         canvas.connections = canvas._remapConnections(workflowData.connections, idMap);
-        canvas.scheduleRender();
+        canvas.scheduleRender(); if (typeof splitLiveAssignShards === 'function') splitLiveAssignShards(false);
         canvas.updateStatus();
         if (opts.detachFile) {
             /* A canvas that did not come from the open file must not be autosaved onto it. The AI

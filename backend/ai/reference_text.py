@@ -82,9 +82,11 @@ def workflow(name: str) -> str:
 
 def export(name: str) -> str:
     """A bounded head of one export file in this account's export directory."""
-    from services.exports.browser import resolve_export_file
+    from services.exports.groups import resolve_listed_member
 
-    candidate = resolve_export_file(paths.active().export_dir, name)
+    row = stores.get_run_store().find_file(name)
+    group = str((row or {}).get('group') or '')
+    candidate, _group = resolve_listed_member(paths.active().export_dir, group, name)
     if not candidate:
         return ''
     try:

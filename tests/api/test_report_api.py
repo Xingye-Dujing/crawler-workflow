@@ -67,7 +67,8 @@ class TestGenerate:
     def test_a_report_shows_up_as_a_report_not_as_a_download(self, client, app_module):
         app_module.execution_state['results'] = {'node-1': ROWS}
         name = client.post('/api/report/generate', json={}).get_json()['name']
-        rows = client.get('/api/exports/list').get_json()['exports']
+        body = client.get('/api/exports/tree').get_json()
+        rows = [row for group in body['groups'] for row in group['files']]
         entry = next(row for row in rows if row['name'] == name)
         assert entry['kind'] == 'report'
         # The panel's own rule: .html is listed but never handed over as a file.
@@ -311,8 +312,10 @@ class TestStudioImages:
 
         from core.config import Config
 
-        os.makedirs(Config.EXPORT_DIR, exist_ok=True)
-        with open(os.path.join(Config.EXPORT_DIR, 'scatter-abc.png'), 'wb') as handle:
+        from services.exports.groups import MANUAL_GROUP, ensure_group
+
+        folder = ensure_group(Config.EXPORT_DIR, MANUAL_GROUP)
+        with open(os.path.join(folder, 'scatter-abc.png'), 'wb') as handle:
             handle.write(PNG_BYTES)
         images = client.get('/api/report/studio-images').get_json()['images']
         names = [row['name'] for row in images]
@@ -325,8 +328,10 @@ class TestStudioImages:
 
         from core.config import Config
 
-        os.makedirs(Config.EXPORT_DIR, exist_ok=True)
-        with open(os.path.join(Config.EXPORT_DIR, 'bar-xyz.png'), 'wb') as handle:
+        from services.exports.groups import MANUAL_GROUP, ensure_group
+
+        folder = ensure_group(Config.EXPORT_DIR, MANUAL_GROUP)
+        with open(os.path.join(folder, 'bar-xyz.png'), 'wb') as handle:
             handle.write(PNG_BYTES)
         name = client.post('/api/report/generate', json={'options': {'images': ['bar-xyz.png']}}).get_json()['name']
         text = _report_text(client, app_module, name)

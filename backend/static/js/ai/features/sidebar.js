@@ -257,8 +257,12 @@ Object.assign(AIWorkspace, {
             this._grants = data.dataset_grants || [];
             this._conversationId = data.conversation.id;
             this._rememberConversation(this._conversationId);
-            const isTrace = String(data.conversation.skill || '') === 'node_trace' ||
-                (data.messages || []).some((message) => String((message.meta || {}).skill || '') === 'node_trace');
+            this._skills = Array.isArray(data.conversation.skills) ? data.conversation.skills.slice() : [];
+            this._turnSkills = [];
+            this._renderSkillOptions();
+            const isTrace = (data.messages || []).some(
+                (message) => String((message.meta || {}).skill || '') === 'node_trace'
+            );
             const savedProvider = String(data.conversation.provider || '');
             const savedModel = String(data.conversation.model || '');
             const startMeta = (this._messages.find((m) => (m.meta || {}).kind === 'trace_start') || {}).meta || {};

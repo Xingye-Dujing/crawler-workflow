@@ -1208,7 +1208,14 @@ class TestRunFilesLedger:
         _start(store, 'r2', 'wf', 'fp-b')
         store.record_file('r2', 'node-1', '/var/data/exports/a.csv', 'export')
         assert store.files_for_run('r2') == [
-            {'name': 'a.csv', 'kind': 'export', 'node_id': 'node-1', 'group_name': '', 'group': ''}
+            {
+                'name': 'a.csv',
+                'kind': 'export',
+                'node_id': 'node-1',
+                'group_name': '',
+                'group': '',
+                'run_id': 'r2',
+            }
         ]
 
     def test_re_recording_the_same_name_does_not_duplicate(self, store):
@@ -1221,15 +1228,28 @@ class TestRunFilesLedger:
         assert store.record_file('', 'n', 'x.csv', 'part') is False
         assert store.record_file('r1', 'n', '', 'part') is False
 
-    def test_forget_file_drops_the_name_across_runs(self, store):
-        # A deleted file leaves a stale row for EVERY run that wrote it (two runs can collide on one
-        # name when 分片带时间戳 is off); forget_file takes them all out, since the file is gone.
+    def test_forget_file_drops_only_the_group_that_was_deleted(self, store):
+        # Two runs may write the same basename into different group folders. They are different
+        # files, so deleting one run's copy must leave the other run's ledger row (and its tree)
+        # intact; the old name-only delete made both vanish.
         _start(store, 'rA', 'a', 'fpA')
         _start(store, 'rB', 'b', 'fpB')
-        store.record_file('rA', 'node-1', 'shared.csv', 'export')
-        store.record_file('rB', 'node-1', 'shared.csv', 'export')
-        assert store.forget_file('shared.csv') == 2
-        assert store.files_for_run('rA') == [] and store.files_for_run('rB') == []
+        store.record_file('rA', 'node-1', 'shared.csv', 'export', group='gA')
+        store.record_file('rB', 'node-1', 'shared.csv', 'export', group='gB')
+        assert store.forget_file('shared.csv', group='gA') == 1
+        assert store.files_for_run('rA') == []
+        assert [row['name'] for row in store.files_for_run('rB')] == ['shared.csv']
+        # ``run_id`` narrows even further (the API knows it for clear-run).
+        assert store.forget_file('shared.csv', run_id='rB') == 1
+        assert store.files_for_run('rB') == []
+
+    def test_a_resumed_run_keeps_its_export_group(self, store, tmp_path):
+        store.start_run('r-g', 'wf', 'fp-g', export_dir=str(tmp_path))
+        group = store.get_run('r-g')['export_group']
+        assert group
+        # A 继续 rewrites the record's description; the folder it has already filed into stays.
+        store.start_run('r-g', 'wf renamed', 'fp-g', export_dir=str(tmp_path))
+        assert store.get_run('r-g')['export_group'] == group
 
     def test_delete_run_and_purge_drop_the_ledger(self, store):
         _start(store, 'r1', 'wf', 'fp')

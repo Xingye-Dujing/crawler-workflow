@@ -68,18 +68,10 @@ function renderOperatorPanel(nodeId, p, profile) {
                 I18n.t(field.hintKey) + '</div></div>';
         }
     });
-    if (typeof refreshSplitLive === 'function') refreshSplitLive();
     return html;
 }
 
 /* The live readout is the canvas's own wire list, never a second stored count. */
-function splitLiveCount(nodeId) {
-    if (typeof canvas === 'undefined' || !canvas.connections) return 0;
-    return canvas.connections.filter(function (wire) {
-        return wire.from === nodeId && canvas.nodes[wire.to] && canvas.nodes[wire.to].type === 'output';
-    }).length;
-}
-
 function refreshSplitLive() {
     if (typeof document === 'undefined') return;
     var rows = document.querySelectorAll('[data-split-live]');

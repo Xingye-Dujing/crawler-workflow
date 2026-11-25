@@ -1195,7 +1195,7 @@
         },
         "additionalProperties": true
       },
-      "emit_columns": "",
+      "emit_columns": "nodes.executors.output:emit_columns",
       "read_columns": ""
     },
     {

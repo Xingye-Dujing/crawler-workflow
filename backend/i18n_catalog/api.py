@@ -215,6 +215,7 @@ ZH = {
     'api.zenvizNoData': 'LaTeX 视图需要图表数据，请先导入数据并绘制图表',
     'api.zenvizBadData': 'LaTeX 视图的数据表无法读取：{err}',
     'api.zenvizCompileFailed': 'LaTeX 图生成失败：{err}',
+    'api.zenvizBusy': 'LaTeX 编译任务已满（最多同时 2 个），请稍后再试',
 }
 
 EN = {
@@ -485,4 +486,5 @@ EN = {
     'api.zenvizNoData': 'The LaTeX view needs chart data — import data and draw a chart first',
     'api.zenvizBadData': 'The data table for the LaTeX view could not be read: {err}',
     'api.zenvizCompileFailed': 'LaTeX figure generation failed: {err}',
+    'api.zenvizBusy': 'LaTeX compile slots are full (2 at a time); try again shortly',
 }

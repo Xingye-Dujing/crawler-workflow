@@ -26,6 +26,16 @@ from services.runs.files import record_file
 from services.runs.windows import window_for_save
 
 
+def emit_columns(_node: dict, merged: list[str] | None, _parents=None) -> list[str] | None:
+    """The save node hands the merged table onward; its columns ARE the parents' union.
+
+    Marking this opaque (“emits no table of its own”) was false: ``execute_output_node`` returns
+    ``merged_rows`` and a chain of analyses may hang off it. ``merged`` is None when any parent is
+    unknown, which stays the honest "cannot say" answer.
+    """
+    return list(merged) if merged is not None else None
+
+
 def validate_node(node: dict, context) -> list[dict]:
     """The two legitimate save shapes — merged rows and a PDF artifact — checked before a run."""
     params = node_params(node)
@@ -215,7 +225,11 @@ def output_pdf(node: dict, upstream: list, ctx: dict = None) -> dict:
         # the stale row rather than leave 智能清除 pointing at a name that no longer exists.
         if ctx and ctx.get('store'):
             with contextlib.suppress(Exception):
-                ctx['store'].forget_file(staged_pdf)
+                ctx['store'].forget_file(
+                    staged_pdf,
+                    group=str(ctx.get('export_group') or ''),
+                    run_id=str(ctx.get('run_id') or '') or None,
+                )
         return {'pdf_file': filename, 'pdf_bytes': size}
     if not docs:
         return {'error': t('wf.compile_no_source')}

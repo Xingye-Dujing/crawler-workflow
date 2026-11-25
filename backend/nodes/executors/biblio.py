@@ -148,7 +148,7 @@ def execute_biblio_node(node: dict, current_input: list, upstream: list = None, 
                 # A's tables while both ledgers kept pointing at one path — the same defect the
                 # visualize executor fixed by putting the run id FIRST (sanitize keeps the head).
                 stem = f'{run_id}-{node.get("id") or "biblio"}-{label}'
-            files = metrics.export_result(result, paths.active().export_dir, stem)
+            files = metrics.export_result(result, str((ctx or {}).get('export_dir') or paths.active().export_dir), stem)
         except Exception as exc:
             raise ValueError(t('biblio.export_failed', err=exc)) from exc
         if ctx and ctx.get('store') and ctx.get('run_id'):
@@ -197,7 +197,7 @@ def _watch_capture(node: dict, ctx: dict | None, params: dict, rows: list, shape
         entity_type=entity,
         shape=shape,
         biblio=get_biblio_store(),
-        export_dir=paths.active().export_dir,
+        export_dir=str((ctx or {}).get('export_dir') or paths.active().export_dir),
         stamp=str((run_record or {}).get('started_at') or ''),
     )
 

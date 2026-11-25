@@ -2482,7 +2482,7 @@ window.NODE_TYPE_CATALOGUE = {
       "ports": {
         "rows": "table",
         "inputs": -1,
-        "emitColumns": "",
+        "emitColumns": "nodes.executors.output:emit_columns",
         "readColumns": ""
       },
       "ui": {

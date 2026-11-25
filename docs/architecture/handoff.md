@@ -13,9 +13,33 @@
 
 - 日期：2026-11-25
 - 分支：`main`
-- 最后提交：`功能更新：AI 工作区四模块`（框架 0.2.0 已接入；本地提交）；
-  框架仓库 `c9e78df`（0.2.0）
-- 工作区：AI 四模块已实施并收口（全量 fast tier 12488 passed / 10:49）
+- 最后提交：`功能修复：产物分组补齐、批量下载契约、split_table 空片与框架 0.2.1`（本地提交）；
+  框架仓库 `48e93b5`（0.2.1）
+- 工作区：审计修复批已落位（导出分组写方/树字段/台账按组删除/手动架、split_table 空片与输出数校验、
+  技能切换与 `@skill` 本轮化、框架挂载根校验与未知模型拒绝）；全量 fast tier **12606 passed / 11:12**，
+  收尾后同一代码在繁忙机器上重跑 12:47–13:47（`--durations` 前 20 无新增用例，见 performance.md），
+  ruff 与 product/tests pylint 10.00/10，doctor 全绿
+
+## 审计修复批（2026-11-25，最近 20 个提交复核）
+
+- **产物分组补完整**：`write_latex_export`/`fuse`/`biblio`（含 watch）从运行上下文取目录；手动导出与工作室
+  图片/矢量/PDF 进 `_手动导出`；报告对话框从手动架读图。`paper.generate` 因此重新读得到运行组里的 LaTeX
+  （修复批前它在分组运行上必报 `latex_no_sources`）。
+- **树与台账**：`list_group`/`_root_files` 复用 `browser.export_entry`，带 `kind`/`downloadable`；
+  `build_tree` 永远显示 `_历史产物`、手动架和形如运行组的孤儿目录；`forget_file(name, group=, run_id=)`
+  只忘掉删掉的那一个文件；批量 ZIP 的 group 必须解析成功，`arcname` 用解析后的组。
+- **split_table**：比例/显式份数与已连接输出节点数不一致、任一空分片都按名拒绝；`split-live` 在面板插入后
+  刷新、按有效图计数、变更才 `saveState`；装载/导入/AI 应用的画布也在 `loadFromJSON` 末尾派生一次分片序号
+  （`connectNodes` 根本不经过）；`output` 改为 `emit_columns=merged`（“终点不发表”是假话）。
+- **技能**：切换会话从 `conversations.skills` 恢复多选；`@skill` 只进本轮 `_turnSkills`，不写默认值；
+  新会话回到 auto。删掉 `_skill`/`data-ai-switch-skill`/`initBatchPanels` 等死代码。
+- **框架 0.2.1（通用）**：`Workspace(roots=...)`/`mount_group` 校验分组根在宿主声明的产物根内；
+  `history_problems` 对已发布模型列表的未知 model 按 `model.unknown` 拒绝。宿主
+  `artifact_roots()` 声明导出目录。wheel 重建、`requirements`/`desktop`/`vendor/README` 钉版同步。
+- **迁移**：按 `find_file` 的最新行归属同名平铺文件；改名冲突时同步账本新名；`test_migrate_export_groups.py`
+  覆盖 dry-run/冲突/反向。
+- **测试**：`test_export_groups.py`、分组论文、按组忘账、空分片/输出数、批量坏 group、树字段、
+  框架挂载根/未知模型；`harness_ai` 的 trace 会话改用真实 `trace_start` 消息（0.2.0 已无会话级 skill）。
 
 ## AI 四模块（框架 0.2.0，2026-11-25）
 
@@ -125,7 +149,8 @@
   `rows='table'` 的清单必须有 `emit_columns` 或 `opaque`，两者同时出现也报错。这条规则被完整度门禁和
   `tools/doctor.py --all` 的 `structure` 行同时读到（同一份 `problems()`，两扇门不会互相矛盾）。五个清单各自写下
   理由：`comment`（平台自己的列）、`source`（平台 × 模式）、`resume`（上一轮的表）、`python`（脚本的输出）、
-  `output`（终点）。
+  `output`（终点）。**2026-11-25 审计修复批复核**：`output` 实际把 `merged_rows` 交给下游，“终点”不成立，
+  已改为 `emit_columns=merged`；其余四个保持 `opaque`。
 
 产物已重新生成（`tools/gen_capabilities.py`）：`ai_tools.json`/`capability-schema.json`/`catalog.json`/
 `node-types-fallback.js`/`docs/capabilities/index.md`。**所有节点的 digest 都变了**——digest 覆盖整个 `Ports`，

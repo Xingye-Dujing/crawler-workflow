@@ -74,7 +74,11 @@ def execute_fuse_node(node: dict, _current_input: list, upstream: list = None, c
     )
     if as_bool(params.get('export_files'), False):
         try:
-            path = fuse.export_records(result['rows'], paths.active().export_dir, f'{label}-{node.get("id") or "fuse"}')
+            path = fuse.export_records(
+                result['rows'],
+                str((ctx or {}).get('export_dir') or paths.active().export_dir),
+                f'{label}-{node.get("id") or "fuse"}',
+            )
         except Exception as exc:
             raise ValueError(t('biblio.export_failed', err=exc)) from exc
         if ctx and ctx.get('store') and ctx.get('run_id'):

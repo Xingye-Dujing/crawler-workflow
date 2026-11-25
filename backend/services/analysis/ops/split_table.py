@@ -51,11 +51,18 @@ def split_table(
             raise ValueError(t('analysis.splitRatioSum', **{'sum': round(total, 4)}))
         count = len(weights)
     # Auto mode takes its answer from the canvas the run is actually executing: one shard per
-    # connected output node. A fixed count is authoritative; ratio mode never consults the graph.
+    # connected output node. A fixed count is authoritative; ratio mode keeps its own count, but
+    # the graph is still consulted for the one fact that loses data: a shard with no output node
+    # writing it. That check does not change HOW MANY shards the user asked for.
+    outputs = None
+    if downstream is not None:
+        outputs = sum(1 for kind in downstream if str(kind) == 'output')
     if str(mode or 'auto').strip() == 'auto' and count < 2 and downstream is not None:
-        count = sum(1 for kind in downstream if str(kind) == 'output')
+        count = outputs or 0
     if count < 2:
         raise ValueError(t('analysis.splitNoDownstream'))
+    if outputs and outputs != count:
+        raise ValueError(t('analysis.splitOutputMismatch', count=count, outputs=outputs))
     if len(df) < count:
         raise ValueError(t('analysis.splitTooFewRows', n=len(df), count=count))
 
@@ -76,5 +83,12 @@ def split_table(
     for shard in range(count):
         for position in range(edges[shard], edges[shard + 1]):
             shard_by_position[order[position]] = shard + 1
+    total_by_shard = [shard_by_position.count(shard + 1) for shard in range(count)]
+    if 0 in total_by_shard:
+        # ADR-005: an empty shard is refused by name. It used to travel downstream and fail only
+        # at the output node's write (after the crawl was paid for), or vanish when no output
+        # node was wired to that shard.
+        empty = total_by_shard.index(0) + 1
+        raise ValueError(t('analysis.splitEmptyShard', index=empty, count=count, rows=len(df)))
     out[column] = shard_by_position
     return out

@@ -38,6 +38,18 @@ def _not_found(kind: str, reason: str):
     return jsonify({'ok': False, 'error': kind, 'key': kind, 'reason': reason}), 404
 
 
+def _public_conversation(row: dict) -> dict:
+    """One conversation as the browser may see it: the display label, never the server path.
+
+    ``workspace_dir`` is an absolute path into the account's tree; the panel shows the label and
+    the workspace tools read the row on the server. Handing every signed-in browser the path is
+    reconnaissance for a traversal, exactly like the export folder's absolute path.
+    """
+    clean = dict(row or {})
+    clean.pop('workspace_dir', None)
+    return clean
+
+
 def _host_refusal(exc, status: int = 400):
     """The host's own AIError as the envelope the panel parses."""
     payload = exc.as_dict() if hasattr(exc, 'as_dict') else {'ok': False, 'error': str(exc)}
@@ -188,7 +200,10 @@ def create_blueprint(manager):
     @blueprint.get('/bootstrap')
     def bootstrap():
         workspace = manager.workspace(account())
-        return jsonify(workspace.bootstrap(account(), request.args.get('provider', '')))
+        data = workspace.bootstrap(account(), request.args.get('provider', ''))
+        if isinstance(data, dict) and isinstance(data.get('conversations'), list):
+            data['conversations'] = [_public_conversation(row) for row in data['conversations']]
+        return jsonify(data)
 
     @blueprint.get('/providers')
     def providers():
@@ -233,7 +248,7 @@ def create_blueprint(manager):
             limit=int(request.args.get('limit') or 50),
             offset=int(request.args.get('offset') or 0),
         )
-        return jsonify({'ok': True, 'conversations': rows})
+        return jsonify({'ok': True, 'conversations': [_public_conversation(row) for row in rows]})
 
     @blueprint.get('/conversations/<conversation_id>')
     def conversation(conversation_id):
@@ -247,7 +262,7 @@ def create_blueprint(manager):
         return jsonify(
             {
                 'ok': True,
-                'conversation': row,
+                'conversation': _public_conversation(row),
                 'messages': messages,
                 'turns': list(reversed(workspace.store.list_turns(conversation_id, account(), limit=200))),
                 'active_turn': workspace.store.active_turn(conversation_id, account()),
@@ -276,9 +291,6 @@ def create_blueprint(manager):
                 'provider',
                 'model',
                 'skills',
-                'workspace_dir',
-                'workspace_group',
-                'workspace_label',
             )
             if key in payload
         }
@@ -305,7 +317,7 @@ def create_blueprint(manager):
                     }
                 ), 400
         row = manager.workspace(account()).store.patch_conversation(conversation_id, account(), **fields)
-        return jsonify({'ok': True, 'conversation': row})
+        return jsonify({'ok': True, 'conversation': _public_conversation(row)})
 
     @blueprint.post('/conversations/<conversation_id>/context')
     def conversation_context(conversation_id):
@@ -326,7 +338,7 @@ def create_blueprint(manager):
         fields = {key: payload[key] for key in ('provider', 'model', 'skills') if key in payload}
         if fields:
             row = workspace.store.patch_conversation(row['id'], account(), **fields)
-        return jsonify({'ok': True, 'conversation': row})
+        return jsonify({'ok': True, 'conversation': _public_conversation(row)})
 
     @blueprint.delete('/conversations/<conversation_id>')
     def delete_conversation(conversation_id):

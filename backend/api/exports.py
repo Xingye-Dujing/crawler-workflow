@@ -30,10 +30,36 @@ logger = logging.getLogger(__name__)
 bp = Blueprint('exports', __name__)
 
 
+def _lock_key(group: str, name: str) -> str:
+    """A pin addresses one FILE, and a name alone no longer identifies one across run folders."""
+    return f'{group}/{name}' if group else str(name or '')
+
+
+def _lock_keys(group: str, name: str) -> tuple[str, ...]:
+    """The group-scoped key first, then the historical bare-name key.
+
+    Pins made before groups existed are stored under the bare name; a user who pinned a file then
+    must still find it pinned after the upgrade, while a new pin in one run folder must not pin a
+    same-named file in another.
+    """
+    scoped = _lock_key(group, name)
+    bare = str(name or '')
+    return (scoped,) if scoped == bare else (scoped, bare)
+
+
+def _is_locked(group: str, name: str) -> bool:
+    return any(lock_store.is_locked('exports', key) for key in _lock_keys(group, name))
+
+
+def _drop_locks(group: str, name: str) -> None:
+    for key in _lock_keys(group, name):
+        lock_store.drop('exports', key)
+
+
 def _delete_export_rows(rows) -> dict:
-    """Delete ledger rows that carry ``{group, name}`` through the group resolver."""
+    """Delete ledger/listed files that carry ``{group, name}`` through the group resolver."""
     from services.exports.browser import delete_export_file
-    from services.exports.groups import resolve_member
+    from services.exports.groups import resolve_listed_member
 
     store = get_run_store()
     counts = {'removed': 0, 'skipped_locked': 0, 'missing': 0}
@@ -42,48 +68,16 @@ def _delete_export_rows(rows) -> dict:
         group = str(row.get('group') or '')
         if not name:
             continue
-        if lock_store.is_locked('exports', name):
+        path, resolved_group = resolve_listed_member(paths.active().export_dir, group, name)
+        if _is_locked(resolved_group or group, name):
             counts['skipped_locked'] += 1
             continue
-        path = resolve_member(paths.active().export_dir, group, name) if group else ''
-        if not path:
-            from services.exports.browser import resolve_export_file
-
-            path = resolve_export_file(paths.active().export_dir, name)
         if path and delete_export_file(os.path.dirname(path), name):
             counts['removed'] += 1
+            _drop_locks(resolved_group or group, name)
         else:
             counts['missing'] += 1
-        store.forget_file(name)
-    return counts
-
-
-def _delete_export_names(names) -> dict:
-    """Delete a set of export files by name, one at a time, and keep the run ledger honest.
-
-    Locked (“固定”) files are SKIPPED, never removed — the same rule ``/clear`` and ``/delete``
-    already honour, so a pinned artefact outlives every bulk clear. A name already gone from disk
-    counts as ``missing`` but still drops its ledger row, because the whole point of the ledger is
-    to describe files that exist; a row pointing at nothing would make 智能清除 promise to delete
-    what is already gone. Deletion always goes through the export browser's resolver (refuses
-    traversal / outside-``EXPORT_DIR``), so a ledger row can never become a path oracle.
-    """
-    from services.exports.browser import delete_export_file
-
-    store = get_run_store()
-    counts = {'removed': 0, 'skipped_locked': 0, 'missing': 0}
-    for name in names:
-        clean = os.path.basename(str(name or ''))
-        if not clean:
-            continue
-        if lock_store.is_locked('exports', clean):
-            counts['skipped_locked'] += 1
-            continue
-        if delete_export_file(paths.active().export_dir, clean):
-            counts['removed'] += 1
-        else:
-            counts['missing'] += 1
-        store.forget_file(clean)
+        store.forget_file(name, group=group, run_id=row.get('run_id'))
     return counts
 
 
@@ -110,7 +104,13 @@ def export_dataset():
     fmt = raw_format.strip() if isinstance(raw_format, str) else ''
     fmt = fmt or DataExporter.infer_format(filename)
     filename = DataExporter.normalize_filename(filename, fmt)
-    filepath = os.path.join(paths.active().export_dir, filename)
+    from services.exports.groups import MANUAL_GROUP, ensure_group
+
+    # A save from the dataset/chart surfaces belongs to no run, so it goes to the one shelf the
+    # tree always shows: ``_手动导出``. Writing it to the flat root (the old layout) made the file
+    # invisible to the panel, which lists groups only.
+    directory = ensure_group(paths.active().export_dir, MANUAL_GROUP)
+    filepath = os.path.join(directory, filename)
     try:
         text_column = data.get('text_column')
         result = DataExporter.save(
@@ -128,20 +128,7 @@ def export_dataset():
         # absolute path. The traceback belongs in the log; the caller gets a sentence they can act on.
         logger.exception(t('misc.export_failed'))
         return jsonify({'ok': False, 'error': t('api.exportFailedWrite')}), 500
-    return jsonify({'ok': True, **result})
-
-
-@bp.route('/api/exports/list', methods=['GET'])
-def exports_list():
-    """Every export file, newest first, with the totals for the panel header."""
-    from services.exports.browser import export_usage, list_exports
-
-    limit = _safe_int(request.args.get('limit'), 200, minimum=1, maximum=500)
-    rows = list_exports(paths.active().export_dir, limit=limit)
-    usage = export_usage(paths.active().export_dir)
-    # The absolute path stays on the server: the panel never rendered it, and handing every
-    # signed-in account the account tree's location is reconnaissance for a path attack.
-    return jsonify({'ok': True, 'exports': rows, **usage})
+    return jsonify({'ok': True, **result, 'group': MANUAL_GROUP})
 
 
 @bp.route('/api/exports/tree', methods=['GET'])
@@ -177,15 +164,11 @@ def exports_download():
     from flask import send_file
 
     from services.exports.browser import is_downloadable
-    from services.exports.groups import resolve_member
+    from services.exports.groups import resolve_listed_member
 
     name = request.args.get('name', '')
     group = request.args.get('group', '') or _group_for_name(name)
-    path = resolve_member(paths.active().export_dir, group, name) if group else ''
-    if not path:
-        from services.exports.browser import resolve_download_path
-
-        path = resolve_download_path(paths.active().export_dir, name)
+    path, _ = resolve_listed_member(paths.active().export_dir, group, name)
     if not path or not is_downloadable(path):
         return jsonify({'ok': False, 'error': t('api.exportNotFound', name=name)}), 404
     return send_file(path, as_attachment=True, download_name=os.path.basename(path))
@@ -206,7 +189,7 @@ def exports_download_batch():
     from flask import send_file
 
     from services.exports.browser import is_downloadable
-    from services.exports.groups import resolve_member
+    from services.exports.groups import resolve_listed_member
 
     data = _json_body()
     if data is None:
@@ -222,17 +205,14 @@ def exports_download_batch():
             if not isinstance(item, dict):
                 return _bad_param('items')
             name = os.path.basename(str(item.get('name') or ''))
-            group = str(item.get('group') or '') or _group_for_name(name)
-            path = resolve_member(root, group, name) if group else ''
-            if not path:
-                from services.exports.browser import resolve_download_path
-
-                path = resolve_download_path(root, name)
+            supplied = str(item.get('group') or '')
+            group = supplied or _group_for_name(name)
+            path, resolved_group = resolve_listed_member(root, group, name)
             if not path or not is_downloadable(path):
                 return jsonify({'ok': False, 'error': t('api.exportNotFound', name=name)}), 404
             # ZIP entry names use '/' on every platform; os.path.join would write a literal
             # backslash on Windows and make the same request produce a different archive.
-            arcname = f'{group}/{name}' if group else name
+            arcname = f'{resolved_group}/{name}' if resolved_group else name
             if arcname in names:
                 return jsonify({'ok': False, 'error': t('api.exportBatchDuplicate', name=arcname)}), 400
             names.add(arcname)
@@ -245,7 +225,7 @@ def exports_download_batch():
 def exports_delete():
     """Delete exactly one export file. No prefixes, no recursion."""
     from services.exports.browser import delete_export_file
-    from services.exports.groups import resolve_member
+    from services.exports.groups import resolve_listed_member
 
     data = _json_body()
     if data is None:
@@ -257,20 +237,16 @@ def exports_delete():
     group = str(data.get('group') or '') or _group_for_name(clean)
     if not clean:
         return jsonify({'ok': False, 'error': t('api.exportNotFound', name=name)}), 404
-    if lock_store.is_locked('exports', clean):
+    path, resolved_group = resolve_listed_member(paths.active().export_dir, group, clean)
+    if _is_locked(resolved_group or group, clean):
         return jsonify({'ok': False, 'error': t('lock.refuse')}), 409
-    path = resolve_member(paths.active().export_dir, group, clean) if group else ''
-    if not path:
-        from services.exports.browser import resolve_export_file
-
-        path = resolve_export_file(paths.active().export_dir, clean)
     gone = bool(path and delete_export_file(os.path.dirname(path), os.path.basename(path)))
     if gone:
-        lock_store.drop('exports', clean)
-        get_run_store().forget_file(clean)
+        _drop_locks(resolved_group or group, clean)
+        get_run_store().forget_file(clean, group=group)
     payload = {'ok': gone, 'deleted': gone, 'name': os.path.basename(clean)}
-    if group:
-        payload['group'] = group
+    if resolved_group or group:
+        payload['group'] = resolved_group or group
     return jsonify(payload)
 
 

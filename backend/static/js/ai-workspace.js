@@ -66,7 +66,6 @@ Object.assign(AIWorkspace, {
         this._provider = AISettings.providerId(null);
         if (AISettings.load().localOnly) this._provider = 'ollama';
         this._model = AISettings.modelFor(this._provider, null);
-        this._skill = AISettings.load().skill || 'auto';
         this._agentMode = AISettings.load().agentMode === 'plan' ? 'plan' : 'build';
         this._scope = AISettings.load().scope || 'summary';
         if (this._dom.sessionsBtn) {

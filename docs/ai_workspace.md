@@ -370,9 +370,12 @@ provider-pack / tool-pack）是数据、可移植；`kind: "code"` 的本地插�
   `@capability:id` 才是能力文档的内容引用。每轮 `turns.skills` 记录 `{id, source}`，刷新后仍可见。
 - **渐进披露**：系统提示只放技能索引；显式/自动技能正文进提示；AI 用 `skill_catalog` 检索、
   `skill_load` 加载正文，加载后下一轮工具表扩大。能力文档用 `capability_catalog/load`。
-- **产物分组**：一次运行的所有输出落在 `data/exports/<工作流文件名>_<执行时间>/`；产物面板按
-  运行记录画树，文件夹行可“用作 AI 工作目录”。树接口是 `GET /api/exports/tree`，下载/删除带
-  `group`。存量平铺文件用 `tools/migrate_export_groups.py --dry-run` 迁移。
+- **产物分组**：运行的每一类写方（采集/评论分片、分析快照、导出节点、LaTeX 图/表、fuse、biblio、
+  论文/报告）都从运行上下文取 `export_dir`，落在 `data/exports/<工作流文件名>_<执行时间>/`；手动导出与
+  工作室图表/图片/矢量化/PDF 落在 `_手动导出`，没有账本的旧平铺文件归 `_历史产物`。产物面板按
+  运行记录画树，文件夹行可“用作 AI 工作目录”。树接口是 `GET /api/exports/tree`，文件条目带
+  `kind`/`downloadable`；下载/删除带 `group`，命名组不会被放宽到别的目录。存量平铺文件用
+  `tools/migrate_export_groups.py --dry-run` 迁移。
 - **会话工作目录**：每个会话在 `conversations.workspace_dir` 持久化自己的根；挂载产物分组时
   写 `workspace_group/label`。AI 只收到目录名、顶层条目和分组说明，文件内容仍按需用
   `workspace_list/read` 读取。侧栏按工作目录分组。

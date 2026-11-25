@@ -244,12 +244,18 @@ class CaiXiHuiHost(DefaultHostAdapter):
             )
         return groups
 
-    def artifact_group_entries(self, account: str, group_id: str) -> list[dict]:
+    def artifact_group_entries(self, _account: str, group_id: str) -> list[dict]:
         from runtime import paths
 
         from services.exports.groups import list_group
 
         return list_group(paths.active().export_dir, group_id, limit=500)
+
+    def artifact_roots(self, _account: str) -> list[str]:
+        """The export folder is the only directory a mounted group may point into."""
+        from runtime import paths
+
+        return [paths.active().export_dir]
 
     def artifact_group_guidance(self, group) -> str:
         meta = getattr(group, 'metadata', {}) or {}

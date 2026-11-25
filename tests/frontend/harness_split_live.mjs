@@ -66,5 +66,7 @@ out.afterDisconnect = {
     staleColumn: nodes.out2.params.shard_column === undefined,
     keptColumn: nodes.out1.params.shard_column,
 };
+nodes.out1.params.enabled = false;
+out.disabledOutputCount = sandbox.splitLiveCount('split1');
 
 fs.writeFileSync(1, JSON.stringify(out));

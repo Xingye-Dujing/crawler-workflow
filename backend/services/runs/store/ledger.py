@@ -168,13 +168,15 @@ class RunsMixin:
         stamp = self.now()
         export_group = ''
         if export_dir:
-            from services.exports.groups import ensure_group, group_name
+            from services.exports.groups import group_name
 
             existing = self._query('SELECT export_group FROM runs WHERE run_id = ?', (run_id,))
             export_group = str((existing[0]['export_group'] if existing else '') or '')
             if not export_group:
                 export_group = group_name(workflow_name, stamp, export_dir)
-            ensure_group(export_dir, export_group)
+            # The folder is created by the first writer that actually files something (every
+            # exporter makes its own directory). Creating it here left an empty, invisible folder
+            # behind for every run that produced no files — including failed and preview runs.
         # A resumed run rewrites the description of what this run IS, not just its
         # status: the attempt after a 继续 may run in the other mode, in a visible
         # window, or under a label the user has since edited. Left at their
@@ -497,32 +499,31 @@ class FilesMixin:
             sql += ' AND kind = ?'
             params.append(str(kind))
         sql += ' ORDER BY name'
-        return [{**dict(row), 'group': dict(row).get('group_name') or ''} for row in self._query(sql, tuple(params))]
+        return [
+            {**dict(row), 'group': dict(row).get('group_name') or '', 'run_id': str(run_id)}
+            for row in self._query(sql, tuple(params))
+        ]
 
-    def forget_files(self, names) -> int:
-        """Forget many deleted files in ONE transaction (the 清空 sweep's batch form).
+    def forget_file(self, name, *, group: str = None, run_id: str = None) -> int:
+        """Forget the ledger row(s) for one deleted file.
 
-        ``forget_file`` commits per call, so emptying 500 files meant 500 independent
-        write transactions on the request thread.
+        A name alone is not an identity any more: one run's ``export.csv`` and another's live in
+        different folders and are different files. ``group`` (and ``run_id`` when the caller knows
+        it) narrows the delete to the file that was actually removed, so deleting run A's copy
+        cannot make run B's still-present export disappear from its tree.
         """
-        cleaned = []
-        for name in names or ():
-            base = os.path.basename(str(name or '').replace('\\', '/'))
-            if base:
-                cleaned.append(base)
-        if not cleaned:
+        base = os.path.basename(str(name or '').replace('\\', '/'))
+        if not base:
             return 0
-        placeholders = ','.join('?' for _ in cleaned)
-        return self._execute(f'DELETE FROM run_files WHERE name IN ({placeholders})', tuple(cleaned)).rowcount
-
-    def forget_file(self, name) -> int:
-        """Forget every ledger row pointing at a file *name* that has since been deleted by
-        any other door (a single delete, the 清空 sweep), so the map never promises a file that
-        is already gone. Matched by basename, the same form ``record_file`` stored."""
-        name = os.path.basename(str(name or '').replace('\\', '/'))
-        if not name:
-            return 0
-        return self._execute('DELETE FROM run_files WHERE name = ?', (name,)).rowcount
+        conditions = ['name = ?']
+        params: list = [base]
+        if group is not None:
+            conditions.append('group_name = ?')
+            params.append(str(group or ''))
+        if run_id is not None:
+            conditions.append('run_id = ?')
+            params.append(str(run_id))
+        return self._execute(f'DELETE FROM run_files WHERE {" AND ".join(conditions)}', tuple(params)).rowcount
 
 
 class LogMixin:

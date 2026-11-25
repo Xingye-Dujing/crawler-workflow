@@ -162,7 +162,7 @@ class TestStudioSaveImage:
         # A suffix keeps two saves of the same chart from overwriting each other.
         assert body['filename'].startswith('likes-by-city-')
         assert body['filename'].endswith('.png')
-        written = data_root / 'data' / 'exports' / body['filename']
+        written = data_root / 'data' / 'exports' / '_手动导出' / body['filename']
         assert written.exists()
         assert written.read_bytes() == PNG_BYTES
 
@@ -175,7 +175,7 @@ class TestStudioSaveImage:
         body = client.post('/api/studio/save-image', json={'image': PNG_DATA_URL, 'name': '../../evil'}).get_json()
         assert body['ok'] is True
         assert '\\' not in body['filename'] and '/' not in body['filename']
-        assert (data_root / 'data' / 'exports' / body['filename']).exists()
+        assert (data_root / 'data' / 'exports' / '_手动导出' / body['filename']).exists()
         assert not (data_root / 'evil.png').exists()
 
     @pytest.mark.parametrize(
@@ -219,7 +219,7 @@ class TestStudioSaveVector:
         assert body['ok'] is True
         assert body['filename'].startswith('知识图谱-')
         assert body['filename'].endswith('.svg')
-        written = data_root / 'data' / 'exports' / body['filename']
+        written = data_root / 'data' / 'exports' / '_手动导出' / body['filename']
         assert written.read_text(encoding='utf-8') == SVG_GOOD
 
     def test_the_leading_xml_declaration_is_accepted(self, client):
@@ -238,7 +238,7 @@ class TestStudioSaveVector:
         body = client.post('/api/studio/save-vector', json={'svg': SVG_GOOD, 'name': '../../evil'}).get_json()
         assert body['ok'] is True
         assert '/' not in body['filename'] and chr(92) not in body['filename']
-        assert (data_root / 'data' / 'exports' / body['filename']).exists()
+        assert (data_root / 'data' / 'exports' / '_手动导出' / body['filename']).exists()
         assert not (data_root / 'evil.svg').exists()
 
     @pytest.mark.parametrize(
@@ -348,6 +348,31 @@ class TestStudioSavePdf:
 
         rows = get_run_store().files_for_run(run_id, node_id, 'pdf')
         assert [row['name'] for row in rows] == ['图23-a1b2.pdf']
+
+    def test_a_grouped_run_pdf_lands_in_its_run_folder(self, client, data_root, fake_xelatex):
+        from runtime.stores import get_run_store
+
+        from services.runs.store import NODE_DONE, RUN_COMPLETED
+
+        store = get_run_store()
+        export = data_root / 'data' / 'exports'
+        export.mkdir(parents=True, exist_ok=True)
+        store.start_run('run-group-pdf', '分组成稿', 'fp-g', node_total=1, export_dir=str(export))
+        group = store.get_run('run-group-pdf')['export_group']
+        folder = export / group
+        folder.mkdir(parents=True, exist_ok=True)
+        name = '分组图-node-9-latex.txt'
+        (folder / name).write_text(LATEX_FIGURE, encoding='utf-8')
+        store.begin_node('run-group-pdf', 'node-9', 'visualize', title='分组图')
+        store.record_file('run-group-pdf', 'node-9', name, 'latex', group=group)
+        store.finish_node('run-group-pdf', 'node-9', NODE_DONE)
+        store.finish_run('run-group-pdf', RUN_COMPLETED)
+
+        body = client.post('/api/studio/save-pdf', json={'name': name}).get_json()
+        assert body['ok'] is True, body
+        assert (folder / body['filename']).is_file()
+        rows = store.files_for_run('run-group-pdf', 'node-9', 'pdf')
+        assert [row['group'] for row in rows] == [group]
 
     def test_the_figure_and_its_three_line_table_become_one_document(
         self, client, data_root, fake_xelatex, monkeypatch

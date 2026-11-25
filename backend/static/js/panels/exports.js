@@ -96,7 +96,7 @@ var exportsManager = {
             if (/\.part\d+\./.test(row.name)) {
                 ops += '<button class="runs-mgr-btn del" onclick="exportsManager.clearPartsByName(\'' + self._quote(row.name) + '\'' + groupArg + ')">' + I18n.t('exportsMgr.clearParts') + '</button>';
             }
-            ops += lockButtonHtml('exports', row.name);
+            ops += lockButtonHtml('exports', group.id ? group.id + '/' + row.name : row.name);
             return '<tr class="exports-tree-file" style="--depth:' + depth + '" data-batch-key="' +
                 escapeHtml(JSON.stringify([row.name, group.id || ''])) + '">' +
                 '<td class="runs-mgr-wf"><span class="exports-tree-icon">▤</span>' + name + '</td>' +

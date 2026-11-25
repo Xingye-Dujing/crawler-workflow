@@ -24,7 +24,7 @@ from runtime.transport import _local_transport_refusal
 from analyzers.llm_client import LLMClient
 from api.http import _bad_body, _bad_param, _json_body
 from i18n import get_lang, normalize, t
-from services.exports.groups import resolve_group_dir
+from services.exports.groups import MANUAL_GROUP, resolve_group_dir
 from services.reports import jobs
 
 bp = Blueprint('report', __name__)
@@ -135,7 +135,8 @@ def _generate_report(data: dict, identity: dict) -> tuple[int, dict]:
     export_dir = (
         resolve_group_dir(paths.active().export_dir, group, must_exist=True) if group else ''
     ) or paths.active().export_dir
-    report = ReportService(export_dir)
+    manual_dir = resolve_group_dir(paths.active().export_dir, MANUAL_GROUP, must_exist=True)
+    report = ReportService(export_dir, image_dirs=[manual_dir] if manual_dir else [])
     name = (title or '').strip() or workflow_name
     markup = report.build(
         (title or '').strip() or t('report.default_title', name=workflow_name),
@@ -292,12 +293,12 @@ def report_studio_images():
     a report never asks to inline a file it cannot read: a spreadsheet that
     happens to live in the same folder is not a chart whatever the user clicked.
     """
-    from services.exports.browser import list_exports
+    from services.exports.groups import list_group
     from services.reports.html import INLINE_IMAGE_EXT
 
     rows = [
         {'name': row['name'], 'size': row['size'], 'mtime': row['mtime']}
-        for row in list_exports(paths.active().export_dir)
+        for row in list_group(paths.active().export_dir, MANUAL_GROUP)
         if os.path.splitext(row['name'])[1].lower() in INLINE_IMAGE_EXT
     ]
     return jsonify({'ok': True, 'images': rows})

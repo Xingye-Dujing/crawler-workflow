@@ -402,6 +402,12 @@ ZH = {
     'analysis.splitNoDownstream': '表格分割：没有连接下游输出文件节点，无法确定分成几份',
     'analysis.splitRatioSum': '表格分割：比例之和应为 1，当前为 {sum}',
     'analysis.splitTooFewRows': '表格分割：{n} 行不足以分成 {count} 份',
+    'analysis.splitEmptyShard': (
+        '表格分割：第 {index} 个分片没有任何行（{rows} 行按当前比例分不满 {count} 份），拒绝产出空分片'
+    ),
+    'analysis.splitOutputMismatch': (
+        '表格分割：将分成 {count} 份，但只连接了 {outputs} 个输出文件节点；多出的分片写不出、缺少的分片会写成空文件'
+    ),
     'analysis.contingencyEmpty': '交叉列联：“{cols}”去掉空值后一行都不剩',
     'analysis.contingencyLevels': '交叉列联：两个类别列各至少需要两个取值，当前为 {rows}×{cols}',
     'analysis.contingencyNoCol': '交叉列联：没有指定列类别列',
@@ -979,6 +985,13 @@ EN = {
     ),
     'analysis.splitRatioSum': 'Split table: ratios must sum to 1, got {sum}',
     'analysis.splitTooFewRows': 'Split table: {n} rows are not enough for {count} shards',
+    'analysis.splitEmptyShard': (
+        'Split table: shard {index} would be empty ({rows} rows cannot fill {count} shards at these ratios)'
+    ),
+    'analysis.splitOutputMismatch': (
+        'Split table: {count} shards were requested but {outputs} output nodes are connected; '
+        'the extra shards would never be written and the missing ones would write empty files'
+    ),
     'analysis.contingencyEmpty': 'Contingency: no usable rows in "{cols}" after dropping blanks',
     'analysis.contingencyLevels': 'Contingency: both categorical columns need at least two levels, got {rows}x{cols}',
     'analysis.contingencyNoCol': 'Contingency: no column category given',

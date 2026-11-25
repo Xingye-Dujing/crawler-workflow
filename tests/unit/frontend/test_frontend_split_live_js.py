@@ -51,3 +51,12 @@ class TestSplitLivePanel:
         assert state['staleIndex'] is True, 'the disconnected node still filters by its old shard index'
         assert state['staleColumn'] is True, 'the disconnected node still carries the old shard column'
         assert state['keptColumn'] == '自定义分片', out
+
+    def test_a_disabled_output_is_not_counted(self):
+        out = _run()
+        assert out['disabledOutputCount'] == 0, 'a disabled output does not run, so it is not a shard'
+
+    def test_loading_or_applying_a_canvas_derives_the_shard_indices(self):
+        """AI-applied/imported/open workflows bypass connectNodes, so the load path must derive."""
+        source = (JS_DIR / 'workflow.js').read_text(encoding='utf-8')
+        assert 'splitLiveAssignShards(false)' in source

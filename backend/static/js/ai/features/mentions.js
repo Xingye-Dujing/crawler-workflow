@@ -223,8 +223,10 @@ Object.assign(AIWorkspace, {
             }
             this._renderAnswerRefs(questionId);
         } else if (kind === 'skill') {
-            this._skills = this._selectedSkills().filter((value) => value !== id).concat([id]);
-            AISettings.save({ skills: this._skills });
+            /* An @skill mention changes THIS turn only: it must not rewrite the conversation's
+               default selection (the multi-select) nor the browser's saved default. */
+            this._turnSkills = (this._turnSkills || []).filter((value) => value !== id);
+            this._turnSkills.push(id);
             this._renderSkillOptions();
         } else if (!this._refs.some((row) => row.kind === kind && row.id === id)) {
             this._refs.push({kind: kind, id: id, label: label || id});

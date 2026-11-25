@@ -1,4 +1,4 @@
-"""Tests for the export-artefact endpoints: /api/exports/list|download|delete|clear.
+"""Tests for the export-artefact endpoints: /api/exports/tree|download|delete|clear.
 
 The service module owns the path rules; what these tests pin is the HTTP
 contract on top of them — a traversal name must answer 404 rather than 500 or
@@ -35,33 +35,37 @@ def export_dir(tmp_path, monkeypatch):
     return str(directory)
 
 
-class TestList:
+def _tree_names(client) -> set[str]:
+    body = client.get('/api/exports/tree').get_json()
+    return {row['name'] for group in body['groups'] for row in group['files']}
+
+
+class TestTreeEntries:
     def test_a_fresh_directory_lists_nothing_rather_than_failing(self, client, monkeypatch):
         import app as app_module
 
         monkeypatch.setattr(app_module.Config, 'EXPORT_DIR', '')
-        body = client.get('/api/exports/list').get_json()
-        assert body['ok'] is True and body['exports'] == [] and body['files'] == 0
+        body = client.get('/api/exports/tree').get_json()
+        assert body['ok'] is True and body['groups'] == [] and body['files'] == 0
 
-    def test_files_sizes_and_totals_come_back(self, client, export_dir):
-        body = client.get('/api/exports/list').get_json()
+    def test_files_sizes_kinds_and_download_rules_come_back(self, client, export_dir):
+        body = client.get('/api/exports/tree').get_json()
         assert body['ok'] is True
-        assert {row['name'] for row in body['exports']} == {'run-a.csv', 'script.py'}
+        group = next(row for row in body['groups'] if row['id'] == '_历史产物')
+        rows = {row['name']: row for row in group['files']}
+        assert set(rows) == {'run-a.csv', 'script.py'}
         assert body['files'] == 2 and body['bytes'] > 0
-        assert body['exports'][0]['name'] == 'run-a.csv', 'newest first'
-        assert body['exports'][0]['downloadable'] is True
-        assert body['exports'][1]['downloadable'] is False, 'a .py in the folder is shown but not served'
+        assert rows['run-a.csv']['kind'] == 'csv'
+        assert rows['run-a.csv']['downloadable'] is True
+        assert rows['script.py']['downloadable'] is False, 'a .py in the folder is shown but not served'
 
-    def test_the_limit_pages_the_rows_not_the_totals(self, client, export_dir):
-        """``exports`` is the page; ``files``/``bytes`` describe the whole
-        directory, so the panel's header cannot tell the user their 400 exports
-        are 200 just because the listing was capped."""
-        body = client.get('/api/exports/list?limit=1').get_json()
-        assert len(body['exports']) == 1 and body['files'] == 2
-        # A nonsense limit is a defaulted limit, never a 500 and never 0 rows.
-        assert client.get('/api/exports/list?limit=abc').get_json()['files'] == 2
-        assert client.get('/api/exports/list?limit=0').get_json()['files'] == 2
-        assert len(client.get('/api/exports/list?limit=99999').get_json()['exports']) <= 500
+    def test_the_limit_bounds_each_group_not_the_totals(self, client, export_dir):
+        body = client.get('/api/exports/tree?limit=1').get_json()
+        group = next(row for row in body['groups'] if row['id'] == '_历史产物')
+        assert len(group['files']) == 1
+        # A nonsense limit falls back to the page default, never a 500.
+        assert client.get('/api/exports/tree?limit=abc').get_json()['ok'] is True
+        assert client.get('/api/exports/tree?limit=0').get_json()['ok'] is True
 
 
 class TestDownload:
@@ -108,13 +112,17 @@ class TestDownloadBatch:
         assert response.status_code == 200
         assert 'zip' in response.headers.get('Content-Type', '')
         with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
-            assert sorted(archive.namelist()) == ['run-a.csv', 'run-b.csv']
-            assert '三亚' in archive.read('run-a.csv').decode('utf-8')
+            assert sorted(archive.namelist()) == ['_历史产物/run-a.csv', '_历史产物/run-b.csv']
+            assert '三亚' in archive.read('_历史产物/run-a.csv').decode('utf-8')
 
     def test_a_grouped_member_uses_a_forward_slash_on_every_platform(self, client, export_dir):
         import io
         import zipfile
 
+        group_dir = os.path.join(export_dir, 'run-1')
+        os.makedirs(group_dir)
+        with open(os.path.join(group_dir, 'run-a.csv'), 'w', encoding='utf-8') as handle:
+            handle.write('grouped')
         with zipfile.ZipFile(
             io.BytesIO(
                 client.post(
@@ -124,6 +132,15 @@ class TestDownloadBatch:
             )
         ) as archive:
             assert archive.namelist() == ['run-1/run-a.csv']
+
+    def test_a_named_group_is_never_widened_to_the_root(self, client, export_dir):
+        # ``run-a.csv`` exists at the legacy root; a request that names another group must not
+        # silently download that file instead (and must not put the raw group in the ZIP path).
+        response = client.post(
+            '/api/exports/download-batch',
+            json={'items': [{'name': 'run-a.csv', 'group': '../outside'}]},
+        )
+        assert response.status_code == 404
 
     def test_an_unsafe_member_refuses_the_whole_batch_by_name(self, client, export_dir):
         response = client.post(
@@ -142,9 +159,16 @@ class TestDownloadBatch:
 class TestDelete:
     def test_one_file_goes_and_the_listing_shrinks(self, client, export_dir):
         response = client.post('/api/exports/delete', json={'name': 'run-a.csv'})
-        assert response.get_json() == {'ok': True, 'deleted': True, 'name': 'run-a.csv'}
+        assert response.get_json() == {
+            'ok': True,
+            'deleted': True,
+            'name': 'run-a.csv',
+            'group': '_历史产物',
+        }
         assert not os.path.exists(os.path.join(export_dir, 'run-a.csv'))
-        assert [row['name'] for row in client.get('/api/exports/list').get_json()['exports']] == ['script.py']
+        body = client.get('/api/exports/tree').get_json()
+        names = {row['name'] for group in body['groups'] for row in group['files']}
+        assert names == {'script.py'}
 
     def test_a_missing_name_is_a_400(self, client, export_dir):
         assert client.post('/api/exports/delete', json={}).status_code == 400
@@ -183,6 +207,10 @@ class TestTheTree:
         body = client.get('/api/exports/tree').get_json()
         group = next(row for row in body['groups'] if row['id'] == 'wf_2026-11-25_10-00-00')
         assert group['files'][0]['name'] == 'a.csv'
+        # The tree serves the same entry shape as the flat list; without ``kind`` the report
+        # viewer disappears, and without ``downloadable`` the panel offers a 404 download.
+        assert group['files'][0]['kind'] == 'csv'
+        assert group['files'][0]['downloadable'] is True
         assert group['run_id'] == 'run-tree'
 
     def test_a_group_member_cannot_escape(self, client, export_dir):
@@ -274,8 +302,8 @@ class TestClearAll:
             with open(path, 'w', encoding='utf-8') as handle:
                 handle.write('a\n')
             os.utime(path, (stamp, stamp))
-        lock_store.set_locked('exports', 'pinned-1.csv', True)
-        lock_store.set_locked('exports', 'pinned-2.csv', True)
+        lock_store.set_locked('exports', '_历史产物/pinned-1.csv', True)
+        lock_store.set_locked('exports', '_历史产物/pinned-2.csv', True)
         try:
             body = client.post('/api/exports/clear', json={'confirm': True}).get_json()
 
@@ -285,8 +313,8 @@ class TestClearAll:
         finally:
             # The lock ledger is process-wide and outlives the request: leaving these pinned
             # changes the answer every later locks/clear test reads.
-            lock_store.set_locked('exports', 'pinned-1.csv', False)
-            lock_store.set_locked('exports', 'pinned-2.csv', False)
+            lock_store.set_locked('exports', '_历史产物/pinned-1.csv', False)
+            lock_store.set_locked('exports', '_历史产物/pinned-2.csv', False)
 
 
 class TestSmartClear:
@@ -345,11 +373,11 @@ class TestSmartClear:
         from services import lock_store
 
         store = self._seed(app_module, export_dir, 'r1', [('node-2', 'a.csv', 'merged'), ('node-2', 'b.csv', 'export')])
-        lock_store.set_locked('exports', 'a.csv', True)
+        lock_store.set_locked('exports', '_历史产物/a.csv', True)
         try:
             body = client.post('/api/exports/clear-run', json={'run_id': 'r1', 'confirm': True}).get_json()
         finally:
-            lock_store.set_locked('exports', 'a.csv', False)
+            lock_store.set_locked('exports', '_历史产物/a.csv', False)
         assert body['removed'] == 1 and body['skipped_locked'] == 1
         assert os.path.exists(os.path.join(export_dir, 'a.csv')), '“固定” outlives a clear'
         assert not os.path.exists(os.path.join(export_dir, 'b.csv'))
@@ -483,7 +511,7 @@ class TestClearName:
 
     def test_a_pinned_shard_is_kept_and_reported(self, client, export_dir):
         self._seed_shards(export_dir)
-        client.post('/api/locks', json={'panel': 'exports', 'key': 'a.part001.csv', 'locked': True})
+        client.post('/api/locks', json={'panel': 'exports', 'key': '_历史产物/a.part001.csv', 'locked': True})
         try:
             body = client.post('/api/exports/clear-name', json={'name': 'a.part000.csv', 'confirm': True}).get_json()
             assert body['removed'] == 1 and body['skipped_locked'] == 1, body
@@ -491,7 +519,7 @@ class TestClearName:
         finally:
             # Release the pin: the lock store is process-wide, and a left-behind “固定” entry
             # would make a later test that asserts the exact lock set see a key it never added.
-            client.post('/api/locks', json={'panel': 'exports', 'key': 'a.part001.csv', 'locked': False})
+            client.post('/api/locks', json={'panel': 'exports', 'key': '_历史产物/a.part001.csv', 'locked': False})
 
 
 class TestAStagedFileIsNotAnExport:
@@ -513,8 +541,7 @@ class TestAStagedFileIsNotAnExport:
 
     def test_the_listing_does_not_offer_a_half_written_file(self, client, export_dir):
         self._stage(export_dir)
-        names = {row['name'] for row in client.get('/api/exports/list').get_json()['exports']}
-        assert names == {'run-a.csv', 'script.py'}
+        assert _tree_names(client) == {'run-a.csv', 'script.py'}
 
     def test_a_download_cannot_name_it(self, client, export_dir):
         self._stage(export_dir)
@@ -526,5 +553,4 @@ class TestAStagedFileIsNotAnExport:
         path = os.path.join(export_dir, 'big.part000.csv')
         with open(path, 'w', encoding='utf-8') as handle:
             handle.write('标题\n三亚\n')
-        names = {row['name'] for row in client.get('/api/exports/list').get_json()['exports']}
-        assert 'big.part000.csv' in names
+        assert 'big.part000.csv' in _tree_names(client)

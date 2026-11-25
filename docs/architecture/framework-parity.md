@@ -210,6 +210,17 @@ P4.0 的第一片就是表中前四行：`fsm.py` + `turns`/`turn_events`/`pendi
 `ai_host` 的领域翻译、`/api/ai/ws` 映射、导出目录分组与前端。能力文档工具从
 `skill_catalog/skill_load` 改名为 `capability_catalog/capability_load`（不保留别名）。
 
+## 0.2.1：通用加固（2026-11-25）
+
+- `HostAdapter.artifact_roots(account)` + `Workspace(roots=...)`：`mount_group` 在绑定前校验分组根在宿主
+  声明的产物根内（`workspace.groupRefused`）。宿主 `CaiXiHuiHost.artifact_roots()` 返回账号导出目录；
+  框架默认空 = 宿主自行校验，其他宿主不被迫实现。
+- `ProviderCatalog.history_problems` 对“声明了模型列表的供应商 + 列表外的 model”按 `model.unknown` 拒绝；
+  自由模型供应商（列表为空）保持接受任意 id。
+- 这两项都是通用能力，不出现宿主领域词；框架 `test_providers.py` / `test_multiskill_artifacts.py` 各一条。
+- wheel 升 0.2.1（`vendor/agent_workspace-0.2.1-py3-none-any.whl`），`requirements.txt`/
+  `desktop/requirements-runtime.txt` 同步。
+
 ## 依赖与钉版
 
 - 框架没有 index 发布：`vendor/agent_workspace-<version>-py3-none-any.whl` 是钉版产物，`requirements.txt`

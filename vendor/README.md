@@ -2,13 +2,13 @@
 
 Committed dependency artifacts, for a package that has no index release.
 
-## `agent_workspace-0.2.0-py3-none-any.whl`
+## `agent_workspace-0.2.1-py3-none-any.whl`
 
 | | |
 |---|---|
-| distribution | `agent-workspace` 0.2.0 |
+| distribution | `agent-workspace` 0.2.1 |
 | built from | the agent-workspace framework checkout, `pip wheel --no-deps -w dist .` |
-| sha256 | `e7b84dd15461acfef98447e77d0d9ead2b1c75c51d658f2b23df60ac4ad2f30a` |
+| sha256 | `461dad63a82009d8d93749a4d119a3348983224de6ed2ac29a28bfa318771ea0` |
 
 `requirements.txt` names this file by a path relative to the repository root, so `pip install -r
 requirements.txt` installs exactly these bytes. A development checkout of the framework can shadow

@@ -181,6 +181,34 @@ class TestThePaperDocument:
         document = (export / body['tex']).read_text(encoding='utf-8')
         assert t('report.method_unverified', names='x').split('x')[0] in document, document[-900:]
 
+    def test_a_grouped_run_reads_its_latex_from_the_run_folder(self, client, app_module, data_root, monkeypatch):
+        """The writer puts a run's LaTeX in its export group; the paper must read that same folder.
+        Reading the account root found nothing and refused the document as if no chart had filed."""
+        from services.runs.store import NODE_DONE, RUN_COMPLETED
+
+        store = app_module.get_run_store()
+        export = data_root / 'data' / 'exports'
+        export.mkdir(parents=True, exist_ok=True)
+        store.start_run('run-group', '分组成稿', 'fp-group', node_total=1, export_dir=str(export))
+        group = store.get_run('run-group')['export_group']
+        assert group
+        folder = export / group
+        folder.mkdir(parents=True, exist_ok=True)
+        store.begin_node('run-group', 'node-1', 'visualize', title='分组图')
+        name = '分组图-node-1-latex.txt'
+        (folder / name).write_text(_figure('knowledge_graph', '分组图'), encoding='utf-8')
+        store.record_file('run-group', 'node-1', name, 'latex', group=group)
+        store.finish_node('run-group', 'node-1', NODE_DONE)
+        store.finish_run('run-group', RUN_COMPLETED)
+        monkeypatch.setattr('services.charts.pdf.find_xelatex', lambda: 'xelatex')
+        monkeypatch.setattr('services.charts.pdf.subprocess.Popen', _fake_xelatex())
+
+        body = client.post('/api/report/latex', json={'run_id': 'run-group'}).get_json()
+        assert body['ok'] is True, body
+        assert body['figures'] == 1
+        assert (folder / body['name']).is_file()
+        assert (folder / body['tex']).is_file()
+
     def test_a_run_with_no_filed_latex_refuses_rather_than_emitting_an_empty_paper(self, client, app_module, data_root):
         from services.runs.store import NODE_DONE, RUN_COMPLETED
 

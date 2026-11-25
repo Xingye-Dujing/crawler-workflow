@@ -12,10 +12,12 @@ import contextlib
 import logging
 import os
 import tempfile
+import threading
 
 import pandas as pd
 from core.refs import as_bool
 from flask import Blueprint, jsonify
+from runtime import paths
 
 from api.http import _bad_body, _json_body
 from api.resolution import NoRunDataError, _resolve_dataframe
@@ -25,10 +27,15 @@ from services.charts.pdf import compile_pdf
 from services.charts.registry import CHART_TYPES, LATEX_UNBUILDABLE_TYPES, with_chart_defaults
 from services.charts.tikz import LatexChartService
 from services.charts.visualizer import ChartConfigError, VisualizationService, chart_engine
+from services.exports.groups import MANUAL_GROUP, ensure_group
 
 logger = logging.getLogger(__name__)
 
 bp = Blueprint('visualize', __name__)
+
+#: At most two xelatex runs at once. A third request is refused with 429 instead of occupying
+#: another Flask worker for a compile that would only make the first two slower.
+_LATEX_SLOTS = threading.BoundedSemaphore(2)
 
 
 @bp.route('/api/visualize/render', methods=['POST'])
@@ -88,6 +95,7 @@ def render_visualization():
             emit_latex=emit_latex,
             emit_latex_table=emit_latex_table,
             base_name=title or chart_type,
+            export_dir=ensure_group(paths.active().export_dir, MANUAL_GROUP),
             log=False,
         )
 
@@ -184,20 +192,25 @@ def latex_pdf():
         headers[_column_index(col, 1) % len(headers)] for col in y_cols[1:] if isinstance(col, (int, float, str))
     )
     try:
-        tex = LatexChartService.to_latex_document(
-            df,
-            chart_type,
-            x=x_field,
-            y=y_field,
-            stack_fields=stack_fields,
-            title=str(data.get('title') or ''),
-        )
-        with tempfile.TemporaryDirectory(prefix='cixi-zenviz-') as out_dir:
-            result, name = compile_pdf(tex, 'zenviz.pdf', out_dir)
-            if 'error' in result:
-                return jsonify({'ok': False, 'error': result['error']}), 500
-            with open(os.path.join(out_dir, name), 'rb') as fh:
-                payload = base64.b64encode(fh.read()).decode('ascii')
-    except (ValueError, KeyError, TypeError) as e:
+        if not _LATEX_SLOTS.acquire(blocking=False):
+            return jsonify({'ok': False, 'error': t('api.zenvizBusy')}), 429
+        try:
+            tex = LatexChartService.to_latex_document(
+                df,
+                chart_type,
+                x=x_field,
+                y=y_field,
+                stack_fields=stack_fields,
+                title=str(data.get('title') or ''),
+            )
+            with tempfile.TemporaryDirectory(prefix='cixi-zenviz-') as out_dir:
+                result, name = compile_pdf(tex, 'zenviz.pdf', out_dir)
+                if 'error' in result:
+                    return jsonify({'ok': False, 'error': result['error']}), 500
+                with open(os.path.join(out_dir, name), 'rb') as fh:
+                    payload = base64.b64encode(fh.read()).decode('ascii')
+        finally:
+            _LATEX_SLOTS.release()
+    except (ValueError, KeyError, TypeError, OSError) as e:
         return jsonify({'ok': False, 'error': t('api.zenvizCompileFailed', err=str(e))}), 400
     return jsonify({'ok': True, 'pdf_base64': payload})

@@ -18,7 +18,6 @@ import uuid
 
 from core.atomic import replace as atomic_replace
 from core.refs import as_bool, sanitize_filename
-from runtime import paths
 from runtime.state import add_log
 
 from i18n import t
@@ -28,11 +27,15 @@ from services.charts.tikz import LatexChartService
 logger = logging.getLogger(__name__)
 
 
-def write_latex_export(base: str, content: str, suffix: str) -> str:
-    """File a LaTeX source as ``<base><suffix>.txt`` under EXPORT_DIR; return the stored name.
+def write_latex_export(base: str, content: str, suffix: str, directory: str) -> str:
+    """File a LaTeX source as ``<base><suffix>.txt`` under *directory*; return the stored name.
 
     ``.txt`` (not ``.tex``) is deliberate — the user copies the body into their paper and a plain
     text artifact is what the exports browser and download route already serve without a new type.
+
+    ``directory`` is the run's own export group (the caller's context), never the account-level
+    root: the ledger row is filed with that group, and a paper that reads the group must find the
+    source there. A preview with no run passes the manual shelf.
 
     Written through a STAGED file and renamed: two previews of the same chart title (the usual case —
     the preview names itself after the chart type) were writing the same path with a truncating
@@ -40,7 +43,9 @@ def write_latex_export(base: str, content: str, suffix: str) -> str:
     of both. The staged name carries ``.part`` so the exports browser never lists it either.
     """
     name = sanitize_filename(f'{base or "chart"}{suffix}.txt')
-    directory = paths.active().export_dir
+    directory = str(directory or '')
+    if not directory:
+        raise ValueError('a LaTeX export needs its export directory')
     os.makedirs(directory, exist_ok=True)
     target = os.path.join(directory, name)
     staged = os.path.join(directory, f'{name}.{uuid.uuid4().hex[:8]}.part')
@@ -72,6 +77,7 @@ def build_latex_outputs(
     emit_latex,
     emit_latex_table,
     base_name,
+    export_dir,
     log,
 ) -> dict:
     """Generate the optional LaTeX figure / three-line table; never touch the chart on failure.
@@ -99,7 +105,7 @@ def build_latex_outputs(
     if as_bool(emit_latex):
         try:
             tex = LatexChartService.to_latex_document(df, chart_type, y2=y2_field, agg2=agg2_field, **common)
-            name = write_latex_export(base_name, tex, '')
+            name = write_latex_export(base_name, tex, '', export_dir)
             out['latex'] = tex
             out['latex_file'] = name
             if log:
@@ -110,7 +116,7 @@ def build_latex_outputs(
     if as_bool(emit_latex_table):
         try:
             tex = LatexChartService.to_latex_table(df, chart_type, y2=y2_field, **common)
-            name = write_latex_export(base_name, tex, '-表')
+            name = write_latex_export(base_name, tex, '-表', export_dir)
             out['latex_table'] = tex
             out['latex_table_file'] = name
             if log:

@@ -251,10 +251,6 @@ var PanelBatch = {
     },
 };
 
-function initBatchPanels() {
-    PanelBatch.init();
-}
-
-/* The page's own boot() list is frozen and cannot grow; a second DOMContentLoaded listener
-   is still one owner per concern, and the harness calls initBatchPanels() directly. */
+/* The page's own boot() list is frozen and cannot grow; this listener is one owner per concern
+   and the harness calls PanelBatch.init() directly. */
 document.addEventListener('DOMContentLoaded', function () { PanelBatch.init(); });

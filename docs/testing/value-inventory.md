@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**461**
-- 用例（定义数，参数化会展开成更多次运行）：**8837**
+- 文件：**463**
+- 用例（定义数，参数化会展开成更多次运行）：**8853**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -47,7 +47,7 @@
 | `tests/api/test_diagnostics_problems.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_document_jobs_api.py` | 5 | 0 | 0 | 0 |
 | `tests/api/test_error_envelope.py` | 7 | 0 | 0 | 0 |
-| `tests/api/test_exports_api.py` | 41 | 0 | 0 | 0 |
+| `tests/api/test_exports_api.py` | 42 | 0 | 0 | 0 |
 | `tests/api/test_fan_in_fan_out_results.py` | 8 | 0 | 0 | 0 |
 | `tests/api/test_fuse_api.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_lexicon_api.py` | 6 | 0 | 0 | 0 |
@@ -68,7 +68,7 @@
 | `tests/api/test_project_api.py` | 8 | 0 | 0 | 0 |
 | `tests/api/test_queue_persistence.py` | 9 | 0 | 0 | 0 |
 | `tests/api/test_report_api.py` | 23 | 0 | 0 | 0 |
-| `tests/api/test_report_latex_api.py` | 13 | 0 | 0 | 0 |
+| `tests/api/test_report_latex_api.py` | 14 | 0 | 0 | 0 |
 | `tests/api/test_request_field_shapes.py` | 9 | 0 | 0 | 0 |
 | `tests/api/test_request_origin_guard.py` | 10 | 0 | 0 | 0 |
 | `tests/api/test_rerun_node.py` | 13 | 0 | 0 | 0 |
@@ -84,7 +84,7 @@
 | `tests/api/test_source_dispatch_matrix.py` | 28 | 0 | 0 | 0 |
 | `tests/api/test_stats_api.py` | 13 | 0 | 0 | 0 |
 | `tests/api/test_stop_path.py` | 34 | 0 | 0 | 0 |
-| `tests/api/test_studio_api.py` | 31 | 0 | 0 | 0 |
+| `tests/api/test_studio_api.py` | 32 | 0 | 0 | 0 |
 | `tests/api/test_ui_caching.py` | 5 | 0 | 0 | 0 |
 | `tests/api/test_under_target.py` | 21 | 0 | 0 | 0 |
 | `tests/api/test_update_api.py` | 9 | 0 | 0 | 0 |
@@ -147,7 +147,7 @@
 | `tests/unit/accounts/test_run_ownership.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_scoped_stores.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_ai_host_adapter.py` | 16 | 0 | 0 | 0 |
-| `tests/unit/ai/test_ai_workspace_blueprint.py` | 18 | 0 | 0 | 0 |
+| `tests/unit/ai/test_ai_workspace_blueprint.py` | 19 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_previews.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_validators.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/ai/test_catbus_skill.py` | 11 | 0 | 0 | 0 |
@@ -197,7 +197,7 @@
 | `tests/unit/analysis/test_sentiment_analyzer.py` | 41 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_significance.py` | 22 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_small_model_modes.py` | 5 | 0 | 0 | 0 |
-| `tests/unit/analysis/test_split_table.py` | 10 | 0 | 0 | 0 |
+| `tests/unit/analysis/test_split_table.py` | 12 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_stats_service.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_step_checks.py` | 28 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_stopwords.py` | 10 | 0 | 0 | 0 |
@@ -301,6 +301,7 @@
 | `tests/unit/executors/test_empty_output_contract.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/executors/test_source_pool_rotation.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/exports/test_export_browser.py` | 32 | 0 | 0 | 0 |
+| `tests/unit/exports/test_export_groups.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/exports/test_exporter.py` | 41 | 0 | 0 | 0 |
 | `tests/unit/exports/test_output_merge.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/exports/test_output_shard.py` | 3 | 0 | 0 | 0 |
@@ -374,7 +375,7 @@
 | `tests/unit/frontend/test_frontend_schedules.py` | 25 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_settings_panel.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_source_help_js.py` | 17 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_split_live_js.py` | 4 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_split_live_js.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_state_js.py` | 72 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_stats_js.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_theme_js.py` | 11 | 0 | 0 | 0 |
@@ -439,7 +440,7 @@
 | `tests/unit/runs/test_run_postcheck.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/runs/test_run_settle.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/runs/test_run_started_event.py` | 1 | 0 | 0 | 0 |
-| `tests/unit/runs/test_run_store.py` | 127 | 0 | 0 | 0 |
+| `tests/unit/runs/test_run_store.py` | 128 | 0 | 0 | 0 |
 | `tests/unit/runs/test_stop_wiring.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/runs/test_store_values.py` | 14 | 0 | 0 | 0 |
 | `tests/unit/runs/test_task_executor.py` | 11 | 0 | 0 | 0 |
@@ -464,6 +465,7 @@
 | `tests/unit/tools/test_ci_lint_tiers.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/tools/test_fetch_assets.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/tools/test_migrate_accounts.py` | 6 | 0 | 0 | 0 |
+| `tests/unit/tools/test_migrate_export_groups.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/tools/test_mutation_sweep.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/tools/test_prune_gitee_releases.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/tools/test_publish_gitee.py` | 13 | 0 | 0 | 0 |

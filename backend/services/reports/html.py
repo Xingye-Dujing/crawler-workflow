@@ -271,8 +271,12 @@ def summarize(nodes: list, top: int = 5) -> str:
 class ReportService:
     """Builds and writes the report. Stateless apart from its output directory."""
 
-    def __init__(self, export_dir: str):
+    def __init__(self, export_dir: str, image_dirs=None):
         self.export_dir = export_dir
+        #: Extra folders the picker's names may live in (the manual shelf). The report itself is
+        #: written into ``export_dir`` (the run's group), but a Chart-Studio picture picked for it
+        #: belongs to no run and sits on the manual shelf; without this list it was silently skipped.
+        self.image_dirs = tuple(str(folder) for folder in (image_dirs or ()) if folder)
 
     # ── charts ──────────────────────────────────────────────────
 
@@ -376,7 +380,11 @@ class ReportService:
         """
         figures = []
         for name in images or []:
-            path = resolve_export_file(self.export_dir, name)
+            path = ''
+            for folder in (self.export_dir, *self.image_dirs):
+                path = resolve_export_file(folder, name)
+                if path:
+                    break
             ext = os.path.splitext(path)[1].lower() if path else ''
             if ext not in INLINE_IMAGE_EXT:
                 continue

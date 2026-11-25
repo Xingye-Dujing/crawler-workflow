@@ -3341,7 +3341,7 @@
     {
       "kind": "node",
       "id": "output",
-      "digest": "3c36dc1123b8cbd530376f2e03fb7e503ee92f6fae77f07ee11bf3cc5e2a1307",
+      "digest": "ec99874d853163c6efcfee53973f15e8d998ebace73dae6ec01bbdd02db25b9d",
       "manifest": {
         "identity": {
           "id": "output",
@@ -3428,9 +3428,9 @@
         "ports": {
           "rows": "table",
           "inputs": -1,
-          "emit_columns": "",
+          "emit_columns": "nodes.executors.output:emit_columns",
           "read_columns": "",
-          "opaque": "a terminal: it writes the incoming table to disk and emits no table of its own"
+          "opaque": ""
         },
         "execution": {
           "handler": "nodes.executors.output:run",

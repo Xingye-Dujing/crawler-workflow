@@ -35,9 +35,24 @@ def test_auto_mode_counts_the_downstream_output_nodes_the_operator_was_handed():
     assert out['分片'].tolist() == [1] * 3 + [2] * 3 + [3] * 3
     # Only 输出 nodes are shards; a chart wire is not a file to write.
     assert split_table(_rows(9), mode='auto', downstream=('output', 'visualize', 'output'))['分片'].max() == 2
-    # An explicit count still wins, and ratio mode never consults the graph.
-    assert split_table(_rows(9), mode='auto', shard_count=2, downstream=('output',))['分片'].max() == 2
-    assert split_table(_rows(10), mode='ratio', ratios='0.6,0.4', downstream=('output',))['分片'].max() == 2
+    # An explicit count still wins, and ratio mode keeps its own count.
+    assert split_table(_rows(9), mode='auto', shard_count=2, downstream=('output', 'output'))['分片'].max() == 2
+    assert split_table(_rows(10), mode='ratio', ratios='0.6,0.4', downstream=('output', 'output'))['分片'].max() == 2
+
+
+def test_an_empty_shard_is_refused_by_name():
+    # 2 rows at 0.9/0.1: the second shard would be empty. ADR-005 refuses that here, not at the
+    # output node after the crawl was paid for.
+    with pytest.raises(ValueError) as caught:
+        split_table(_rows(2), mode='ratio', ratios='0.9,0.1')
+    assert '2' in str(caught.value) and '分片' in str(caught.value)
+
+
+def test_a_shard_with_no_connected_output_is_refused():
+    # Three ratios but two output nodes: the third shard's rows would never be written.
+    with pytest.raises(ValueError) as caught:
+        split_table(_rows(10), mode='ratio', ratios='0.5,0.3,0.2', downstream=('output', 'output'))
+    assert '3' in str(caught.value) and '2' in str(caught.value)
 
 
 def test_shuffle_is_reproducible_with_a_seed():

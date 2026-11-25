@@ -680,7 +680,7 @@ function openSettings(nodeId) {
     var renderer = settingsRenderer(node.type);
     if (renderer) html += renderer.html(nodeId, node);
     else html += settingsRendererRefusal(node.type);
-    content.innerHTML = html;
+    content.innerHTML = html; if (typeof refreshSplitLive === 'function') refreshSplitLive();
     if (!sameNode) {
         /* Opening for a DIFFERENT node starts at the top. The panel is the scroll container, and
            it used to keep the previous form's offset: open a long node, scroll to its bottom,

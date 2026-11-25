@@ -402,7 +402,7 @@ class TestTheTablesLiveWithTheirOwners:
 #: node is declared rather than only here. ``verify`` left this set when the emit hook started
 #: receiving the wires in order: its report is the list's columns plus five, and the union of both
 #: parents would have promised the result table's columns too.
-UNMODELLED_OUTPUTS = {'comment', 'compile', 'output', 'resume', 'source', 'visualize', 'python'}
+UNMODELLED_OUTPUTS = {'comment', 'compile', 'resume', 'source', 'visualize', 'python'}
 
 #: Node types that read named columns from their input.
 COLUMN_READERS = {'analysis', 'biblio', 'fuse', 'process', 'tokenize', 'verify', 'visualize'}

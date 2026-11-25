@@ -278,10 +278,10 @@ POST /api/exports/clear-name {group, name, confirm:true}
 |---|---|---|---|
 | AG-1 | 一次运行两个 output 节点 | `export_dir/<wf>_<time>/` 下有两个文件；`run_files` 两行同 group | `test_export_groups.py` + 运行 store 用例 |
 | AG-2 | 并行两个运行 | 两个不同文件夹；分组名冲突时 `-2` | 并行/并发用例 |
-| AG-3 | 续跑同一运行 | 复用 `export_group`，不新建文件夹 | `test_run_resume_export_group` |
+| AG-3 | 续跑同一运行 | 复用 `export_group`，不新建文件夹 | `test_run_store.py::TestRunFilesLedger::test_a_resumed_run_keeps_its_export_group` |
 | AG-4 | 树接口 | 分组按 started_at 倒序；文件嵌套；无绝对路径 | API 用例 |
 | AG-5 | 越界请求 | `group=../x` 或 `name=../../y` 一律 404/400，不泄露存在性 | 安全用例 |
-| AG-6 | 前端树 | 展开/折叠、缩进、文件夹/文件图标、挂载按钮 | `harness_exports_tree.mjs` |
+| AG-6 | 前端树 | 展开/折叠、缩进、文件夹/文件图标、挂载按钮 | `harness_exports.mjs`（树分组渲染）+ `test_frontend_exports_js.py` |
 | AG-7 | 迁移 dry-run/回滚 | 不移动文件；manifest 可逆；幂等 | `test_migrate_export_groups.py` |
 
 ## 7. 模块 4（1）：一键引用产物分组为工作目录
@@ -513,7 +513,7 @@ turns.provider/model           解析后的实际值（现有）
 | A4 | 首轮系统提示只有技能索引，无未选中正文 | 捕获 provider payload |
 | A5 | AI 调 `skill_load` 后下一轮工具表扩大，`turns.skills` 记 `tool` | 脚本 provider 两轮 |
 | A6 | 一次运行的多个 output 落在同一 `export_dir/<group>/` | 运行 store + 真临时目录 |
-| A7 | 树面板按运行分组、可展开、缩进/图标/文件夹区分 | `harness_exports_tree.mjs` |
+| A7 | 树面板按运行分组、可展开、缩进/图标/文件夹区分 | `harness_exports.mjs` |
 | A8 | 越界 `group/name` 一律拒绝，不泄露路径 | API 安全用例 |
 | A9 | 一键挂载分组后 `workspace_list/read` 能读文件，上下文无正文 | API + 捕获 payload |
 | A10 | 会话 `workspace_dir` 重启后不变；侧栏按工作夹分组 | store 重启 + 前端 harness |

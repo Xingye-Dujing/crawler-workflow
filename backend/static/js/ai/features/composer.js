@@ -49,7 +49,7 @@ Object.assign(AIWorkspace, {
     _renderSkillOptions() {
         const skills = this._bootstrap?.skills || [];
         if (!this._dom.skill) return;
-        const chosen = new Set(this._skills || []);
+        const chosen = new Set([...(this._skills || []), ...(this._turnSkills || [])]);
         this._dom.skill.innerHTML =
             '<option value="auto"' + (chosen.size ? '' : ' selected') + '>' +
             AIRender.escape(I18n.t('ai.skill') + ': ' + I18n.t('ai.skillAuto')) + '</option>' +
@@ -273,7 +273,7 @@ Object.assign(AIWorkspace, {
             context,
             scope: this._scope,
             attachments: pendingAttachments.map((row) => row.id),
-            references: pendingRefs.filter((row) => row.kind !== 'skill').map((row) => ({ kind: row.kind, id: row.id })),
+            references: pendingRefs.map((row) => ({ kind: row.kind, id: row.id })),
             monitor_event_id: opts.monitorEventId || '',
             feedback: !!opts.feedback,
             agent_mode: this._agentMode || 'build',
@@ -287,6 +287,10 @@ Object.assign(AIWorkspace, {
             this._setSending(false);
             this._stopClock();
             this._noteCutStream();
+            if ((this._turnSkills || []).length) {
+                this._turnSkills = [];
+                this._renderSkillOptions();
+            }
         }
         return true;
     },
@@ -335,6 +339,8 @@ Object.assign(AIWorkspace, {
 
     async newChat() {
         this._conversationId = '';
+        this._skills = [];
+        this._turnSkills = [];
         this._closeRefs();
         this._rememberConversation('');
         this._openDetails.clear();
@@ -355,6 +361,7 @@ Object.assign(AIWorkspace, {
         this._renderSessions();
         this._renderSide();
         this._renderAttachments();
+        this._renderSkillOptions();
         if (this._dom.title) this._dom.title.textContent = I18n.t('ai.title');
         if (this._dom.input) this._dom.input.focus();
     },
@@ -388,15 +395,15 @@ Object.assign(AIWorkspace, {
 
     _selectedSkills() {
         const ids = [];
-        for (const id of this._skills || []) if (id && id !== 'auto' && !ids.includes(id)) ids.push(id);
-        for (const row of this._refs || []) {
-            if (row.kind === 'skill' && !ids.includes(row.id)) ids.push(row.id);
+        for (const id of [...(this._skills || []), ...(this._turnSkills || [])]) {
+            if (id && id !== 'auto' && !ids.includes(id)) ids.push(id);
         }
         return ids;
     },
 
     setSkillsFromBar(values) {
         this._skills = (values || []).filter((id) => id && id !== 'auto');
+        this._turnSkills = [];
         AISettings.save({ skills: this._skills });
         if (this._conversationId) {
             AIHttp.patch('/conversations/' + encodeURIComponent(this._conversationId), {

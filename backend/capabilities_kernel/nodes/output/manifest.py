@@ -38,7 +38,7 @@ MANIFEST = Manifest(
     ports=Ports(
         rows='table',
         inputs=-1,
-        opaque='a terminal: it writes the incoming table to disk and emits no table of its own',
+        emit_columns='nodes.executors.output:emit_columns',
     ),
     execution=Execution(handler='nodes.executors.output:run'),
     validators=('nodes.executors.output:validate_node',),

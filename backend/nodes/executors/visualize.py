@@ -8,6 +8,7 @@ offers — plus the LaTeX figure/table add-ons both callers share.
 
 import pandas as pd
 from core.refs import as_bool
+from runtime import paths
 from runtime.state import add_log
 
 from i18n import t
@@ -203,6 +204,7 @@ def execute_visualize_node(node: dict, current_input: list, ctx: dict = None):
                 emit_latex=emit_latex,
                 emit_latex_table=emit_latex_table,
                 base_name=base_name,
+                export_dir=str((ctx or {}).get('export_dir') or paths.active().export_dir),
                 log=True,
             )
         )
