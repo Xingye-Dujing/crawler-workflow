@@ -223,12 +223,10 @@ def normalize_analysis_params(op: str, params: dict) -> dict:
         # the text 'true'/'false' and a hand-written or exported workflow stores the
         # boolean. Comparing against one of them inverted 升序 into 降序 for the other.
         return {'column': params.get('column', ''), 'ascending': as_bool(params.get('ascending'), True)}
-    if op == 'sample_rows':
-        result = {'n': _optional_int(params.get('n')), 'frac': _optional_float(params.get('frac'))}
-        seed = _optional_int(params.get('seed'))
-        if seed is not None:
-            result['seed'] = seed
-        return result
+    if op in ('sample_rows', 'contingency', 'split_table'):
+        from services.analysis.params_ops import normalize_extra
+
+        return normalize_extra(op, params)
     if op == 'groupby_agg':
         result = {
             'group_col': params.get('group_col', ''),

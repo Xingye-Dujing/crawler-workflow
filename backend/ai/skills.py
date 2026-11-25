@@ -74,7 +74,7 @@ BUILTIN = {
         ),
         context=('project', 'docs'),
         tools=('project_facts', 'capabilities', 'docs_search'),
-        keywords=('项目', '怎么开始', '功能介绍', '使用说明', '采析绘'),
+        keywords=('项目', '怎么开始', '功能介绍', '使用说明', '采析绘', '批量下载', '批量删除'),
         suggested=('这个项目怎么开始？', '数据源节点支持哪些采集方式？', '有哪些分析算子？'),
     ),
     'crawl': SkillSpec(
@@ -363,9 +363,12 @@ BUILTIN = {
         prompt=(
             'You are the data-analysis advisor. Profile the dataset first (rows, columns, dtypes, '
             'missing, samples). Recommend analysis operators and a chart that matches the actual '
-            'columns; respect the column contracts (topic_map reads pc1/pc2/topic/prevalence_pct, '
-            'topic_salience reads term/overall_freq/within_freq). Output a plan as an artifact, '
-            'never run it.'
+            'columns; read the live contract of every operator from analysis_catalog and of every '
+            'process switch from process_catalog (topic_map reads pc1/pc2/topic/prevalence_pct, '
+            'topic_salience reads term/overall_freq/within_freq, contingency reads row/col, '
+            'split_table writes shard_column and takes its count from connected output nodes, '
+            'significance/sig_method=chisquare reads two category columns and refuses sparse '
+            'cells). Output a plan as an artifact, never run it.'
         ),
         context=('project', 'dataset'),
         tools=(
@@ -374,12 +377,33 @@ BUILTIN = {
             'dataset_query',
             'list_datasets',
             'analysis_catalog',
+            'process_catalog',
             'models_catalog',
             'chart_catalog',
             'docs_search',
         ),
-        keywords=('分析', '主题', '情感', '关键词', 'lda', '聚类', '缺失值'),
-        suggested=('这份数据适合做什么分析？', '帮我检查列名和缺失值。', '推荐一个主题分析流程。'),
+        keywords=(
+            '分析',
+            '主题',
+            '情感',
+            '关键词',
+            'lda',
+            '聚类',
+            '缺失值',
+            '卡方',
+            '卡方检验',
+            '交叉列联',
+            '列联表',
+            '表格分割',
+            '分片',
+        ),
+        suggested=(
+            '这份数据适合做什么分析？',
+            '帮我检查列名和缺失值。',
+            '推荐一个主题分析流程。',
+            '帮我做卡方检验',
+            '把表按 6:4 分成两份写文件',
+        ),
     ),
     'workflow': SkillSpec(
         id='workflow',
@@ -395,7 +419,7 @@ BUILTIN = {
         ),
         context=('project', 'canvas', 'docs'),
         tools=('project_facts', 'capabilities', 'docs_search', 'dataset_profile', 'dataset_query', 'chart_catalog'),
-        keywords=('工作流', '画布', '连线', '搭一个', '节点'),
+        keywords=('工作流', '画布', '连线', '搭一个', '节点', '表格分割', '分片'),
         suggested=('帮我搭一个知乎评论分析工作流。', '这个画布缺了什么？', '从采集到图表最短的路径是什么？'),
     ),
     'charts': SkillSpec(

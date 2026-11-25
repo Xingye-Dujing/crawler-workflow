@@ -136,6 +136,23 @@ def analysis_catalog() -> list[dict]:
     return rows
 
 
+def process_catalog() -> list[dict]:
+    """Every process operation with the switches it can actually be given.
+
+    ``significance`` is a process operation, not an analysis operator, so ``analysis_catalog``
+    cannot name its methods. Reading the same registry the gate reads means a new ``sig_method``
+    (e.g. ``chisquare``) reaches the model and the prompt without a second hand-written list.
+    """
+    from services.analysis.process import PROCESS_ENUMS
+
+    rows = []
+    for operation, switches in sorted(PROCESS_ENUMS.items()):
+        allowed = {key: list(spec[1]) for key, spec in switches.items()}
+        defaults = {key: spec[0] for key, spec in switches.items()}
+        rows.append({'operation': operation, 'allowed': allowed, 'defaults': defaults})
+    return rows
+
+
 def chart_catalog() -> list[dict]:
     from services.charts.registry import SPECS
 
@@ -208,6 +225,11 @@ def prompt_block() -> str:
         if op['needs_mapping']:
             facts.append('需要 mapping（旧列->新列）')
         lines.append(f'- {op["operation"]}：' + ('；'.join(facts) if facts else '无额外参数'))
+    lines.append('')
+    lines.append('## 处理节点（process 节点的 params.operation 与可选开关，见 process_catalog）')
+    for op in process_catalog():
+        choices = '；'.join(f'{key}={"|".join(values)}' for key, values in op['allowed'].items())
+        lines.append(f'- {op["operation"]}：{choices}')
     lines.append('')
     lines.append('## 本地模型（调用 models_catalog 获取实时可用性与实测指标）')
     from services.models import catalog as model_catalog

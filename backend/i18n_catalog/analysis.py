@@ -395,7 +395,24 @@ ZH = {
     'sentiment.scored_failed': '情感极性：{n} 行读取失败，留空（不是中性）',
     'sentiment.snownlp_failed': 'SnowNLP 判断失败：{err}',
     'sentiment.unknown_mode': '使用了未知的情感极性模式“{mode}”',
+    'analysis.outputShardColumnMissing': '输出节点：分片列“{col}”不在上游表里',
+    'analysis.outputShardIndexBad': '输出节点：分片序号必须是整数',
+    'analysis.outputShardEmpty': '输出节点：第 {index} 个分片没有任何行，拒绝写出空文件',
+    'analysis.splitNeedRatio': '表格分割：比例至少要两个正数，用英文逗号分隔',
+    'analysis.splitNoDownstream': '表格分割：没有连接下游输出文件节点，无法确定分成几份',
+    'analysis.splitRatioSum': '表格分割：比例之和应为 1，当前为 {sum}',
+    'analysis.splitTooFewRows': '表格分割：{n} 行不足以分成 {count} 份',
+    'analysis.contingencyEmpty': '交叉列联：“{cols}”去掉空值后一行都不剩',
+    'analysis.contingencyLevels': '交叉列联：两个类别列各至少需要两个取值，当前为 {rows}×{cols}',
+    'analysis.contingencyNoCol': '交叉列联：没有指定列类别列',
+    'analysis.contingencyNoRow': '交叉列联：没有指定行类别列',
+    'analysis.contingencyMissing': '交叉列联：列“{col}”不在表里',
+    'sig.chi_square_done': (
+        '卡方检验（{size} 列联表）：χ²={statistic}，p={p}，自由度={dof}，最小期望频数={min_expected}'
+    ),
+    'sig.chi_square_needs_two_levels': '卡方检验：两个类别列各至少需要两个取值，当前为 {rows}×{cols}',
     'sig.degenerate': '显著性检验：{method} 无法计算（组数或组内样本不足、方差为零），不给假 p 值',
+    'sig.sparse_cells': '卡方检验：期望频数过小（最小 {min}，{small}/{total} 格小于 5），不给稀疏单元格的 p 值',
     'sig.done': '显著性检验（{method}）：{n_groups} 组、共 {n} 行，统计量={statistic}，p={p}',
     'sig.group_column_missing': '显著性检验：分组列“{col}”不在表里',
     'sig.no_group_column': '显著性检验：没有指定分组列',
@@ -953,7 +970,28 @@ EN = {
     'sentiment.scored_failed': 'Sentiment polarity: {n} rows could not be read and are left blank (not neutral)',
     'sentiment.snownlp_failed': 'SnowNLP failed: {err}',
     'sentiment.unknown_mode': 'unknown sentiment polarity mode "{mode}"',
+    'analysis.outputShardColumnMissing': 'Output node: shard column "{col}" is not in the upstream table',
+    'analysis.outputShardIndexBad': 'Output node: shard index must be an integer',
+    'analysis.outputShardEmpty': 'Output node: shard {index} has no rows — refusing to write an empty file',
+    'analysis.splitNeedRatio': 'Split table: give at least two positive ratios separated by commas',
+    'analysis.splitNoDownstream': (
+        'Split table: no downstream output nodes are connected, so the shard count is unknown'
+    ),
+    'analysis.splitRatioSum': 'Split table: ratios must sum to 1, got {sum}',
+    'analysis.splitTooFewRows': 'Split table: {n} rows are not enough for {count} shards',
+    'analysis.contingencyEmpty': 'Contingency: no usable rows in "{cols}" after dropping blanks',
+    'analysis.contingencyLevels': 'Contingency: both categorical columns need at least two levels, got {rows}x{cols}',
+    'analysis.contingencyNoCol': 'Contingency: no column category given',
+    'analysis.contingencyNoRow': 'Contingency: no row category given',
+    'analysis.contingencyMissing': 'Contingency: column "{col}" is not in the table',
+    'sig.chi_square_done': 'Chi-square ({size} table): chi2={statistic}, p={p}, dof={dof}, min expected={min_expected}',
+    'sig.chi_square_needs_two_levels': (
+        'Chi-square needs at least two levels on both categorical columns, got {rows}x{cols}'
+    ),
     'sig.degenerate': 'Significance test: {method} cannot be computed (few samples or zero variance) — no fake p',
+    'sig.sparse_cells': (
+        'Chi-square is too sparse (min expected {min}, {small}/{total} cells below 5) — no p from sparse cells'
+    ),
     'sig.done': 'Significance test ({method}): {n_groups} groups, {n} rows, statistic={statistic}, p={p}',
     'sig.group_column_missing': 'Significance test: group column "{col}" is not in the table',
     'sig.no_group_column': 'Significance test: no group column given',

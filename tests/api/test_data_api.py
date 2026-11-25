@@ -278,6 +278,23 @@ class TestDatasetRegistry:
         assert response.status_code == 404
         assert response.get_json()['ok'] is False
 
+    def test_a_multi_selection_downloads_one_zip_of_csvs(self, client, paste):
+        first = paste([{'title': 'sanya', 'score': 3}], name='first')
+        second = paste([{'title': 'haikou', 'score': 5}], name='second')
+        response = client.post('/api/data/datasets/download-batch', json={'ids': [first, second]})
+        assert response.status_code == 200
+        assert response.mimetype == 'application/zip'
+        with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+            assert len(archive.namelist()) == 2
+            assert any('sanya' in archive.read(name).decode('utf-8-sig') for name in archive.namelist())
+
+    def test_an_unknown_id_refuses_the_whole_batch(self, client, paste):
+        known = paste([{'x': 1}], name='known')
+        response = client.post('/api/data/datasets/download-batch', json={'ids': [known, 'nope']})
+        assert response.status_code == 404
+        assert 'nope' in response.get_json()['error']
+        assert client.post('/api/data/datasets/download-batch', json={'ids': []}).status_code == 400
+
 
 class TestInspectAndPreview:
     def test_inspect_reports_shape_and_missing_values(self, client, paste):

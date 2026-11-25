@@ -3341,7 +3341,7 @@
     {
       "kind": "node",
       "id": "output",
-      "digest": "5c0ca8ad82f2a973b13398db274618e4c2fc0e97441999d36c6d898716f4f2fb",
+      "digest": "3c36dc1123b8cbd530376f2e03fb7e503ee92f6fae77f07ee11bf3cc5e2a1307",
       "manifest": {
         "identity": {
           "id": "output",
@@ -3391,6 +3391,34 @@
             "minimum": null,
             "maximum": null,
             "widget": "text",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          },
+          {
+            "name": "shard_column",
+            "type": "string",
+            "default": "",
+            "required": false,
+            "enum": [],
+            "minimum": null,
+            "maximum": null,
+            "widget": "text",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          },
+          {
+            "name": "shard_index",
+            "type": "integer",
+            "default": 0,
+            "required": false,
+            "enum": [],
+            "minimum": 0,
+            "maximum": null,
+            "widget": "",
             "placeholder": "",
             "placeholder_key": "",
             "description_key": "",
@@ -3481,7 +3509,7 @@
     {
       "kind": "operator",
       "id": "drop_null",
-      "digest": "160853633d6e05da71ea5df11067f7fbff821913d1a26928e092cc30eea32c73",
+      "digest": "2007a5ff4ad137f1ae79f8cad1e6f8939ccbdb5665c285e93e31cf7c95bc8381",
       "manifest": {
         "identity": {
           "id": "drop_null",
@@ -3587,6 +3615,7 @@
           "handler": "services.analysis.ops.drop_null:drop_null",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -3657,7 +3686,7 @@
     {
       "kind": "operator",
       "id": "fill_null",
-      "digest": "9ccecb76d0a1a1826d3b2e4fa887922558a9cc46e0708f5aecd08a4a2662c1e9",
+      "digest": "3c642629d76b18afd90157bc01f0d1a8a770d63ebec505a03453e5afbf7fc2c1",
       "manifest": {
         "identity": {
           "id": "fill_null",
@@ -3798,6 +3827,7 @@
           "handler": "services.analysis.ops.fill_null:fill_null",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -3868,7 +3898,7 @@
     {
       "kind": "operator",
       "id": "drop_duplicates",
-      "digest": "c5aefcd642b6c484eba229da39b0ad972275372e4fb8611c7e5b9ed869d4f5be",
+      "digest": "6e12347fb1fe8b2a420b1a820ba47c2bdc2ab8bacad5366a1db3d8d7e8e4bc21",
       "manifest": {
         "identity": {
           "id": "drop_duplicates",
@@ -3988,6 +4018,7 @@
           "handler": "services.analysis.ops.drop_duplicates:drop_duplicates",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -4058,7 +4089,7 @@
     {
       "kind": "operator",
       "id": "dedupe_similar",
-      "digest": "3b0c860ea8eb656880e0628efed6e8231bb91d3ae98b64d3292c16b444e64800",
+      "digest": "ca4bce5e783d0965d630bc61f2db49b0ee920835f1737b9ffeb46998deddfe3b",
       "manifest": {
         "identity": {
           "id": "dedupe_similar",
@@ -4152,6 +4183,7 @@
           "handler": "services.analysis.ops.dedupe_similar:dedupe_similar",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -4217,7 +4249,7 @@
     {
       "kind": "operator",
       "id": "semantic_dedupe",
-      "digest": "f1fa58089dcf959db7cc4cedd6e6df4b787174043d3ca644135344f8219d901a",
+      "digest": "e80d89ce95120106e174cd3ecc4f03654da41ab02d1530f28b8f537ec456303d",
       "manifest": {
         "identity": {
           "id": "semantic_dedupe",
@@ -4354,6 +4386,7 @@
           "handler": "services.analysis.ops.semantic_dedupe:semantic_dedupe",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -4419,7 +4452,7 @@
     {
       "kind": "operator",
       "id": "similar_to",
-      "digest": "851d570b5aed7d1b2078288ded5588c2c3ed5972854a94b70bac5b09b51f99e8",
+      "digest": "7804df65cddacd96d5f51a7c16b7fcbe70ea9e905e933e75b091deca3cc8cc6f",
       "manifest": {
         "identity": {
           "id": "similar_to",
@@ -4578,6 +4611,7 @@
           "handler": "services.analysis.ops.similar_to:similar_to",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -4644,7 +4678,7 @@
     {
       "kind": "operator",
       "id": "filter_rows",
-      "digest": "81647fd2c4d9f66bd9c6b23c25be0509e5de5e0165e01b2ca2a3243eab8185eb",
+      "digest": "c6864dd207887e37482ef6eb121a9eb5d3d2877c10a52272255d29f4b6faf749",
       "manifest": {
         "identity": {
           "id": "filter_rows",
@@ -4827,6 +4861,7 @@
           "handler": "services.analysis.ops.filter_rows:filter_rows",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": true,
         "checks": [],
@@ -4897,7 +4932,7 @@
     {
       "kind": "operator",
       "id": "select_columns",
-      "digest": "52b966dbcb8fd6ea1d67f4fdcd61bc332e9355efc8c15efba699f80e019663d0",
+      "digest": "0a96b1ffb019d369d37d9aa3d20e56ca694b6237c0bb86ecba6c15ed549ec845",
       "manifest": {
         "identity": {
           "id": "select_columns",
@@ -4962,6 +4997,7 @@
           "handler": "services.analysis.ops.select_columns:select_columns",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -5027,7 +5063,7 @@
     {
       "kind": "operator",
       "id": "rename_columns",
-      "digest": "e1fd05bf45b94da1b0dd54d45d124eab06a5cf7a4a9c7e73fd2c9c682d2e9799",
+      "digest": "28afa326d40122b899a9f9d0ec451a860477fca174d792b68e696fd5b4403b10",
       "manifest": {
         "identity": {
           "id": "rename_columns",
@@ -5105,6 +5141,7 @@
           "handler": "services.analysis.ops.rename_columns:rename_columns",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -5172,7 +5209,7 @@
     {
       "kind": "operator",
       "id": "strip_whitespace",
-      "digest": "87a21c71a349cc6cda46dec678d793aee29d290e7a645dc95f750818a0f18e5a",
+      "digest": "b461a166a7971e58a67b2f4acdc316df076712c054b55373e5f712731214409e",
       "manifest": {
         "identity": {
           "id": "strip_whitespace",
@@ -5237,6 +5274,7 @@
           "handler": "services.analysis.ops.strip_whitespace:strip_whitespace",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -5302,7 +5340,7 @@
     {
       "kind": "operator",
       "id": "convert_type",
-      "digest": "fca9df793e0864c9cb915d4f0ee5bd6eae4a72230e86129af6133bebd8e809eb",
+      "digest": "1e733dc30afabadeda5ffb9aa32c0837da80b9881ac3e07983e3b9c6d68d496e",
       "manifest": {
         "identity": {
           "id": "convert_type",
@@ -5423,6 +5461,7 @@
           "handler": "services.analysis.ops.convert_type:convert_type",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -5493,7 +5532,7 @@
     {
       "kind": "operator",
       "id": "sort_rows",
-      "digest": "36fa9744aad69ec44c1bb12f7dee5783219adde3be8479daa1a7e47550d29401",
+      "digest": "831ef5f7bf41bb828744f75abda7466eff47d4cef3dc432b1011b93764c09f74",
       "manifest": {
         "identity": {
           "id": "sort_rows",
@@ -5587,6 +5626,7 @@
           "handler": "services.analysis.ops.sort_rows:sort_rows",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -5652,7 +5692,7 @@
     {
       "kind": "operator",
       "id": "sample_rows",
-      "digest": "d400b46edbc96132efe9cfe6231f261f1b91c757fe80989c5467569d3c6950cc",
+      "digest": "fa1596d67bc49fa18f21a9a30d5e103f89dae66c985867a1958c09a6b4638548",
       "manifest": {
         "identity": {
           "id": "sample_rows",
@@ -5773,6 +5813,7 @@
           "handler": "services.analysis.ops.sample_rows:sample_rows",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -5837,7 +5878,7 @@
     {
       "kind": "operator",
       "id": "groupby_agg",
-      "digest": "df97e03a180652279406633bf8dc9cf91be2cd98c151f672b13206aa8353cabc",
+      "digest": "7a520cf1292c5128ee3c3afc060b77afada1c2d30c82f95faf218ed5a637ad62",
       "manifest": {
         "identity": {
           "id": "groupby_agg",
@@ -6050,6 +6091,7 @@
           "handler": "services.analysis.ops.groupby_agg:groupby_agg",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -6117,8 +6159,497 @@
     },
     {
       "kind": "operator",
+      "id": "split_table",
+      "digest": "8b80b89b13f9767730ca32c05f963cfe7e77f3f0fe30a90fe98b48a5d053553e",
+      "manifest": {
+        "identity": {
+          "id": "split_table",
+          "kind": "operator",
+          "version": "1.0.0",
+          "title_key": "op.split_table",
+          "category": "clean",
+          "order": 145,
+          "description": "按行序把一张表切成若干分片，每行写入分片编号。",
+          "when_to_use": "按比例拆分，或按已连接的输出文件节点数量均分后逐份落盘。"
+        },
+        "params": [
+          {
+            "name": "mode",
+            "type": "string",
+            "default": "auto",
+            "required": false,
+            "enum": [
+              "auto",
+              "ratio"
+            ],
+            "minimum": null,
+            "maximum": null,
+            "widget": "select",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          },
+          {
+            "name": "shard_count",
+            "type": "integer",
+            "default": 0,
+            "required": false,
+            "enum": [],
+            "minimum": 0,
+            "maximum": null,
+            "widget": "",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          },
+          {
+            "name": "ratios",
+            "type": "string",
+            "default": "",
+            "required": false,
+            "enum": [],
+            "minimum": null,
+            "maximum": null,
+            "widget": "text",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          },
+          {
+            "name": "shard_column",
+            "type": "string",
+            "default": "分片",
+            "required": false,
+            "enum": [],
+            "minimum": null,
+            "maximum": null,
+            "widget": "text",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          },
+          {
+            "name": "shuffle",
+            "type": "boolean",
+            "default": false,
+            "required": false,
+            "enum": [],
+            "minimum": null,
+            "maximum": null,
+            "widget": "switch",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          },
+          {
+            "name": "seed",
+            "type": "integer",
+            "default": null,
+            "required": false,
+            "enum": [],
+            "minimum": null,
+            "maximum": null,
+            "widget": "",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          }
+        ],
+        "reads": {
+          "one": [],
+          "some": [],
+          "nonblank": [
+            "shard_column"
+          ],
+          "mapping": false,
+          "two_table_keys": []
+        },
+        "writes": {
+          "mode": "add",
+          "columns": [],
+          "add": [
+            [
+              "shard_column",
+              "分片"
+            ]
+          ],
+          "add_maybe": [],
+          "add_from_column": false
+        },
+        "panel": [
+          {
+            "key": "_live",
+            "canonical": "",
+            "label_key": "settings.splitLive",
+            "control": "live",
+            "default": "",
+            "options": [],
+            "options_param": "",
+            "option_label_prefix": "",
+            "hint_key": "",
+            "placeholder": "",
+            "hide_when": [],
+            "role_keys": [],
+            "toggle_param": ""
+          },
+          {
+            "key": "mode",
+            "canonical": "mode",
+            "label_key": "settings.splitMode",
+            "control": "select",
+            "default": "auto",
+            "options": [
+              [
+                "auto",
+                "settings.splitAuto"
+              ],
+              [
+                "ratio",
+                "settings.splitRatio"
+              ]
+            ],
+            "options_param": "",
+            "option_label_prefix": "",
+            "hint_key": "",
+            "placeholder": "",
+            "hide_when": [],
+            "role_keys": [],
+            "toggle_param": ""
+          },
+          {
+            "key": "shard_count",
+            "canonical": "shard_count",
+            "label_key": "settings.splitCount",
+            "control": "number",
+            "default": 0,
+            "options": [],
+            "options_param": "",
+            "option_label_prefix": "",
+            "hint_key": "",
+            "placeholder": "",
+            "hide_when": [
+              "mode",
+              [
+                "ratio"
+              ]
+            ],
+            "role_keys": [],
+            "toggle_param": ""
+          },
+          {
+            "key": "ratios",
+            "canonical": "ratios",
+            "label_key": "settings.splitRatios",
+            "control": "text",
+            "default": "",
+            "options": [],
+            "options_param": "",
+            "option_label_prefix": "",
+            "hint_key": "",
+            "placeholder": "",
+            "hide_when": [
+              "mode",
+              [
+                "auto"
+              ]
+            ],
+            "role_keys": [],
+            "toggle_param": ""
+          },
+          {
+            "key": "shard_column",
+            "canonical": "shard_column",
+            "label_key": "settings.splitColumn",
+            "control": "text",
+            "default": "分片",
+            "options": [],
+            "options_param": "",
+            "option_label_prefix": "",
+            "hint_key": "",
+            "placeholder": "",
+            "hide_when": [],
+            "role_keys": [],
+            "toggle_param": ""
+          },
+          {
+            "key": "shuffle",
+            "canonical": "shuffle",
+            "label_key": "settings.splitShuffle",
+            "control": "checkbox",
+            "default": "",
+            "options": [],
+            "options_param": "",
+            "option_label_prefix": "",
+            "hint_key": "",
+            "placeholder": "",
+            "hide_when": [],
+            "role_keys": [],
+            "toggle_param": ""
+          },
+          {
+            "key": "seed",
+            "canonical": "seed",
+            "label_key": "settings.seed",
+            "control": "number",
+            "default": "",
+            "options": [],
+            "options_param": "",
+            "option_label_prefix": "",
+            "hint_key": "",
+            "placeholder": "",
+            "hide_when": [],
+            "role_keys": [],
+            "toggle_param": ""
+          }
+        ],
+        "execution": {
+          "handler": "services.analysis.ops.split_table:split_table",
+          "quiet": false
+        },
+        "graph_inputs": [
+          "downstream"
+        ],
+        "needs_llm": false,
+        "empty_by_design": false,
+        "checks": [],
+        "labels": [],
+        "ui": {
+          "form": "custom",
+          "custom_renderer": "analysis",
+          "defaults_from": "",
+          "hint_key": ""
+        },
+        "ai": {
+          "tool": "",
+          "summary": "按行序把一张表切成若干分片，每行写入分片编号。",
+          "when_not_to_use": [
+            "只想减少行数用 sample_rows；要逐连线不同数据请改用多个采样/筛选步骤。"
+          ],
+          "prerequisites": [
+            "An upstream table (the analysis node’s input)."
+          ],
+          "steps": [
+            "Put a step `{\"op\": \"split_table\", …}` in the analysis node’s `steps`, or set `operation` to `split_table`.",
+            "A missing column, a blank required box or a value outside a declared select refuses by name.",
+            "The step keeps the upstream columns and appends the column(s) it names."
+          ],
+          "examples": [
+            {
+              "type": "analysis",
+              "params": {
+                "operation": "split_table",
+                "steps": "[{\"op\": \"split_table\", \"params\": {\"shard_column\": \"分片\"}}]"
+              }
+            }
+          ],
+          "template": {
+            "type": "analysis",
+            "params": {
+              "operation": "split_table",
+              "steps": "[{\"op\": \"split_table\", \"params\": {\"shard_column\": \"分片\"}}]"
+            }
+          },
+          "failures": [
+            "A named column the table does not hold: `analysis.step_col_missing`.",
+            "A blank required parameter: `analysis.need_param`.",
+            "A value outside a declared select: `analysis.bad_option`."
+          ],
+          "acceptance": [
+            "Every upstream column is still present, plus the column the step names."
+          ]
+        },
+        "tests": {
+          "contracts": [
+            "tests/unit/capabilities/test_operator_manifests.py"
+          ]
+        },
+        "docs": {
+          "page": "docs/capabilities/operators/split_table.md",
+          "skill": "docs/capabilities/skills/operators/split_table.md",
+          "version_hash": ""
+        },
+        "api_version": 1
+      }
+    },
+    {
+      "kind": "operator",
+      "id": "contingency",
+      "digest": "b3e71e2b656beac42d6bd5ac0246d817c518388ca2a7ece90b5ac19c2805784d",
+      "manifest": {
+        "identity": {
+          "id": "contingency",
+          "kind": "operator",
+          "version": "1.0.0",
+          "title_key": "op.contingency",
+          "category": "statistics",
+          "order": 150,
+          "description": "把两个类别列交叉列联，输出每格的计数、期望计数与行内占比。",
+          "when_to_use": "论文附录的交叉列联表，或把两个类别的对应关系画成热力图。"
+        },
+        "params": [
+          {
+            "name": "row_col",
+            "type": "string",
+            "default": "",
+            "required": false,
+            "enum": [],
+            "minimum": null,
+            "maximum": null,
+            "widget": "column",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          },
+          {
+            "name": "col_col",
+            "type": "string",
+            "default": "",
+            "required": false,
+            "enum": [],
+            "minimum": null,
+            "maximum": null,
+            "widget": "column",
+            "placeholder": "",
+            "placeholder_key": "",
+            "description_key": "",
+            "label_key": ""
+          }
+        ],
+        "reads": {
+          "one": [
+            "row_col",
+            "col_col"
+          ],
+          "some": [],
+          "nonblank": [],
+          "mapping": false,
+          "two_table_keys": []
+        },
+        "writes": {
+          "mode": "replace",
+          "columns": [
+            "row",
+            "col",
+            "count",
+            "expected",
+            "row_pct"
+          ],
+          "add": [],
+          "add_maybe": [],
+          "add_from_column": false
+        },
+        "panel": [
+          {
+            "key": "row_col",
+            "canonical": "row_col",
+            "label_key": "settings.contingencyRow",
+            "control": "text",
+            "default": "",
+            "options": [],
+            "options_param": "",
+            "option_label_prefix": "",
+            "hint_key": "",
+            "placeholder": "",
+            "hide_when": [],
+            "role_keys": [],
+            "toggle_param": ""
+          },
+          {
+            "key": "col_col",
+            "canonical": "col_col",
+            "label_key": "settings.contingencyCol",
+            "control": "text",
+            "default": "",
+            "options": [],
+            "options_param": "",
+            "option_label_prefix": "",
+            "hint_key": "",
+            "placeholder": "",
+            "hide_when": [],
+            "role_keys": [],
+            "toggle_param": ""
+          }
+        ],
+        "execution": {
+          "handler": "services.analysis.ops.contingency:contingency",
+          "quiet": false
+        },
+        "graph_inputs": [],
+        "needs_llm": false,
+        "empty_by_design": false,
+        "checks": [],
+        "labels": [],
+        "ui": {
+          "form": "custom",
+          "custom_renderer": "analysis",
+          "defaults_from": "",
+          "hint_key": ""
+        },
+        "ai": {
+          "tool": "",
+          "summary": "把两个类别列交叉列联，输出每格的计数、期望计数与行内占比。",
+          "when_not_to_use": [
+            "要按一列汇总数值用 groupby_agg；要检验格子是否独立，用处理节点的卡方检验。"
+          ],
+          "prerequisites": [
+            "An upstream table (the analysis node’s input).",
+            "`row_col` names a column that must exist (default: none — required).",
+            "`col_col` names a column that must exist (default: none — required)."
+          ],
+          "steps": [
+            "Put a step `{\"op\": \"contingency\", …}` in the analysis node’s `steps`, or set `operation` to `contingency`.",
+            "A missing column, a blank required box or a value outside a declared select refuses by name.",
+            "The step returns a NEW table with columns `row`, `col`, `count`, `expected`, `row_pct`."
+          ],
+          "examples": [
+            {
+              "type": "analysis",
+              "params": {
+                "operation": "contingency",
+                "steps": "[{\"op\": \"contingency\", \"params\": {\"row_col\": \"正文\", \"col_col\": \"正文\"}}]"
+              }
+            }
+          ],
+          "template": {
+            "type": "analysis",
+            "params": {
+              "operation": "contingency",
+              "steps": "[{\"op\": \"contingency\", \"params\": {\"row_col\": \"正文\", \"col_col\": \"正文\"}}]"
+            }
+          },
+          "failures": [
+            "A named column the table does not hold: `analysis.step_col_missing`.",
+            "A blank required parameter: `analysis.need_param`.",
+            "A value outside a declared select: `analysis.bad_option`."
+          ],
+          "acceptance": [
+            "The output table carries exactly: row, col, count, expected, row_pct."
+          ]
+        },
+        "tests": {
+          "contracts": [
+            "tests/unit/capabilities/test_operator_manifests.py"
+          ]
+        },
+        "docs": {
+          "page": "docs/capabilities/operators/contingency.md",
+          "skill": "docs/capabilities/skills/operators/contingency.md",
+          "version_hash": ""
+        },
+        "api_version": 1
+      }
+    },
+    {
+      "kind": "operator",
       "id": "join_tables",
-      "digest": "73993bfa9aba5b0461d57a149ba1de6c502215f135102297738c6c153f132f25",
+      "digest": "963644ceb9bafce26f35ac69ef830e90c723932682d24f453364ec425c6d22b7",
       "manifest": {
         "identity": {
           "id": "join_tables",
@@ -6265,6 +6796,7 @@
           "handler": "services.analysis.ops.join_tables:join_tables",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": true,
         "checks": [],
@@ -6338,7 +6870,7 @@
     {
       "kind": "operator",
       "id": "anti_join",
-      "digest": "ea9d2b6d7ee00f70d906b386e89bb5c3d1e9c06b62f7b6a26ef08b3ef06e6bb9",
+      "digest": "bae1bd5e292d70351c91cccc855df67e492f521fde62fe5a57436c3ded4ded36",
       "manifest": {
         "identity": {
           "id": "anti_join",
@@ -6623,6 +7155,7 @@
           "handler": "services.analysis.ops.anti_join:anti_join",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": true,
         "checks": [],
@@ -6696,7 +7229,7 @@
     {
       "kind": "operator",
       "id": "column_calc",
-      "digest": "fe4e23972dd5cd568de258bc5e3b9e3bd3c0728e0bb2aabac3f477de34e95a0b",
+      "digest": "cfc81b181938ddf307a60275b00314fc83f58d1b47028975fe6d5a767ef03e0d",
       "manifest": {
         "identity": {
           "id": "column_calc",
@@ -6796,6 +7329,7 @@
           "handler": "services.analysis.ops.column_calc:column_calc",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -6861,7 +7395,7 @@
     {
       "kind": "operator",
       "id": "bin_column",
-      "digest": "e8a563897d522b5884e49ffadf372fd5ec78657f7458e7248ab3e3693630e83e",
+      "digest": "c120e4226539cefce8d1f77814bde5a6dd15e0d41b031a8b13266b04385da4b4",
       "manifest": {
         "identity": {
           "id": "bin_column",
@@ -7018,6 +7552,7 @@
           "handler": "services.analysis.ops.bin_column:bin_column",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -7084,7 +7619,7 @@
     {
       "kind": "operator",
       "id": "extract_time",
-      "digest": "787f0d88a56ee3e68a50752bd70dff13d9b47c0b97a4e31a25345c279adb439b",
+      "digest": "88f866e7ec3ce365e84076428d28f6dd4d3f8156c51bcd96050535144dce1fdb",
       "manifest": {
         "identity": {
           "id": "extract_time",
@@ -7239,6 +7774,7 @@
           "handler": "services.analysis.ops.extract_time:extract_time",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -7305,7 +7841,7 @@
     {
       "kind": "operator",
       "id": "bin_time",
-      "digest": "90bc778306e30f36f7c08f2d004b2b384f6c83b9e172d22ee546c16eb7a62952",
+      "digest": "2e1ea6b45c1b4ac3c3828a895b52074893fc46a459feb7f719ce1d6b00245b4e",
       "manifest": {
         "identity": {
           "id": "bin_time",
@@ -7496,6 +8032,7 @@
           "handler": "services.analysis.ops.bin_time:bin_time",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [
@@ -7573,7 +8110,7 @@
     {
       "kind": "operator",
       "id": "suggest_stages",
-      "digest": "0844c3b7731695e6f5b93cd7acf7213871cc8328dbbc156f854d68697e45ee40",
+      "digest": "cd8600551f9ba9a9f25029d74f07d6eee4efa79a34c6ce19d3ce0ebda785902d",
       "manifest": {
         "identity": {
           "id": "suggest_stages",
@@ -7734,6 +8271,7 @@
           "handler": "services.analysis.ops.suggest_stages:suggest_stages",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -7800,7 +8338,7 @@
     {
       "kind": "operator",
       "id": "topic_model",
-      "digest": "82f628dd831a494319a50356ebf894a63ed30dc38a5a0463bf0f5e92dd38ed81",
+      "digest": "5a0898e72152a4b8859ea948491a8de76a50bd00b07f032b4685c16a7d072575",
       "manifest": {
         "identity": {
           "id": "topic_model",
@@ -8032,6 +8570,7 @@
           "handler": "services.analysis.ops.topic_model:topic_model",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -8098,7 +8637,7 @@
     {
       "kind": "operator",
       "id": "topic_by_stage",
-      "digest": "4984842b2f165764cdfab43a54aadbe667d1d525c8e04cd1b9fcca4ce6520484",
+      "digest": "f38715d411df4a133db8be022b8f48a01f6dc51cac2f7f35652aae75c4e7fa9b",
       "manifest": {
         "identity": {
           "id": "topic_by_stage",
@@ -8465,6 +9004,7 @@
           "handler": "services.analysis.ops.topic_by_stage:topic_by_stage",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -8537,7 +9077,7 @@
     {
       "kind": "operator",
       "id": "topic_label",
-      "digest": "6bb35e3a3ef744c3e4e1f17e900862efd2fd5bf8d6911db339fd98fc948fb726",
+      "digest": "561eaa6f5af5d1e6cbdc83c274f514d7775da38bc7fb62b3e27c8b91f072ffce",
       "manifest": {
         "identity": {
           "id": "topic_label",
@@ -8742,6 +9282,7 @@
           "handler": "services.analysis.ops.topic_label:topic_label",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": true,
         "empty_by_design": false,
         "checks": [],
@@ -8821,7 +9362,7 @@
     {
       "kind": "operator",
       "id": "cluster_label",
-      "digest": "162904a4c380224fe99478550d8a669ec660e75e6304b2ab1062e9916f64385c",
+      "digest": "49b65839624200b5af0776ae8c7c1e028246beaab29cf6334d436c81b6b7e2b9",
       "manifest": {
         "identity": {
           "id": "cluster_label",
@@ -9051,6 +9592,7 @@
           "handler": "services.analysis.ops.cluster_label:cluster_label",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": true,
         "empty_by_design": false,
         "checks": [],
@@ -9127,7 +9669,7 @@
     {
       "kind": "operator",
       "id": "cluster_review",
-      "digest": "d3613e09f2a574d60b6d76801ebd6b1ac507d45a73a22f878286cc08b102920a",
+      "digest": "96493aa60db54271e07f2e8bb35d407fdb0dafa356e89d039c431c8baba4fd23",
       "manifest": {
         "identity": {
           "id": "cluster_review",
@@ -9443,6 +9985,7 @@
           "handler": "services.analysis.ops.cluster_review:cluster_review",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": true,
         "empty_by_design": false,
         "checks": [],
@@ -9520,7 +10063,7 @@
     {
       "kind": "operator",
       "id": "reply_graph",
-      "digest": "45c84ca0941c20d29621f1c98f9eb5d0e8f6d9612ef08c01a78496fb89884af9",
+      "digest": "27e32ea4ef206b05775da9e2590dc98d32af26ab66d5401867c5381c57e41807",
       "manifest": {
         "identity": {
           "id": "reply_graph",
@@ -9678,6 +10221,7 @@
           "handler": "services.analysis.ops.reply_graph:reply_graph",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -9763,7 +10307,7 @@
     {
       "kind": "operator",
       "id": "compare_platform",
-      "digest": "b9db03bdfbed6bf7d577c5c4d5edbb5075143df336fd58fcf7cbf3d60eb7d00a",
+      "digest": "ee56eaab6db3da68712fc63f4f27c20990e9eb6544f758391d858ec4a17b4189",
       "manifest": {
         "identity": {
           "id": "compare_platform",
@@ -9902,6 +10446,7 @@
           "handler": "services.analysis.ops.compare_platform:compare_platform",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -9977,7 +10522,7 @@
     {
       "kind": "operator",
       "id": "topic_map",
-      "digest": "cc5fc1a0885006cca3d2b625dbd4b5e14d7c709bc60bb4b2fa6905b853d90108",
+      "digest": "142f531c5abe2f1e52963c8d785f489d2bdb1f281a522d6b4f1a4799a178e9dc",
       "manifest": {
         "identity": {
           "id": "topic_map",
@@ -10211,6 +10756,7 @@
           "handler": "services.analysis.ops.topic_map:topic_map",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -10277,7 +10823,7 @@
     {
       "kind": "operator",
       "id": "topic_salience",
-      "digest": "7be5184d251df586f9b861519bfa784ca254aa145f683be307ff9ebe6082eeb1",
+      "digest": "b418aead0af33c6d17ed98f77c76aa5e635722219038261569a7c49abc3a7c38",
       "manifest": {
         "identity": {
           "id": "topic_salience",
@@ -10540,6 +11086,7 @@
           "handler": "services.analysis.ops.topic_salience:topic_salience",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -10606,7 +11153,7 @@
     {
       "kind": "operator",
       "id": "topic_timeline",
-      "digest": "e8ac566c2c49800effd971a2c3b65e52aea65fb254b7d33f0291b896403908ce",
+      "digest": "8ed72cf939a87873ac437a136b59b70fc378976f3248999d6aa11e9097bc86fe",
       "manifest": {
         "identity": {
           "id": "topic_timeline",
@@ -10829,6 +11376,7 @@
           "handler": "services.analysis.ops.topic_timeline:topic_timeline",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -10914,7 +11462,7 @@
     {
       "kind": "operator",
       "id": "topic_flow",
-      "digest": "5cf803392a7430771e570c995f8224aaf131c79df9845d717ca781f25c95f5ef",
+      "digest": "0276089b10b4863c15dd4af4c2d00e0d89c4c41d36b034e710a6d609e64867e1",
       "manifest": {
         "identity": {
           "id": "topic_flow",
@@ -11166,6 +11714,7 @@
           "handler": "services.analysis.ops.topic_flow:topic_flow",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -11251,7 +11800,7 @@
     {
       "kind": "operator",
       "id": "topic_coherence",
-      "digest": "081d3324d0dccb707a2c615d3b93c6681b5972bcf574527ac06ab53794bc980d",
+      "digest": "0ba5a111bd1d3dc03c3e9eccbddefeb23ba90f60d0e61b7827554c63e6e3ddfa",
       "manifest": {
         "identity": {
           "id": "topic_coherence",
@@ -11461,6 +12010,7 @@
           "handler": "services.analysis.ops.topic_coherence:topic_coherence",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -11528,7 +12078,7 @@
     {
       "kind": "operator",
       "id": "cooccur",
-      "digest": "a087cfc34bee3bdda3c43f11797b47fd2dcb2f5718c3f7d7358a682876febd81",
+      "digest": "c5b8a826dcb106f607839adb7f547537c3d7a94f102d6b62393867ed30189a99",
       "manifest": {
         "identity": {
           "id": "cooccur",
@@ -11684,6 +12234,7 @@
           "handler": "services.analysis.ops.cooccur:cooccur",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -11750,7 +12301,7 @@
     {
       "kind": "operator",
       "id": "sentiment_evolution",
-      "digest": "771087c4d0c3b3313d8758318ee40b2aefaa5dec38c2f68a831712efcbf3208c",
+      "digest": "24de8b83d56a4ab0ac8a799d495557206ab97a76aee8175b032526f5cb0a665d",
       "manifest": {
         "identity": {
           "id": "sentiment_evolution",
@@ -12018,6 +12569,7 @@
           "handler": "services.analysis.ops.sentiment_evolution:sentiment_evolution",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -12084,7 +12636,7 @@
     {
       "kind": "operator",
       "id": "forecast",
-      "digest": "6a932b5fe763dbadcb31cd6ed42b11d3f32f0cd47a04967b02f205ce204447f2",
+      "digest": "560a49fa14530a51297e40407bea0d6e58cd91ce4f88a6b5fdba9bbc6dad92d6",
       "manifest": {
         "identity": {
           "id": "forecast",
@@ -12440,6 +12992,7 @@
           "handler": "services.analysis.ops.forecast:forecast",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -12516,7 +13069,7 @@
     {
       "kind": "operator",
       "id": "alert",
-      "digest": "3ed5cb3f7890aa34a3ed8f2ec70db9a6d91c0da065e8d34d98ac9d54647a8cdd",
+      "digest": "a58982d05b0885f242c605016b8c5a19631af5c7003e82a4e22f67de5a9d8644",
       "manifest": {
         "identity": {
           "id": "alert",
@@ -12791,6 +13344,7 @@
           "handler": "services.analysis.ops.alert:alert",
           "quiet": false
         },
+        "graph_inputs": [],
         "needs_llm": false,
         "empty_by_design": false,
         "checks": [],
@@ -21575,6 +22129,44 @@
         "tests/unit/capabilities/test_operator_manifests.py"
       ],
       "docs": "docs/capabilities/operators/groupby_agg.md"
+    },
+    {
+      "kind": "operator",
+      "id": "split_table",
+      "checks": [
+        "structure",
+        "executor",
+        "port_hooks",
+        "validators",
+        "preflight",
+        "postcheck",
+        "docs",
+        "contracts",
+        "title_keys"
+      ],
+      "contract_tests": [
+        "tests/unit/capabilities/test_operator_manifests.py"
+      ],
+      "docs": "docs/capabilities/operators/split_table.md"
+    },
+    {
+      "kind": "operator",
+      "id": "contingency",
+      "checks": [
+        "structure",
+        "executor",
+        "port_hooks",
+        "validators",
+        "preflight",
+        "postcheck",
+        "docs",
+        "contracts",
+        "title_keys"
+      ],
+      "contract_tests": [
+        "tests/unit/capabilities/test_operator_manifests.py"
+      ],
+      "docs": "docs/capabilities/operators/contingency.md"
     },
     {
       "kind": "operator",

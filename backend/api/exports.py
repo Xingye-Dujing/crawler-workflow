@@ -191,6 +191,56 @@ def exports_download():
     return send_file(path, as_attachment=True, download_name=os.path.basename(path))
 
 
+@bp.route('/api/exports/download-batch', methods=['POST'])
+def exports_download_batch():
+    """Send one ZIP for a multi-selection. Every member goes through the single-file resolver.
+
+    The browser never sends a path and never decides what is safe to download: ``{group, name}``
+    pairs are resolved by the group ledger, checked by the same ``is_downloadable`` answer the
+    single-file route uses, and any bad pair refuses the whole request BY NAME. A partially
+    built archive that silently omits a file would look exactly like a successful batch.
+    """
+    import io
+    import zipfile
+
+    from flask import send_file
+
+    from services.exports.browser import is_downloadable
+    from services.exports.groups import resolve_member
+
+    data = _json_body()
+    if data is None:
+        return _bad_body()
+    items = data.get('items')
+    if not isinstance(items, list) or not items:
+        return _bad_param('items')
+    root = paths.active().export_dir
+    buffer = io.BytesIO()
+    names = set()
+    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for item in items:
+            if not isinstance(item, dict):
+                return _bad_param('items')
+            name = os.path.basename(str(item.get('name') or ''))
+            group = str(item.get('group') or '') or _group_for_name(name)
+            path = resolve_member(root, group, name) if group else ''
+            if not path:
+                from services.exports.browser import resolve_download_path
+
+                path = resolve_download_path(root, name)
+            if not path or not is_downloadable(path):
+                return jsonify({'ok': False, 'error': t('api.exportNotFound', name=name)}), 404
+            # ZIP entry names use '/' on every platform; os.path.join would write a literal
+            # backslash on Windows and make the same request produce a different archive.
+            arcname = f'{group}/{name}' if group else name
+            if arcname in names:
+                return jsonify({'ok': False, 'error': t('api.exportBatchDuplicate', name=arcname)}), 400
+            names.add(arcname)
+            archive.write(path, arcname)
+    buffer.seek(0)
+    return send_file(buffer, mimetype='application/zip', as_attachment=True, download_name='exports.zip')
+
+
 @bp.route('/api/exports/delete', methods=['POST'])
 def exports_delete():
     """Delete exactly one export file. No prefixes, no recursion."""

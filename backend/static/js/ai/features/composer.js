@@ -335,6 +335,7 @@ Object.assign(AIWorkspace, {
 
     async newChat() {
         this._conversationId = '';
+        this._closeRefs();
         this._rememberConversation('');
         this._openDetails.clear();
         this._messages = [];

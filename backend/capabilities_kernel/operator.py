@@ -51,6 +51,9 @@ NO_DEFAULT = object()
 #: How an operator shapes the table it hands downstream.
 WRITE_MODES = ('replace', 'add', 'select', 'passthrough', 'dynamic', 'unknown')
 
+#: Run-time facts the analysis executor can inject into a handler that declares it needs one.
+GRAPH_INPUTS = frozenset({'downstream'})
+
 #: The placeholder a generated skill template puts in a required column box. It is a literal the
 #: engine's design-time check accepts; a caller replaces it with a real column.
 _PLACEHOLDERS = {
@@ -144,6 +147,10 @@ class OperatorManifest:
     panel: tuple[PanelField, ...] = ()
     execution: Execution = field(default_factory=Execution)
     #: A step the pipeline hands the run's LLM client, Stop flag and answer store.
+    #: Run-time graph facts the handler asks to be injected beside ``llm``/``cancel``/``store``.
+    #: The shared executor reads only this declaration — never an operator's name — so the next
+    #: capability that needs the canvas gets the same generic hook.
+    graph_inputs: tuple[str, ...] = ()
     needs_llm: bool = False
     #: Zero rows from a non-empty input is the answer this step was asked for, not an anomaly.
     empty_by_design: bool = False
@@ -267,9 +274,12 @@ class OperatorManifest:
         for key in (*self.reads.one, *self.reads.some, *self.reads.nonblank, *self.reads.two_table_keys):
             if key not in names:
                 found.append(f'reads: {key!r} is not a declared parameter')
+        for name in self.graph_inputs:
+            if name not in GRAPH_INPUTS:
+                found.append(f'graph_inputs: {name!r} is not a run-time fact the executor can inject')
         panel_keys: set[str] = set()
         box_keys = {box.key for box in self.panel}
-        controls = ('text', 'number', 'select', 'checkbox', 'note', 'roles')
+        controls = ('text', 'number', 'select', 'checkbox', 'note', 'roles', 'live')
         for box in self.panel:
             if not str(box.key or '').strip():
                 found.append('panel: a box has no key')
@@ -277,7 +287,7 @@ class OperatorManifest:
             if box.key in panel_keys:
                 found.append(f'panel.{box.key}: declared twice')
             panel_keys.add(box.key)
-            virtual = box.control in ('note', 'roles')
+            virtual = box.control in ('note', 'roles', 'live')
             if not virtual and box.canonical not in names:
                 found.append(f'panel.{box.key}: canonical {box.canonical!r} is not a declared parameter')
             if box.control not in controls:
@@ -483,6 +493,7 @@ def operator_manifest(
     reads: Reads | None = None,
     writes: Writes | None = None,
     panel: tuple[PanelField, ...] = (),
+    graph_inputs: tuple[str, ...] = (),
     needs_llm: bool = False,
     empty_by_design: bool = False,
     when_not_to_use: tuple[str, ...] = (),
@@ -534,6 +545,7 @@ def operator_manifest(
         writes=writes,
         panel=panel,
         execution=Execution(handler=handler),
+        graph_inputs=graph_inputs,
         needs_llm=needs_llm,
         empty_by_design=empty_by_design,
         checks=checks,

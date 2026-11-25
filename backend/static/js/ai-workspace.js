@@ -161,6 +161,10 @@ Object.assign(AIWorkspace, {
             });
         }
         this._bindDock();
+        /* The `@` picker is above every other panel, so a press anywhere else must dismiss it.
+           Capture phase matches the dock's own outside-press clock; the picker decides what
+           counts as inside. */
+        document.addEventListener('pointerdown', (event) => this._onRefOutsidePress(event), true);
         this._bindColumns();
         this._renderWelcome();
         this._renderComposer();

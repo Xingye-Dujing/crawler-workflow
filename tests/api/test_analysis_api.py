@@ -1203,6 +1203,27 @@ NORMALIZED = {
     'convert_type': ({'column': '序号', 'dtype': 'int'}, {'column': '序号', 'dtype': 'int'}),
     'sort_rows': ({'column': '序号', 'ascending': 'false'}, {'column': '序号', 'ascending': False}),
     'sample_rows': ({'n': '3', 'frac': '', 'seed': '7'}, {'n': 3, 'frac': None, 'seed': 7}),
+    'contingency': (
+        {'row_col': '场景', 'col_col': '主张'},
+        {'row_col': '场景', 'col_col': '主张'},
+    ),
+    'split_table': (
+        {
+            'mode': 'ratio',
+            'ratios': '0.6,0.4',
+            'shard_column': 'P',
+            'shuffle': 'false',
+            'seed': '7',
+        },
+        {
+            'mode': 'ratio',
+            'shard_count': 0,
+            'ratios': '0.6,0.4',
+            'shard_column': 'P',
+            'shuffle': False,
+            'seed': 7,
+        },
+    ),
     'groupby_agg': (
         {'group_col': '城市', 'agg_col': '序号', 'agg_func': 'mean', 'group_order_col': '序号'},
         {'group_col': '城市', 'agg_col': '序号', 'agg_func': 'mean', 'order_col': '序号'},
@@ -1254,6 +1275,16 @@ BLANK_FORM = {
     'convert_type': {'column': '', 'dtype': 'str'},
     'sort_rows': {'column': '', 'ascending': True},
     'sample_rows': {'n': None, 'frac': None},
+    'contingency': {'row_col': '', 'col_col': ''},
+    'split_table': {
+        'mode': 'auto',
+        'shard_count': 0,
+        'ratios': '',
+        # The gate is authoritative: an untouched box is refused by name, not defaulted.
+        'shard_column': '',
+        'shuffle': False,
+        'seed': None,
+    },
     'groupby_agg': {'group_col': '', 'agg_col': '', 'agg_func': 'sum'},
     'join_tables': {'how': 'left', 'left_on': '', 'right_on': ''},
     'anti_join': {
@@ -1521,7 +1552,7 @@ def _panel_fields(op: str) -> set:
         return {
             box['key']
             for box in entry['panel']
-            if box.get('control') not in ('note', 'roles') and str(box.get('canonical') or '')
+            if box.get('control') not in ('note', 'roles', 'live') and str(box.get('canonical') or '')
         }
     fields = set()
     for ops, written in _panel_blocks():
@@ -1928,6 +1959,10 @@ PARSED_FIELDS = {
     'n',
     'frac',
     'seed',
+    'ratios',
+    'shard_count',
+    'shard_column',
+    'shuffle',
     'bins',
     'bin_labels',
     'method',
@@ -2794,6 +2829,12 @@ PANEL_VALUE = {
     'n': '3',
     'frac': '0.5',
     'seed': '7',
+    'row_col': 'a',
+    'col_col': 'b',
+    'ratios': '0.6,0.4',
+    'shard_count': '3',
+    'shard_column': 'P',
+    'shuffle': 'true',
     'group_col': 'a',
     'agg_col': 'b',
     'agg_func': 'mean',

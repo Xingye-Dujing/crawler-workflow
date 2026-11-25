@@ -53,7 +53,9 @@ PROCESS_ENUMS = {
     'keyword': {'method': ('tfidf', ('tfidf', 'textrank', 'tfidf_corpus'))},
     'cluster': {'cluster_method': ('kmeans', ('kmeans', 'kmeans++', 'dbscan'))},
     'correlation': {'corr_method': ('pearson', ('pearson', 'spearman', 'kendall'))},
-    'significance': {'sig_method': ('ttest', ('ttest', 'anova', 'mannwhitney', 'kruskal'))},
+    # `chisquare` reads the two named columns as CATEGORIES (a contingency table), not as a
+    # numeric value; the analyzer branches before numeric coercion and refuses sparse cells.
+    'significance': {'sig_method': ('ttest', ('ttest', 'anova', 'mannwhitney', 'kruskal', 'chisquare'))},
 }
 
 # ─── LLM-call policy: the ONE registry for "does this process op call a model?" ───

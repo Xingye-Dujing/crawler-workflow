@@ -18,6 +18,16 @@ class TestTheTools:
             assert name in tools.TOOLS
             assert name in tools.UNIVERSAL_TOOLS
 
+    def test_the_process_catalog_tool_is_registered_and_reads_the_gate_registry(self):
+        """A new significance method must reach the model without a hand-copied tool description."""
+        from services.analysis.process import PROCESS_ENUMS
+
+        answer = tools.tool_process_catalog({}, {})
+        assert 'process_catalog' in tools.TOOLS
+        assert answer['count'] == len(PROCESS_ENUMS)
+        rows = {row['operation']: row for row in answer['operations']}
+        assert 'chisquare' in rows['significance']['allowed']['sig_method']
+
     def test_the_catalogue_returns_level_one_rows(self):
         answer = tools.tool_capability_catalog({'query': 'comment'}, {})
         assert answer['total'] == len(answer['skills'])

@@ -91,6 +91,6 @@ class TestTheOperatorProfiles:
         for row in payload['operators']:
             declared = {spec['name'] for spec in row['params']}
             for box in row['panel']:
-                if box['control'] in ('note', 'roles'):
+                if box['control'] in ('note', 'roles', 'live'):
                     continue
                 assert box['canonical'] in declared, f'{row["id"]}.{box["key"]} → {box["canonical"]}'

@@ -2400,7 +2400,9 @@
       "defaults": {
         "operation": "save",
         "format": "csv",
-        "filename": "export.csv"
+        "filename": "export.csv",
+        "shard_column": "",
+        "shard_index": 0
       },
       "defaultsFrom": "",
       "params": [
@@ -2441,6 +2443,34 @@
           "minimum": null,
           "maximum": null,
           "widget": "text",
+          "placeholder": "",
+          "placeholderKey": "",
+          "descriptionKey": "",
+          "labelKey": ""
+        },
+        {
+          "name": "shard_column",
+          "type": "string",
+          "default": "",
+          "required": false,
+          "enum": [],
+          "minimum": null,
+          "maximum": null,
+          "widget": "text",
+          "placeholder": "",
+          "placeholderKey": "",
+          "descriptionKey": "",
+          "labelKey": ""
+        },
+        {
+          "name": "shard_index",
+          "type": "integer",
+          "default": 0,
+          "required": false,
+          "enum": [],
+          "minimum": 0,
+          "maximum": null,
+          "widget": "",
           "placeholder": "",
           "placeholderKey": "",
           "descriptionKey": "",
@@ -4562,6 +4592,268 @@
           "minimum": null,
           "maximum": null,
           "widget": ""
+        }
+      ]
+    },
+    {
+      "id": "split_table",
+      "labelKey": "op.split_table",
+      "category": "clean",
+      "order": 145,
+      "needsLlm": false,
+      "writes": "add",
+      "panel": [
+        {
+          "key": "_live",
+          "canonical": "",
+          "labelKey": "settings.splitLive",
+          "control": "live",
+          "default": "",
+          "options": [],
+          "hintKey": "",
+          "placeholder": "",
+          "hideWhen": [],
+          "roleKeys": [],
+          "toggleParam": ""
+        },
+        {
+          "key": "mode",
+          "canonical": "mode",
+          "labelKey": "settings.splitMode",
+          "control": "select",
+          "default": "auto",
+          "options": [
+            {
+              "value": "auto",
+              "labelKey": "settings.splitAuto"
+            },
+            {
+              "value": "ratio",
+              "labelKey": "settings.splitRatio"
+            }
+          ],
+          "hintKey": "",
+          "placeholder": "",
+          "hideWhen": [],
+          "roleKeys": [],
+          "toggleParam": ""
+        },
+        {
+          "key": "shard_count",
+          "canonical": "shard_count",
+          "labelKey": "settings.splitCount",
+          "control": "number",
+          "default": 0,
+          "options": [],
+          "hintKey": "",
+          "placeholder": "",
+          "hideWhen": [
+            "mode",
+            [
+              "ratio"
+            ]
+          ],
+          "roleKeys": [],
+          "toggleParam": ""
+        },
+        {
+          "key": "ratios",
+          "canonical": "ratios",
+          "labelKey": "settings.splitRatios",
+          "control": "text",
+          "default": "",
+          "options": [],
+          "hintKey": "",
+          "placeholder": "",
+          "hideWhen": [
+            "mode",
+            [
+              "auto"
+            ]
+          ],
+          "roleKeys": [],
+          "toggleParam": ""
+        },
+        {
+          "key": "shard_column",
+          "canonical": "shard_column",
+          "labelKey": "settings.splitColumn",
+          "control": "text",
+          "default": "分片",
+          "options": [],
+          "hintKey": "",
+          "placeholder": "",
+          "hideWhen": [],
+          "roleKeys": [],
+          "toggleParam": ""
+        },
+        {
+          "key": "shuffle",
+          "canonical": "shuffle",
+          "labelKey": "settings.splitShuffle",
+          "control": "checkbox",
+          "default": "",
+          "options": [],
+          "hintKey": "",
+          "placeholder": "",
+          "hideWhen": [],
+          "roleKeys": [],
+          "toggleParam": ""
+        },
+        {
+          "key": "seed",
+          "canonical": "seed",
+          "labelKey": "settings.seed",
+          "control": "number",
+          "default": "",
+          "options": [],
+          "hintKey": "",
+          "placeholder": "",
+          "hideWhen": [],
+          "roleKeys": [],
+          "toggleParam": ""
+        }
+      ],
+      "reads": {
+        "one": [],
+        "some": [],
+        "nonblank": [
+          "shard_column"
+        ],
+        "mapping": false,
+        "twoTableKeys": []
+      },
+      "params": [
+        {
+          "name": "mode",
+          "type": "string",
+          "default": "auto",
+          "required": false,
+          "enum": [
+            "auto",
+            "ratio"
+          ],
+          "minimum": null,
+          "maximum": null,
+          "widget": "select"
+        },
+        {
+          "name": "shard_count",
+          "type": "integer",
+          "default": 0,
+          "required": false,
+          "enum": [],
+          "minimum": 0,
+          "maximum": null,
+          "widget": ""
+        },
+        {
+          "name": "ratios",
+          "type": "string",
+          "default": "",
+          "required": false,
+          "enum": [],
+          "minimum": null,
+          "maximum": null,
+          "widget": "text"
+        },
+        {
+          "name": "shard_column",
+          "type": "string",
+          "default": "分片",
+          "required": false,
+          "enum": [],
+          "minimum": null,
+          "maximum": null,
+          "widget": "text"
+        },
+        {
+          "name": "shuffle",
+          "type": "boolean",
+          "default": false,
+          "required": false,
+          "enum": [],
+          "minimum": null,
+          "maximum": null,
+          "widget": "switch"
+        },
+        {
+          "name": "seed",
+          "type": "integer",
+          "default": null,
+          "required": false,
+          "enum": [],
+          "minimum": null,
+          "maximum": null,
+          "widget": ""
+        }
+      ]
+    },
+    {
+      "id": "contingency",
+      "labelKey": "op.contingency",
+      "category": "statistics",
+      "order": 150,
+      "needsLlm": false,
+      "writes": "replace",
+      "panel": [
+        {
+          "key": "row_col",
+          "canonical": "row_col",
+          "labelKey": "settings.contingencyRow",
+          "control": "text",
+          "default": "",
+          "options": [],
+          "hintKey": "",
+          "placeholder": "",
+          "hideWhen": [],
+          "roleKeys": [],
+          "toggleParam": ""
+        },
+        {
+          "key": "col_col",
+          "canonical": "col_col",
+          "labelKey": "settings.contingencyCol",
+          "control": "text",
+          "default": "",
+          "options": [],
+          "hintKey": "",
+          "placeholder": "",
+          "hideWhen": [],
+          "roleKeys": [],
+          "toggleParam": ""
+        }
+      ],
+      "reads": {
+        "one": [
+          "row_col",
+          "col_col"
+        ],
+        "some": [],
+        "nonblank": [],
+        "mapping": false,
+        "twoTableKeys": []
+      },
+      "params": [
+        {
+          "name": "row_col",
+          "type": "string",
+          "default": "",
+          "required": false,
+          "enum": [],
+          "minimum": null,
+          "maximum": null,
+          "widget": "column"
+        },
+        {
+          "name": "col_col",
+          "type": "string",
+          "default": "",
+          "required": false,
+          "enum": [],
+          "minimum": null,
+          "maximum": null,
+          "widget": "column"
         }
       ]
     },

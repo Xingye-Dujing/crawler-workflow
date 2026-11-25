@@ -248,6 +248,22 @@ def dataset_detail(dataset_id: str):
     return jsonify({'ok': True, 'dataset': meta})
 
 
+def _dataset_csv_bytes(dataset_id: str) -> tuple[str, bytes] | None:
+    """Render one stored dataset as CSV bytes, using the export writer's single answer."""
+    from services.exports.writer import DataExporter
+
+    meta = get_dataset_store().meta(dataset_id)
+    df = _load_dataset(dataset_id) if meta is not None else None
+    if meta is None or df is None:
+        return None
+    filename = DataExporter.normalize_filename(sanitize_filename(meta.get('name') or ''), 'csv')
+    with tempfile.TemporaryDirectory() as folder:
+        staged = os.path.join(folder, filename)
+        DataExporter.save(df, staged, fmt='csv')
+        with open(staged, 'rb') as handle:
+            return filename, handle.read()
+
+
 @bp.route('/api/data/datasets/<dataset_id>/download', methods=['GET'])
 def dataset_download(dataset_id: str):
     """Send one stored dataset to the browser as a CSV file.
@@ -259,22 +275,43 @@ def dataset_download(dataset_id: str):
     their spreadsheet. The file is rendered into a private temporary directory because
     the writer publishes by atomic replace; nothing is added to the export folder.
     """
-    from services.exports.writer import DataExporter
-
-    meta = get_dataset_store().meta(dataset_id)
-    df = _load_dataset(dataset_id) if meta is not None else None
-    if meta is None or df is None:
+    rendered = _dataset_csv_bytes(dataset_id)
+    if rendered is None:
         return jsonify({'ok': False, 'error': t('api.datasetMissing', did=dataset_id)}), 404
-    # The stored name is a display label, not a path: it may be Chinese, carry an
-    # extension of another format, or have none at all. The CSV suffix is this
-    # response's format, so the name is normalized to it rather than trusted.
-    filename = DataExporter.normalize_filename(sanitize_filename(meta.get('name') or ''), 'csv')
-    with tempfile.TemporaryDirectory() as folder:
-        staged = os.path.join(folder, filename)
-        DataExporter.save(df, staged, fmt='csv')
-        with open(staged, 'rb') as handle:
-            payload = handle.read()
+    filename, payload = rendered
     return send_file(io.BytesIO(payload), mimetype='text/csv', as_attachment=True, download_name=filename)
+
+
+@bp.route('/api/data/datasets/download-batch', methods=['POST'])
+def dataset_download_batch():
+    """Send a multi-selection of stored datasets as one ZIP of CSVs.
+
+    Every member is rendered by the same writer the single-file route uses. An unknown id
+    refuses the whole request by name — a partial ZIP that looks complete is worse than a
+    refusal, because the missing dataset would never be noticed.
+    """
+    data = _json_body()
+    if data is None:
+        return _bad_body()
+    ids = data.get('ids')
+    if not isinstance(ids, list) or not ids:
+        return _bad_param('ids')
+    buffer = io.BytesIO()
+    names = set()
+    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for dataset_id in ids:
+            key = str(dataset_id or '')
+            rendered = _dataset_csv_bytes(key)
+            if rendered is None:
+                return jsonify({'ok': False, 'error': t('api.datasetMissing', did=key)}), 404
+            filename, payload = rendered
+            arcname = filename
+            if arcname in names:
+                arcname = f'{key[:8]}_{filename}'
+            names.add(arcname)
+            archive.writestr(arcname, payload)
+    buffer.seek(0)
+    return send_file(buffer, mimetype='application/zip', as_attachment=True, download_name='datasets.zip')
 
 
 @bp.route('/api/data/datasets/<dataset_id>', methods=['DELETE'])

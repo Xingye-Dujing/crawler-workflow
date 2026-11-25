@@ -119,7 +119,7 @@ var datasetManager = {
             ops += '<button class="runs-mgr-btn del" onclick="datasetManager.remove(\'' + self._quote(id) +
                 '\', \'' + self._quote(row.name || '') + '\', ' + (refs.length ? 'true' : 'false') + ')">' +
                 I18n.t('datasetMgr.remove') + '</button>';
-            return '<tr>' +
+            return '<tr data-batch-key="' + escapeHtml(JSON.stringify([id])) + '">' +
                 '<td class="runs-mgr-wf">' + escapeHtml(row.name || I18n.t('name.unnamed')) + lineage + '</td>' +
                 '<td>' + escapeHtml(self._sourceLabel(row.source)) + '</td>' +
                 '<td>' + (row.row_count || 0) + '</td>' +

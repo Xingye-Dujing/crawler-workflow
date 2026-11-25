@@ -67,8 +67,10 @@ def harness(tmp_path, monkeypatch):
     monkeypatch.setattr(
         node_module,
         'execute_node',
-        lambda node, headless, primary, upstream=None, ctx=None, platform_of=None, label_of=None: (
-            analysis_exec.execute_analysis_node(node, primary, upstream=upstream, ctx=ctx, label_of=label_of)
+        lambda node, headless, primary, upstream=None, ctx=None, platform_of=None, label_of=None, downstream=None: (
+            analysis_exec.execute_analysis_node(
+                node, primary, upstream=upstream, ctx=ctx, label_of=label_of, downstream=downstream
+            )
         ),
     )
 

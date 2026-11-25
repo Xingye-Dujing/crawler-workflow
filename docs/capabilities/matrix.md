@@ -4,9 +4,9 @@
 > “契约用例”是清单第八段声明的文件；“专属用例”指该能力自己目录下以它命名的测试文件。
 > 这里**不**从测试文本里猜覆盖率——`node.name` 会命中 Python 属性访问，那样的数字只会让人忽略这一页。
 
-- 能力：**93**（node / operator / chart / platform）
-- 有专属测试文件：**21**
-- 只有声明契约用例（由共享门禁覆盖，没有以它命名的文件）：**72**
+- 能力：**95**（node / operator / chart / platform）
+- 有专属测试文件：**24**
+- 只有声明契约用例（由共享门禁覆盖，没有以它命名的文件）：**71**
 
 ## 只有契约用例的能力
 
@@ -27,7 +27,6 @@
 | `operator.sample_rows` | `tests/unit/capabilities/test_operator_manifests.py` |
 | `operator.groupby_agg` | `tests/unit/capabilities/test_operator_manifests.py` |
 | `operator.join_tables` | `tests/unit/capabilities/test_operator_manifests.py` |
-| `operator.anti_join` | `tests/unit/capabilities/test_operator_manifests.py` |
 | `operator.column_calc` | `tests/unit/capabilities/test_operator_manifests.py` |
 | `operator.bin_column` | `tests/unit/capabilities/test_operator_manifests.py` |
 | `operator.extract_time` | `tests/unit/capabilities/test_operator_manifests.py` |
@@ -124,8 +123,10 @@
 | `sort_rows` | `tests/unit/capabilities/test_operator_manifests.py` | **—** |
 | `sample_rows` | `tests/unit/capabilities/test_operator_manifests.py` | **—** |
 | `groupby_agg` | `tests/unit/capabilities/test_operator_manifests.py` | **—** |
+| `split_table` | `tests/unit/capabilities/test_operator_manifests.py` | `tests/unit/analysis/test_split_table.py` |
+| `contingency` | `tests/unit/capabilities/test_operator_manifests.py` | `tests/unit/analysis/test_contingency.py` |
 | `join_tables` | `tests/unit/capabilities/test_operator_manifests.py` | **—** |
-| `anti_join` | `tests/unit/capabilities/test_operator_manifests.py` | **—** |
+| `anti_join` | `tests/unit/capabilities/test_operator_manifests.py` | `tests/unit/analysis/test_anti_join.py` |
 | `column_calc` | `tests/unit/capabilities/test_operator_manifests.py` | **—** |
 | `bin_column` | `tests/unit/capabilities/test_operator_manifests.py` | **—** |
 | `extract_time` | `tests/unit/capabilities/test_operator_manifests.py` | **—** |

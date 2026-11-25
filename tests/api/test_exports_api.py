@@ -94,6 +94,51 @@ class TestDownload:
         assert os.path.exists(os.path.join(export_dir, 'run-a.csv'))
 
 
+class TestDownloadBatch:
+    def test_a_multi_selection_is_one_zip_with_exactly_those_files(self, client, export_dir):
+        import io
+        import zipfile
+
+        with open(os.path.join(export_dir, 'run-b.csv'), 'w', encoding='utf-8') as handle:
+            handle.write('标题,正文\n第二条,内容\n')
+        response = client.post(
+            '/api/exports/download-batch',
+            json={'items': [{'name': 'run-a.csv'}, {'name': 'run-b.csv'}]},
+        )
+        assert response.status_code == 200
+        assert 'zip' in response.headers.get('Content-Type', '')
+        with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+            assert sorted(archive.namelist()) == ['run-a.csv', 'run-b.csv']
+            assert '三亚' in archive.read('run-a.csv').decode('utf-8')
+
+    def test_a_grouped_member_uses_a_forward_slash_on_every_platform(self, client, export_dir):
+        import io
+        import zipfile
+
+        with zipfile.ZipFile(
+            io.BytesIO(
+                client.post(
+                    '/api/exports/download-batch',
+                    json={'items': [{'name': 'run-a.csv', 'group': 'run-1'}]},
+                ).data
+            )
+        ) as archive:
+            assert archive.namelist() == ['run-1/run-a.csv']
+
+    def test_an_unsafe_member_refuses_the_whole_batch_by_name(self, client, export_dir):
+        response = client.post(
+            '/api/exports/download-batch',
+            json={'items': [{'name': 'run-a.csv'}, {'name': 'script.py'}]},
+        )
+        assert response.status_code == 404
+        assert 'script.py' in response.get_json()['error']
+
+    def test_an_empty_or_malformed_selection_is_a_400(self, client, export_dir):
+        assert client.post('/api/exports/download-batch', json={'items': []}).status_code == 400
+        assert client.post('/api/exports/download-batch', json={}).status_code == 400
+        assert client.post('/api/exports/download-batch', json={'items': [7]}).status_code == 400
+
+
 class TestDelete:
     def test_one_file_goes_and_the_listing_shrinks(self, client, export_dir):
         response = client.post('/api/exports/delete', json={'name': 'run-a.csv'})

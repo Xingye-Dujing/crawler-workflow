@@ -62,6 +62,30 @@ class TestTheHostCues:
         missing = [identifier for identifier, spec in legacy_skills.BUILTIN.items() if not spec.keywords]
         assert missing == [], f'skills auto-routing cannot read: {missing}'
 
+    def test_new_capability_words_reach_the_expert_that_owns_them(self, workspace, tasks):
+        """A capability can be fully generated and still unreachable if its Chinese cue is missing.
+
+        The coverage matrix only proves structural reachability (an op appears in a catalog); the
+        automatic turn chooses a skill by scoring words. These are the words a user actually types
+        for the features added after the host declared its original cue sets.
+        """
+        cases = (
+            ('帮我做卡方检验', 'analysis'),
+            ('把两个类别列做交叉列联表', 'analysis'),
+            ('把表按 6:4 分成两份写文件', 'analysis'),
+            ('怎么批量下载导出文件？', 'project'),
+        )
+        for prompt, skill in cases:
+            ids = [row['id'] for row in workspace.skills.route_many(prompt, 'default')]
+            assert skill in ids, f'{prompt!r} chose {ids}, expected {skill}'
+        # The table and the test must not drift into two different answers.
+        assert {task['id'] for task in tasks} >= {
+            'analysis-chisquare',
+            'analysis-contingency',
+            'split-table',
+            'batch-download',
+        }
+
     def test_a_cue_is_carried_across_the_host_boundary(self, workspace):
         """`ai.types.SkillSpec` is converted to the framework's own; the cues ride along."""
         found = {spec.id: spec for spec in workspace.host.skills()}

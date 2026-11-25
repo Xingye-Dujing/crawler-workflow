@@ -34,11 +34,13 @@
         "panels/datasets.js",
         "panels/files.js",
         "panels/diagnostics.js",
+        "panels/batch.js",
         "panels/settings.js",
         "node-types.js"
     ],
     "panels/settings.js": [
         "panels/node-analysis.js",
+        "panels/split-live.js",
         "panels/node-biblio.js",
         "panels/node-chart.js",
         "panels/node-verify.js",

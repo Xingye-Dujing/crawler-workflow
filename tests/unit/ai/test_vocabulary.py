@@ -42,6 +42,22 @@ class TestVocabulary:
         assert rows['groupby_agg']['needs_column'] == ['group_col', 'agg_col']
         assert rows['filter_rows']['allowed']['op']
 
+    def test_the_process_catalog_and_prompt_name_every_switch_including_chisquare(self):
+        """`significance` is a process op, so analysis_catalog can never teach its methods."""
+        from ai import vocabulary
+
+        from services.analysis.process import PROCESS_ENUMS
+
+        rows = {row['operation']: row for row in vocabulary.process_catalog()}
+        assert set(rows) == set(PROCESS_ENUMS)
+        for operation, switches in PROCESS_ENUMS.items():
+            for key, (default, allowed) in switches.items():
+                assert rows[operation]['defaults'][key] == default
+                assert rows[operation]['allowed'][key] == list(allowed)
+        text = vocabulary.prompt_block()
+        assert '## 处理节点' in text
+        assert 'sig_method=ttest|anova|mannwhitney|kruskal|chisquare' in text
+
     def test_the_workflow_schema_is_the_file_shape_the_canvas_loads(self):
         from ai import vocabulary
 

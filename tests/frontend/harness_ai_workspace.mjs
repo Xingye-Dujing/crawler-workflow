@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-import { baseSandbox, dispatchOn, fixWindow } from './harness_dom.mjs';
+import { baseSandbox, dispatchDocument, dispatchOn, fixWindow } from './harness_dom.mjs';
 import { loadPageScripts } from './page_scripts.mjs';
 
 const jsDir = process.argv[2];
@@ -1890,6 +1890,46 @@ workspace._onEvent({
     ],
 });
 out.recipeDone = { hidden: recipeBox.hidden === true };
+
+/* The `@` picker must give the page back when the user clicks elsewhere. An outside press closes
+   it, the same token does not resurrect it after the 120 ms debounce, and a fresh token does. */
+const composer = workspace._dom.input;
+const refMenu = workspace._dom.refMenu;
+composer.value = '看看这个 @';
+workspace._onRefInput({ target: composer });
+workspace._refResults = [{ kind: 'dataset', id: 'd-outside', label: 'Corpus' }];
+workspace._refIndex = 0;
+workspace._renderRefMenu();
+const openedOutside = workspace._refOpen && refMenu.hidden !== true && refMenu.innerHTML.length > 0;
+const outside = sandbox.document.createElement('div');
+sandbox.document.body.appendChild(outside);
+dispatchDocument(sandbox.__handlers, 'pointerdown', { target: outside });
+const closedOutside =
+    !workspace._refOpen && refMenu.hidden === true && refMenu.innerHTML === '' && !!workspace._refDismissed;
+/* Re-input of the identical token must stay closed (the debounce has been cancelled by _closeRefs). */
+workspace._onRefInput({ target: composer });
+const stickyClosed = !workspace._refOpen && refMenu.hidden === true;
+composer.value = '看看这个 @data';
+workspace._onRefInput({ target: composer });
+const reopened = workspace._refOpen && !!workspace._refDismissed === false;
+workspace._refResults = [{ kind: 'dataset', id: 'd-outside', label: 'Corpus' }];
+workspace._renderRefMenu();
+dispatchDocument(sandbox.__handlers, 'pointerdown', { target: refMenu });
+const insideKeepsOpen = workspace._refOpen && refMenu.hidden !== true;
+const row = refMenu.querySelector('[data-ai-ref]');
+workspace._onRefOutsidePress({ target: row });
+const rowKeepsOpen = workspace._refOpen;
+workspace._closeRefs();
+composer.value = '';
+out.refOutside = {
+    opened: openedOutside,
+    closed: closedOutside,
+    sticky: stickyClosed,
+    reopened: reopened,
+    insideKeepsOpen: insideKeepsOpen,
+    rowKeepsOpen: rowKeepsOpen,
+    rows: !!row,
+};
 
 fs.writeFileSync(1, JSON.stringify(out));
 

@@ -115,8 +115,12 @@ def _run_single_workflow(wf_engine, wf_idx: int, ctx: dict, headless):
     # p2 would each receive whichever source ran last, so p1 would silently
     # process s2's rows.
     upstream_of = {}
+    downstream_of = {}
     for conn in wf_engine.connections:
         upstream_of.setdefault(conn['to'], []).append(conn['from'])
+        downstream_of.setdefault(conn['from'], []).append(
+            str((_node_of(wf_engine, conn['to']) or {}).get('type') or '')
+        )
 
     for level in levels:
         if _stopping():
@@ -164,6 +168,7 @@ def _run_single_workflow(wf_engine, wf_idx: int, ctx: dict, headless):
                 wf_idx,
                 platform_of=_platform_of,
                 label_of=_labels_of,
+                downstream=downstream_of,
             )
             results[nid] = result
             # One event per node attempt, after the store has the terminal status. Monitors match

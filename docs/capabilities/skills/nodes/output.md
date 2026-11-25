@@ -54,6 +54,8 @@ Do not use it when:
 | `operation` | string | `save` |  |  |
 | `format` | string | `csv` |  |  |
 | `filename` | string | `export.csv` |  |  |
+| `shard_column` | string |  |  |  |
+| `shard_index` | integer | `0` |  |  |
 
 ## Failure modes
 

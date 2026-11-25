@@ -51,6 +51,8 @@ OPERATIONS = [
     'convert_type',
     'sort_rows',
     'sample_rows',
+    'contingency',
+    'split_table',
     'groupby_agg',
     'join_tables',
     'anti_join',

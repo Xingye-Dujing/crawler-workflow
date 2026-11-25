@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**456**
-- 用例（定义数，参数化会展开成更多次运行）：**8793**
+- 文件：**461**
+- 用例（定义数，参数化会展开成更多次运行）：**8837**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -33,7 +33,7 @@
 | `tests/api/test_cloud_mode.py` | 20 | 0 | 0 | 0 |
 | `tests/api/test_collision_retry.py` | 9 | 0 | 0 | 0 |
 | `tests/api/test_comment_pool_rotation.py` | 6 | 0 | 0 | 0 |
-| `tests/api/test_compile_api.py` | 9 | 0 | 0 | 0 |
+| `tests/api/test_compile_api.py` | 12 | 0 | 0 | 0 |
 | `tests/api/test_components_api.py` | 12 | 0 | 0 | 0 |
 | `tests/api/test_config_api.py` | 35 | 0 | 0 | 0 |
 | `tests/api/test_cookie_delete.py` | 18 | 0 | 0 | 0 |
@@ -41,13 +41,13 @@
 | `tests/api/test_cookie_job.py` | 26 | 0 | 0 | 0 |
 | `tests/api/test_cookie_preflight.py` | 56 | 0 | 0 | 0 |
 | `tests/api/test_cookie_save_plants_profile.py` | 18 | 0 | 0 | 0 |
-| `tests/api/test_data_api.py` | 51 | 0 | 0 | 0 |
+| `tests/api/test_data_api.py` | 53 | 0 | 0 | 0 |
 | `tests/api/test_dataset_merge_api.py` | 5 | 0 | 0 | 0 |
 | `tests/api/test_diagnostics.py` | 11 | 0 | 0 | 0 |
 | `tests/api/test_diagnostics_problems.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_document_jobs_api.py` | 5 | 0 | 0 | 0 |
 | `tests/api/test_error_envelope.py` | 7 | 0 | 0 | 0 |
-| `tests/api/test_exports_api.py` | 37 | 0 | 0 | 0 |
+| `tests/api/test_exports_api.py` | 41 | 0 | 0 | 0 |
 | `tests/api/test_fan_in_fan_out_results.py` | 8 | 0 | 0 | 0 |
 | `tests/api/test_fuse_api.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_lexicon_api.py` | 6 | 0 | 0 | 0 |
@@ -155,7 +155,7 @@
 | `tests/unit/ai/test_dataset_access.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_dataset_query.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_file_text.py` | 15 | 0 | 0 | 0 |
-| `tests/unit/ai/test_knowledge_tools.py` | 8 | 0 | 0 | 0 |
+| `tests/unit/ai/test_knowledge_tools.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_llm_trace_store.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/ai/test_models_tools.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/ai/test_ollama_transport.py` | 6 | 0 | 0 | 0 |
@@ -164,8 +164,8 @@
 | `tests/unit/ai/test_python_scripts.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_recipes.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/ai/test_reference_text.py` | 6 | 0 | 0 | 0 |
-| `tests/unit/ai/test_skill_routing.py` | 4 | 0 | 0 | 0 |
-| `tests/unit/ai/test_vocabulary.py` | 9 | 0 | 0 | 0 |
+| `tests/unit/ai/test_skill_routing.py` | 5 | 0 | 0 | 0 |
+| `tests/unit/ai/test_vocabulary.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_workflow_admin.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_aggression.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_analysis_postcheck.py` | 8 | 0 | 0 | 0 |
@@ -176,6 +176,7 @@
 | `tests/unit/analysis/test_bot_analyzer.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_cleaner_regex.py` | 22 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_clustering.py` | 17 | 0 | 0 | 0 |
+| `tests/unit/analysis/test_contingency.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_correlation.py` | 18 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_data_analysis.py` | 379 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_emotion_analyzer.py` | 15 | 0 | 0 | 0 |
@@ -194,8 +195,9 @@
 | `tests/unit/analysis/test_quantitative_coding.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_semantic_ops.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_sentiment_analyzer.py` | 41 | 0 | 0 | 0 |
-| `tests/unit/analysis/test_significance.py` | 18 | 0 | 0 | 0 |
+| `tests/unit/analysis/test_significance.py` | 22 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_small_model_modes.py` | 5 | 0 | 0 | 0 |
+| `tests/unit/analysis/test_split_table.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_stats_service.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_step_checks.py` | 28 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_stopwords.py` | 10 | 0 | 0 | 0 |
@@ -301,6 +303,7 @@
 | `tests/unit/exports/test_export_browser.py` | 32 | 0 | 0 | 0 |
 | `tests/unit/exports/test_exporter.py` | 41 | 0 | 0 | 0 |
 | `tests/unit/exports/test_output_merge.py` | 13 | 0 | 0 | 0 |
+| `tests/unit/exports/test_output_shard.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/exports/test_part_writer.py` | 25 | 0 | 0 | 0 |
 | `tests/unit/foundation/test_assets.py` | 18 | 0 | 0 | 0 |
 | `tests/unit/foundation/test_atomic_replace.py` | 4 | 0 | 0 | 0 |
@@ -324,11 +327,12 @@
 | `tests/unit/foundation/test_values.py` | 19 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_accounts.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_ai_boundary.py` | 7 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_ai_js.py` | 83 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_ai_js.py` | 84 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_analysis_badge_js.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_app_state_js.py` | 46 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_async_panels_js.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_autosave_js.py` | 16 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_batch_js.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_bert_models_js.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_biblio_workspace_js.py` | 35 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_canvas_interaction_js.py` | 220 | 0 | 0 | 0 |
@@ -370,6 +374,7 @@
 | `tests/unit/frontend/test_frontend_schedules.py` | 25 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_settings_panel.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_source_help_js.py` | 17 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_split_live_js.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_state_js.py` | 72 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_stats_js.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_theme_js.py` | 11 | 0 | 0 | 0 |
@@ -405,7 +410,7 @@
 | `tests/unit/gates/test_test_tiers.py` | 49 | 0 | 0 | 0 |
 | `tests/unit/gates/test_tool_descriptions.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/gates/test_vendored_assets.py` | 15 | 0 | 0 | 0 |
-| `tests/unit/gates/test_zenviz_core_sync.py` | 1 | 0 | 0 | 0 |
+| `tests/unit/gates/test_zenviz_core_sync.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/i18n/test_i18n.py` | 44 | 0 | 0 | 0 |
 | `tests/unit/i18n/test_text_dedupe.py` | 50 | 0 | 0 | 0 |
 | `tests/unit/ml/test_bert_onnx_real_crate.py` | 4 | 0 | 0 | 0 |

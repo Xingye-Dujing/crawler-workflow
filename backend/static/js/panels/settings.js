@@ -1074,8 +1074,8 @@ function renderProcessSettings(nodeId, node) {
 
         /* Significance test: compare one numeric column across the levels of one group column.
            ttest/mannwhitney are two-group; anova/kruskal are two-or-more — the analyzer refuses a
-           method whose group count it cannot serve, by name, so the panel offers all four and the
-           server is the single authority on which is legal (mirrors PROCESS_ENUMS.sig_method). */
+           method whose group count it cannot serve, by name, so the panel offers all five and the
+           server is the single authority (chisquare reads both columns as categories; mirrors PROCESS_ENUMS.sig_method). */
         if (p.operation === 'significance') {
             html += renderParamInput(nodeId, p, 'group_column', 'settings.groupColumn', 'text', '');
             html += renderParamInput(nodeId, p, 'value_column', 'settings.valueColumn', 'text', '');
@@ -1083,7 +1083,7 @@ function renderProcessSettings(nodeId, node) {
                 { v: 'ttest', l: "Welch's t" },
                 { v: 'anova', l: 'ANOVA' },
                 { v: 'mannwhitney', l: 'Mann-Whitney U' },
-                { v: 'kruskal', l: 'Kruskal-Wallis H' },
+                { v: 'kruskal', l: 'Kruskal-Wallis H' }, { v: 'chisquare', l: I18n.t('settings.sigChiSquare') },
             ]);
         }
 

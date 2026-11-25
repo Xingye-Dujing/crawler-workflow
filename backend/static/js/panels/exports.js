@@ -97,7 +97,8 @@ var exportsManager = {
                 ops += '<button class="runs-mgr-btn del" onclick="exportsManager.clearPartsByName(\'' + self._quote(row.name) + '\'' + groupArg + ')">' + I18n.t('exportsMgr.clearParts') + '</button>';
             }
             ops += lockButtonHtml('exports', row.name);
-            return '<tr class="exports-tree-file" style="--depth:' + depth + '">' +
+            return '<tr class="exports-tree-file" style="--depth:' + depth + '" data-batch-key="' +
+                escapeHtml(JSON.stringify([row.name, group.id || ''])) + '">' +
                 '<td class="runs-mgr-wf"><span class="exports-tree-icon">▤</span>' + name + '</td>' +
                 '<td>' + escapeHtml(row.kind || '') + '</td>' +
                 '<td>' + self.size(row.size) + '</td>' +
@@ -108,7 +109,8 @@ var exportsManager = {
         var html = groups.map(function (group) {
             var open = self._expanded[group.id] !== false;
             var files = (group.files || []).map(function (row) { return fileRow(group, row, 1); }).join('');
-            return '<tr class="exports-tree-folder" role="treeitem" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+            return '<tr class="exports-tree-folder" role="treeitem" aria-expanded="' + (open ? 'true' : 'false') +
+                '" data-batch-key="__folder__:' + escapeHtml(group.id || '') + '">' +
                 '<td class="runs-mgr-wf"><button type="button" class="exports-tree-toggle" onclick="exportsManager.toggleGroup(\'' + self._quote(group.id) + '\')">' + (open ? '▾' : '▸') + '</button>' +
                 '<span class="exports-tree-icon">▣</span>' + escapeHtml(group.label || group.id) +
                 '<span class="ai-hint"> · ' + (group.files || []).length + '</span></td>' +

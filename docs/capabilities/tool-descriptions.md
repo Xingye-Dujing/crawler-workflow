@@ -35,6 +35,7 @@
 | `catbus_status` | read:project | 第二采集后端的工具链探测；只读，**绝不安装** |
 | `chart_catalog` | read:project | 图表注册表与各图所需列 |
 | `analysis_catalog` | read:project | 分析算子清单与列契约 |
+| `process_catalog` | read:project | 处理节点各 operation 的可选开关（含 `significance/sig_method=chisquare`）；与运行门禁读同一张表 |
 
 ### `datasets.py` — 有界地读数据
 

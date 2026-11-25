@@ -35,6 +35,11 @@ function renderOperatorPanel(nodeId, p, profile) {
                 I18n.t(field.hintKey) + '</div></div>';
             return;
         }
+        if (field.control === 'live') {
+            html += '<div class="settings-group" data-split-live="' + escapeHtml(nodeId) + '">' +
+                I18n.t(field.labelKey) + ': <span data-split-count>0</span></div>';
+            return;
+        }
         if (field.control === 'roles') {
             /* The two-table readout is the point: "which wired parent is filtered, which is the
                basis" follows the toggle, so the sentence is live rather than written once. */
@@ -63,7 +68,26 @@ function renderOperatorPanel(nodeId, p, profile) {
                 I18n.t(field.hintKey) + '</div></div>';
         }
     });
+    if (typeof refreshSplitLive === 'function') refreshSplitLive();
     return html;
+}
+
+/* The live readout is the canvas's own wire list, never a second stored count. */
+function splitLiveCount(nodeId) {
+    if (typeof canvas === 'undefined' || !canvas.connections) return 0;
+    return canvas.connections.filter(function (wire) {
+        return wire.from === nodeId && canvas.nodes[wire.to] && canvas.nodes[wire.to].type === 'output';
+    }).length;
+}
+
+function refreshSplitLive() {
+    if (typeof document === 'undefined') return;
+    var rows = document.querySelectorAll('[data-split-live]');
+    for (var i = 0; i < rows.length; i += 1) {
+        var count = splitLiveCount(rows[i].getAttribute('data-split-live'));
+        var label = rows[i].querySelector('[data-split-count]');
+        if (label) label.textContent = String(count);
+    }
 }
 
 /* The matching modes a two-table step offers, pinned against

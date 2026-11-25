@@ -304,6 +304,7 @@ Object.assign(AIWorkspace, {
 
     close() {
         this._open = false;
+        this._closeRefs();
         AISettings.save({ open: false });
         if (this._dom.root) {
             this._dom.root.classList.remove('open');

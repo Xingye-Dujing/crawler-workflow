@@ -921,6 +921,15 @@
           "filename": {
             "type": "string",
             "default": "export.csv"
+          },
+          "shard_column": {
+            "type": "string",
+            "default": ""
+          },
+          "shard_index": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0
           }
         },
         "additionalProperties": true
@@ -1215,6 +1224,55 @@
           "agg_metrics": {
             "type": "array",
             "default": []
+          }
+        },
+        "additionalProperties": true
+      },
+      "OperatorParams.split_table": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "ratio"
+            ]
+          },
+          "shard_count": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0
+          },
+          "ratios": {
+            "type": "string",
+            "default": ""
+          },
+          "shard_column": {
+            "type": "string",
+            "default": "分片"
+          },
+          "shuffle": {
+            "type": "boolean",
+            "default": false
+          },
+          "seed": {
+            "type": "integer",
+            "default": null
+          }
+        },
+        "additionalProperties": true
+      },
+      "OperatorParams.contingency": {
+        "type": "object",
+        "properties": {
+          "row_col": {
+            "type": "string",
+            "default": ""
+          },
+          "col_col": {
+            "type": "string",
+            "default": ""
           }
         },
         "additionalProperties": true

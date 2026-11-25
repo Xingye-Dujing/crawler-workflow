@@ -162,3 +162,51 @@ class TestRefusals:
             SignificanceAnalyzer.analyze_dataframe(frame, 'phase', 'score', 'ttest')
         # The refusal names the group column it could not build any buckets from.
         assert 'phase' in str(caught.value)
+
+
+class TestChiSquare:
+    """The significance node also answers a contingency question without a new column contract."""
+
+    @staticmethod
+    def _frame():
+        return pd.DataFrame(
+            {
+                '实际方式': ['AA'] * 30 + ['AA'] * 20 + ['AB'] * 20 + ['AB'] * 30,
+                '理由': ['平等'] * 30 + ['需求'] * 30 + ['平等'] * 20 + ['需求'] * 20,
+            }
+        )
+
+    def test_chi_square_matches_scipy_and_keeps_the_result_columns(self):
+        frame = self._frame()
+        observed = pd.crosstab(frame['实际方式'], frame['理由'])
+        expected_stat, expected_p, _, _ = stats.chi2_contingency(observed)
+        row = _row(SignificanceAnalyzer.analyze_dataframe(frame, '实际方式', '理由', 'chisquare'))
+        assert row['method'] == 'chisquare'
+        assert row['group_sizes'] == '2x2'
+        assert row['n_groups'] == observed.size
+        assert row['statistic'] == round(float(expected_stat), 4)
+        assert row['p_value'] == pytest.approx(float(expected_p))
+        assert row['significant_005'] is bool(expected_p < 0.05)
+
+    def test_sparse_cells_are_refused_instead_of_a_misleading_p(self):
+        frame = pd.DataFrame(
+            {
+                '实际方式': ['AA'] * 2 + ['AB'] * 50,
+                '理由': ['平等', '需求'] + ['需求'] * 50,
+            }
+        )
+        with pytest.raises(ValueError) as caught:
+            SignificanceAnalyzer.analyze_dataframe(frame, '实际方式', '理由', 'chisquare')
+        assert '卡方' in str(caught.value)
+
+    def test_a_one_level_column_refuses_by_name(self):
+        frame = pd.DataFrame({'实际方式': ['AA'] * 4, '理由': ['平等', '需求'] * 2})
+        with pytest.raises(ValueError) as caught:
+            SignificanceAnalyzer.analyze_dataframe(frame, '实际方式', '理由', 'chisquare')
+        assert '2x2' not in str(caught.value)
+        assert '类别' in str(caught.value) or '卡方' in str(caught.value)
+
+    def test_the_method_is_a_declared_option(self):
+        from services.analysis.process import PROCESS_ENUMS
+
+        assert 'chisquare' in PROCESS_ENUMS['significance']['sig_method'][1]

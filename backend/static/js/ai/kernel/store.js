@@ -69,6 +69,9 @@ const AI_STATE = {
     _refQuery: '',
     _refTarget: '',
     _refTimer: null,
+    /* A menu dismissed by an outside press stays closed until the `@` token itself changes;
+       otherwise the 120 ms debounce would reopen it over whatever the user clicked. */
+    _refDismissed: null,
     /* The "what will be sent" text while it is open; one preview, toggled by its own button. */
     _contextPreview: '',
     /* The slash-command menu's own draft: open flag, query, rows and the highlighted index. */

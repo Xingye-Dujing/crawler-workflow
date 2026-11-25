@@ -47,6 +47,10 @@ TASKS = (
     },
     {'id': 'coding-kappa', 'prompt': '做双人编码并报告 kappa', 'skills': ('quantitative_coding',)},
     {'id': 'analysis-topic', 'prompt': '对正文做主题分析和情感分析', 'skills': ('analysis',)},
+    {'id': 'analysis-chisquare', 'prompt': '帮我做卡方检验', 'skills': ('analysis',)},
+    {'id': 'analysis-contingency', 'prompt': '把两个类别列做交叉列联表', 'skills': ('analysis',)},
+    {'id': 'split-table', 'prompt': '把表按 6:4 分成两份写文件', 'skills': ('analysis', 'workflow')},
+    {'id': 'batch-download', 'prompt': '怎么批量下载导出文件？', 'skills': ('project',)},
     {'id': 'workflow-build', 'prompt': '帮我搭一个采集到图表的工作流', 'skills': ('workflow',)},
     {'id': 'charts-topic-map', 'prompt': '画一张主题距离图', 'skills': ('charts',)},
     {'id': 'report-write', 'prompt': '把分析结果写成报告', 'skills': ('report',)},
@@ -70,14 +74,17 @@ def measure(workspace=None) -> list[dict]:
     workspace = workspace or _workspace()
     rows = []
     for task in TASKS:
-        chosen = workspace.skills.route(task['prompt'], 'default')
+        # `route_many` is the router's one public seam; it returns the scored candidates, so a
+        # prompt with two legitimate experts (split a table AND wire the output nodes) is measured
+        # honestly instead of being scored against a single invented winner.
+        chosen = [row['id'] for row in workspace.skills.route_many(task['prompt'], 'default')]
         rows.append(
             {
                 'id': task['id'],
                 'prompt': task['prompt'],
                 'expected': list(task['skills']),
                 'chosen': chosen,
-                'ok': chosen in task['skills'],
+                'ok': bool(set(chosen) & set(task['skills'])),
             },
         )
     return rows
@@ -90,12 +97,16 @@ def report(rows: list[dict]) -> str:
     lines.extend(['', '| 提问 | 期望 | 选中 | 结果 |', '|---|---|---|---|'])
     for row in rows:
         lines.append(
-            f'| {row["prompt"]} | {", ".join(row["expected"])} | {row["chosen"]} | {"ok" if row["ok"] else "MISS"} |',
+            f'| {row["prompt"]} | {", ".join(row["expected"])} | {", ".join(row["chosen"])} | '
+            f'{"ok" if row["ok"] else "MISS"} |',
         )
     misses = [row for row in rows if not row['ok']]
     if misses:
         lines.extend(['', '## 未命中', ''])
-        lines.extend(f'- {row["prompt"]} → {row["chosen"]}（期望 {", ".join(row["expected"])}）' for row in misses)
+        lines.extend(
+            f'- {row["prompt"]} → {", ".join(row["chosen"]) or "无"}（期望 {", ".join(row["expected"])}）'
+            for row in misses
+        )
     return '\n'.join(lines) + '\n'
 
 

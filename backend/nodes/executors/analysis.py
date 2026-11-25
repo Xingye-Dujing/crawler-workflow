@@ -301,6 +301,7 @@ def execute_analysis_node(
     upstream: list = None,
     ctx: dict = None,
     label_of=None,
+    downstream: dict | None = None,
 ):
     """Analysis node: runs a deterministic data-cleaning pipeline (null
     handling, de-duplication, filtering, renaming, ...) via
@@ -329,6 +330,10 @@ def execute_analysis_node(
     if not steps:
         op = node.get('operation', params.get('operation', ''))
         steps = [{'op': op, 'params': normalize_analysis_params(op, params)}] if op else []
+
+    # The graph fact is handed to the pipeline as a generic input. Which step receives it is
+    # answered by that step's manifest (`graph_inputs`), not by a name branch here.
+    graph = None if downstream is None else {'downstream': tuple((downstream or {}).get(str(node.get('id') or ''), ()))}
 
     # A single-step traditional-model analysis node (semantic dedupe / similarity, which run a
     # local sentence encoder) opens a trace conversation just like a process node does. The model
@@ -445,7 +450,9 @@ def execute_analysis_node(
     # The store is the run ledger's own llm_cache: a summary the model already answered for this
     # exact prompt is replayed instead of paid for again. It is passed beside ``llm`` rather than
     # through params for the same reason the client is — the run record echoes params.
-    cleaned, report = DataAnalysisService.run_pipeline(df, steps, llm=llm, cancel=cancel, store=get_run_store())
+    cleaned, report = DataAnalysisService.run_pipeline(
+        df, steps, llm=llm, cancel=cancel, store=get_run_store(), graph=graph
+    )
 
     for step in report:
         line = t('wf.analysis_step', op=step['op'], before=step['rows_before'], after=step['rows_after'])
@@ -467,4 +474,5 @@ def run(node: dict, call: NodeCall):
         upstream=call.upstream,
         ctx=call.ctx,
         label_of=call.label_of,
+        downstream=call.downstream,
     )

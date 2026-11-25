@@ -238,13 +238,15 @@ class DataAnalysisService:
         return dict(OPS)
 
     @classmethod
-    def run_pipeline(cls, df: pd.DataFrame, steps: list, llm=None, cancel=None, store=None) -> tuple:
+    def run_pipeline(cls, df: pd.DataFrame, steps: list, llm=None, cancel=None, store=None, graph=None) -> tuple:
         """Run the steps in order and report what each one did to the table.
 
         ``llm``, ``cancel`` and ``store`` reach only the steps in :data:`LLM_OPS`, and only as call
         arguments: the report echoes every step's ``params`` into the console and the run
         record, so a client object in there would be a live object written into a durable
-        ledger — and the checkpoint/reuse machinery keys on those params.
+        ledger — and the checkpoint/reuse machinery keys on those params. ``graph`` carries run-time
+        canvas facts; a handler receives one only when ITS manifest declares ``graph_inputs``, so
+        the shared loop never names an operator.
         """
         operations = cls._operations()
         report = []
@@ -268,6 +270,13 @@ class DataAnalysisService:
             validate_step(current, op, params)
             before = len(current)
             injected = {'llm': llm, 'cancel': cancel, 'store': store} if op in LLM_OPS else {}
+            if graph:
+                from capabilities_kernel import registry
+
+                manifest = registry.get('operator', str(op))
+                for name in manifest.graph_inputs if manifest else ():
+                    if name in graph:
+                        injected[name] = graph[name]
             current = func(current, **injected, **params)
             report.append(
                 {

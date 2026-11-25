@@ -110,6 +110,7 @@ def run_node_durable(
     wf_idx: int,
     platform_of: dict | None = None,
     label_of=None,
+    downstream: dict | None = None,
 ):
     """Run one node with the run store underneath it. Returns (result, status).
 
@@ -236,7 +237,14 @@ def run_node_durable(
                 wf_idx=wf_idx,
             )
         result = execute_node(
-            node, headless, primary, upstream=upstream, ctx=ctx, platform_of=platform_of, label_of=label_of
+            node,
+            headless,
+            primary,
+            upstream=upstream,
+            ctx=ctx,
+            platform_of=platform_of,
+            label_of=label_of,
+            downstream=downstream,
         )
     except CrawlerStopped:
         return settle_node_as_stopped(store, run_id, nid, label, wf_idx)
@@ -348,6 +356,7 @@ def execute_node(
     ctx: dict = None,
     platform_of: dict | None = None,
     label_of=None,
+    downstream: dict | None = None,
 ):
     """Run one node. ``upstream`` is [(parent_id, result), …] in connection
     order — only the analysis node needs more than the first entry (a join uses
@@ -370,6 +379,7 @@ def execute_node(
                 ctx=ctx,
                 platform_of=platform_of,
                 label_of=label_of,
+                downstream=downstream,
             ),
         )
     # No plugin claimed this type. ``validate`` refuses an unknown type before a run, so this is

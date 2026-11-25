@@ -32,6 +32,8 @@ MANIFEST = Manifest(
         ParamSpec(name='operation', type='string', default='save', widget='select'),
         ParamSpec(name='format', type='string', default='csv', widget='text'),
         ParamSpec(name='filename', type='string', default='export.csv', widget='text'),
+        ParamSpec(name='shard_column', type='string', default='', widget='text'),
+        ParamSpec(name='shard_index', type='integer', default=0, minimum=0),
     ),
     ports=Ports(
         rows='table',

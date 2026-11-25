@@ -35,6 +35,8 @@
 | [operator.sort_rows](operators/sort_rows.md) | clean | 按一列升序或降序重排行（行集合不变）。 | 图表 X 轴或分阶段分析要求按时间/热度排序时。 |
 | [operator.sample_rows](operators/sample_rows.md) | clean | 随机抽取 n 行或比例的样本（可固定随机种子）。 | 大表先抽样看效果，或做对照实验时取固定样本。 |
 | [operator.groupby_agg](operators/groupby_agg.md) | statistics | 按一列分组，对另一列求和/均值/计数等，输出每组一行。 | 把明细表变成“每个平台/每天/每个主题一行”的统计表再画图。 |
+| [operator.split_table](operators/split_table.md) | clean | 按行序把一张表切成若干分片，每行写入分片编号。 | 按比例拆分，或按已连接的输出文件节点数量均分后逐份落盘。 |
+| [operator.contingency](operators/contingency.md) | statistics | 把两个类别列交叉列联，输出每格的计数、期望计数与行内占比。 | 论文附录的交叉列联表，或把两个类别的对应关系画成热力图。 |
 | [operator.join_tables](operators/join_tables.md) | join | 把第二条输入的表格按连接键拼到第一条上（left/right/inner/outer/cross）。 | 把主题表、统计表或另一平台的结果按共同键合并成一张宽表。 |
 | [operator.anti_join](operators/anti_join.md) | join | 按连接键排除已出现在第二张表里的行（内容去重），可只保留交集。 | 新一轮采集前先剔掉上一轮已抓过的链接/内容。 |
 | [operator.column_calc](operators/column_calc.md) | clean | 用一列或多列的算式派生新列（如 点赞 / 评论）。 | 图表需要比率、差值或加权分，而表里只有原始计数时。 |

@@ -11,6 +11,7 @@ rewrite-plan 的未勾选项。代码可能有意落后于契约；与 ADR 冲�
 2. [ADR-002：能力清单（Manifest）与完整性门禁](ADR-002-capability-manifest.md)
 3. [ADR-003：持久状态机与中断恢复](ADR-003-durable-state.md)
 4. [ADR-004：AI 上下文、产物分组与会话执行](ADR-004-ai-context-artifacts-sessions.md)
+   / [ADR-005：表格分割采用分片列](ADR-005-table-splitting.md)
 5. [AI 工作区四模块实施规划](ai-workspace-modules-plan.md) —— Skills 多选/自检索、产物分组、会话工作夹与执行恢复
 6. [能力内核（P1 骨架）](capabilities-kernel.md) —— 清单、注册表、pilot 落点
 7. [问题台账](problem-ledger.md) —— 每个用户问题属于“直接修 / 重构 / 已决策”

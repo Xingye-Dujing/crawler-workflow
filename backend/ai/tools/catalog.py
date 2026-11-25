@@ -108,6 +108,14 @@ def tool_analysis_catalog(_args: dict, _ctx: dict) -> dict:
     return {'ops': sorted(OPS), 'count': len(OPS), 'contracts': vocabulary.analysis_catalog()}
 
 
+def tool_process_catalog(_args: dict, _ctx: dict) -> dict:
+    """Read every process operation and the switches it accepts, from the gate's own registry."""
+    from ai import vocabulary
+
+    rows = vocabulary.process_catalog()
+    return {'operations': rows, 'count': len(rows)}
+
+
 #: ``(spec, …)`` in the order the model reads them; ``ai.tools.TOOLS`` merges every domain's tuple.
 TOOLS = (
     ToolSpec(
@@ -162,5 +170,12 @@ TOOLS = (
         'Read every analysis operator the pipeline knows.',
         {'type': 'object', 'properties': {}},
         handler=tool_analysis_catalog,
+    ),
+    ToolSpec(
+        'process_catalog',
+        'Read every process operation and its allowed switches — including significance/sig_method '
+        '(ttest, anova, mannwhitney, kruskal, chisquare) — from the same registry the run gate uses.',
+        {'type': 'object', 'properties': {}},
+        handler=tool_process_catalog,
     ),
 )

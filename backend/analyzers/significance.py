@@ -48,6 +48,10 @@ class SignificanceAnalyzer:
     #: the group-count refusal and the doc all read the same rule.
     TWO_GROUP_METHODS = ('ttest', 'mannwhitney')
     MULTI_GROUP_METHODS = ('anova', 'kruskal')
+    #: The contingency-table test reads TWO categorical columns, not a numeric value, so it
+    #: branches before the numeric coercion below. Its result uses the same fixed columns as
+    #: every other test — a downstream chart must not learn a new shape from a method name.
+    CHI_SQUARE = 'chisquare'
 
     @staticmethod
     def analyze_dataframe(
@@ -67,6 +71,9 @@ class SignificanceAnalyzer:
             raise ValueError(t('sig.group_column_missing', col=group_column))
         if value_column not in columns:
             raise ValueError(t('sig.value_column_missing', col=value_column))
+
+        if sig_method == SignificanceAnalyzer.CHI_SQUARE:
+            return SignificanceAnalyzer.analyze_contingency(df, group_column, value_column)
 
         # Coerce the value column to numbers; a column that is entirely non-numeric is a
         # wrong-column pick, not "no difference", so it refuses by name rather than returning
@@ -110,6 +117,58 @@ class SignificanceAnalyzer:
         }
         total = sum(len(a) for a in arrays)
         logger.info(t('sig.done', method=sig_method, n_groups=n_groups, n=total, statistic=row['statistic'], p=p_value))
+        return pd.DataFrame([row], columns=list(SignificanceAnalyzer.OUTPUT_COLUMNS))
+
+    @staticmethod
+    def analyze_contingency(df: pd.DataFrame, group_column: str, value_column: str) -> pd.DataFrame:
+        """Pearson's chi-square on two categorical columns (the image's 交叉列联 + 卡方).
+
+        Sparse cells are a refusal, not a small p: a chi-square whose expected counts are
+        below 1, or with more than a fifth below 5, has no trustworthy approximation. The
+        product's stance is that this test supports an appendix, never a sparse core finding.
+        The result keeps the ordinary significance columns so one chart contract serves all
+        methods: ``n_groups`` is the cell count and ``group_sizes`` is ``rows×cols``.
+        """
+        from scipy import stats
+
+        labels = df[[group_column, value_column]].copy()
+        for column in (group_column, value_column):
+            labels = labels[labels[column].notna()]
+            labels = labels[labels[column].astype(str).str.strip() != '']
+        if labels.empty:
+            raise ValueError(t('sig.no_usable_rows', col=group_column))
+        table = pd.crosstab(labels[group_column], labels[value_column])
+        if table.shape[0] < 2 or table.shape[1] < 2:
+            raise ValueError(t('sig.chi_square_needs_two_levels', rows=table.shape[0], cols=table.shape[1]))
+        statistic, p_value, dof, expected = stats.chi2_contingency(table)
+        expected_min = float(expected.min())
+        small = int((expected < 5).sum())
+        if expected_min < 1 or small > expected.size * 0.2:
+            raise ValueError(t('sig.sparse_cells', min=expected_min, small=small, total=expected.size))
+        statistic = float(statistic)
+        p_value = float(p_value)
+        if not (np.isfinite(statistic) and np.isfinite(p_value)):
+            raise ValueError(t('sig.degenerate', method=SignificanceAnalyzer.CHI_SQUARE))
+        row = {
+            'method': SignificanceAnalyzer.CHI_SQUARE,
+            'group_column': group_column,
+            'value_column': value_column,
+            'statistic': round(statistic, 4),
+            'p_value': p_value,
+            'n_groups': int(expected.size),
+            'group_sizes': f'{table.shape[0]}x{table.shape[1]}',
+            'significant_005': bool(p_value < 0.05),
+        }
+        logger.info(
+            t(
+                'sig.chi_square_done',
+                size=row['group_sizes'],
+                statistic=row['statistic'],
+                p=p_value,
+                dof=int(dof),
+                min_expected=round(expected_min, 3),
+            )
+        )
         return pd.DataFrame([row], columns=list(SignificanceAnalyzer.OUTPUT_COLUMNS))
 
 

@@ -116,8 +116,16 @@ Object.assign(AIWorkspace, {
         const match = /(?:^|[\s(])@([^\s@]{0,60})$/.exec(el.value || '');
         if (!match) {
             if (this._refTarget === el) this._closeRefs();
+            if (this._refDismissed && this._refDismissed.target === el) this._refDismissed = null;
             return;
         }
+        /* An outside press dismisses THIS token, not just the current DOM. Retyping the same
+           `@word` without changing it must not make the menu jump back under the cursor. */
+        if (this._refDismissed && this._refDismissed.target === el && this._refDismissed.token === match[0]) {
+            this._closeRefs();
+            return;
+        }
+        this._refDismissed = null;
         this._refTarget = el;
         this._refQuery = match[1];
         this._refOpen = true;
@@ -247,6 +255,30 @@ Object.assign(AIWorkspace, {
             }
         }
         this._refTarget = null;
+    },
+
+    /* A press anywhere outside the picker (and its owner) closes it. Capture-phase `pointerdown`
+       is deliberate: the dock uses the same clock, and a `click` would fire after the picker had
+       already been repainted by the input's own handlers. Clicking a row still works because the
+       menu itself counts as inside; so does a popup CustomSelect painted on `body`. */
+    _onRefOutsidePress(event) {
+        if (!this._refOpen) return;
+        const target = event && event.target;
+        const menu = this._dom.refMenu;
+        const owner = this._refTarget;
+        const insideMenu = !!(menu && target && (menu.contains ? menu.contains(target) : false));
+        const insideOwner = !!(owner && target && (owner === target || (owner.contains ? owner.contains(target) : false)));
+        const insidePopup = !!(
+            typeof CustomSelect !== 'undefined' && CustomSelect && CustomSelect.ownsPopup &&
+            CustomSelect.ownsPopup(target, this._dom.root)
+        );
+        if (insideMenu || insideOwner || insidePopup) return;
+        if (owner && owner.value !== undefined) {
+            const match = /(?:^|[\s(])@([^\s@]{0,60})$/.exec(owner.value || '');
+            this._refDismissed = { target: owner, token: match ? match[0] : '' };
+        }
+        this._closeRefs();
+        this._closeCmds();
     },
 
     _renderRefs() {

@@ -727,3 +727,12 @@ class TestTheReferenceMenuSurface:
         assert 'background: var(--panel' in block or 'background: var(--paper)' in block, block
         z = int(re.search(r'z-index:\s*(\d+)', block).group(1))
         assert z > 30, 'the composer jump button (30) must not cover the open @ menu'
+
+    def test_an_outside_press_dismisses_the_panel_without_breaking_the_picker(self):
+        out = _run_workspace()['refOutside']
+        assert out['opened'] is True, 'the scenario never opened the @ menu'
+        assert out['closed'] is True, out
+        assert out['sticky'] is True, 'the same @ token reopened the menu after an outside press'
+        assert out['reopened'] is True, 'a new @ token could not reopen the menu'
+        assert out['insideKeepsOpen'] is True, 'a press on the menu itself closed it'
+        assert out['rowKeepsOpen'] is True, 'a press on a reference row closed it before the pick'

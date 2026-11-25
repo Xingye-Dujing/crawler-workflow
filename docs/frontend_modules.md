@@ -10,7 +10,7 @@
 
 1. `vendor/echarts*.js`，随后 `js/theme-boot.js`（`<body>` 第一个阻塞脚本，首帧主题）。
 2. `js/canvas.js`，随后 `clipboard.js`、`canvas-view.js`、`canvas-snapshot.js`、`canvas-visuals.js`、`canvas-auto-layout.js`。
-3. `js/workflow.js`，随后 `panels/data-views.js`、`panels/shell.js`、`panels/run-results.js`、`workflow-layout.js`、`panels/settings.js`、`panels/settings-panel.js`、`panels/phase-log.js`、`panels/node-analysis.js`、`panels/node-biblio.js`、`panels/node-chart.js`、`panels/node-verify.js`、`panels/node-python.js`、`chart-preview.js`、`capabilities.js`、`panels/cookies.js`、`panels/source-help.js`、`panels/biblio.js`、`panels/runlog.js`、`panels/exports.js`、`panels/runs.js`、`panels/lexicon.js`、`panels/datasets.js`、`panels/files.js`、`panels/diagnostics.js`。
+3. `js/workflow.js`，随后 `panels/data-views.js`、`panels/shell.js`、`panels/run-results.js`、`workflow-layout.js`、`panels/settings.js`、`panels/settings-panel.js`、`panels/phase-log.js`、`panels/node-analysis.js`、`panels/split-live.js`、`panels/node-biblio.js`、`panels/node-chart.js`、`panels/node-verify.js`、`panels/node-python.js`、`chart-preview.js`、`capabilities.js`、`panels/cookies.js`、`panels/source-help.js`、`panels/biblio.js`、`panels/runlog.js`、`panels/exports.js`、`panels/runs.js`、`panels/lexicon.js`、`panels/datasets.js`、`panels/files.js`、`panels/diagnostics.js`、`panels/batch.js`。
 4. `node-types.js`、`stats.js`、`menu.js`、`zenviz.js`、`custom-select.js`。
 5. `i18n/` 词典：`settings`、`panels`、`biblio`、`chrome`、`charts`、`nodes`、`crawl`、`pool`、`checks`、`misc`、`accounts`、`components`、`update`、`ai`。
 6. `update.js`、`app.js`、`job-poll.js`、`llm-settings.js`、`app-settings.js`、`floating-panels.js`。
@@ -51,7 +51,7 @@
 | `app.js` | `llm-settings.js`、`app-settings.js`、`floating-panels.js`、`job-poll.js` |
 | `canvas.js` | `clipboard.js`、`canvas-view.js`、`canvas-snapshot.js`、`canvas-visuals.js`、`canvas-auto-layout.js` |
 | `workflow.js` | `panels/data-views.js`、`panels/shell.js`、`panels/run-results.js`、`workflow-layout.js`、`chart-preview.js`、`capabilities.js`、`panels/cookies.js`、`panels/source-help.js`、`panels/biblio.js`、`panels/runlog.js`、`panels/exports.js`、`panels/runs.js`、`panels/lexicon.js`、`panels/datasets.js`、`panels/files.js`、`panels/diagnostics.js`、`panels/settings.js`、`job-poll.js` |
-| `panels/settings.js` | `panels/node-analysis.js`、`panels/node-biblio.js`、`panels/node-chart.js`、`panels/node-verify.js`、`panels/node-python.js` |
+| `panels/settings.js` | `panels/node-analysis.js`、`panels/split-live.js`、`panels/node-biblio.js`、`panels/node-chart.js`、`panels/node-verify.js`、`panels/node-python.js` |
 | `ai-workspace.js` | `ai/kernel/store.js`、`ai/kernel/dom.js`、`ai/kernel/http.js`、`ai/kernel/sse.js`、`ai/render/markdown.js`、`ai/render/question.js`、`ai/render/artifact.js`、`ai/render/toolcard.js`、`ai/settings.js`、`ai/context.js`、`ai/features/watch.js`、`ai/features/studio.js`、`ai/features/editors.js`、`ai/features/dock.js`、`ai/features/stored.js`、`ai/features/chat.js`、`ai/features/composer.js`、`ai/features/mentions.js`、`ai/features/answers.js`、`ai/features/sidebar.js`、`ai/features/artifacts.js`、`ai/features/monitors.js`、`ai/features/folder.js`、`ai/features/events.js` |
 | — | `theme-boot.js`、`node-types.js`、`stats.js`、`menu.js`、`zenviz.js`、`zenviz-parse.js`、`zenviz-page.js`、`zenviz-bridge.js`、`custom-select.js`、`update.js`、`reusable.js`、`components.js`、`schedules.js`、`accounts.js`、`panels/settings-panel.js`、`panels/phase-log.js`、`i18n/*` |
 

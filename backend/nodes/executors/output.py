@@ -273,6 +273,21 @@ def execute_output_node(
 
     df = pd.DataFrame(merged_rows)
 
+    # A table-splitting upstream tags rows with a shard id; an output node that belongs to
+    # one shard writes only its share. No param means the ordinary "write everything" path.
+    shard_col = str(params.get('shard_column') or '').strip()
+    if shard_col:
+        if shard_col not in df.columns:
+            raise ValueError(t('analysis.outputShardColumnMissing', col=shard_col))
+        try:
+            shard_index = int(params.get('shard_index'))
+        except (TypeError, ValueError):
+            raise ValueError(t('analysis.outputShardIndexBad')) from None
+        df = df[df[shard_col] == shard_index].reset_index(drop=True)
+        if df.empty:
+            raise ValueError(t('analysis.outputShardEmpty', index=shard_index))
+        merged_rows = df.to_dict('records')
+
     if op in ('save', 'save_csv'):
         fmt = params.get('format', 'csv' if op == 'save_csv' else None)
         filename = params.get('filename', 'export.csv')

@@ -29,6 +29,10 @@ class NodeCall:
     ctx: dict | None
     platform_of: dict | None
     label_of: Any
+    #: Generic graph fact: node id -> the TYPES of its direct downstream nodes, in canvas
+    #: connection order. A capability that adapts its rows to the shape of the graph reads
+    #: this; the shared layer never branches on a particular node type.
+    downstream: dict | None = None
 
 
 #: ``(node, call) -> result``. ``result`` is a list of rows or a dict for the artifact nodes

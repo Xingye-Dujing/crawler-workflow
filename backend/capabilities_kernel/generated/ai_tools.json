@@ -1182,6 +1182,15 @@
           "filename": {
             "type": "string",
             "default": "export.csv"
+          },
+          "shard_column": {
+            "type": "string",
+            "default": ""
+          },
+          "shard_index": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0
           }
         },
         "additionalProperties": true
@@ -1831,6 +1840,107 @@
           "agg_metrics": {
             "type": "array",
             "default": []
+          }
+        },
+        "additionalProperties": true
+      },
+      "emit_columns": "",
+      "read_columns": ""
+    },
+    {
+      "capability": "operator:split_table",
+      "tool": "",
+      "summary": "按行序把一张表切成若干分片，每行写入分片编号。",
+      "steps": [
+        "Put a step `{\"op\": \"split_table\", …}` in the analysis node’s `steps`, or set `operation` to `split_table`.",
+        "A missing column, a blank required box or a value outside a declared select refuses by name.",
+        "The step keeps the upstream columns and appends the column(s) it names."
+      ],
+      "examples": [
+        {
+          "type": "analysis",
+          "params": {
+            "operation": "split_table",
+            "steps": "[{\"op\": \"split_table\", \"params\": {\"shard_column\": \"分片\"}}]"
+          }
+        }
+      ],
+      "failures": [
+        "A named column the table does not hold: `analysis.step_col_missing`.",
+        "A blank required parameter: `analysis.need_param`.",
+        "A value outside a declared select: `analysis.bad_option`."
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "ratio"
+            ]
+          },
+          "shard_count": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0
+          },
+          "ratios": {
+            "type": "string",
+            "default": ""
+          },
+          "shard_column": {
+            "type": "string",
+            "default": "分片"
+          },
+          "shuffle": {
+            "type": "boolean",
+            "default": false
+          },
+          "seed": {
+            "type": "integer",
+            "default": null
+          }
+        },
+        "additionalProperties": true
+      },
+      "emit_columns": "",
+      "read_columns": ""
+    },
+    {
+      "capability": "operator:contingency",
+      "tool": "",
+      "summary": "把两个类别列交叉列联，输出每格的计数、期望计数与行内占比。",
+      "steps": [
+        "Put a step `{\"op\": \"contingency\", …}` in the analysis node’s `steps`, or set `operation` to `contingency`.",
+        "A missing column, a blank required box or a value outside a declared select refuses by name.",
+        "The step returns a NEW table with columns `row`, `col`, `count`, `expected`, `row_pct`."
+      ],
+      "examples": [
+        {
+          "type": "analysis",
+          "params": {
+            "operation": "contingency",
+            "steps": "[{\"op\": \"contingency\", \"params\": {\"row_col\": \"正文\", \"col_col\": \"正文\"}}]"
+          }
+        }
+      ],
+      "failures": [
+        "A named column the table does not hold: `analysis.step_col_missing`.",
+        "A blank required parameter: `analysis.need_param`.",
+        "A value outside a declared select: `analysis.bad_option`."
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "row_col": {
+            "type": "string",
+            "default": ""
+          },
+          "col_col": {
+            "type": "string",
+            "default": ""
           }
         },
         "additionalProperties": true

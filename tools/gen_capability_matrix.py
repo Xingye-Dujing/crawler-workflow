@@ -26,11 +26,13 @@ TESTS = ROOT / 'tests'
 KINDS = ('node', 'operator', 'chart', 'platform')
 
 #: Where a kind's own capability tests live — the only place a file NAME counts as a dedicated case.
+#: An operator's behaviour tests may live beside the service it exercises, not only in the manifest
+#: suite; both areas are the capability's own, so both file names count.
 OWN_AREA = {
-    'node': 'tests/unit/capabilities',
-    'operator': 'tests/unit/capabilities',
-    'chart': 'tests/unit/charts',
-    'platform': 'tests/unit/crawlers',
+    'node': ('tests/unit/capabilities',),
+    'operator': ('tests/unit/capabilities', 'tests/unit/analysis'),
+    'chart': ('tests/unit/charts',),
+    'platform': ('tests/unit/crawlers',),
 }
 
 
@@ -54,7 +56,7 @@ def matrix() -> list[dict]:
             dedicated = [
                 path
                 for path in files
-                if path.startswith(own)
+                if any(path.startswith(area) for area in own)
                 and (
                     path.rsplit('/', 1)[-1] in (f'test_{ident}.py', f'test_{ident}_manifest.py')
                     or path.rsplit('/', 1)[-1].startswith(f'test_{ident}_')
