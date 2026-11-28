@@ -35,15 +35,15 @@
       /* A lone option with no value is the app saying "there is nothing to pick"
          (see chartStudio._renderNoSource) — show that sentence, not a count. */
       if (sel.options.length === 1 && !sel.options[0].value) return sel.options[0].textContent
-      /* A <select multiple> has no single "current" option, so the trigger
-         reports the count instead. The template comes from the owner (see
-         dataset.multiLabel) so the wording still follows the app language. */
+      /* A <select multiple> has no single "current" option: the trigger reports a count whose
+         template comes from the owner (dataset.multiLabel) or the catalogue. */
       var n = 0
       for (var i = 0; i < sel.options.length; i++) {
         if (sel.options[i].selected && !sel.options[i].disabled) n++
       }
       if (!n) return sel.dataset.placeholder || '—'
-      return (sel.dataset.multiLabel || '{n} selected').replace('{n}', n)
+      var template = sel.dataset.multiLabel || (typeof I18n !== 'undefined' && I18n && I18n.has && I18n.has('ui.selectedCount') ? I18n.t('ui.selectedCount') : '{n} selected')
+      return template.replace('{n}', n)
     }
     var o = sel.options[sel.selectedIndex]
     if (o) return o.textContent

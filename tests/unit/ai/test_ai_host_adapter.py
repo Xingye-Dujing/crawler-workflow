@@ -12,7 +12,8 @@ from ai import skills as legacy_skills
 from ai import tools as legacy_tools
 from ai import validators as legacy_validators
 from ai_host import CaiXiHuiHost
-from ai_host.adapter import FRAMEWORK_TOOLS
+from ai_host.adapter import FRAMEWORK_TOOLS, sync_workspace_catalog
+from ai_host.manager import WorkspaceManager
 
 pytestmark = pytest.mark.unit
 
@@ -51,6 +52,43 @@ class TestTheSkillCatalogue:
         legacy = legacy_skills.BUILTIN['project']
         assert skills['project'].prompt == legacy.prompt
         assert skills['project'].tools == tuple(legacy.tools)
+
+    def test_no_builtin_skill_is_greyed_for_an_undeclared_context_source(self, host, monkeypatch):
+        monkeypatch.setattr('ai_host.adapter.get_setting', lambda key, default=None: True)
+        workspace = AgentWorkspace(host)
+        try:
+            rows = workspace.skills.list('default', 'deepseek', 'deepseek-chat')
+            unknown = [row['id'] for row in rows if str(row.get('why_not') or '').startswith('skill.contextUnknown:')]
+            assert not unknown, f'the host forgot these context sources: {unknown}'
+        finally:
+            workspace.close()
+
+
+class TestTheWorkspaceCatalogue:
+    def test_the_picker_shows_the_product_provider_facts(self, host):
+        workspace = AgentWorkspace(host)
+        try:
+            sync_workspace_catalog(workspace)
+            rows = {row['id']: row for row in workspace.providers('default')}
+            deepseek = [model['id'] for model in rows['deepseek']['models']]
+            go = [model['id'] for model in rows['opencode_go']['models']]
+            free = [model['id'] for model in rows['openrouter']['models']]
+            assert deepseek == ['deepseek-flash', 'deepseek-v4-pro']
+            assert 'hy4-flash-free' in go
+            assert 'qwen3.8-flash' not in go  # a Messages-only model cannot use this transport
+            assert 'openrouter/free' in free
+            assert 'openai/gpt-4o-mini' not in free
+            assert rows['deepseek']['label_key'] == 'ai.provider.deepseek'
+        finally:
+            workspace.close()
+
+    def test_the_manager_wires_the_catalog_for_every_account(self, tmp_path):
+        manager = WorkspaceManager(tmp_path)
+        try:
+            rows = {row['id']: row for row in manager.workspace('default').providers('default')}
+            assert [model['id'] for model in rows['deepseek']['models']] == ['deepseek-flash', 'deepseek-v4-pro']
+        finally:
+            manager.close()
 
 
 class TestTheWorkspaceBoots:

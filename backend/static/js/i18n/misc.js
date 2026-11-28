@@ -8,6 +8,7 @@
 (globalThis.I18N_CATALOGUES = globalThis.I18N_CATALOGUES || []).push({
     name: 'misc',
     en: {
+        'ui.selectedCount': '{n} selected',
         'zoom.in': 'Zoom in',
         'zoom.out': 'Zoom out',
         'zoom.fit': 'Fit view',
@@ -150,6 +151,7 @@
         'name.unnamed': 'Untitled',
     },
     zh: {
+        'ui.selectedCount': '已选 {n} 项',
         'zoom.in': '放大',
         'zoom.out': '缩小',
         'zoom.fit': '适应视图',

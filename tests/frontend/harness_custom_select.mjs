@@ -234,8 +234,17 @@ function installSurface(sandbox) {
 
 /* ─── one page, one scenario ─────────────────────────────────────────────── */
 
-function world() {
+function world(i18n) {
     const sandbox = { ...baseSandbox(), Event: DomEvent, CustomEvent };
+    /* A scenario may hand the page its catalogue, the way app.js does before boot. Without it the
+       control falls back to English — which is exactly the old hard-coded label we are testing. */
+    if (i18n) {
+        const words = i18n.map || {};
+        sandbox.I18n = {
+            has: (key) => Object.prototype.hasOwnProperty.call(words, key),
+            t: (key) => words[key] || key,
+        };
+    }
     vm.createContext(sandbox);
     fixWindow(vm, sandbox);
     const dom = installSurface(sandbox);
@@ -311,7 +320,7 @@ function readControl(sandbox, id) {
 }
 
 function runScenario(sc) {
-    const { sandbox, dom } = world();
+    const { sandbox, dom } = world(sc.i18n);
     const { dispatch } = dom;
     const doc = sandbox.document;
     const host = doc.createElement('div');

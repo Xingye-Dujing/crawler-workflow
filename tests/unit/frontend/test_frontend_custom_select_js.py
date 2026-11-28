@@ -155,6 +155,17 @@ SCENARIOS = [
     },
     # ── the checklist ────────────────────────────────────────────────────────
     {
+        'id': 'multi-count-uses-the-catalogue',
+        'html': select(
+            'src',
+            [opt('a', 'a', selected=True), opt('b', 'b', selected=True)],
+            multiple=True,
+        ),
+        'i18n': {'map': {'ui.selectedCount': '已选 {n} 项'}},
+        'ids': ['src'],
+        'steps': [],
+    },
+    {
         'id': 'multi-open',
         'html': select('src', MIXED, multiple=True, classes='studio-select', multi_label='{n} picked'),
         'ids': ['src'],
@@ -591,6 +602,10 @@ class TestSingleChoice:
 
 
 class TestChecklist:
+    def test_a_count_without_an_owner_template_uses_the_catalogue(self, world):
+        c = ctl(world, 'multi-count-uses-the-catalogue', 'src')
+        assert c['label'] == '已选 2 项', 'a multi-select must not print hard-coded English'
+
     def test_the_trigger_reports_a_count_not_a_current_row(self, world):
         c = ctl(world, 'multi-open', 'src')
         assert c['label'] == '1 picked', 'the owner asked for this wording, not the control'

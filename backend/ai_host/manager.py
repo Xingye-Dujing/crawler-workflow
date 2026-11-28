@@ -14,7 +14,7 @@ from pathlib import Path
 from agent_workspace import AgentWorkspace
 from runtime import paths
 
-from ai_host.adapter import CaiXiHuiHost
+from ai_host.adapter import CaiXiHuiHost, sync_workspace_catalog
 
 
 class WorkspaceManager:
@@ -38,6 +38,7 @@ class WorkspaceManager:
             workspace = self._spaces.get(account)
             if workspace is None:
                 workspace = AgentWorkspace(CaiXiHuiHost(data_dir=self.directory(account), lang='zh'))
+                sync_workspace_catalog(workspace)
                 self._spaces[account] = workspace
             return workspace
 

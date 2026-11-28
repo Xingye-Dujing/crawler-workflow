@@ -99,6 +99,60 @@ def _convert_skill(spec) -> SkillSpec:
     )
 
 
+def sync_workspace_catalog(workspace) -> None:
+    """Put the product's provider facts into the workspace's picker, keeping framework transports.
+
+    The framework ships generic placeholder models (`deepseek-chat`, `opencode-go` on a loopback
+    port, two paid OpenRouter ids); the workspace API reads THAT catalog, so correcting the product
+    catalog alone left the UI unchanged. A host owns its provider facts, so this replaces only the
+    declarations of an entry the workspace already has — never its transport, credentials or scope.
+    """
+    from agent_workspace.types import ModelSpec as WorkspaceModelSpec
+    from agent_workspace.types import ProviderSpec as WorkspaceProviderSpec
+    from ai.providers import registry as product_registry
+
+    for provider_id, provider in product_registry.PROVIDERS.items():
+        if provider_id == 'ollama':
+            # A local daemon's tags are read live by the framework transport; a static product list
+            # here would pin a model the user may not have pulled.
+            continue
+        entry = workspace.catalog.get(provider_id, check_scope=False)
+        if entry is None:
+            continue
+        current = entry.spec
+        models = []
+        for model in provider.spec.models:
+            declared = current.model(model.id)
+            models.append(
+                WorkspaceModelSpec(
+                    model.id,
+                    model.label,
+                    model.max_context,
+                    declared.capabilities if declared else current.capabilities,
+                )
+            )
+        if not models:
+            continue
+        # The framework's DeepSeek transport uses the full endpoint, while the OpenAI-compatible
+        # transports append `/chat/completions` themselves. Match the shape each one already has.
+        base = str(provider.spec.base_url or current.base_url)
+        if not str(current.base_url).rstrip('/').endswith('/chat/completions'):
+            base = base.removesuffix('/chat/completions')
+        entry.spec = WorkspaceProviderSpec(
+            id=current.id,
+            label_key=provider.spec.label_key,
+            notes_key=provider.spec.notes_key,
+            protocol=current.protocol,
+            base_url=base,
+            models=tuple(models),
+            requires_key=current.requires_key,
+            local_only=current.local_only,
+            max_parallel=current.max_parallel,
+            capabilities=current.capabilities,
+            models_url=provider.spec.models_url or current.models_url,
+        )
+
+
 class CaiXiHuiHost(DefaultHostAdapter):
     """The product's HostAdapter. Domain facts/tools/skills live here, never in the framework."""
 
@@ -120,6 +174,50 @@ class CaiXiHuiHost(DefaultHostAdapter):
 
     def skills(self) -> list[SkillSpec]:
         return [_convert_skill(spec) for spec in legacy_skills.BUILTIN.values()]
+
+    def context_sources(self):
+        """The product's live sections, declared once for the context builder AND skill gating.
+
+        The framework asks this list twice: to build a turn's context and to decide which skills
+        can run. A skill declaring `dataset`/`canvas`/`run`/`code` was refused by name as
+        `skill.contextUnknown:*` because this host never answered the seam — every such skill was
+        grey in the picker even though its tools and data exist. The builders read the ids the
+        browser sends and reuse the bounded `@` reference renderers, so a section is never the
+        whole table or the whole console.
+        """
+        from agent_workspace.host import CallableContextSource
+        from ai import reference_text
+
+        def canvas(_query, payload):
+            draft = payload.get('canvas') if isinstance(payload, dict) else None
+            if isinstance(draft, dict):
+                nodes = draft.get('nodes') or []
+                if isinstance(nodes, dict):
+                    nodes = list(nodes.values())
+                lines = [f'当前画布草稿（{len(nodes)} 个节点）']
+                for node in nodes[:24]:
+                    if isinstance(node, dict):
+                        lines.append(f'- {node.get("title") or node.get("id") or ""} [{node.get("type") or ""}]')
+                return '\n'.join(lines)
+            name = str(draft or '')
+            return reference_text.workflow(name) if name else ''
+
+        def dataset(_query, payload):
+            return reference_text.dataset(str((payload or {}).get('dataset_id') or ''))
+
+        def run(_query, payload):
+            return reference_text.run(str((payload or {}).get('run_id') or ''))
+
+        sources = [
+            CallableContextSource('canvas', canvas),
+            CallableContextSource('dataset', dataset),
+            CallableContextSource('run', run),
+        ]
+        # The source snapshot is read by the code tools, not by pasting files into the prompt. Keep
+        # the gate: when code context is off, the name is undeclared and the skill is refused.
+        if product_environment.capabilities()['local_source'] and get_setting('ai_allow_code_context'):
+            sources.append(CallableContextSource('code', lambda _q, _p: ''))
+        return sources
 
     def commands(self) -> dict:
         """`/init` belongs to the product: it reports the project map this host actually serves."""
