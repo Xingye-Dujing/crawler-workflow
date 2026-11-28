@@ -220,6 +220,11 @@ class OpenAICompatibleProvider(Provider):
         finally:
             response.close()
 
+    @staticmethod
+    def _accept_model(_row: dict) -> bool:
+        """A gateway-specific filter on the live catalogue; the default accepts every model."""
+        return True
+
     def list_models(self, api_key: str = '', host: str = '') -> list:
         if not self.spec.models_url:
             return super().list_models(api_key, host)
@@ -237,6 +242,6 @@ class OpenAICompatibleProvider(Provider):
         rows = payload.get('data') if isinstance(payload, dict) else payload
         models = []
         for row in rows or ():
-            if isinstance(row, dict) and row.get('id'):
+            if isinstance(row, dict) and row.get('id') and self._accept_model(row):
                 models.append({'id': str(row['id']), 'label': str(row.get('name') or row['id'])})
         return models or super().list_models(api_key, host)

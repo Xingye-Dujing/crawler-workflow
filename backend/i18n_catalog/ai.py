@@ -29,10 +29,13 @@ ZH = {
     'ai.provider.openrouter': 'OpenRouter',
     'ai.provider.ollama': '本地 Ollama',
     'ai.providerNote.deepseek': (
-        '正式 API：深度思考、联网搜索、读链接、安全审核与会话标题。'
-        '联网搜索与抓页的服务端工具调用免费，仅按模型 Token 计费。'
+        '正式 API：deepseek-flash（V4.1 Flash，1M 上下文）支持深度思考、联网搜索、读链接、文件、安全审核与会话标题；'
+        'deepseek-v4-pro 是纯文本模型。价格以美元计，分高峰/非高峰两档；联网搜索与抓页的服务端调用本身免费。'
     ),
-    'ai.providerNote.opencode_go': 'OpenCode Go 套餐通道，面向编码代理流量；通用分析对话可能被限流。',
+    'ai.providerNote.opencode_go': (
+        'OpenCode Go 订阅通道（Go / Go Plus / Go Teams），面向编码代理流量，通用分析对话可能被限流；'
+        '这里只列出能用 Chat Completions 调用的模型，用量从套餐额度里扣。'
+    ),
     'ai.providerNote.openrouter': '现有 OpenAI 兼容通道；免费模型可用，但没有服务端联网与文件能力。',
     'ai.providerNote.ollama': '本机守护进程；云端模式无法使用。',
     'ai.runtime.desktop': '桌面版',
@@ -199,11 +202,14 @@ EN = {
     'ai.provider.openrouter': 'OpenRouter',
     'ai.provider.ollama': 'Local Ollama',
     'ai.providerNote.deepseek': (
-        'The full API: thinking, web search, link reading, safety review and conversation titles. '
-        'Server-side web search and fetch tool calls are free; only model tokens are billed.'
+        'Official API: deepseek-flash (V4.1 Flash, 1M context) adds thinking, web search, link reading, '
+        'files, safety and titles; deepseek-v4-pro is text-only. USD pricing at peak/off-peak rates; '
+        'server-side search and fetch calls are free.'
     ),
     'ai.providerNote.opencode_go': (
-        'The OpenCode Go plan, intended for coding-agent traffic; general analysis chat may be rate-limited.'
+        'OpenCode Go subscription (Go / Go Plus / Go Teams), tuned for coding-agent traffic; general '
+        'analysis chat may be rate-limited. Only Chat Completions models are listed; usage draws on '
+        'the plan allowance.'
     ),
     'ai.providerNote.openrouter': (
         'The existing OpenAI-compatible route; free models work, but there is no server-side web or file capability.'

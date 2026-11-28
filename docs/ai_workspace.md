@@ -33,10 +33,12 @@ POST /api/ai/ws/chat → AgentService
 
 | id | 协议 | 能力 |
 |---|---|---|
-| `deepseek` | 原生 Chat Completions（`api.deepseek.com/chat/completions`） | thinking、web search、读链接、安全、标题、文件、工具、提问 |
-| `opencode_go` | OpenAI Chat Completions | thinking、工具、提问、视觉；无服务端联网/文件 |
+| `deepseek` | 原生 Chat Completions（`api.deepseek.com/chat/completions`） | `deepseek-flash`（V4.1 Flash 1017，1M 上下文）：thinking、联网搜索、读链接、文件、安全、标题、视觉、工具、提问；`deepseek-v4-pro` 是纯文本模型 |
+| `opencode_go` | OpenAI Chat Completions（`inference/go/openai/v1`） | 订阅通道；thinking、工具、提问，视觉按模型；只列能用 Chat Completions 调用的模型，无服务端联网/文件 |
 | `openrouter` | OpenAI Chat Completions | 视模型而定；无服务端工具 |
 | `ollama` | 本机 `/api/chat` | 工具、思考（每个模型以 `/api/show` 的 `capabilities` 为准）；无文件/联网；云端按名字拒绝 |
+
+模型清单是供应商自己的事实：DeepSeek 两个模型都是 1M 上下文、384K 输出，`deepseek-chat`/`deepseek-reasoner` 已于 2026-07-24 停用；价格按美元计费，分高峰与非高峰（非高峰为高峰的一半）。OpenCode Go 的目录来自 `/inference/go/v1/models`，面板只展示其中原生协议为 Chat Completions 的模型——Responses/Messages 专用模型不会被塞进这个选择器。
 
 DeepSeek 走它自己的原生协议，不走 Anthropic 兼容层：`thinking` 显式给 `enabled/disabled`（缺省即开启），强度用
 `reasoning_effort`，思考文本在 `delta.reasoning_content`，用量随最后一个 chunk（`stream_options.include_usage`）。

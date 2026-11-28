@@ -6,7 +6,12 @@ Anthropic-compatible shim: the shim is a compatibility layer whose stream frames
 ended the turn with “供应商返回了无法解析的数据”. The native protocol is documented field by field
 and is what the platform, the SDK examples and the row analyzers all speak.
 
-The wire rules that matter here, all from the API reference and the thinking-mode guide:
+The published catalogue (Models & Pricing, 2026-11) is ``deepseek-flash``
+(DeepSeek-V4.1-Flash-1017) and ``deepseek-v4-pro`` (DeepSeek-V4-Pro-0813). Both have a 1M context
+and a 384K output cap. Only Flash carries vision, the server-side web tools, file input, safety and
+titles; Pro is a text model. ``deepseek-chat`` / ``deepseek-reasoner`` were retired on 2026-07-24.
+
+The wire rules that matter here, all from the API reference and the thinking-mode/web-tools guides:
 
 * ``thinking``: ``{"type": "enabled" | "disabled"}``; the strength is ``reasoning_effort``
   (``low``/``high``/``max``). Thinking is ON by default when neither field is sent, so a disabled
@@ -24,6 +29,7 @@ The wire rules that matter here, all from the API reference and the thinking-mod
 """
 
 import json
+from datetime import UTC, datetime
 
 import requests
 
@@ -31,22 +37,20 @@ from ai.errors import AIError, AIProviderError
 from ai.providers.base import Provider, data_frames, event, http_error, open_stream
 from ai.types import ModelSpec, ProviderSpec
 
+#: The 2026-11-13 application-API release gives these to ``deepseek-flash`` only; V4 Pro is a text
+#: model without the server-side tools, file input, safety, titles or vision.
+FLASH_ONLY = frozenset({'web_search', 'read_url', 'files', 'safety', 'title', 'vision'})
 DEEPSEEK_CAPABILITIES = frozenset(
     {
         'thinking',
-        'web_search',
-        'read_url',
-        'files',
-        'safety',
-        'title',
+        *FLASH_ONLY,
         'latest_reminder',
         'tools',
         'ask_user',
-        'vision',
         'continue',
     }
 )
-V4_PRO_CAPABILITIES = frozenset(capability for capability in DEEPSEEK_CAPABILITIES if capability != 'files')
+V4_PRO_CAPABILITIES = DEEPSEEK_CAPABILITIES - FLASH_ONLY
 
 SPEC = ProviderSpec(
     id='deepseek',
@@ -55,28 +59,40 @@ SPEC = ProviderSpec(
     protocol='chat',
     base_url='https://api.deepseek.com/chat/completions',
     models=(
-        ModelSpec('deepseek-flash', 'DeepSeek V4.1 Flash', 512000, DEEPSEEK_CAPABILITIES),
-        ModelSpec('deepseek-v4-pro', 'DeepSeek V4 Pro', 512000, V4_PRO_CAPABILITIES),
+        ModelSpec('deepseek-flash', 'DeepSeek V4.1 Flash 1017', 1_000_000, DEEPSEEK_CAPABILITIES),
+        ModelSpec('deepseek-v4-pro', 'DeepSeek V4 Pro', 1_000_000, V4_PRO_CAPABILITIES),
     ),
     capabilities=DEEPSEEK_CAPABILITIES,
     models_url='https://api.deepseek.com/models',
 )
 
-#: ``reasoning_effort`` values the API accepts. ``medium``/``xhigh``/``minimal`` are mapped by the
-#: service, so this side only ever sends a canonical value.
-EFFORTS = {'low': 'low', 'medium': 'high', 'high': 'high', 'max': 'max', 'xhigh': 'high', 'minimal': 'low'}
+#: The three values ``reasoning_effort`` accepts. The guide maps the other spellings onto these, so
+#: this side only ever sends a canonical value: minimal/low→low, medium/high/xhigh→high, max/ultra→max.
+EFFORTS = {
+    'minimal': 'low',
+    'low': 'low',
+    'medium': 'high',
+    'high': 'high',
+    'xhigh': 'high',
+    'max': 'max',
+    'ultra': 'max',
+}
 
-#: The balance endpoint and the currency its numbers are in.
+#: The balance endpoint. A balance row reports its own currency (CNY or USD); the account may hold
+#: more than one, so no single currency is assumed for the whole answer.
 BALANCE_URL = 'https://api.deepseek.com/user/balance'
-CURRENCY = 'CNY'
+DEFAULT_CURRENCY = 'USD'
 
-#: Published list prices, CNY per 1M tokens, as ``{model: (cache_hit, cache_miss, output)}``.
+#: Published list prices, USD per 1M tokens, as ``{model: {tier: (cache_hit, cache_miss, output)}}``.
+#: Off-peak is half of peak. Peak is 01:00–04:00 and 06:00–10:00 UTC, Monday–Friday, excluding
+#: Chinese public holidays (``is_peak`` cannot know those and takes them as a caller-supplied flag).
 #: A price is the PROVIDER's fact, so it lives here and nowhere else; the panel labels the number
 #: an estimate (``≈``) because a price change is a provider announcement, not a code change we see.
-PRICES: dict[str, tuple[float, float, float]] = {
-    'deepseek-flash': (0.2, 2.0, 3.0),
-    'deepseek-v4-pro': (0.2, 2.0, 3.0),
+PRICES: dict[str, dict[str, tuple[float, float, float]]] = {
+    'deepseek-flash': {'off_peak': (0.003, 0.15, 0.6), 'peak': (0.006, 0.3, 1.2)},
+    'deepseek-v4-pro': {'off_peak': (0.022, 0.66, 1.98), 'peak': (0.044, 1.32, 3.96)},
 }
+PEAK_WINDOWS = ((1, 4), (6, 10))
 
 
 def _amount(value) -> float:
@@ -87,19 +103,36 @@ def _amount(value) -> float:
         return 0.0
 
 
-def cost_of(model: str, prompt: int, completion: int, cached: int) -> dict:
+def is_peak(moment: datetime | None = None, *, holiday: bool = False) -> bool:
+    """Whether ``moment`` falls in DeepSeek's peak window (UTC, Mon–Fri, 01–04 and 06–10).
+
+    A Chinese public holiday is off-peak but is not in the standard library, so a caller that knows
+    one passes ``holiday=True`` instead of inventing a calendar here.
+    """
+    now = moment or datetime.now(UTC)
+    if now.weekday() >= 5 or holiday:
+        return False
+    hour = now.hour + now.minute / 60
+    return any(start <= hour < end for start, end in PEAK_WINDOWS)
+
+
+def cost_of(
+    model: str, prompt: int, completion: int, cached: int, *, peak: bool | None = None, holiday: bool = False
+) -> dict:
     """Estimated cost of a token count in this provider's list prices (``None`` when unknown).
 
     ``cached`` is the part of ``prompt`` that hit the prefix cache; the rest is cache-miss input.
+    ``peak=None`` asks the clock which tier applies; pass a bool to price an older count.
     """
-    price = PRICES.get(str(model or ''))
-    if price is None:
-        return {'currency': CURRENCY, 'amount': None}
-    hit, miss, output = price
+    tiers = PRICES.get(str(model or ''))
+    if tiers is None:
+        return {'currency': DEFAULT_CURRENCY, 'amount': None}
+    use_peak = is_peak(holiday=holiday) if peak is None else bool(peak)
+    hit, miss, output = tiers['peak' if use_peak else 'off_peak']
     cached = max(0, min(int(cached or 0), int(prompt or 0)))
     uncached = max(0, int(prompt or 0) - cached)
     amount = (cached * hit + uncached * miss + int(completion or 0) * output) / 1_000_000
-    return {'currency': CURRENCY, 'amount': round(amount, 6)}
+    return {'currency': DEFAULT_CURRENCY, 'amount': round(amount, 6), 'tier': 'peak' if use_peak else 'off_peak'}
 
 
 #: ``finish_reason`` → the canonical reason the transcript shows.
@@ -544,20 +577,19 @@ class DeepSeekProvider(Provider):
             payload = response.json()
         except ValueError as exc:
             raise AIProviderError('ai.badResponse', kind='bad_response', detail=response.text[:200]) from exc
-        rows = payload.get('balance_infos') if isinstance(payload, dict) else None
+        rows = [row for row in (payload.get('balance_infos') or []) if isinstance(row, dict)]
         return {
             'available': bool(payload.get('is_available')),
             'balances': [
                 {
-                    'currency': str(row.get('currency') or CURRENCY),
+                    'currency': str(row.get('currency') or DEFAULT_CURRENCY),
                     'total': _amount(row.get('total_balance')),
                     'granted': _amount(row.get('granted_balance')),
                     'topped_up': _amount(row.get('topped_up_balance')),
                 }
-                for row in rows or []
-                if isinstance(row, dict)
+                for row in rows
             ],
-            'currency': CURRENCY,
+            'currency': str(rows[0].get('currency') or DEFAULT_CURRENCY) if rows else DEFAULT_CURRENCY,
         }
 
     def cost(self, model: str = '', prompt: int = 0, completion: int = 0, cached: int = 0) -> dict | None:
