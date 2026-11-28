@@ -57,7 +57,9 @@ ISO-8859-1，中文变火星文、跨 chunk 的多字节字符把 JSON 截断（
 `tools`/`thinking` 以 `/api/show` 的逐模型 `capabilities` 为答案；请求里 `messages` 保留 `role: tool`、assistant 回传
 `tool_calls`，并按模型真实 `context_length` 下发 `num_ctx`（Ollama 缺省 4096，会把长长的系统提示悄悄截掉）。
 
-`backend/ai/providers/registry.py` 是唯一目录，行分析器 `analyzers/llm_client.py` 也读它。
+`backend/ai/providers/registry.py` 是唯一目录，行分析器 `analyzers/llm_client.py` 也读它。工作区面板走的是框架的目录，所以
+`ai_host.adapter.sync_workspace_catalog` 在建立会话时把这份目录的模型清单、标签和端点覆盖到框架 provider 的声明上（传输本身不变）——否则面板仍显示框架自带的占位模型。
+技能的上下文来源由 `CaiXiHuiHost.context_sources()` 声明；漏掉的名字会让框架按 `skill.contextUnknown:*` 把技能判成不可用（灰色）。
 Key 只存浏览器 `localStorage`，随请求体发送（拉模型列表走 `X-Provider-Key` 请求头，绝不进 URL——反代的访问日志会记整行请求），服务端仅在本次调用持有；`ai.db` 与日志绝不写入 Key。
 供应商不支持的能力按名字拒绝，不静默降级。
 

@@ -151,10 +151,9 @@ class TestPageWiring:
 class TestActionColumn:
     """A row's actions wrap; they are never clipped.
 
-    The shared data table caps every cell at 240px with ``text-overflow: ellipsis`` —
-    right for a name or an id, wrong for an action strip: whatever did not fit vanished
-    behind “…” with no way to click it (a workflow row now carries 打开/复制/重命名/删除/🔒,
-    a run row up to seven buttons). Only the strip opts out.
+    Wrapping now belongs to the shared table cell, so every panel behaves the same: a
+    long name or an action strip flows onto another line instead of vanishing behind
+    “…”. The strip only keeps a minimum width; a single button's label stays intact.
     """
 
     @staticmethod
@@ -163,12 +162,10 @@ class TestActionColumn:
         assert match, f'no rule for {selector}'
         return match.group(1)
 
-    def test_the_ops_cell_wraps_instead_of_showing_an_ellipsis(self):
+    def test_the_ops_cell_has_no_ellipsis_of_its_own(self):
         body = self._rule(css_text(), '.runs-mgr-ops')
-        assert 'white-space: normal' in body
-        assert 'max-width: none' in body
-        assert 'overflow: visible' in body
-        assert 'text-overflow: clip' in body
+        assert 'text-overflow' not in body
+        assert 'white-space' not in body
 
     def test_one_button_label_never_breaks_in_the_middle(self):
         body = self._rule(css_text(), '.runs-mgr-ops .runs-mgr-btn')

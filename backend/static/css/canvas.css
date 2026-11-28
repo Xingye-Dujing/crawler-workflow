@@ -854,15 +854,13 @@ body.style-menu-open #workspace #resume-banner {
   color: var(--text-dim);
   font-size: 11px;
   border: 1px solid transparent;
-  /* No rounding: the active/hover selection is a 1px border all the way around, and
-     rounded corners (with the row's overflow:hidden for the ellipsis) clipped its ends
-     so the highlight read as cut off. A squared row shows the selection in full. */
+  /* No rounding: the active/hover selection is a 1px border all the way around;
+     a squared row shows the whole selection frame. */
   border-radius: 0;
   transition: all 0.1s;
   margin-bottom: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   border-radius: var(--radius);
 }
 .outline-row:hover {

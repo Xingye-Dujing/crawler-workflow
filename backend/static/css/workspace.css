@@ -233,8 +233,8 @@
 }
 
 
-/* The command column is the whole point of the children table, but a long command must not push
-   the Stop button off the panel: one ellipsized line, the full text in the title. */
+/* The command column is the whole point of the children table; a long command wraps inside its
+   cap instead of pushing the Stop button off the panel or hiding its tail. */
 #processes-children {
   border-top: 1px solid var(--line2);
   margin-top: 6px;
@@ -242,9 +242,8 @@
 }
 .proc-cmd {
   max-width: 360px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 10px;
 }

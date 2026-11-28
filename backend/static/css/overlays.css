@@ -192,10 +192,9 @@
   font-size: 9px;
   letter-spacing: 0.6px;
   color: var(--text-faint);
-  white-space: nowrap;
   max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .studio-frame-wrap {
@@ -434,9 +433,8 @@
 #clipboard-drawer .clip-title {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 #clipboard-drawer .clip-header-btns {
@@ -514,9 +512,8 @@
 .clip-label {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-size: 11px;
   color: var(--text);
 }

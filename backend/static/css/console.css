@@ -140,9 +140,8 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .run-log-spacer {
   flex: 1;
@@ -507,9 +506,8 @@
   font-size: 10px;
   color: var(--text-dim);
   max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .layout-baseline-hint.missing {
   color: var(--warn);

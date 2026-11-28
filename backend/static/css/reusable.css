@@ -95,16 +95,16 @@
   color: var(--text-faint);
   text-transform: uppercase;
   max-width: 40%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .rin-title {
   flex: 1;
   min-width: 0;
   font-size: 9px;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .rin-slot {
   font-size: 7px;
@@ -301,9 +301,8 @@
 .rps-node-name {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .rps-node-type {
   font-size: 9px;

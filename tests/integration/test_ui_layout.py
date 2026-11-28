@@ -805,6 +805,53 @@ def test_a_multi_workflow_record_is_tagged_with_how_it_really_ran(app_url, drive
     assert facts['pageBar'][0] <= facts['pageBar'][1] + 1, f'the page grew a horizontal bar: {facts["pageBar"]}'
 
 
+PANEL_WRAP_JS = """
+const panel = document.getElementById('runs-panel');
+panel.classList.add('open');
+panel.classList.remove('hidden');
+runsManager.render([{
+    run_id: 'wrap1', workflow_name: '这个工作流名字特别长长长长长长长长长长长'.repeat(3),
+    status: 'completed', resumable: true, node_done: 3, node_total: 3, rows_kept: 12,
+    started_at: '2026-11-28 00:00:00', mode: 'serial', wf_count: 1, headless: 1
+}]);
+const name = document.querySelector('#runs-panel .runs-mgr-wf');
+const ops = document.querySelector('#runs-panel .runs-mgr-ops');
+const buttons = Array.from(ops.querySelectorAll('button'));
+const cs = getComputedStyle(ops);
+return {
+    nameOverflow: name.scrollWidth - name.clientWidth,
+    nameWhiteSpace: getComputedStyle(name).whiteSpace,
+    nameHeight: Math.round(name.getBoundingClientRect().height),
+    opsOverflow: ops.scrollWidth - ops.clientWidth,
+    opsWhiteSpace: cs.whiteSpace,
+    opsEllipsis: cs.textOverflow,
+    buttons: buttons.map((b) => b.textContent.trim()),
+    visibleButtons: buttons.filter((b) => b.getBoundingClientRect().width > 0).length,
+    pageBar: [document.documentElement.scrollWidth, document.documentElement.clientWidth]
+};
+"""
+
+
+def test_panel_content_wraps_instead_of_showing_an_ellipsis(app_url, driver):
+    """The action strip is the measured proof of the CSS contract: every button must stay
+    clickable and the long workflow name must wrap, not disappear behind “…”.
+    A narrow viewport is deliberate — the clipping only appeared at dock width.
+    """
+    _set_viewport(driver, 900, 700)
+    _load_app(driver, app_url)
+    _kill_animations(driver)
+    facts = driver.execute_script(PANEL_WRAP_JS, [])
+    assert len(facts['buttons']) >= 8, f'the row did not render its actions: {facts}'
+    assert facts['visibleButtons'] == len(facts['buttons']), f'a button was clipped away: {facts}'
+    assert facts['opsWhiteSpace'] == 'normal', f'the action cell still refuses to wrap: {facts}'
+    assert facts['opsEllipsis'] != 'ellipsis', f'the action cell still ellipsises: {facts}'
+    assert facts['opsOverflow'] <= 1, f'the action cell still overflows: {facts}'
+    assert facts['nameWhiteSpace'] == 'normal', f'the name cell still refuses to wrap: {facts}'
+    assert facts['nameOverflow'] <= 1, f'the long name is clipped: {facts}'
+    assert facts['nameHeight'] > 20, f'the long name did not take more than one line: {facts}'
+    assert facts['pageBar'][0] <= facts['pageBar'][1] + 1, f'the page grew a horizontal bar: {facts["pageBar"]}'
+
+
 @pytest.mark.parametrize('lang', ['zh', 'en'])
 def test_a_stopping_record_says_stopping_and_offers_nothing(app_url, driver, lang):
     """The row the user stares at after pressing 停止, measured in the browser.
@@ -3422,10 +3469,10 @@ def test_a_run_detail_splits_its_workflows_without_growing_a_bar(app_url, driver
             return {
                 found: true,
                 names: names.map((el) => el.textContent.trim()),
-                // A name too long for the heading must be cut WITH the ellipsis saying so:
-                // text that simply disappears is the failure mode this project has now been
-                // bitten by twice, and the tally must not be the thing that gets pushed out.
+                // A name too long for the heading wraps onto another line; nothing is cut.
+                // Measuring height proves the stress was real even when scrollWidth fits.
                 cut: names.map((el) => el.scrollWidth - el.clientWidth > 1),
+                nameHeights: names.map((el) => Math.round(el.getBoundingClientRect().height)),
                 visible: names.map((el) => width(el) > 0),
                 tallies: tallies.map((el) => el.textContent.trim()),
                 tallyInside: tallies.map((el) => {
@@ -3462,11 +3509,11 @@ def test_a_run_detail_splits_its_workflows_without_growing_a_bar(app_url, driver
     assert len(set(facts['names'])) == 2, f'both workflows must be named: {_short(facts["names"])}'
     assert '周排行榜' in facts['names'], f'a group lost its own name: {_short(facts["names"])}'
     assert all(facts['visible']), f'a group heading that renders nothing cannot be read: {facts["visible"]}'
-    # The stress has to be real: a name that fits proves nothing about the flex rule, and
-    # this file has already carried a layout test that passed by measuring an element that
-    # never overflowed.
-    assert any(facts['cut']), (
-        f'the long name was never cut, so this case stopped stressing it: {_short(facts["names"])}'
+    # The stress has to be real: a name that fits proves nothing about the wrap rule. The long
+    # group name must take more than one line and still show every character (no “…”).
+    assert not any(facts['cut']), f'a group name is still clipped: {facts["cut"]}'
+    assert facts['nameHeights'][0] > 20, (
+        f'the long name did not wrap, so this case stopped stressing it: {facts["nameHeights"]}'
     )
     # …and the tally has to stay inside the heading row beside it. This measures boxes,
     # not ink: two mutations (dropping min-width, and switching the name to
@@ -6108,14 +6155,16 @@ def test_the_ai_workspace_gives_its_columns_to_the_visible_panes_only(app_url, d
             overflow: panel.scrollWidth - panel.clientWidth,
             clipped: title ? title.scrollWidth > title.clientWidth : null,
             ellipsis: title ? getComputedStyle(title).textOverflow : null,
+            titleHeight: title ? Math.round(title.getBoundingClientRect().height) : null,
             rowRight: row ? Math.round(row.getBoundingClientRect().right) : null,
             panelRight: Math.round(panel.getBoundingClientRect().right),
         };
         """
     )
     assert long_title['overflow'] <= 1, f'the sessions column scrolls sideways: {long_title}'
-    assert long_title['clipped'] is True, f'the title was not cut, so the row grew: {long_title}'
-    assert long_title['ellipsis'] == 'ellipsis', long_title
+    assert long_title['clipped'] is False, f'a session title is still cut: {long_title}'
+    assert long_title['ellipsis'] != 'ellipsis', long_title
+    assert long_title['titleHeight'] > 20, f'the long title did not wrap: {long_title}'
     assert long_title['rowRight'] <= long_title['panelRight'] + 1, long_title
 
     driver.execute_script('AIWorkspace.toggleFull();')

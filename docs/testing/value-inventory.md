@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**463**
-- 用例（定义数，参数化会展开成更多次运行）：**8853**
+- 文件：**465**
+- 用例（定义数，参数化会展开成更多次运行）：**8868**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -106,7 +106,7 @@
 | `tests/integration/test_profile_template.py` | 4 | 0 | 0 | 0 |
 | `tests/integration/test_stop_reaper.py` | 1 | 0 | 0 | 0 |
 | `tests/integration/test_twitter_crawler.py` | 19 | 0 | 0 | 0 |
-| `tests/integration/test_ui_layout.py` | 78 | 0 | 0 | 0 |
+| `tests/integration/test_ui_layout.py` | 79 | 0 | 0 | 0 |
 | `tests/integration/test_wechat_crawler.py` | 5 | 0 | 0 | 0 |
 | `tests/integration/test_weibo_crawler.py` | 49 | 0 | 0 | 0 |
 | `tests/integration/test_youtube_crawler.py` | 32 | 0 | 0 | 0 |
@@ -146,7 +146,7 @@
 | `tests/unit/accounts/test_preflight_scope.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_run_ownership.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_scoped_stores.py` | 11 | 0 | 0 | 0 |
-| `tests/unit/ai/test_ai_host_adapter.py` | 16 | 0 | 0 | 0 |
+| `tests/unit/ai/test_ai_host_adapter.py` | 19 | 0 | 0 | 0 |
 | `tests/unit/ai/test_ai_workspace_blueprint.py` | 19 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_previews.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_validators.py` | 7 | 0 | 0 | 0 |
@@ -160,6 +160,7 @@
 | `tests/unit/ai/test_models_tools.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/ai/test_ollama_transport.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/ai/test_openrouter_stream.py` | 1 | 0 | 0 | 0 |
+| `tests/unit/ai/test_provider_catalog.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/ai/test_python_node.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/ai/test_python_scripts.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_recipes.py` | 6 | 0 | 0 | 0 |
@@ -347,7 +348,7 @@
 | `tests/unit/frontend/test_frontend_contract.py` | 71 | 0 | 1 | 0 |
 | `tests/unit/frontend/test_frontend_cookie_gate_js.py` | 43 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_cookie_js.py` | 65 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_custom_select_js.py` | 51 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_custom_select_js.py` | 52 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_data_preview_js.py` | 33 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_dialog_a11y_js.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_engine_dimension_js.py` | 8 | 0 | 0 | 0 |
@@ -365,6 +366,7 @@
 | `tests/unit/frontend/test_frontend_page_scripts_js.py` | 14 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_palette_js.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_panel_actions_js.py` | 110 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_panel_wrap.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_panels_js.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_phase_log_js.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_pool.py` | 6 | 0 | 0 | 0 |
