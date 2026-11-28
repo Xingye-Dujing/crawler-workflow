@@ -7,6 +7,26 @@ Rules loaded into **every** session. Each rule is bare; the **why/evidence** is 
 **采集端（crawler/platform）规则拆到 [`docs/crawler_rules.md`](docs/crawler_rules.md)**：改爬虫、其列或真站断言前，先读该
 文件，再读 `docs/crawler_notes.md` 对应小节。
 
+## Charter (highest priority)
+
+This is the single authoritative source for these rules and takes precedence over the rest of this file; every other section is a layer of elaboration and must not conflict with it.
+
+### Prerequisite reading and architecture constraints
+
+1. Before touching code, read every document under `docs/` in full, with particular attention to the architecture design in `docs/architecture/` (README, ADR-001/002/003, handoff, rewrite-plan).
+2. Every change to 采析绘 (`crawler_workflow`) must follow the conventions the architecture already establishes. If an improvement is needed, first argue why the new approach is better than the existing one (evidence and trade-offs), then implement it only after that argument is accepted. Never bypass a convention silently.
+
+### AI framework constraints
+
+3. Any change to `F:/python_project/ai-agent-framework` must be framework-level and generic: no hardcoded branch, special-case check, or exception that targets "采析绘". The framework cooperates with its upper layers through generic capabilities, extension points, and contracts, never by recognizing a specific product.
+
+### Implementation constraints (apply throughout)
+
+4. Fix the architectural ownership of a new feature before writing its implementation; existing features keep their current layering and abstractions. If there is a better framework-level improvement, explain the reasoning before changing it.
+5. No duplication and no redundancy; do not create a module or file unless necessary; prefer reuse and decoupling.
+6. Leave no abandoned or dead code; write no compatibility shims; every line of code must serve a current requirement.
+7. For every module change, state three things explicitly: which layer of the AI framework it lands in, which layer of 采析绘 it lands in, and — if the two need to communicate — the interface contract through which they cooperate.
+
 ## Read the architecture docs first (every session, before the handoff)
 
 Read, in this order: [`docs/architecture/README.md`](docs/architecture/README.md) →
