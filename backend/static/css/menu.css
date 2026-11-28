@@ -147,13 +147,6 @@
 .pin-btn.pinned svg {
   transform: rotate(180deg);
 }
-.pin-btn:focus-visible {
-  outline: none;
-  color: var(--text);
-  border-color: var(--border);
-  background: var(--hover);
-  box-shadow: inset 0 -2px 0 var(--text);
-}
 
 /* ── Flat-bar inline controls (background swatches + radius slider) ────────── */
 .bar-bg-dots {
@@ -665,9 +658,6 @@ input[type="range"]::-moz-range-thumb {
   border-radius: var(--radius-round);
   cursor: pointer;
 }
-/* Ink focus ring instead of the UA's blue halo */
-:focus-visible {
-  outline: 1px solid var(--ink);
-  outline-offset: 1px;
-}
+/* No focus ring anywhere: the product paints hover and active state only. The UA halo is
+   suppressed in the shared base sheet so focused controls look exactly like unfocused ones. */
 

@@ -60,6 +60,9 @@ const makePanel = (id, bodyId, rows) => {
     panel.setAttribute('id', id);
     const header = document.createElement('div');
     header.className = 'console-header';
+    const actions = document.createElement('div');
+    actions.className = 'console-actions';
+    header.appendChild(actions);
     panel.appendChild(header);
     const body = document.createElement('div');
     body.setAttribute('id', bodyId);
@@ -75,7 +78,7 @@ const makePanel = (id, bodyId, rows) => {
     });
     panel.appendChild(body);
     document.body.appendChild(panel);
-    return { panel, body, header };
+    return { panel, body, header, actions };
 };
 
 const group = { id: 'run-1', files: [{ name: 'a.csv' }, { name: 'b.csv' }, { name: 'c.html', downloadable: false }] };
@@ -92,9 +95,11 @@ sandbox.PanelBatch.init();
 
 const out = {};
 out.toolbars = [
-    !!exportsPanel.header.querySelector('.batch-bar'),
-    !!datasetPanel.header.querySelector('.batch-bar'),
+    !!exportsPanel.actions.querySelector('.batch-bar'),
+    !!datasetPanel.actions.querySelector('.batch-bar'),
 ];
+out.toolbarFirst = exportsPanel.actions.firstElementChild?.className === 'batch-bar';
+out.i18nAttrs = Array.from(exportsPanel.actions.querySelectorAll('[data-i18n]')).map((el) => el.dataset.i18n);
 out.checkboxes = exportsPanel.body.querySelectorAll('.batch-check').length;
 
 sandbox.PanelBatch.toggle('exports-panel', JSON.stringify(['a.csv', 'run-1']));
@@ -102,7 +107,7 @@ out.afterOne = sandbox.PanelBatch._state['exports-panel'].size;
 sandbox.PanelBatch.toggle('exports-panel', '__folder__:run-1');
 out.afterFolder = Array.from(sandbox.PanelBatch._state['exports-panel']).sort();
 out.folderSkipsUndownloadable = out.afterFolder.includes(JSON.stringify(['c.html', 'run-1'])) === false;
-const countEl = exportsPanel.header.querySelector('[data-batch-count]');
+const countEl = exportsPanel.actions.querySelector('[data-batch-count]');
 out.countLabel = countEl ? String(countEl.textContent) : 'MISSING:' + String(exportsPanel.header.innerHTML).slice(0, 200);
 out.itemCount = sandbox.PanelBatch._items('exports-panel').length;
 

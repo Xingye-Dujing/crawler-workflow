@@ -206,6 +206,13 @@ body.theme-light {
   border-radius: var(--radius);
 }
 
+/* No focus ring anywhere, on any control. Interaction feedback lives in hover/active styles;
+   a focused element must look exactly like the same element unfocused. */
+*:focus,
+*:focus-visible {
+  outline: none;
+}
+
 body {
   background: var(--bg);
   color: var(--text);

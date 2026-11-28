@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**465**
-- 用例（定义数，参数化会展开成更多次运行）：**8868**
+- 文件：**466**
+- 用例（定义数，参数化会展开成更多次运行）：**8872**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -353,6 +353,7 @@
 | `tests/unit/frontend/test_frontend_dialog_a11y_js.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_engine_dimension_js.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_exports_js.py` | 30 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_focus_and_selection.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_fuse_panel_js.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_handlers_exist.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_i18n_js.py` | 15 | 0 | 0 | 0 |

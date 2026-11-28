@@ -146,9 +146,6 @@
   outline: none;
   transition: border-color 0.15s;
 }
-.studio-select:focus {
-  border-color: var(--ink);
-}
 /* The merge control only exists once there are two tables to combine. */
 .studio-field[hidden] {
   display: none;
@@ -462,9 +459,6 @@
 #clipboard-drawer .clip-search::placeholder {
   color: var(--text-dim);
 }
-#clipboard-drawer .clip-search:focus {
-  border-color: var(--ink);
-}
 
 .clipboard-list {
   flex: 1 1 auto;
@@ -710,8 +704,7 @@
   text-decoration: none;
   word-break: break-all;
 }
-.source-help-site a:hover,
-.source-help-site a:focus-visible {
+.source-help-site a:hover {
   text-decoration: underline;
 }
 .source-help-ext {

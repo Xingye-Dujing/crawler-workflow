@@ -48,19 +48,22 @@ var PanelBatch = {
     toolbar(id) {
         const panel = document.getElementById(id);
         if (!panel || panel.querySelector('.batch-bar')) return;
-        const header = panel.querySelector('.console-header');
-        if (!header) return;
+        const actions = panel.querySelector('.console-actions');
+        if (!actions) return;
         const bar = document.createElement('span');
         bar.className = 'batch-bar';
+        /* Every word carries data-i18n so a language switch repaints it like the static header.
+           Only the count is dynamic, so paint() writes into that span alone. */
         bar.innerHTML =
-            '<span class="batch-count" data-batch-count>' + I18n.t('batch.selected') + ': 0</span>' +
-            '<button type="button" class="panel-close" onclick="PanelBatch.download(\'' + id + '\')">' +
+            '<span class="batch-count"><span data-i18n="batch.selected">' + I18n.t('batch.selected') + '</span>: ' +
+            '<span data-batch-count>0</span></span>' +
+            '<button type="button" class="panel-close" data-i18n="batch.download" onclick="PanelBatch.download(\'' + id + '\')">' +
             I18n.t('batch.download') + '</button>' +
-            '<button type="button" class="panel-close danger" onclick="PanelBatch.remove(\'' + id + '\')">' +
+            '<button type="button" class="panel-close danger" data-i18n="batch.remove" onclick="PanelBatch.remove(\'' + id + '\')">' +
             I18n.t('batch.remove') + '</button>' +
-            '<button type="button" class="panel-close" onclick="PanelBatch.clear(\'' + id + '\')">' +
+            '<button type="button" class="panel-close" data-i18n="batch.clear" onclick="PanelBatch.clear(\'' + id + '\')">' +
             I18n.t('batch.clear') + '</button>';
-        header.appendChild(bar);
+        actions.insertBefore(bar, actions.firstChild);
     },
 
     decorate(id) {
@@ -81,6 +84,7 @@ var PanelBatch = {
             box.className = 'batch-check';
             box.setAttribute('data-batch-key', key);
             box.setAttribute('aria-label', I18n.t('batch.select'));
+            box.setAttribute('data-i18n-aria-label', 'batch.select');
             box.checked = self._state[id].has(key);
             cell.appendChild(box);
             row.setAttribute('data-batch-decorated', '1');
@@ -99,7 +103,7 @@ var PanelBatch = {
         });
         if (panel) {
             const label = panel.querySelector('[data-batch-count]');
-            if (label) label.textContent = I18n.t('batch.selected') + ': ' + count;
+            if (label) label.textContent = String(count);
         }
         const body = document.getElementById(cfg ? cfg.body : '');
         if (!body) return;

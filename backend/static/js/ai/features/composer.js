@@ -236,6 +236,7 @@ Object.assign(AIWorkspace, {
             this._toast(I18n.t('ai.imageUnsupported'));
             return false;
         }
+        if (!opts.monitor) this._pendingTurnText = text;
         const context = opts.monitor ? {} : AIContext.collect();
         if (!opts.monitor) {
             this._dom.input.value = '';
@@ -364,6 +365,28 @@ Object.assign(AIWorkspace, {
         this._renderSkillOptions();
         if (this._dom.title) this._dom.title.textContent = I18n.t('ai.title');
         if (this._dom.input) this._dom.input.focus();
+    },
+
+    /* A fresh conversation has no human title, so the session list used to show its raw id.
+       Derive a short alias from the first user turn once; never overwrite a title the user set. */
+    _titleFromFirstTurn(text) {
+        if (!this._conversationId || !text) return;
+        this._titled = this._titled || new Set();
+        if (this._titled.has(this._conversationId)) return;
+        const row = (this._bootstrap?.conversations || []).find((item) => item.id === this._conversationId);
+        if (row && row.title && !String(row.title).startsWith('conv_')) {
+            this._titled.add(this._conversationId);
+            return;
+        }
+        const alias = String(text).replace(/\s+/g, ' ').trim().slice(0, 28);
+        if (!alias) return;
+        this._titled.add(this._conversationId);
+        AIHttp.patch('/conversations/' + encodeURIComponent(this._conversationId), { title: alias })
+            .then(() => {
+                if (row) row.title = alias;
+                this._renderSessions();
+            })
+            .catch(() => {});
     },
 
     /* Remember the choice on the conversation itself, not only in the global settings: each chat

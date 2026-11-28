@@ -180,9 +180,6 @@
   accent-color: var(--accent);
   background: transparent;
 }
-.chart-replay-range:focus {
-  outline: 1px solid var(--accent);
-}
 .chart-replay-year {
   min-width: 52px;
   text-align: center;
@@ -915,10 +912,6 @@ table.data-preview-table tr:hover td {
   font-size: 12px;
   outline: none;
   transition: border-color 0.15s;
-}
-.settings-input:focus,
-.settings-select:focus {
-  border-color: var(--ink);
 }
 
 

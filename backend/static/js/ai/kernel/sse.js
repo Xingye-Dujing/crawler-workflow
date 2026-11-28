@@ -269,6 +269,9 @@ Object.assign(AIWorkspace, {
             /* The first turn of a new chat learns its id here; remember it so a reload reopens THIS
                transcript instead of an empty page. */
             if (event.conversation_id) this._rememberConversation(this._conversationId);
+            if (event.conversation_id && typeof this._titleFromFirstTurn === 'function') {
+                this._titleFromFirstTurn(this._pendingTurnText || '');
+            }
             this._current = this._ensureAssistant();
             this._current.messageId = event.message_id;
             this._current.turnId = event.turn_id;

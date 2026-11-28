@@ -28,6 +28,9 @@ class TestBatchPanels:
         out = _run()
         assert out['toolbars'] == [True, True], out['toolbars']
         assert out['checkboxes'] == 3, out['checkboxes']
+        # The strip is the left part of the existing action row, not a second header item.
+        assert out['toolbarFirst'] is True, out
+        assert out['i18nAttrs'] == ['batch.selected', 'batch.download', 'batch.remove', 'batch.clear'], out
 
     def test_a_single_pick_and_a_folder_pick_share_one_selection(self):
         out = _run()

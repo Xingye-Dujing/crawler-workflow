@@ -32,9 +32,6 @@
 .cselect:hover {
   border-color: var(--border);
 }
-.cselect:focus-within {
-  border-color: var(--ink);
-}
 .cselect.disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -55,9 +52,6 @@
   letter-spacing: inherit;
   text-align: left;
   cursor: inherit;
-}
-.cselect-trigger:focus {
-  outline: none;
 }
 .cselect-value {
   min-width: 0;
@@ -299,8 +293,7 @@ input[type="search"]::-webkit-search-cancel-button {
 /* Chrome paints an opaque blue/yellow wash behind autofilled fields; the only
    way through is an inset shadow of the page colour, hence the large spread. */
 input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus {
+input:-webkit-autofill:hover {
   -webkit-text-fill-color: var(--text);
   -webkit-box-shadow: 0 0 0 1000px var(--bg) inset;
   caret-color: var(--text);

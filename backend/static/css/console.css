@@ -84,7 +84,28 @@
 }
 .console-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
+}
+/* The batch strip is the LEFT part of the same action row, not a second header item. */
+.batch-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.batch-count {
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+/* A row checkbox is a small marker beside the name: same height as the text's x-height band,
+   vertically centred on it, with a clear gap from the label and no focus ring of its own. */
+.batch-check {
+  width: 11px;
+  height: 11px;
+  margin: 0 0 0 6px;
+  vertical-align: middle;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 #console-output {
   flex: 1;

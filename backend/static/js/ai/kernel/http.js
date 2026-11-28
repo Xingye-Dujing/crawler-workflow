@@ -187,7 +187,7 @@ Object.assign(AIWorkspace, {
         }
         if (this._conversationId) {
             try {
-                const { data } = await AIHttp.get('/conversations/' + encodeURIComponent(this._conversationId) + '/usage');
+                const { data } = await AIHttp.get('/usage?conversation_id=' + encodeURIComponent(this._conversationId));
                 this._convoUsage = data.ok ? data.usage : null;
             } catch (error) {
                 this._convoUsage = null;
