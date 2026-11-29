@@ -493,6 +493,8 @@ Object.assign(AIWorkspace, {
             (turn.truncated ? '<div class="ai-note">' + AIRender.escape(I18n.t('ai.truncated')) + '</div>' : '') +
             (turn.stopped ? '<div class="ai-note">' + AIRender.escape(I18n.t('ai.stopped')) + '</div>' : '') +
             (turn.interrupted ? '<div class="ai-note">' + AIRender.escape(I18n.t('ai.interrupted')) + '</div>' : '') +
+            (!(turn.blocks || []).length && (turn.status === 'error' || turn.status === 'interrupted')
+                ? '<div class="ai-note">' + AIRender.escape(I18n.t('ai.emptyAnswer')) + '</div>' : '') +
             (turn.live ? '<div class="ai-note">' + AIRender.escape(I18n.t('ai.stillStreaming')) + '</div>' : '') +
             ((turn.skills || []).length
                 ? '<div class="ai-note">' + AIRender.escape(I18n.t('ai.turnSkills', { skills: turn.skills.join(', ') })) + '</div>'

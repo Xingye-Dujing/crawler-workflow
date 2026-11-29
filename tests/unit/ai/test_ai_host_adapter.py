@@ -12,8 +12,9 @@ from ai import skills as legacy_skills
 from ai import tools as legacy_tools
 from ai import validators as legacy_validators
 from ai_host import CaiXiHuiHost
-from ai_host.adapter import FRAMEWORK_TOOLS, sync_workspace_catalog
+from ai_host.adapter import FRAMEWORK_TOOLS
 from ai_host.manager import WorkspaceManager
+from ai_host.providers import resolve_model, sync_workspace_catalog
 
 pytestmark = pytest.mark.unit
 
@@ -62,6 +63,16 @@ class TestTheSkillCatalogue:
             assert not unknown, f'the host forgot these context sources: {unknown}'
         finally:
             workspace.close()
+
+
+class TestStoredModelsAreStillUsable:
+    def test_a_stale_model_id_resolves_to_a_current_one(self):
+        assert resolve_model('deepseek', 'deepseek-chat') == 'deepseek-flash'
+        assert resolve_model('deepseek', 'deepseek-reasoner') == 'deepseek-flash'
+        assert resolve_model('opencode_go', 'opencode-go') == 'deepseek-v4.1-flash'
+        assert resolve_model('openrouter', 'openai/gpt-4o-mini') == 'openrouter/free'
+        assert resolve_model('deepseek', 'deepseek-v4-pro') == 'deepseek-v4-pro'
+        assert resolve_model('unknown', 'whatever') == 'whatever'
 
 
 class TestTheWorkspaceCatalogue:

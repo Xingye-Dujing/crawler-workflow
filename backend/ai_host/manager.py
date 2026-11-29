@@ -14,7 +14,8 @@ from pathlib import Path
 from agent_workspace import AgentWorkspace
 from runtime import paths
 
-from ai_host.adapter import CaiXiHuiHost, sync_workspace_catalog
+from ai_host.adapter import CaiXiHuiHost
+from ai_host.providers import sync_workspace_catalog
 
 
 class WorkspaceManager:

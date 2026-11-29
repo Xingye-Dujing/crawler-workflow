@@ -30,6 +30,15 @@ const I18n = {
             'exportsMgr.summary': '{files} file(s), {size} in total',
             'exportsMgr.colName': 'File',
             'exportsMgr.colKind': 'Kind',
+            'exportsMgr.kind.run': 'Run',
+            'exportsMgr.kind.legacy': 'Legacy',
+            'exportsMgr.kind.manual': 'Manual',
+            'exportsMgr.kind.folder': 'Folder',
+            'exportsMgr.kind.report': 'Report',
+            'exportsMgr.kind.csv': 'CSV',
+            'exportsMgr.kind.json': 'JSON',
+            'exportsMgr.kind.other': 'Other',
+            'exportsMgr.kind.part': 'Part',
             'exportsMgr.colSize': 'Size',
             'exportsMgr.colModified': 'Modified',
             'exportsMgr.download': 'Download',
@@ -58,6 +67,9 @@ const I18n = {
             'dialog.cancel': 'CANCEL',
         },
         zh: {},
+    },
+    has(k) {
+        return Object.prototype.hasOwnProperty.call(this.dict.en, k);
     },
     t(k) {
         return this.dict.en[k] || k;

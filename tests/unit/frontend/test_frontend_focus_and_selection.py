@@ -47,6 +47,24 @@ def test_usage_asks_the_registered_query_route():
     assert "'/conversations/' + encodeURIComponent(this._conversationId) + '/usage'" not in source
 
 
+def test_a_stale_saved_model_falls_back_to_the_catalogue():
+    source = (JS_DIR / 'ai' / 'settings.js').read_text(encoding='utf-8')
+    assert 'models.some((item) => item.id === chosen)' in source
+    assert 'return models.length ? models[0].id : chosen;' in source
+
+
+def test_the_export_arrow_has_no_button_border():
+    body = _rule('.exports-tree-toggle')
+    assert 'border: 0' in body
+    assert 'background: transparent' in body
+
+
+def test_an_empty_failed_turn_says_why_instead_of_showing_a_blank_card():
+    source = (JS_DIR / 'ai' / 'features' / 'chat.js').read_text(encoding='utf-8')
+    assert "I18n.t('ai.emptyAnswer')" in source
+    assert "turn.status === 'error' || turn.status === 'interrupted'" in source
+
+
 def test_a_new_chat_gets_a_readable_alias():
     composer = (JS_DIR / 'ai' / 'features' / 'composer.js').read_text(encoding='utf-8')
     stream = (JS_DIR / 'ai' / 'kernel' / 'sse.js').read_text(encoding='utf-8')

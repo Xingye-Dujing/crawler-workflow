@@ -15,6 +15,8 @@ from agent_workspace import AIError as AgentError
 from agent_workspace import ChatRequest
 from agent_workspace import config as workspace_config
 from agent_workspace.errors import WorkspaceError
+from ai_host.conversation_view import public_conversation, repair_conversation_title
+from ai_host.providers import resolve_model
 from ai_host.wire import attachments as _attachments
 from ai_host.wire import legacy_events as _legacy_events
 from flask import Blueprint, Response, abort, jsonify, request
@@ -36,18 +38,6 @@ def _error(exc: WorkspaceError):
 
 def _not_found(kind: str, reason: str):
     return jsonify({'ok': False, 'error': kind, 'key': kind, 'reason': reason}), 404
-
-
-def _public_conversation(row: dict) -> dict:
-    """One conversation as the browser may see it: the display label, never the server path.
-
-    ``workspace_dir`` is an absolute path into the account's tree; the panel shows the label and
-    the workspace tools read the row on the server. Handing every signed-in browser the path is
-    reconnaissance for a traversal, exactly like the export folder's absolute path.
-    """
-    clean = dict(row or {})
-    clean.pop('workspace_dir', None)
-    return clean
 
 
 def _host_refusal(exc, status: int = 400):
@@ -126,7 +116,7 @@ def create_blueprint(manager):
             # An empty list is the framework's own automatic routing request.
             skills=[str(item) for item in (payload.get('skills') or []) if str(item).strip()],
             provider=str(payload.get('provider') or ''),
-            model=str(payload.get('model') or ''),
+            model=resolve_model(str(payload.get('provider') or ''), str(payload.get('model') or '')),
             api_key=provider_key(),
             context_payload=context,
             thinking=payload.get('thinking'),
@@ -202,7 +192,10 @@ def create_blueprint(manager):
         workspace = manager.workspace(account())
         data = workspace.bootstrap(account(), request.args.get('provider', ''))
         if isinstance(data, dict) and isinstance(data.get('conversations'), list):
-            data['conversations'] = [_public_conversation(row) for row in data['conversations']]
+            data['conversations'] = [
+                public_conversation(repair_conversation_title(workspace, row, account()))
+                for row in data['conversations']
+            ]
         return jsonify(data)
 
     @blueprint.get('/providers')
@@ -233,7 +226,7 @@ def create_blueprint(manager):
         try:
             return jsonify(
                 manager.workspace(account()).test_provider(
-                    provider_id, str(payload.get('model') or ''), provider_key(), account()
+                    provider_id, resolve_model(provider_id, str(payload.get('model') or '')), provider_key(), account()
                 )
             )
         except WorkspaceError as exc:
@@ -241,14 +234,22 @@ def create_blueprint(manager):
 
     @blueprint.get('/conversations')
     def conversations():
-        rows = manager.workspace(account()).store.list_conversations(
+        workspace = manager.workspace(account())
+        rows = workspace.store.list_conversations(
             account(),
             query=str(request.args.get('q') or ''),
             archived=str(request.args.get('archived') or '') in ('1', 'true'),
             limit=int(request.args.get('limit') or 50),
             offset=int(request.args.get('offset') or 0),
         )
-        return jsonify({'ok': True, 'conversations': [_public_conversation(row) for row in rows]})
+        return jsonify(
+            {
+                'ok': True,
+                'conversations': [
+                    public_conversation(repair_conversation_title(workspace, row, account())) for row in rows
+                ],
+            }
+        )
 
     @blueprint.get('/conversations/<conversation_id>')
     def conversation(conversation_id):
@@ -256,13 +257,19 @@ def create_blueprint(manager):
         row = workspace.store.get_conversation(conversation_id, account())
         if not row:
             return _not_found('conversation.unknown', conversation_id)
+        # A page reloaded mid-answer used to replay a `streaming` row as “still generating”
+        # forever: boot recovery only settles at boot, and the workspace was already alive. A turn
+        # still running in another tab keeps its row (the panel's note says so); one that died
+        # without settling is repaired here, when the reader asks for the transcript again.
+        if not workspace.store.active_turn(conversation_id, account()):
+            workspace.store.settle_streams(conversation_id)
         messages = workspace.store.list_messages(conversation_id)
         from ai import dataset_access
 
         return jsonify(
             {
                 'ok': True,
-                'conversation': _public_conversation(row),
+                'conversation': public_conversation(row),
                 'messages': messages,
                 'turns': list(reversed(workspace.store.list_turns(conversation_id, account(), limit=200))),
                 'active_turn': workspace.store.active_turn(conversation_id, account()),
@@ -300,7 +307,9 @@ def create_blueprint(manager):
             if not row:
                 return _not_found('conversation.unknown', conversation_id)
             provider = str(fields.get('provider') or row.get('provider') or '')
-            model = str(fields.get('model') or row.get('model') or '')
+            model = resolve_model(provider, str(fields.get('model') or row.get('model') or ''))
+            if 'model' in fields:
+                fields['model'] = model
             try:
                 problems = workspace.catalog.history_problems(
                     provider, model, workspace.store.list_messages(conversation_id)
@@ -317,7 +326,7 @@ def create_blueprint(manager):
                     }
                 ), 400
         row = manager.workspace(account()).store.patch_conversation(conversation_id, account(), **fields)
-        return jsonify({'ok': True, 'conversation': _public_conversation(row)})
+        return jsonify({'ok': True, 'conversation': public_conversation(row)})
 
     @blueprint.post('/conversations/<conversation_id>/context')
     def conversation_context(conversation_id):
@@ -338,7 +347,7 @@ def create_blueprint(manager):
         fields = {key: payload[key] for key in ('provider', 'model', 'skills') if key in payload}
         if fields:
             row = workspace.store.patch_conversation(row['id'], account(), **fields)
-        return jsonify({'ok': True, 'conversation': _public_conversation(row)})
+        return jsonify({'ok': True, 'conversation': public_conversation(row)})
 
     @blueprint.delete('/conversations/<conversation_id>')
     def delete_conversation(conversation_id):

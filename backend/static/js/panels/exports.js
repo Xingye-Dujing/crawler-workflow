@@ -82,6 +82,10 @@ var exportsManager = {
         }
         var self = this;
         this._expanded = this._expanded || {};
+        var kindLabel = function (kind) {
+            var key = 'exportsMgr.kind.' + String(kind || 'other');
+            return I18n.has(key) ? I18n.t(key) : String(kind || '');
+        };
         var fileRow = function (group, row, depth) {
             var name = escapeHtml(row.name);
             var ops = '';
@@ -100,7 +104,7 @@ var exportsManager = {
             return '<tr class="exports-tree-file" style="--depth:' + depth + '" data-batch-key="' +
                 escapeHtml(JSON.stringify([row.name, group.id || ''])) + '">' +
                 '<td class="runs-mgr-wf"><span class="exports-tree-icon">▤</span>' + name + '</td>' +
-                '<td>' + escapeHtml(row.kind || '') + '</td>' +
+                '<td>' + escapeHtml(kindLabel(row.kind)) + '</td>' +
                 '<td>' + self.size(row.size) + '</td>' +
                 '<td class="runs-mgr-time">' + self._when(row.mtime) + '</td>' +
                 '<td class="runs-mgr-ops">' + ops + '</td>' +
@@ -114,7 +118,7 @@ var exportsManager = {
                 '<td class="runs-mgr-wf"><button type="button" class="exports-tree-toggle" onclick="exportsManager.toggleGroup(\'' + self._quote(group.id) + '\')">' + (open ? '▾' : '▸') + '</button>' +
                 '<span class="exports-tree-icon">▣</span>' + escapeHtml(group.label || group.id) +
                 '<span class="ai-hint"> · ' + (group.files || []).length + '</span></td>' +
-                '<td>' + escapeHtml(group.kind || '') + '</td>' +
+                '<td>' + escapeHtml(kindLabel(group.kind)) + '</td>' +
                 '<td>' + self.size((group.files || []).reduce(function (sum, row) { return sum + (Number(row.size) || 0); }, 0)) + '</td>' +
                 '<td class="runs-mgr-time">' + escapeHtml(group.created_at || '') + '</td>' +
                 '<td class="runs-mgr-ops"><button class="runs-mgr-btn" onclick="exportsManager.mountGroup(\'' + self._quote(group.id) + '\')">' + I18n.t('exportsMgr.useAsWorkspace') + '</button></td>' +

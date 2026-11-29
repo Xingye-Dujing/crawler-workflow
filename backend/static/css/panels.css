@@ -499,6 +499,16 @@ table.data-preview-table tr:hover td {
   color: var(--text-faint);
   text-align: center;
 }
+/* A folder's expand arrow is an inline glyph, not a button with the UA's black border. */
+.exports-tree-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  padding: 0 4px 0 0;
+  vertical-align: middle;
+  cursor: pointer;
+}
 /* The export panel's totals sit under the table as a centred summary of it: they count
    the whole folder rather than the rows above, which is what makes them a summary and
    not a header. */

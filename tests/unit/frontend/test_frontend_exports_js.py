@@ -88,6 +88,11 @@ class TestExportRows:
         assert results['clearPartsBtns'] == 1, 'only the .partNNN row offers a shard-batch clear'
         assert 'script.py' in results['html']
 
+    def test_kinds_are_translated_not_raw_machine_tokens(self, results):
+        assert '<td>CSV</td>' in results['html'], 'a csv row shows the translated kind'
+        assert '<td>Other</td>' in results['html'], 'the other kind is translated too'
+        assert '<td>Run</td>' in results['html'], 'the folder kind is translated too'
+
     def test_a_filename_is_escaped_for_display(self, results):
         """A crafted file name is the injection point here, so the cell must show
         the entity, not the raw quote — and the display copy must be escaped

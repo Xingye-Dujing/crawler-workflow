@@ -27,6 +27,8 @@ from core.config import Config
 from runtime import account_context, policy, run_events
 from runtime.settings import get_setting
 
+from ai_host.python_bridge import ProductPythonRuntime, ProductScriptLibrary
+
 #: framework key → the product setting that already owns it (``LEGACY_KEYS`` is the other direction).
 _PRODUCT_KEY = {framework: product for product, framework in LEGACY_KEYS.items()}
 
@@ -97,60 +99,6 @@ def _convert_skill(spec) -> SkillSpec:
         name=str(getattr(spec, 'name', '')),
         description=str(getattr(spec, 'description', '')),
     )
-
-
-def sync_workspace_catalog(workspace) -> None:
-    """Put the product's provider facts into the workspace's picker, keeping framework transports.
-
-    The framework ships generic placeholder models (`deepseek-chat`, `opencode-go` on a loopback
-    port, two paid OpenRouter ids); the workspace API reads THAT catalog, so correcting the product
-    catalog alone left the UI unchanged. A host owns its provider facts, so this replaces only the
-    declarations of an entry the workspace already has — never its transport, credentials or scope.
-    """
-    from agent_workspace.types import ModelSpec as WorkspaceModelSpec
-    from agent_workspace.types import ProviderSpec as WorkspaceProviderSpec
-    from ai.providers import registry as product_registry
-
-    for provider_id, provider in product_registry.PROVIDERS.items():
-        if provider_id == 'ollama':
-            # A local daemon's tags are read live by the framework transport; a static product list
-            # here would pin a model the user may not have pulled.
-            continue
-        entry = workspace.catalog.get(provider_id, check_scope=False)
-        if entry is None:
-            continue
-        current = entry.spec
-        models = []
-        for model in provider.spec.models:
-            declared = current.model(model.id)
-            models.append(
-                WorkspaceModelSpec(
-                    model.id,
-                    model.label,
-                    model.max_context,
-                    declared.capabilities if declared else current.capabilities,
-                )
-            )
-        if not models:
-            continue
-        # The framework's DeepSeek transport uses the full endpoint, while the OpenAI-compatible
-        # transports append `/chat/completions` themselves. Match the shape each one already has.
-        base = str(provider.spec.base_url or current.base_url)
-        if not str(current.base_url).rstrip('/').endswith('/chat/completions'):
-            base = base.removesuffix('/chat/completions')
-        entry.spec = WorkspaceProviderSpec(
-            id=current.id,
-            label_key=provider.spec.label_key,
-            notes_key=provider.spec.notes_key,
-            protocol=current.protocol,
-            base_url=base,
-            models=tuple(models),
-            requires_key=current.requires_key,
-            local_only=current.local_only,
-            max_parallel=current.max_parallel,
-            capabilities=current.capabilities,
-            models_url=provider.spec.models_url or current.models_url,
-        )
 
 
 class CaiXiHuiHost(DefaultHostAdapter):
@@ -504,10 +452,10 @@ class CaiXiHuiHost(DefaultHostAdapter):
         raise NotImplementedError(f'artifacts of kind {kind} are applied through their own endpoint')
 
     def script_library(self, store):
-        return _ProductScriptLibrary()
+        return ProductScriptLibrary()
 
     def python_runtime(self):
-        return _ProductPythonRuntime()
+        return ProductPythonRuntime()
 
     # ── universally offered domain tools ─────────────────────────────────────
 
@@ -614,73 +562,3 @@ def _gated(spec):
 
     run.__wrapped__ = spec.handler
     return run
-
-
-class _ProductScriptLibrary:
-    """``ScriptLibrary``'s interface over the product's ONE saved-script library."""
-
-    def all(self, _account: str) -> list[dict]:
-        from services import python_scripts
-
-        return python_scripts.all_scripts()
-
-    def get(self, _account: str, script_id: str) -> dict:
-        from services import python_scripts
-
-        return python_scripts.find_script(str(script_id or '')) or {}
-
-    def code(self, _account: str, script_id: str) -> str:
-        return str(self.get(_account, script_id).get('code') or '')
-
-    def save(self, _account: str, payload: dict) -> dict:
-        from services import python_scripts
-
-        return python_scripts.save_script(dict(payload or {}))
-
-    def fork(self, _account: str, script_id: str) -> dict:
-        from services import python_scripts
-
-        return python_scripts.fork_script(str(script_id or ''))
-
-    def delete(self, _account: str, script_id: str) -> bool:
-        from services import python_scripts
-
-        return python_scripts.delete_script(str(script_id or ''))
-
-
-class _ProductPythonRuntime:
-    """The framework Python tools over the product's interpreter discovery and runner."""
-
-    def status(self, _settings=None) -> dict:
-        from services import python_runtime
-
-        found = python_runtime.interpreter()
-        return {
-            'available': bool(found.get('available')),
-            'interpreter': str(found.get('path') or ''),
-            'version': str(found.get('version') or ''),
-            'enabled': bool(get_setting('ai_allow_python')),
-            'contract': {
-                'input': 'CIXI_INPUT (path to JSON Lines)',
-                'output': 'CIXI_OUTPUT (path to JSON Lines)',
-                'args': 'CIXI_ARGS (JSON in the environment)',
-            },
-            'sandbox': False,
-        }
-
-    def run_code(self, code, *, rows=None, args=None, timeout=10, python_bin='', cancel_event=None, **kwargs) -> dict:
-        from services import python_runtime
-
-        # The product discovers its own interpreter (`ai_python_path`, mapped from the framework's
-        # `python.path`); the engine's explicit binary is therefore already the same answer.
-        del python_bin
-        result = python_runtime.run_code(
-            str(code or ''),
-            list(rows or []),
-            dict(args or {}),
-            timeout=int(timeout or 10),
-            cancel_event=cancel_event,
-            max_rows=int(kwargs.get('max_rows') or 1000),
-        )
-        result.setdefault('row_count', len(result.get('rows') or []))
-        return result

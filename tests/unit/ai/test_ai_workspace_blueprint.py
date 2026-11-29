@@ -234,6 +234,32 @@ class TestTheSurface:
         apply = client.post(f'/api/ai/ws/traces/{conversation_id}/apply', json={'result': {}})
         assert apply.status_code == 400
 
+    def test_a_stale_streaming_row_is_settled_when_the_chat_is_reopened(self, client, manager):
+        workspace = manager.workspace('default')
+        row = workspace.store.create_conversation('default', title='刷新前的回答')
+        message = workspace.store.append_message(row['id'], 't-stale', 'assistant', [], {}, status='streaming')
+        body = client.get(f'/api/ai/ws/conversations/{row["id"]}').get_json()
+        loaded = next(item for item in body['messages'] if item['id'] == message['id'])
+        assert loaded['status'] == 'interrupted', body['messages']
+
+    def test_a_live_turn_keeps_its_streaming_row(self, client, manager):
+        workspace = manager.workspace('default')
+        row = workspace.store.create_conversation('default', title='另一个页面正在接收')
+        workspace.store.create_turn('t-live', row['id'], 'default')
+        message = workspace.store.append_message(row['id'], 't-live', 'assistant', [], {}, status='streaming')
+        body = client.get(f'/api/ai/ws/conversations/{row["id"]}').get_json()
+        loaded = next(item for item in body['messages'] if item['id'] == message['id'])
+        assert loaded['status'] == 'streaming', body['messages']
+        assert body['active_turn']['id'] == 't-live', body['active_turn']
+
+    def test_an_old_chat_gets_a_readable_alias_on_bootstrap(self, client, manager):
+        workspace = manager.workspace('default')
+        row = workspace.store.create_conversation('default', title='conv_old')
+        workspace.store.append_message(row['id'], 't-old', 'user', [{'type': 'text', 'text': '这张表适合做什么分析'}])
+        body = client.get('/api/ai/ws/bootstrap').get_json()
+        found = next(item for item in body['conversations'] if item['id'] == row['id'])
+        assert found['title'] == '这张表适合做什么分析', body['conversations']
+
     def test_conversations_memories_artifacts_settings_and_usage(self, client):
         created = client.post('/api/ai/ws/conversations', json={'title': 'T'}).get_json()
         conversation_id = created['conversation']['id']

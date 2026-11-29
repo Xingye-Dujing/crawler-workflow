@@ -87,9 +87,12 @@ const AISettings = {
     modelFor(provider, catalog) {
         const settings = this.load();
         const chosen = settings.models[provider] || '';
-        if (chosen) return chosen;
         const row = (catalog || []).find((item) => item.id === provider);
-        return row && row.models && row.models.length ? row.models[0].id : '';
+        const models = row && row.models ? row.models : [];
+        /* A model saved before the catalog was refreshed (deepseek-chat, opencode-go) is not a
+           choice any more: sending it gets a 400. Fall back to the catalog's first entry. */
+        if (chosen && (!models.length || models.some((item) => item.id === chosen))) return chosen;
+        return models.length ? models[0].id : chosen;
     },
 
     keyFor(provider) {
