@@ -243,6 +243,14 @@ loader 才在管理员令牌下解包。其余保持 `CloseApplications=yes`、U
 
 ## 体积边界
 
+**2026-11-30 构建（2026.11.30.1：AI 工作区与能力清单内核重构、37 个分析算子与 30 个图表清单化、运行引擎拆包与节点血缘、批量管理与图表工作台改进、会话别名与残留流修复）**：
+`CaiXiHui-win64.zip` **150,319,741 B（143.4 MB）**、`CaiXiHui-Setup.exe` **138,938,944 B（132.5 MB）**；
+`CaiXiHui-Online-Setup.exe` **17,310,955 B（16.5 MB）**——安装器代码与组件清单自 11-18 有改动，本轮一并重打，`patch_manifest.py --check` 仍是 `requireAdministrator`。
+构建用 `-Clean -Installer -Version 2026.11.30.1`，UPX 默认开：271 个二进制 239.9 → 95.8 MB（省 144.1 MB），0 跳过 0 失败；prune 释放 65.4 MB；zip 顶层仍只有 `CaiXiHui/`。
+Gitee 分片按 **99,614,720 B** 切（zip：99,614,720 + 50,705,021；Setup：99,614,720 + 39,324,224），拼接后的总摘要写在 `version.json`。
+macOS 应用 DMG 为 **213,455,259 / 220,841,508 B**（arm64 / x86_64），由 `macos-build.yml` 在 `exe-2026-11-30.1` 上构建并上传；两个在线安装器 DMG 为 18,873,464 / 19,987,882 B。
+发布前全量 fast **12632 passed / 7 skipped**，设备层（真 Chrome + Ollama）**207 passed / 14 skipped**，ruff 与两档 pylint 均通过。本轮没有量启动毫秒数：exe 的 manifest 是 `requireAdministrator`，发布用 shell 没有提权，启动数仍是 2026-11-09 的 1612 ms。
+
 **2026-11-21 构建（2026.11.21.1：AI 工作区与画布打通、量化内容分析、本地小模型、追踪与演示库；另修复 AI 数据库重建后 schema 缓存失效）**：
 `CaiXiHui-win64.zip` **159,474,374 B（152.1 MB）**、`CaiXiHui-Setup.exe` **147,244,841 B（140.4 MB）**；
 `CaiXiHui-Online-Setup.exe` 仍是上一版那份 **18,425,757 B（17.6 MB）**（安装器代码未变）。

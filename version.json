@@ -1,25 +1,37 @@
 {
   "schema": 1,
-  "version": "2026.11.21.1",
-  "released": "2026-11-21",
-  "notes": "本版把 AI 工作区与画布打通，并加入量化内容分析、本地小模型与演示库。\n\nAI 工作区：画布与 AI 工作区打通，节点 LLM 调用在会话里可见；新增三等级模型调用追踪与可复用的追踪会话；AI 回合不再丢失同轮工具调用，截断如实上报，所有写操作一律先征得同意；OpenRouter 流式响应按 SSE 帧解析。本次还在 OpenCode Go 通道加入了免费的 Hy4 flash Free 模型（工具、推理、视觉，100 万上下文）。\n\n内容分析：引入量化内容分析的演绎编码与编码信度（码本缓存隔离）；未判定、缺测与图表默认值在三种投影里得到同一个答案；阶段/分组相关的一致性修复随包。\n\n模型与选型：接入本地模型目录与 NER / 零样本 / 重排轻量模型，补全实测基准与备份；LLM 分层与本地模型实测选型，情感分析默认切换为多语料权重；扩展向量算子与缓存备份；追踪写入改为旁路且不逐 token 落库。\n\n演示与录屏：新增五个最佳实践演示工作流，演示库分类整理，加入可复用的全屏浏览器录屏脚本与桌面实机录屏。\n\n修复与健壮性：采集只轮换该轮换的账号并按账号校验 Cookie 路径、如实计数；请求字段按类型读取，错型输入得到具名 4xx 而不是 500；机器级入口收口到同一个权限判定，进程与排队行不再谎报归属；前端竞态、草稿持久化与链接转义不再悄悄丢改动；未配置的填充步骤是空操作；留存、日志与导出只释放/保留它真正处理过的那部分；AI 存储在数据库文件被重建后重新建表，避免后续调用落到空库。\n\n文档：校正 AGENTS.md 的命令、路径与 CI 说明，架构地图补上 runtime/policy 机器级权限入口，账号池文档同步轮换条件，README 增加宣传片章节。",
+  "version": "2026.11.30.1",
+  "released": "2026-11-30",
+  "notes": "本版完成 AI 工作区与能力清单内核重构：/api/ai/ws 成为唯一表面，节点、算子、图表与平台清单化，37 个分析算子与 30 个图表由清单渲染；运行引擎拆包并记录节点血缘，批量管理与图表工作台改进随包。旧会话的旧模型名会自动回落到当前目录，会话别名与残留“生成中”已修复；测试侧无断言用例降到 0，新增能力 × 测试矩阵与夜间变异扫描。更新清单未签名，客户端只核对 SHA-256。",
   "platforms": {
     "win32": {
       "archive": "zip",
-      "sha256": "ddcd85e0c9998e0f0a2d90a3d8d1b32af2de772248d497932b89b96febfa7add",
-      "size": 159474374,
+      "sha256": "1ff7520f8de46c218d9164eda5d47c07ecf8350b25386e696ad2f7418480f123",
+      "size": 150319741,
       "parts": [
         {
-          "url": "https://gitee.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-11-21.1/CaiXiHui-win64.zip.001",
-          "sha256": "b554c4ef05aed9998162d1452ee38ccadaf13b30deb197561317b3f63d14683e",
+          "url": "https://gitee.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-11-30.1/CaiXiHui-win64.zip.001",
+          "sha256": "b6ed6d5cbe349b655c6c15e728105d41c9f017760ae62e65cfd57f8294dccc80",
           "size": 99614720
         },
         {
-          "url": "https://gitee.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-11-21.1/CaiXiHui-win64.zip.002",
-          "sha256": "fba14fbc6c42a640eccc7bdb8ba43e5cabfa53903fbe64e566209e0d67c72a93",
-          "size": 59859654
+          "url": "https://gitee.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-11-30.1/CaiXiHui-win64.zip.002",
+          "sha256": "cbfdf086225855efbafccff7f911b817e734ddf65a278145d95fbf467973a6a6",
+          "size": 50705021
         }
       ]
+    },
+    "darwin-arm64": {
+      "archive": "dmg",
+      "url": "https://github.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-11-30.1/CaiXiHui-macOS-arm64.dmg",
+      "sha256": "c87d2f5e6411afcad5d51929548f4c8d426ab20c1140c0b7a4764cc09b9b518e",
+      "size": 213455259
+    },
+    "darwin-x64": {
+      "archive": "dmg",
+      "url": "https://github.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-11-30.1/CaiXiHui-macOS-x86_64.dmg",
+      "sha256": "930ede687eb1006d61161ded20b21eab2891826f75413586ad4ae27ce469ce61",
+      "size": 220841508
     }
   }
 }
