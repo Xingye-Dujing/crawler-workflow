@@ -25,6 +25,15 @@
       "folded": false
     },
     {
+      "id": "n_compile",
+      "type": "compile",
+      "title": "合成PDF",
+      "params": {},
+      "x": 1360,
+      "y": 469,
+      "folded": false
+    },
+    {
       "id": "f4",
       "type": "analysis",
       "title": "筛 图4",
@@ -37,96 +46,6 @@
       "operation": "filter_rows",
       "x": 680,
       "y": 49,
-      "folded": false
-    },
-    {
-      "id": "f6",
-      "type": "analysis",
-      "title": "筛 图6",
-      "params": {
-        "column": "图号",
-        "op": "eq",
-        "operation": "filter_rows",
-        "value": "图6"
-      },
-      "operation": "filter_rows",
-      "x": 680,
-      "y": 189,
-      "folded": false
-    },
-    {
-      "id": "f7",
-      "type": "analysis",
-      "title": "筛 图7",
-      "params": {
-        "column": "图号",
-        "op": "eq",
-        "operation": "filter_rows",
-        "value": "图7"
-      },
-      "operation": "filter_rows",
-      "x": 680,
-      "y": 329,
-      "folded": false
-    },
-    {
-      "id": "f8",
-      "type": "analysis",
-      "title": "筛 图8",
-      "params": {
-        "column": "图号",
-        "op": "eq",
-        "operation": "filter_rows",
-        "value": "图8"
-      },
-      "operation": "filter_rows",
-      "x": 680,
-      "y": 469,
-      "folded": false
-    },
-    {
-      "id": "f9",
-      "type": "analysis",
-      "title": "筛 图9",
-      "params": {
-        "column": "图号",
-        "op": "eq",
-        "operation": "filter_rows",
-        "value": "图9"
-      },
-      "operation": "filter_rows",
-      "x": 680,
-      "y": 609,
-      "folded": false
-    },
-    {
-      "id": "f10",
-      "type": "analysis",
-      "title": "筛 图10",
-      "params": {
-        "column": "图号",
-        "op": "eq",
-        "operation": "filter_rows",
-        "value": "图10"
-      },
-      "operation": "filter_rows",
-      "x": 680,
-      "y": 749,
-      "folded": false
-    },
-    {
-      "id": "f11",
-      "type": "analysis",
-      "title": "筛 图11",
-      "params": {
-        "column": "图号",
-        "op": "eq",
-        "operation": "filter_rows",
-        "value": "图11"
-      },
-      "operation": "filter_rows",
-      "x": 680,
-      "y": 889,
       "folded": false
     },
     {
@@ -150,6 +69,21 @@
       "folded": false
     },
     {
+      "id": "f6",
+      "type": "analysis",
+      "title": "筛 图6",
+      "params": {
+        "column": "图号",
+        "op": "eq",
+        "operation": "filter_rows",
+        "value": "图6"
+      },
+      "operation": "filter_rows",
+      "x": 680,
+      "y": 189,
+      "folded": false
+    },
+    {
       "id": "v6",
       "type": "visualize",
       "title": "图6 实际vs应然",
@@ -167,6 +101,21 @@
       },
       "x": 1020,
       "y": 154,
+      "folded": false
+    },
+    {
+      "id": "f7",
+      "type": "analysis",
+      "title": "筛 图7",
+      "params": {
+        "column": "图号",
+        "op": "eq",
+        "operation": "filter_rows",
+        "value": "图7"
+      },
+      "operation": "filter_rows",
+      "x": 680,
+      "y": 329,
       "folded": false
     },
     {
@@ -190,6 +139,21 @@
       "folded": false
     },
     {
+      "id": "f8",
+      "type": "analysis",
+      "title": "筛 图8",
+      "params": {
+        "column": "图号",
+        "op": "eq",
+        "operation": "filter_rows",
+        "value": "图8"
+      },
+      "operation": "filter_rows",
+      "x": 680,
+      "y": 469,
+      "folded": false
+    },
+    {
       "id": "v8",
       "type": "visualize",
       "title": "图8 理由分布",
@@ -207,6 +171,21 @@
       },
       "x": 1020,
       "y": 462,
+      "folded": false
+    },
+    {
+      "id": "f9",
+      "type": "analysis",
+      "title": "筛 图9",
+      "params": {
+        "column": "图号",
+        "op": "eq",
+        "operation": "filter_rows",
+        "value": "图9"
+      },
+      "operation": "filter_rows",
+      "x": 680,
+      "y": 609,
       "folded": false
     },
     {
@@ -230,6 +209,21 @@
       "folded": false
     },
     {
+      "id": "f10",
+      "type": "analysis",
+      "title": "筛 图10",
+      "params": {
+        "column": "图号",
+        "op": "eq",
+        "operation": "filter_rows",
+        "value": "图10"
+      },
+      "operation": "filter_rows",
+      "x": 680,
+      "y": 749,
+      "folded": false
+    },
+    {
       "id": "v10",
       "type": "visualize",
       "title": "图10 场景x主张",
@@ -250,6 +244,21 @@
       "folded": false
     },
     {
+      "id": "f11",
+      "type": "analysis",
+      "title": "筛 图11",
+      "params": {
+        "column": "图号",
+        "op": "eq",
+        "operation": "filter_rows",
+        "value": "图11"
+      },
+      "operation": "filter_rows",
+      "x": 680,
+      "y": 889,
+      "folded": false
+    },
+    {
       "id": "v11",
       "type": "visualize",
       "title": "图11 理由到主张",
@@ -263,19 +272,11 @@
         "tokenize": false,
         "value_field": "计数",
         "x_field": "行类别",
-        "y_field": "列类别"
+        "y_field": "列类别",
+        "enabled": true
       },
       "x": 1020,
       "y": 924,
-      "folded": false
-    },
-    {
-      "id": "n_compile",
-      "type": "compile",
-      "title": "合成PDF",
-      "params": {},
-      "x": 1360,
-      "y": 469,
       "folded": false
     }
   ],
@@ -374,9 +375,9 @@
     "headless": true,
     "disabledTypes": [],
     "view": {
-      "panX": 124.80648330058943,
+      "panX": 243.8634577603143,
       "panY": 88,
-      "zoom": 0.9223968565815324
+      "zoom": 1.0703339882121807
     }
   },
   "name": "大学生恋爱经济关系"
