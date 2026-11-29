@@ -8157,6 +8157,9 @@
               ['png', '导出 PNG'],
               ['svg', '导出 SVG'],
               ['pdf', '导出 PDF'],
+              ...(window.ZenVizTex && typeof window.ZenVizTex.exportDocx === 'function'
+                ? [['docx', '导出 DOCX']]
+                : []),
               ['sep'],
               ['export-transparency', '透明背景'],
               ['sep'],
@@ -8425,6 +8428,7 @@
           if (id === 'png') return exportPNG()
           if (id === 'svg') return exportSVG()
           if (id === 'pdf') return exportPDF()
+          if (id === 'docx') return exportDOCX()
         }
         $$('.menu-btn').forEach(
           (btn) =>
@@ -8593,15 +8597,19 @@
                 `<button class="palette-pick ${state.palette === v ? 'active' : ''}" type="button" data-palette="${v}"><span class="palette-pick-title">${n}</span><span class="palette-preview">${palettePreview(v)}</span></button>`,
             )
             .join('')}</div></section>`
-          const exportSec = `<section class="ins-group"><div class="ins-head"><b>输出</b><span>05</span></div>${fieldRange('导出倍数', 'exportScale', 1, 8, 0.5, state.exportScale)}${fieldStateToggle('透明背景', 'exportTransparent', state.exportTransparent)}<div class="field"><label>PDF方向</label>${zenSelect(
-            'orientation',
-            state.pdfOrientation,
-            [
-              ['landscape', '横向'],
-              ['portrait', '纵向'],
-            ],
-            false,
-          )}</div></section>`
+          const orientationField =
+            window.ZenVizTex && typeof window.ZenVizTex.exportPdf === 'function'
+              ? ''
+              : `<div class="field"><label>PDF方向</label>${zenSelect(
+                  'orientation',
+                  state.pdfOrientation,
+                  [
+                    ['landscape', '横向'],
+                    ['portrait', '纵向'],
+                  ],
+                  false,
+                )}</div>`
+          const exportSec = `<section class="ins-group"><div class="ins-head"><b>输出</b><span>05</span></div>${fieldRange('导出倍数', 'exportScale', 1, 8, 0.5, state.exportScale)}${fieldStateToggle('透明背景', 'exportTransparent', state.exportTransparent)}${orientationField}</section>`
           host.innerHTML = common + extra + paletteSec + exportSec
           bindInspector()
         }
@@ -13256,6 +13264,9 @@
         }
         async function exportPDF() {
           try {
+            if (window.ZenVizTex && typeof window.ZenVizTex.exportPdf === 'function') {
+              return await window.ZenVizTex.exportPdf()
+            }
             if (!window.jspdf) throw Error('jsPDF 未加载')
             // PDF 页面本身不透明，透明背景在这里没有意义，统一铺白底导出
             const { canvas, capped } =
@@ -13292,6 +13303,16 @@
             exportDone('PDF', c, capped, false)
           } catch (e) {
             reportError('PDF 导出失败', e, true)
+          }
+        }
+        async function exportDOCX() {
+          try {
+            if (!window.ZenVizTex || typeof window.ZenVizTex.exportDocx !== 'function') {
+              throw new Error('当前产品未提供 DOCX 编译服务')
+            }
+            return await window.ZenVizTex.exportDocx()
+          } catch (e) {
+            reportError('DOCX 导出失败', e, true)
           }
         }
 
@@ -14370,9 +14391,9 @@
               if (token === latexToken) latexLoading(message)
             })
             if (token !== latexToken) return
-            if (!result || !result.url) throw new Error((result && result.error) || '编译服务未返回 PDF')
+            if (!result || !result.pdfUrl) throw new Error((result && result.error) || '编译服务未返回 PDF')
             if (latexUrl && latexUrl.startsWith('blob:')) URL.revokeObjectURL(latexUrl)
-            latexUrl = result.url
+            latexUrl = result.pdfUrl
             latexLoading('正在打开 PDF…')
             const frame = $('#latex-frame')
             await new Promise((resolve, reject) => {
@@ -14395,7 +14416,7 @@
               }
               frame.addEventListener('load', onLoad)
               frame.addEventListener('error', onError)
-              frame.src = result.url
+              frame.src = result.pdfUrl
             })
             if (token !== latexToken) return
             $('#latex-loading').hidden = true
@@ -14422,6 +14443,8 @@
         $('#save-png-btn').onclick = exportPNG
         $('#save-svg-btn').onclick = exportSVG
         $('#save-pdf-btn').onclick = exportPDF
+        const docxButton = $('#save-docx-btn')
+        if (docxButton) docxButton.onclick = exportDOCX
         $('#save-tex-btn').onclick = exportTeX
         $('#reset-inspector-btn').onclick = resetCurrentEngineProperties
         $('#reset-btn').onclick = () => {
@@ -14555,7 +14578,7 @@
             const bytes = new Uint8Array(binary.length)
             for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
             const blob = new Blob([bytes], { type: 'application/pdf' })
-            return { url: URL.createObjectURL(blob) }
+            return { pdfUrl: URL.createObjectURL(blob) }
           },
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init)
