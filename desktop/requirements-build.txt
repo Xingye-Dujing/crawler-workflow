@@ -3,3 +3,7 @@
 # BUNDLE/COLLECT/strip behaviour belongs to this version, and the macOS and Windows builders
 # must not resolve different ones.
 pyinstaller==6.22.3
+# desktop/patch_manifest.py rewrites Inno Setup's outer manifest to requireAdministrator; the build
+# script runs it with the build venv's interpreter, so the parser must live there. The release
+# workflow's -PackageOnly job installs it explicitly because that stage skips venv creation.
+pefile==2024.8.26
