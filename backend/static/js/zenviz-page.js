@@ -12748,45 +12748,59 @@
           return window.ZenvizParse.textData(raw)
         }
 
+        async function importDataFile(f) {
+          const name = f.name.toLowerCase()
+          let emptyWorkbook = false
+          if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+            if (!window.XLSX) throw Error('SheetJS 未加载')
+            const ab = await f.arrayBuffer()
+            const wb = XLSX.read(ab, { type: 'array' })
+            const ws = wb.Sheets[wb.SheetNames[0]]
+            const aoa = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) : []
+            state.data = aoaToData(aoa)
+            emptyWorkbook = !state.data.headers.length && !state.data.rows.length
+          } else {
+            const raw = await f.text()
+            state.data = parseTextData(raw)
+          }
+          normalizeDataSelection({ fillDefaults: true })
+          schedulePersist()
+          renderDataTable()
+          const validation = validateDataMapping(state.type)
+          if (emptyWorkbook) {
+            renderChart(false)
+            setStatus('XLSX 工作表为空 · 已载入空表', 'warn')
+          } else if (validation.valid) {
+            renderChart()
+            setStatus('已导入 · ' + f.name)
+          } else {
+            renderChart(false)
+            setStatus('已导入 · ' + f.name + ' · ' + validation.message, 'warn')
+          }
+        }
         $('#import-btn').onclick = () => $('#file-input').click()
         $('#file-input').onchange = async (e) => {
           const f = e.target.files?.[0]
           if (!f) return
           try {
-            const name = f.name.toLowerCase()
-            let emptyWorkbook = false
-            if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
-              if (!window.XLSX) throw Error('SheetJS 未加载')
-              const ab = await f.arrayBuffer()
-              const wb = XLSX.read(ab, { type: 'array' })
-              const ws = wb.Sheets[wb.SheetNames[0]]
-              const aoa = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) : []
-              state.data = aoaToData(aoa)
-              emptyWorkbook = !state.data.headers.length && !state.data.rows.length
-            } else {
-              const raw = await f.text()
-              state.data = parseTextData(raw)
-            }
-            normalizeDataSelection({ fillDefaults: true })
-            schedulePersist()
-            renderDataTable()
-            const validation = validateDataMapping(state.type)
-            if (emptyWorkbook) {
-              renderChart(false)
-              setStatus('XLSX 工作表为空 · 已载入空表', 'warn')
-            } else if (validation.valid) {
-              renderChart()
-              setStatus('已导入 · ' + f.name)
-            } else {
-              renderChart(false)
-              setStatus('已导入 · ' + f.name + ' · ' + validation.message, 'warn')
-            }
+            await importDataFile(f)
           } catch (err) {
             console.error(err)
             setStatus('导入失败 · ' + (err.message || err), 'err')
           } finally {
             e.target.value = ''
           }
+        }
+        if (window.OMMDesktop && typeof window.OMMDesktop.registerImporter === 'function') {
+          window.OMMDesktop.registerImporter(async (file) => {
+            if (!/\.(csv|txt|xlsx|xls|tsv)$/i.test(file.name)) return false
+            try {
+              await importDataFile(file)
+              return { handled: true, ok: true }
+            } catch (err) {
+              return { handled: true, ok: false, error: err.message || String(err) }
+            }
+          })
         }
         function aoaToData(a) {
           const rows = a
