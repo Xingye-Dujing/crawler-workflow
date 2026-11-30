@@ -53,6 +53,23 @@ def _root(kind: str) -> Path:
     return KERNEL_ROOT / KIND_DIRS[kind]
 
 
+def _refuse_a_missing_tree() -> None:
+    """A host that cannot list the tree refuses BY NAME, never with an empty catalogue.
+
+    Discovery is a directory listing, so a host whose ``capabilities_kernel`` package has no files
+    beside it — a PyInstaller bundle carries only compiled modules — has no capability at all. That
+    used to surface as ``LookupError: no operator manifest 'filter_rows'`` from an unrelated import;
+    the measured packaged-desktop failure now names the missing tree and the build input that puts
+    it there.
+    """
+    if not KERNEL_ROOT.is_dir():
+        raise ManifestError(
+            f'the capability tree {KERNEL_ROOT} is not readable: capabilities are found by listing '
+            '<kind>/<id>/manifest.py, so a compiled bundle must ship those files as data '
+            '(desktop/frozen_modules.capability_manifest_datas)',
+        )
+
+
 def describe(kind: str) -> dict[str, tuple[str, str]]:
     """``{id: (declaring path, module name)}`` for *kind*, without importing anything.
 
@@ -61,6 +78,7 @@ def describe(kind: str) -> dict[str, tuple[str, str]]:
     imported first. The id must equal its directory/module name so the tree itself is the index.
     """
     root = _root(kind)
+    _refuse_a_missing_tree()
     if not root.is_dir():
         return {}
     tree = KIND_DIRS[kind]

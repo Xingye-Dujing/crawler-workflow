@@ -71,6 +71,14 @@ class TestDiscovery:
         monkeypatch.setattr(registry, 'KERNEL_ROOT', tmp_path)
         assert registry.describe('node') == {}
 
+    def test_a_host_without_the_tree_is_refused_not_left_silently_empty(self, monkeypatch, tmp_path):
+        """Discovery is a LISTING, so compiled modules with no files beside them read as "no
+        capabilities" — how the packaged app died with a LookupError far from the cause. The refusal
+        names the tree and the build input that ships it."""
+        monkeypatch.setattr(registry, 'KERNEL_ROOT', tmp_path / 'compiled-only')
+        with pytest.raises(registry.ManifestError, match='capability tree'):
+            registry.describe('node')
+
 
 class TestRefusals:
     def _fake_import(self, monkeypatch, manifest):

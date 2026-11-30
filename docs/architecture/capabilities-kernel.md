@@ -119,6 +119,16 @@ backend/capabilities_kernel/
 
 按名拒绝的情况：未知 kind、同一 id 同时有 `x.py` 与 `x/manifest.py`、`api_version` 不是当前版本、清单目录名与 `identity.id` 不一致、九段结构不完整、handler/validator 不是 `module:function` 或不可调用。
 
+### 冻结构建（PyInstaller）
+
+注册表的发现是一次**目录列举**：先由 `<kind>/<id>/manifest.py`（或旧的 `<kind>/<id>.py`）得到 id，再按 id 导入模块。
+PyInstaller 把模块编进 PYZ 归档、不保留源码目录，所以桌面构建必须把清单**当数据**再发一份：两个 spec 调用
+`desktop/frozen_modules.capability_manifest_datas(BACKEND)`，落到 `KERNEL_ROOT` 会解析到的
+`capabilities_kernel/...` 下。缺了这一步，打包后的应用在导入 `services.analysis.kernels` 时按名失败
+（实测 2026-12-01：`LookupError: no operator manifest 'filter_rows'`）。整棵树不可读时 `describe()` 现在按名拒绝，
+不再返回一个与“没有能力”长得一样的空集合；`tests/unit/desktop/test_desktop_packaging.py` 把同一份数据列表
+铺进临时目录后重跑发现，证明发出去的布局就是注册表要找的布局。
+
 ## 今天已经派生的表面
 
 - `nodes/catalog.py`：全部类型从清单合并，按 `identity.order` 插回原槽位；字面表为空。

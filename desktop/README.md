@@ -150,6 +150,13 @@ mitmproxy / pytest / ruff，因此这些包不会被 PyInstaller 收进发行包
 Matplotlib 的 GUI 后端、Selenium 的 Linux/macOS driver 等无用负载排掉；`prune_dist.py`
 在构建后做一次保守的清理并报告释放了多少空间。
 
+**能力清单既是模块，也是构建输入**：`capabilities_kernel.registry` 靠**列目录**发现能力
+（`<kind>/<id>/manifest.py`），而 PyInstaller 只把模块编进 PYZ、不留源码目录。两个 spec 因此还调用
+`frozen_modules.capability_manifest_datas(BACKEND)`，把清单按原路径当数据再发一份。少了它，打包后的应用在导入
+`services.analysis.kernels` 时按名失败（实测 2026-12-01：`LookupError: no operator manifest 'filter_rows'`）；
+`tests/unit/desktop/test_desktop_packaging.py` 把同一份数据列表铺进临时目录再跑一遍发现，钉住“发出去的布局就是
+注册表要找的布局”。新增能力只加目录，这个列表与 hidden imports 都从文件树算出来，不需要再记一次。
+
 ## 分发链：签名、安装器与清单
 
 借鉴 `anomalyco/hex` 的分发链（MIT），但只抄"字节怎么被签名、怎么被核对"这一层，不碰

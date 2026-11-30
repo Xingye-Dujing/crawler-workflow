@@ -72,6 +72,39 @@ def source_snapshot_datas(backend: Path | str, root: Path | str) -> list[tuple[s
     return out
 
 
+def capability_manifest_datas(backend: Path | str) -> list[tuple[str, str]]:
+    """The capability manifests as DATA, at the path ``capabilities_kernel.registry`` lists them.
+
+    The registry learns that a capability exists by LISTING ``<kind>/<id>/manifest.py`` (or the older
+    ``<kind>/<id>.py``) and only then imports that module by name. PyInstaller bundles the modules
+    compiled inside its PYZ archive and keeps no source tree, so a packaged app found an empty
+    collection and died at import with ``LookupError: no operator manifest 'filter_rows'`` (measured
+    2026-12-01). Shipping the manifests beside the compiled modules keeps discovery, the duplicate
+    check and ``id == directory`` working unchanged in both shapes.
+
+    A flat ``.py`` at the kind's top level is the older single-file form; ``_``-prefixed helpers are
+    shared modules, not capabilities, and the registry skips them the same way. Empty when the tree
+    is absent — the caller decides whether that is a refusal, so this stays a reader.
+    """
+    backend_root = Path(backend)
+    kernel = backend_root / 'capabilities_kernel'
+    if not kernel.is_dir():
+        return []
+    out: list[tuple[str, str]] = []
+    for kind_dir in sorted(path for path in kernel.iterdir() if path.is_dir()):
+        if kind_dir.name.startswith(('_', '.')) or kind_dir.name == '__pycache__':
+            continue
+        for entry in sorted(kind_dir.iterdir()):
+            if entry.is_file() and entry.suffix == '.py' and not entry.name.startswith('_'):
+                manifest = entry
+            elif entry.is_dir() and (entry / 'manifest.py').is_file():
+                manifest = entry / 'manifest.py'
+            else:
+                continue
+            out.append((str(manifest), manifest.parent.relative_to(backend_root).as_posix()))
+    return out
+
+
 def package_module_names(backend: Path | str, package: str) -> list[str]:
     """Every dotted module name under ``backend/<package>``, in sorted order.
 

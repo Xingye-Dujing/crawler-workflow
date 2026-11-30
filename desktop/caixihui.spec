@@ -23,7 +23,7 @@ ROOT = SPEC_DIR.parent
 BACKEND = ROOT / 'backend'
 if str(SPEC_DIR) not in sys.path:
     sys.path.insert(0, str(SPEC_DIR))
-from frozen_modules import package_module_names, source_snapshot_datas
+from frozen_modules import capability_manifest_datas, package_module_names, source_snapshot_datas
 # UPX is NOT applied here: PyInstaller compresses nothing and barely says so when the tool is
 # not on PATH, which would make the shipped folder's size a guess. `build_windows.ps1` runs
 # `compress_dist.py` after the prune step — it names the missing tool, verifies each file with
@@ -40,6 +40,10 @@ datas = [
 ]
 # A read-only source snapshot so the packaged AI can cite a file and a line (the developer skill).
 datas += source_snapshot_datas(BACKEND, ROOT)
+# The capability registry learns ids by LISTING ``capabilities_kernel/<kind>/<id>/manifest.py``; the
+# compiled modules alone give it nothing to list. Without these files the packaged app dies at import
+# with ``LookupError: no operator manifest 'filter_rows'`` (measured 2026-12-01).
+datas += capability_manifest_datas(BACKEND)
 for model in sorted(glob.glob(str(ROOT / 'data' / 'models' / '*.pkl'))):
     datas.append((model, 'seed/models'))
 

@@ -27,8 +27,10 @@ powershell -ExecutionPolicy Bypass -File desktop\build_windows.ps1 -Clean -Insta
 Produces `dist\CaiXiHui-Setup.exe` and `dist\CaiXiHui-win64.zip`; record size + SHA-256, then shard
 both at 99,614,720 B for Gitee. PyInstaller collects backend packages by name
 (`desktop/caixihui.spec`), plus a read-only `source/` snapshot
-(`frozen_modules.source_snapshot_datas`) so the packaged AI can cite code. UPX runs only after the
-prune, verifies each file, and restores a file it cannot pack.
+(`frozen_modules.source_snapshot_datas`) so the packaged AI can cite code, and the capability
+manifests as data (`capability_manifest_datas`) because the kernel registry discovers them by
+listing the tree. UPX runs only after the prune, verifies each file, and restores a file it cannot
+pack.
 
 ## macOS
 
@@ -63,6 +65,10 @@ never in a release job.
 
 - A new top-level backend package not added to the spec tuple → startup `ModuleNotFoundError`;
   `tests/unit/desktop/test_desktop_packaging.py` is the gate.
+- A capability tree shipped without its manifest files → startup
+  `LookupError: no operator manifest '<id>'`; both specs call
+  `frozen_modules.capability_manifest_datas(BACKEND)` and the same test file runs the registry
+  against that data list.
 - A Python node/script feature shipped without the `ai`/`services` packages or the source snapshot.
 - A macOS payload built on Linux, or an `.app` unzipped instead of `ditto`-copied.
 - `version.json` updated before the assets exist → every client sees an update it cannot download.

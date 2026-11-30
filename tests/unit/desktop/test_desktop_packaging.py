@@ -532,6 +532,54 @@ class TestTheBuildKnowsEveryPackage:
         assert missing == set(), f'the spec states hidden imports that no longer exist: {sorted(missing)}'
 
 
+class TestTheCapabilityTreeTravelsWithTheBuild:
+    """The kernel registry finds capabilities by LISTING ``<kind>/<id>/manifest.py``.
+
+    PyInstaller carries those modules compiled inside the PYZ archive and keeps no source files, so
+    the 2026-12-01 packaged build read an empty collection and died at import with
+    ``LookupError: no operator manifest 'filter_rows'``. The specs ship the manifests as data; the
+    last case runs the registry against exactly the layout that list produces.
+    """
+
+    KINDS = ('node', 'operator', 'chart', 'platform')
+
+    def test_both_specs_ship_the_manifests_through_the_shared_reader(self):
+        for name in ('caixihui.spec', 'caixihui_macos.spec'):
+            spec = (PACKAGING / name).read_text(encoding='utf-8')
+            assert 'datas += capability_manifest_datas(BACKEND)' in spec, f'{name} does not ship the capability tree'
+
+    def test_no_manifest_file_the_registry_lists_is_left_behind(self):
+        kernel = REPO / 'backend' / 'capabilities_kernel'
+        entries = _frozen().capability_manifest_datas(REPO / 'backend')
+        shipped = {Path(source) for source, _destination in entries}
+        destinations = [_destination for _source, _destination in entries]
+        assert len(destinations) == len(set(destinations)), 'two manifests would be written to the same folder'
+        described = set()
+        for kind_dir in (path for path in kernel.iterdir() if path.is_dir()):
+            described |= {path for path in kind_dir.glob('*.py') if not path.name.startswith('_')}
+            described |= set(kind_dir.glob('*/manifest.py'))
+        assert shipped == described
+        assert _frozen().capability_manifest_datas(REPO / 'no-such-backend') == []
+
+    def test_the_shipped_layout_is_what_the_registry_reads(self, monkeypatch, tmp_path):
+        from capabilities_kernel import registry
+
+        expected = {kind: set(registry.describe(kind)) for kind in self.KINDS}
+        assert expected['operator'] and expected['node'] and expected['chart'] and expected['platform']
+
+        for source, destination in _frozen().capability_manifest_datas(REPO / 'backend'):
+            target = tmp_path / destination
+            target.mkdir(parents=True, exist_ok=True)
+            (target / Path(source).name).write_bytes(Path(source).read_bytes())
+
+        # In the frozen app ``KERNEL_ROOT`` is ``<bundle>/capabilities_kernel``; the data list's
+        # destinations are relative to the bundle root, so this is the same layout the user runs.
+        monkeypatch.setattr(registry, 'KERNEL_ROOT', tmp_path / 'capabilities_kernel')
+        shipped = {kind: set(registry.describe(kind)) for kind in self.KINDS}
+        assert shipped == expected
+        assert 'filter_rows' in shipped['operator'], 'the operator the packaged build failed on'
+
+
 class TestPackagingContract:
     def test_the_spec_builds_a_folder_and_excludes_the_giant_optional_stacks(self):
         spec = (PACKAGING / 'caixihui.spec').read_text(encoding='utf-8')
