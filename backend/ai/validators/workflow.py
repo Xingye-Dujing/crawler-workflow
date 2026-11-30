@@ -1,8 +1,10 @@
 """The workflow-draft validator: structure plus the engine's own run validation.
 
-A thin adapter over ``workflow_draft.validate``. Its ``{ok, structural, engine}`` report is a
-published shape — the ``workflow_validate`` tool and ``/api/workflow/validate`` both return it — so
-the validator carries it through unchanged instead of redefining a second contract.
+A thin adapter over ``workflow_draft.validate``. Its ``{ok, structural, engine}`` report is the
+AI surface's published shape — the ``workflow_validate`` tool and ``POST /api/ai/ws/workflow/validate``
+both answer with it — so the validator carries it through unchanged instead of redefining a second
+contract. The browser's run gate (``POST /api/workflow/validate``) is not this shape: it asks the
+same engine for its per-node entries.
 """
 
 from ai import workflow_draft

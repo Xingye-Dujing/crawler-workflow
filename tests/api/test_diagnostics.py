@@ -196,3 +196,80 @@ def test_a_clean_canvas_passes_the_run_gate(client):
     data = client.post('/api/workflow/validate', json=body).get_json()
     assert data['messages'] == []
     assert data['perNode'] == {}
+
+
+def test_the_run_gate_reads_the_payload_the_browser_actually_sends(client):
+    """``workflow.validateDetailed`` posts ``{workflow: canvas.toWorkflowJSON()}`` — the same wrapper
+    ``/api/workflow/execute`` takes, with ``nodes`` as a LIST. The route used to read only a flat
+    ``body['nodes']`` dict, so every browser Run was refused with ``engine.empty_canvas`` while the
+    canvas was full (measured 2026-12-01)."""
+    body = {
+        'workflow': {
+            'nodes': [
+                {'id': 'n', 'type': 'name', 'params': {'workflow_name': 'x'}},
+                {'id': 'u', 'type': 'upload', 'params': {'dataset_id': 'd1'}},
+                {'id': 'o', 'type': 'output', 'params': {'operation': 'save', 'filename': 'x.csv'}},
+            ],
+            'connections': [{'from': 'n', 'to': 'u'}, {'from': 'u', 'to': 'o'}],
+            'settings': {'mode': 'serial', 'headless': True, 'disabledTypes': []},
+        },
+    }
+    data = client.post('/api/workflow/validate', json=body).get_json()
+    codes = [entry['code'] for entry in data['entries']]
+    assert 'engine.empty_canvas' not in codes, 'the wrapped browser payload was read as an empty canvas'
+    assert data['messages'] == []
+
+
+def test_a_wrapped_source_payload_is_judged_by_its_own_rule(client):
+    """The exact 2026-12-01 symptom: a Data Source node missing a required field, sent the way
+    the browser sends it. The old reader answered “画布上没有任何节点”, so the source rule never
+    ran — the gate told the user the wrong thing about the node they were looking at. The same
+    node with its links is clean, so this pins both directions of the matrix rule. WeChat is the
+    one mode with no session to probe, which keeps the case about the payload and not a login."""
+
+    def source(urls):
+        return {
+            'workflow': {
+                'nodes': [
+                    {
+                        'id': 's',
+                        'type': 'source',
+                        'params': {'platform': 'wechat', 'collect': 'posts', 'urls': urls},
+                    },
+                    {'id': 'o', 'type': 'output', 'params': {'operation': 'save', 'filename': 'x.csv'}},
+                ],
+                'connections': [{'from': 's', 'to': 'o'}],
+                'settings': {},
+            }
+        }
+
+    refused = client.post('/api/workflow/validate', json=source(''), headers={'X-Lang': 'zh'}).get_json()
+    assert [entry['code'] for entry in refused['entries']] == ['engine.source']
+    assert '文章链接' in refused['messages'][0]
+    assert refused['perNode']['s'] == refused['messages']
+
+    clean = client.post('/api/workflow/validate', json=source('https://mp.weixin.qq.com/s/x')).get_json()
+    assert clean['messages'] == []
+
+
+def test_a_payload_the_run_path_refuses_by_shape_answers_the_same_message(client):
+    """A node without an id is refused BY NAME by ``begin_run``; the gate used to raise inside
+    ``WorkflowEngine`` (``KeyError: 'id'``) and the browser could only say “校验不可用”. The same
+    guard now answers the same sentence here, so the person sees what to fix."""
+    body = {'workflow': {'nodes': [{'type': 'source', 'params': {}}], 'connections': [], 'settings': {}}}
+    data = client.post('/api/workflow/validate', json=body).get_json()
+    assert data['ok'] is True
+    assert data['messages'] and 'id' in data['messages'][0].lower()
+    assert data['entries'][0]['code'] == 'engine.workflow_shape'
+
+
+def test_both_request_shapes_gate_one_graph(client):
+    """The flat diagnostics shape and the wrapped run shape must answer identically — two readers
+    of one payload is how the browser got a refusal the panel could not see."""
+    nodes = [{'id': 's', 'type': 'source', 'params': {}}]
+    flat = {'nodes': {node['id']: node for node in nodes}, 'connections': [], 'settings': {}}
+    wrapped = {'workflow': {'nodes': nodes, 'connections': [], 'settings': {}}}
+    first = client.post('/api/workflow/validate', json=flat).get_json()
+    second = client.post('/api/workflow/validate', json=wrapped).get_json()
+    assert first['messages'] and first['messages'] == second['messages']
+    assert [entry['code'] for entry in first['entries']] == [entry['code'] for entry in second['entries']]

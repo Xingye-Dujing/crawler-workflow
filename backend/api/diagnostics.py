@@ -17,6 +17,7 @@ from nodes.schema import param_errors
 from api.http import _bad_body, _json_body
 from engine.workflow import WorkflowEngine, effective_workflow
 from i18n import t
+from services.runs.payload import workflow_shape_error
 from services.validation import contracts
 
 logger = logging.getLogger(__name__)
@@ -25,19 +26,36 @@ bp = Blueprint('diagnostics', __name__)
 
 
 def _workflow_from_body(body: dict) -> dict:
-    """The workflow a diagnostics/validate request describes, with every shape guarded."""
-    nodes = body.get('nodes')
-    if not isinstance(nodes, dict):
-        nodes = {}
-    connections = body.get('connections')
+    """The workflow a diagnostics/validate request describes, with every shape guarded.
+
+    The browser posts the SAME payload to the run gate that it posts to
+    ``/api/workflow/execute`` — ``{'workflow': {'nodes': [...], ...}}`` — while the edit-time
+    diagnostics panel sends the flat ``{nodes: {id: node}, connections, settings}`` form (its own
+    payload builder). Both describe one graph, so this reader accepts either. It used to read
+    ``body['nodes']`` only: the wrapped run payload missed it and every browser Run was refused with
+    ``engine.empty_canvas`` on a canvas full of nodes (measured 2026-12-01).
+    """
+    nested = body.get('workflow')
+    source = nested if isinstance(nested, dict) else body
+    nodes = source.get('nodes')
+    if isinstance(nodes, dict):
+        # The diagnostics shape addresses nodes by dict key; the engine addresses them by ``id``.
+        nodes = [{'id': str(nid), **node} for nid, node in nodes.items() if isinstance(node, dict)]
+    elif not isinstance(nodes, list):
+        nodes = []
+    connections = source.get('connections')
     if not isinstance(connections, list):
         connections = []
-    settings = body.get('settings')
+    settings = source.get('settings')
     if not isinstance(settings, dict):
         # ``effective_workflow`` reads ``settings.get(...)`` before this route's guarded block, so
         # a string here used to kill the very route that exists to survive a malformed canvas.
         settings = {}
-    return {'nodes': list(nodes.values()), 'connections': connections, 'settings': settings}
+    return {
+        'nodes': [node for node in nodes if isinstance(node, dict)],
+        'connections': connections,
+        'settings': settings,
+    }
 
 
 def _samples(workflow: dict) -> dict:
@@ -177,8 +195,24 @@ def workflow_validate():
     The canvas used to keep a JavaScript copy of every node's pre-run rule (``runs.js``); the
     two drifted, and a stored option the server refused could still pass the panel. The answer
     here is ``engine.workflow``'s own entries, worded by the request's language.
+
+    A payload the run path refuses as a SHAPE problem (a node without an id, non-object ``params``)
+    answers with the same named message here instead of raising into an HTML 500 — the browser
+    words a 500 as “校验不可用”, which hides the real defect from the person who can fix it.
     """
     body = _json_body()
     if body is None:
         return _bad_body()
-    return jsonify({'ok': True, **validation_payload(effective_workflow(_workflow_from_body(body)))})
+    workflow = _workflow_from_body(body)
+    shape_error = workflow_shape_error({'workflow': workflow})
+    if shape_error:
+        entry = {
+            'id': None,
+            'code': 'engine.workflow_shape',
+            'message': shape_error,
+            'severity': 'error',
+            'param': '',
+            'fix': None,
+        }
+        return jsonify({'ok': True, 'messages': [shape_error], 'perNode': {}, 'entries': [entry]})
+    return jsonify({'ok': True, **validation_payload(effective_workflow(workflow))})

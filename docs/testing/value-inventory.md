@@ -4,7 +4,7 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**466**
-- 用例（定义数，参数化会展开成更多次运行）：**8880**
+- 用例（定义数，参数化会展开成更多次运行）：**8888**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -43,7 +43,7 @@
 | `tests/api/test_cookie_save_plants_profile.py` | 18 | 0 | 0 | 0 |
 | `tests/api/test_data_api.py` | 53 | 0 | 0 | 0 |
 | `tests/api/test_dataset_merge_api.py` | 5 | 0 | 0 | 0 |
-| `tests/api/test_diagnostics.py` | 11 | 0 | 0 | 0 |
+| `tests/api/test_diagnostics.py` | 15 | 0 | 0 | 0 |
 | `tests/api/test_diagnostics_problems.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_document_jobs_api.py` | 5 | 0 | 0 | 0 |
 | `tests/api/test_error_envelope.py` | 7 | 0 | 0 | 0 |
@@ -219,7 +219,7 @@
 | `tests/unit/capabilities/test_accumulate_manifest.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/capabilities/test_analysis_manifest.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/capabilities/test_biblio_manifest.py` | 21 | 0 | 0 | 0 |
-| `tests/unit/capabilities/test_capabilities_kernel.py` | 14 | 0 | 0 | 0 |
+| `tests/unit/capabilities/test_capabilities_kernel.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/capabilities/test_chart_manifests.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/capabilities/test_comment_manifest.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/capabilities/test_compile_manifest.py` | 7 | 0 | 0 | 0 |
@@ -291,7 +291,7 @@
 | `tests/unit/desktop/test_bert_install.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/desktop/test_bootstrap_plan.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/desktop/test_bootstrap_server.py` | 16 | 0 | 0 | 0 |
-| `tests/unit/desktop/test_desktop_packaging.py` | 98 | 0 | 3 | 0 |
+| `tests/unit/desktop/test_desktop_packaging.py` | 101 | 0 | 3 | 0 |
 | `tests/unit/desktop/test_desktop_shell.py` | 19 | 0 | 0 | 0 |
 | `tests/unit/desktop/test_macos_installer.py` | 17 | 0 | 1 | 0 |
 | `tests/unit/desktop/test_macos_packaging.py` | 7 | 0 | 0 | 0 |
