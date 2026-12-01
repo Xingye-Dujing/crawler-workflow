@@ -85,7 +85,12 @@ _PANELS = [
         {'platform': 'wechat', 'collect': 'comments', 'urls': 'https://mp.weixin.qq.com/s/x'},
     ),
     ('panel_zhihu_posts', 'source', {'platform': 'zhihu', 'collect': 'posts', 'keyword': 'k'}),
-    ('panel_xhs_posts', 'source', {'platform': 'xiaohongshu', 'collect': 'posts', 'keyword': 'k'}),
+    ('panel_xhs_posts_titles', 'source', {'platform': 'xiaohongshu', 'collect': 'posts_titles', 'keyword': 'k'}),
+    (
+        'panel_xhs_posts_body',
+        'source',
+        {'platform': 'xiaohongshu', 'collect': 'posts_body', 'urls': 'https://www.xiaohongshu.com/explore/abc'},
+    ),
     ('panel_weibo_posts', 'source', {'platform': 'weibo', 'collect': 'posts', 'keyword': 'k'}),
     ('panel_legacy_comment', 'comment', {'urls': ''}),
     # Schema-form types: the generic renderer draws these from the manifest alone, so a field
@@ -395,17 +400,18 @@ class TestSettingsPanel:
         assert "updateParam('n1','bin_labels'" in html
         assert 'settings.binEdges' in html and 'settings.binLabels' in html
 
-    def test_xiaohongshu_offers_a_comment_preview_count(self, results):
-        """Only XHS carries per-note comments in its search rows, so only its
-        panel may offer the knob — and clearing it must not mean 0: 0 is a real
-        choice ("skip the panel"), while an empty box means the panel's own
-        default, which is what the backend would have used anyway.
+    def test_xiaohongshu_splits_post_titles_from_post_body(self, results):
+        """帖子标题 is a card-only keyword search; 帖子正文 takes a link list in the
+        comments shape but reads body data, not comments — no comment knobs on it.
         """
-        html = results['settings']['panel_xhs_posts']
-        handler = "updateParam('n1','comment_preview',isNaN(parseInt(this.value,10)) ? 5 : parseInt(this.value,10))"
-        assert handler in html
-        assert 'settings.commentPreview' in html and 'settings.commentPreviewHint' in html
-        assert 'type="number" min="0"' in html
+        titles = results['settings']['panel_xhs_posts_titles']
+        body = results['settings']['panel_xhs_posts_body']
+        assert "updateParam('n1','keyword'" in titles
+        assert "updateParam('n1','comment_preview'" not in titles
+        assert "updateParam('n1','urls'" in body
+        assert "updateParam('n1','comment_limit'" not in body
+        assert "updateParam('n1','include_replies'" not in body
+        assert "updateParam('n1','comment_preview'" not in body
 
     def test_other_platforms_do_not_offer_it(self, results):
         for panel in ('panel_zhihu_posts', 'panel_weibo_posts'):
@@ -497,7 +503,7 @@ class TestSettingsPanel:
         """``part_timestamp`` is declared once, in the matrix's shared file block, so EVERY
         platform's crawl panel carries it — the panel renders the list rather than keeping
         its own copy of which knobs a crawl has."""
-        for panel in ('panel_weibo_posts', 'panel_zhihu_posts', 'panel_xhs_posts'):
+        for panel in ('panel_weibo_posts', 'panel_zhihu_posts', 'panel_xhs_posts_titles'):
             html = results['settings'][panel]
             assert "updateParam('n1','part_timestamp',this.checked)" in html, f'{panel} lost the shared file block'
             assert 'settings.partTimestamp' in html and 'settings.partTimestampHint' in html

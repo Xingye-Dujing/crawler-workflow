@@ -8,7 +8,7 @@
       "params": {
         "account": "",
         "author": "",
-        "collect": "posts",
+        "collect": "posts_titles",
         "comment_limit": 0,
         "format": "csv",
         "full_body": true,

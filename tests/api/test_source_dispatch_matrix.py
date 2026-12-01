@@ -151,6 +151,9 @@ class _RecordingCrawler:
     def comments(self, *args, **kwargs):
         return self._answer('comments', kwargs)
 
+    def posts_body(self, *args, **kwargs):
+        return self._answer('posts_body', kwargs)
+
 
 class _AdvancingCrawler(_RecordingCrawler):
     """A fake that reports where it got to, the way every real handler does.

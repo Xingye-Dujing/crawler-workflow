@@ -18042,7 +18042,7 @@
     {
       "kind": "platform",
       "id": "xiaohongshu",
-      "digest": "ef5c7331cc69b3efee7e58ef8872b1520cb0f1204a708c2c96251ef30d030364",
+      "digest": "cb2f8281bea9d8087865ec18e83955c790dfede314f2a509172080b4ecc16332",
       "manifest": {
         "identity": {
           "id": "xiaohongshu",
@@ -18051,13 +18051,13 @@
           "title_key": "platform.xiaohongshu",
           "category": "cn",
           "order": 30,
-          "description": "小红书：关键词搜索笔记（可带前 N 条评论预览），或对笔记链接采集评论。",
-          "when_to_use": "消费决策/种草类语料，或某篇笔记下的评论互动。"
+          "description": "小红书：关键词搜索笔记标题链接，或对笔记链接采集正文及相关数据，或对笔记链接采集评论。",
+          "when_to_use": "消费决策/种草类语料：先用帖子标题快速拿链接，再用帖子正文补正文，或对笔记下的评论互动。"
         },
         "modes": [
           {
-            "key": "posts",
-            "label_key": "settings.collectPosts",
+            "key": "posts_titles",
+            "label_key": "settings.collectPostTitles",
             "handler": "search",
             "fields": [
               {
@@ -18085,23 +18085,6 @@
                 "hint_key": "",
                 "options": [],
                 "minimum": 1,
-                "maximum": null,
-                "required": false,
-                "coerce": "number",
-                "links_of": "",
-                "placeholder": "",
-                "name_key": "",
-                "fed_by": "",
-                "accepts_names": false
-              },
-              {
-                "key": "comment_preview",
-                "control": "number",
-                "label_key": "settings.commentPreview",
-                "default": 5,
-                "hint_key": "settings.commentPreviewHint",
-                "options": [],
-                "minimum": 0,
                 "maximum": null,
                 "required": false,
                 "coerce": "number",
@@ -18199,6 +18182,136 @@
             "action_key": "",
             "action_js": "",
             "collects": "dom_scroll",
+            "needs_session": true,
+            "requires": ""
+          },
+          {
+            "key": "posts_body",
+            "label_key": "settings.collectPostBody",
+            "handler": "posts_body",
+            "fields": [
+              {
+                "key": "urls",
+                "control": "textarea",
+                "label_key": "settings.commentUrls",
+                "default": "",
+                "hint_key": "",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": true,
+                "coerce": "urls",
+                "links_of": "xiaohongshu",
+                "placeholder": "https://www.xiaohongshu.com/explore/...",
+                "name_key": "field.urls",
+                "fed_by": "input_column",
+                "accepts_names": false
+              },
+              {
+                "key": "input_column",
+                "control": "text",
+                "label_key": "settings.inputColumn",
+                "default": "",
+                "hint_key": "settings.inputColumnHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "backend",
+                "control": "select",
+                "label_key": "field.backend",
+                "default": "selenium",
+                "hint_key": "settings.backendHint",
+                "options": [
+                  [
+                    "selenium",
+                    "settings.backendSelenium"
+                  ],
+                  [
+                    "catbus",
+                    "settings.backendCatbus"
+                  ]
+                ],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.backend",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "catbus_account",
+                "control": "text",
+                "label_key": "field.catbusAccount",
+                "default": "",
+                "hint_key": "settings.catbusAccountHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.catbusAccount",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "account",
+                "control": "select",
+                "label_key": "field.account",
+                "default": "default",
+                "hint_key": "",
+                "options": [
+                  [
+                    "default",
+                    "cookies.accountDefault"
+                  ]
+                ],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.account",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "recrawl",
+                "control": "checkbox",
+                "label_key": "settings.recrawl",
+                "default": false,
+                "hint_key": "settings.recrawlHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "bool",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "",
+                "fed_by": "",
+                "accepts_names": false
+              }
+            ],
+            "rows": "posts",
+            "note_key": "",
+            "action_key": "",
+            "action_js": "",
+            "collects": "page_per_row",
             "needs_session": true,
             "requires": ""
           },
@@ -18433,17 +18546,17 @@
         },
         "ai": {
           "tool": "",
-          "summary": "小红书：关键词搜索笔记（可带前 N 条评论预览），或对笔记链接采集评论。",
+          "summary": "小红书：关键词搜索笔记标题链接，或对笔记链接采集正文及相关数据，或对笔记链接采集评论。",
           "when_not_to_use": [
             "搜索结果页会滚动，无头模式更容易被重定向到登录页。"
           ],
           "prerequisites": [
             "A network this platform answers from: 国内.",
-            "A saved login for the modes that need one: posts, comments.",
+            "A saved login for the modes that need one: posts_titles, posts_body, comments.",
             "Every required box of the chosen mode filled (or fed from an upstream column)."
           ],
           "steps": [
-            "Put a `source` node with `platform` `xiaohongshu` and `collect` one of: `posts`, `comments`.",
+            "Put a `source` node with `platform` `xiaohongshu` and `collect` one of: `posts_titles`, `posts_body`, `comments`.",
             "Fill the mode’s required boxes; a comment walk takes the article/video links.",
             "A mode this machine cannot run is refused by name before the run starts."
           ],
@@ -18452,7 +18565,7 @@
               "type": "source",
               "params": {
                 "platform": "xiaohongshu",
-                "collect": "posts",
+                "collect": "posts_titles",
                 "keyword": "关键词"
               }
             }
@@ -18461,7 +18574,7 @@
             "type": "source",
             "params": {
               "platform": "xiaohongshu",
-              "collect": "posts",
+              "collect": "posts_titles",
               "keyword": "关键词"
             }
           },

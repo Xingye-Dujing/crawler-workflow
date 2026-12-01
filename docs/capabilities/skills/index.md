@@ -92,7 +92,7 @@
 | [chart.map](charts/map.md) | console | 地图图：按地区名称把数值铺到地图上，颜色深浅表示大小。 | 语料带地区维度（IP 归属、用户城市）时。 |
 | [platform.zhihu](platforms/zhihu.md) | cn | 知乎：关键词搜索（可展开全文）、创作者回答、站内热榜、问题/回答评论（含楼中楼）。 | 要分析知乎的问答语料、某个作者的回答，或一个问题下的评论互动。 |
 | [platform.weibo](platforms/weibo.md) | cn | 微博：关键词搜索（可限定起止时间）、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。 | 舆情事件研究的主力语料：搜索 + 时间窗，或按账号追踪。 |
-| [platform.xiaohongshu](platforms/xiaohongshu.md) | cn | 小红书：关键词搜索笔记（可带前 N 条评论预览），或对笔记链接采集评论。 | 消费决策/种草类语料，或某篇笔记下的评论互动。 |
+| [platform.xiaohongshu](platforms/xiaohongshu.md) | cn | 小红书：关键词搜索笔记标题链接，或对笔记链接采集正文及相关数据，或对笔记链接采集评论。 | 消费决策/种草类语料：先用帖子标题快速拿链接，再用帖子正文补正文，或对笔记下的评论互动。 |
 | [platform.wechat](platforms/wechat.md) | cn | 微信公众号：粘贴文章链接，逐篇打开并保存正文。 | 已有公众号文章链接清单，需要正文语料时。 |
 | [platform.bilibili](platforms/bilibili.md) | cn | 哔哩哔哩：关键词搜索视频、UP 主的投稿、热门/排行榜、视频评论（含楼中楼）。 | 以视频为载体的舆情或创作者研究；评论来自 reply API，结构稳定。 |
 | [platform.douyin](platforms/douyin.md) | cn | 抖音：某个创作者的主页视频、热榜、视频评论（含楼中楼）。 | 短视频平台的热点与评论研究。 |

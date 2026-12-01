@@ -1,10 +1,10 @@
 # platform.xiaohongshu
 
-小红书：关键词搜索笔记（可带前 N 条评论预览），或对笔记链接采集评论。
+小红书：关键词搜索笔记标题链接，或对笔记链接采集正文及相关数据，或对笔记链接采集评论。
 
 ## When to use
 
-消费决策/种草类语料，或某篇笔记下的评论互动。
+消费决策/种草类语料：先用帖子标题快速拿链接，再用帖子正文补正文，或对笔记下的评论互动。
 
 Do not use it when:
 
@@ -13,12 +13,12 @@ Do not use it when:
 ## Prerequisites
 
 - A network this platform answers from: 国内.
-- A saved login for the modes that need one: posts, comments.
+- A saved login for the modes that need one: posts_titles, posts_body, comments.
 - Every required box of the chosen mode filled (or fed from an upstream column).
 
 ## Steps
 
-1. Put a `source` node with `platform` `xiaohongshu` and `collect` one of: `posts`, `comments`.
+1. Put a `source` node with `platform` `xiaohongshu` and `collect` one of: `posts_titles`, `posts_body`, `comments`.
 2. Fill the mode’s required boxes; a comment walk takes the article/video links.
 3. A mode this machine cannot run is refused by name before the run starts.
 
@@ -29,7 +29,7 @@ Do not use it when:
   "type": "source",
   "params": {
     "platform": "xiaohongshu",
-    "collect": "posts",
+    "collect": "posts_titles",
     "keyword": "关键词"
   }
 }
@@ -42,7 +42,7 @@ Do not use it when:
   "type": "source",
   "params": {
     "platform": "xiaohongshu",
-    "collect": "posts",
+    "collect": "posts_titles",
     "keyword": "关键词"
   }
 }

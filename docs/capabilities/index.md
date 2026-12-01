@@ -109,7 +109,7 @@
 |---|---|---|---|---|---|---|
 | zhihu | `platform.zhihu` | cn | [docs/capabilities/platforms/zhihu.md](../capabilities/platforms/zhihu.md) | [技能](skills/platforms/zhihu.md) | `tests/unit/capabilities/test_platform_manifests.py` | `38438ce0f99d` |
 | weibo | `platform.weibo` | cn | [docs/capabilities/platforms/weibo.md](../capabilities/platforms/weibo.md) | [技能](skills/platforms/weibo.md) | `tests/unit/capabilities/test_platform_manifests.py` | `0082fe165b64` |
-| xiaohongshu | `platform.xiaohongshu` | cn | [docs/capabilities/platforms/xiaohongshu.md](../capabilities/platforms/xiaohongshu.md) | [技能](skills/platforms/xiaohongshu.md) | `tests/unit/capabilities/test_platform_manifests.py` | `ef5c7331cc69` |
+| xiaohongshu | `platform.xiaohongshu` | cn | [docs/capabilities/platforms/xiaohongshu.md](../capabilities/platforms/xiaohongshu.md) | [技能](skills/platforms/xiaohongshu.md) | `tests/unit/capabilities/test_platform_manifests.py` | `cb2f8281bea9` |
 | wechat | `platform.wechat` | cn | [docs/capabilities/platforms/wechat.md](../capabilities/platforms/wechat.md) | [技能](skills/platforms/wechat.md) | `tests/unit/capabilities/test_platform_manifests.py` | `37144fd11856` |
 | bilibili | `platform.bilibili` | cn | [docs/capabilities/platforms/bilibili.md](../capabilities/platforms/bilibili.md) | [技能](skills/platforms/bilibili.md) | `tests/unit/capabilities/test_platform_manifests.py` | `ff835752b320` |
 | douyin | `platform.douyin` | cn | [docs/capabilities/platforms/douyin.md](../capabilities/platforms/douyin.md) | [技能](skills/platforms/douyin.md) | `tests/unit/capabilities/test_platform_manifests.py` | `712f3cc90e76` |

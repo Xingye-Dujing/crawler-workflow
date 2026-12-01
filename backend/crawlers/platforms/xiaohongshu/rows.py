@@ -2,7 +2,7 @@
 
 A note link reaches this project in three spellings — ``/explore/<id>``, ``/discovery/item/<id>``
 and ``/search_result/<id>`` (what the site's own 复制链接 hands out from a search) — and every one
-of them needs the same 16+-hex id. Two callers ask: the search crawl (``_note_row`` keys a note on the
+of them needs the same 16+-hex id. Two callers ask: the search crawl (``_card_row`` keys a note on the
 session-independent id, never on the tokenised link) and the comment walk (which refuses to file a
 comment under a note the browser left). One regex, one answer, so the two cannot drift.
 """

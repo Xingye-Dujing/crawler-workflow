@@ -13,7 +13,7 @@ lives here:
   is exactly the silent under-collect this tier exists to catch, and it now stays red.
 * **shape checks** — 笔记ID is the dedupe/resume identity, so a post row without one, or the same
   笔记ID twice across a grid that re-promotes with fresh tokens, is a red.
-* **the two components he saved** — node-1 关键词 ``IU`` (posts, ``recrawl:true``) and node-4 a
+* **the two components he saved** — node-1 关键词 ``IU`` (posts_titles, ``recrawl:true``) and node-4 a
   pasted note URL (comments). The comment leg also exercises the expired-``xsec_token`` path
   (U60): a stale token answers 安全验证, which is now a *named* dead note, never a blank row.
 
@@ -48,8 +48,8 @@ COMMENT_TIMEOUT = 1200.0
 #: posts (50, deep) + comments (1 URL) run serially, each its own workflow, so the ceiling is their sum.
 ACCEPTANCE_TIMEOUT = DEEP_TIMEOUT + COMMENT_TIMEOUT
 
-#: Columns the xhs posts crawler promises (``_scrape_card`` then the detail merge in ``_scrape_note``).
-POST_COLUMNS = ('笔记链接', '笔记ID', '标题', '正文', '作者', '发布时间', '点赞数', '收藏数', '评论数')
+#: Columns the xhs 帖子标题 crawler promises (card-only ``_scrape_card``).
+TITLE_COLUMNS = ('笔记链接', '笔记ID', '标题', '作者', '点赞数')
 #: Columns the comment adapter writes per comment (``parse_xhs_threads``).
 COMMENT_COLUMNS = ('文章URL', '评论者', '评论内容', '评论时间', '点赞数', '楼层', '父楼层', '评论ID', '子回复数')
 
@@ -90,18 +90,18 @@ def _vocabulary(mode: str, headless: bool) -> tuple[tuple, tuple]:
     that licenses the wrong reason. A genuinely empty thread names nothing and stays red — that
     is a real product gap, not something a whitelist may paper over.
     """
-    if mode == 'posts':
+    if mode == 'posts_titles':
         return harness.SHARED_EXITS, ()
     if mode == 'comments':
         return harness.SHARED_EXITS, ()
-    raise AssertionError(f'xhs vocabulary is unmeasured for mode {mode!r}; refuse to default it to posts')
+    raise AssertionError(f'xhs vocabulary is unmeasured for mode {mode!r}; refuse to default it')
 
 
 # ─── shape checks (a right count with the wrong columns is a red) ───────
 
 
 def _assert_post_rows(rows, *, minimum: int, source: str = 'search') -> None:
-    """Every note carries a session-independent 笔记ID, unique across the run, with real counters.
+    """帖子标题 leg: every note carries a session-independent 笔记ID, unique across the run.
 
     The grid re-promotes a note with a fresh ``xsec_token``; the ONLY stable identity is 笔记ID, so a
     row without one cannot be de-duplicated or resumed, and one 笔记ID filed twice is the dedupe failing.
@@ -111,11 +111,13 @@ def _assert_post_rows(rows, *, minimum: int, source: str = 'search') -> None:
     assert all(ids), f'a row with no 笔记ID cannot be de-duplicated or resumed: {ids[:6]}'
     assert len(set(ids)) == len(ids), f'{len(ids)} rows, {len(set(ids))} distinct 笔记ID — one note filed twice'
     for row in rows:
-        missing = [column for column in POST_COLUMNS if column not in row]
+        missing = [column for column in TITLE_COLUMNS if column not in row]
         assert not missing, f'a column the crawler promised is absent ({source}): {missing}'
-        assert str(row.get('标题') or '').strip() or str(row.get('正文') or '').strip(), f'a row with no text: {row}'
-        for counter in ('点赞数', '收藏数', '评论数'):
-            assert isinstance(row.get(counter), int), f'{counter} is not a number: {row.get(counter)!r}'
+        assert str(row.get('标题') or '').strip(), f'a row with no title: {row}'
+        # a card's like count may be blank (unrendered counter = no number printed), never invented
+        assert row.get('点赞数') == '' or isinstance(row.get('点赞数'), int), (
+            f'点赞数 is not a number or blank: {row.get("点赞数")!r}'
+        )
 
 
 def _assert_comment_rows(rows, *, minimum: int) -> None:
@@ -168,7 +170,7 @@ def _output_stems(workflow: dict) -> dict:
 
 
 def test_h1_the_shipped_canvas_runs_and_every_leg_accounts_for_itself(client, app_module, monkeypatch):
-    """H1 — 测试：小红书.json at his parameters, two legs (posts + comments), each accounting for itself.
+    """H1 — 测试：小红书.json at his parameters, two legs (posts_titles + comments), each accounting for itself.
 
     The canvas is his, the parameters are his. The question is whether a run he starts leaves a table,
     a record and an export that agree per component. A leg that honestly filed nothing (a named 风控 on
@@ -179,7 +181,9 @@ def test_h1_the_shipped_canvas_runs_and_every_leg_accounts_for_itself(client, ap
     opened = accept.workflow_file(ACCEPTANCE_FILE)
     workflow = accept.all_enabled(opened)
     _on, off, found = accept.parts(workflow, file_name=ACCEPTANCE_FILE.name)
-    assert len(found) == 2, f'this case is written against the two source nodes he saved (posts, comments): {found}'
+    assert len(found) == 2, (
+        f'this case is written against the two source nodes he saved (posts_titles, comments): {found}'
+    )
     assert not off, f'the all-enabled copy still holds a switched-off node: {off}'
     assert all(part['label'] for part in found), f'a component has no 工作流命名 label to key on: {found}'
     exported_before = accept.export_dir_entries()
@@ -198,7 +202,7 @@ def test_h1_the_shipped_canvas_runs_and_every_leg_accounts_for_itself(client, ap
             a walk that gave up, not a bottom, so it may not excuse 0 rows."""
             kept_here = harness.stored_rows(record, part['source'])
             exits, liars = _vocabulary(part['mode'], run.headless)
-            if part['mode'] == 'posts' and kept_here == 0:
+            if part['mode'] == 'posts_titles' and kept_here == 0:
                 exits = harness.SHARED_EXITS
             return harness.classify_verdict(part['ask'], kept_here, console, exits=exits, bug_lines=liars)
 

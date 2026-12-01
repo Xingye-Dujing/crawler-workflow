@@ -149,8 +149,8 @@ class TestCoercion:
     def test_only_the_fields_of_the_selected_mode_are_sent(self):
         assert 'start_time' in crawl_kwargs(_mode('weibo', 'posts'), {'keyword': 'k'})
         assert 'start_time' not in crawl_kwargs(_mode('zhihu', 'posts'), {'keyword': 'k'})
-        assert 'comment_preview' in crawl_kwargs(_mode('xiaohongshu', 'posts'), {'keyword': 'k'})
-        assert 'comment_preview' not in crawl_kwargs(_mode('douyin', 'author'), {'keyword': 'k'})
+        assert 'comment_preview' not in crawl_kwargs(_mode('xiaohongshu', 'posts_titles'), {'keyword': 'k'})
+        assert 'comment_preview' not in crawl_kwargs(_mode('xiaohongshu', 'posts_body'), {'keyword': 'k'})
 
     def test_the_handler_is_not_an_argument(self):
         # `resume` is written by the executor from the store; a matrix field with
@@ -428,7 +428,7 @@ class TestDefaults:
 
     def test_defaults_cover_every_field_the_platforms_modes_mention(self):
         defaults = declared_defaults('xiaohongshu')
-        assert defaults['target_count'] == 50 and defaults['comment_preview'] == 5
+        assert defaults['target_count'] == 50
         assert defaults['urls'] == '' and defaults['format'] == 'csv'
 
     def test_the_shared_file_fields_are_part_of_every_platform(self):
@@ -891,7 +891,7 @@ class TestFeed:
     def test_the_feedable_set_is_exactly_the_link_list_modes(self):
         got = {f'{cap.platform}/{mode.key}' for cap in CAPABILITIES for mode in cap.modes if feed_of(mode)}
         want = {f'{cap.platform}/comments' for cap in CAPABILITIES if any(m.key == 'comments' for m in cap.modes)}
-        want |= {'wechat/posts'}
+        want |= {'wechat/posts', 'xiaohongshu/posts_body'}
         assert got == want, f'link modes without a feed, or scalar modes with one: {got ^ want}'
 
     def test_only_link_list_fields_may_be_fed(self):

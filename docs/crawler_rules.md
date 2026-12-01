@@ -131,8 +131,9 @@
   供给；只有一条视频的评论游标可以。
 - **X**：时间线虚拟化，进度按保留行数与**status-id 集合**，不是索引；五个计数来自一个 `[role="group"]` aria-label，
   **浏览数只在那里**；每卡一次 `execute_script`；`f=live` 不要断言互动数，断言浏览数。
-- **小红书**：回放的会话几分钟内被墙（必须用平台 profile）；作者模式已放弃；搜索网格虚拟化，进度按不同 `笔记ID` 集合；
-  没有总数也没有可读的“没有更多”，短表一律 `UNDER_TARGET`；过期 `xsec_token` 是一条死链
+- **小红书**：回放的会话几分钟内被墙（必须用平台 profile）；作者模式已放弃；帖子拆成 `posts_titles`（关键词→卡片）+
+  `posts_body`（链接→正文，不采评论，完整评论走 `comments`）；搜索网格虚拟化，进度按不同 `笔记ID` 集合；
+  没有总数也没有可读的“没有更多”，搜索短表 `UNDER_TARGET`；过期 `xsec_token` 是一条死链
   （`comment.xhsRedirected`/`crawl.xhs.deadNote`），不是会话拒绝；笔记 URL 按站点“复制链接”的写法补 `xsec_source=pc_feed`
   （`rows.with_feed_source`，非空原样保留），只改导航 URL，不改行里的身份。
 - **微信**：按测量只做正文——没有评论/点赞/转发列，**没有 Cookie 行**，没有 `mp_logged_in`/`login_url`/`diagnose`/

@@ -369,9 +369,7 @@ def make_grid(monkeypatch):
 
         monkeypatch.setattr(Crawler, '_create_driver', fake_create)
         crawler = Xhs(headless=True)
-        # The note detail is a separate navigation (a second tab); it is not what these tests are about,
-        # so it is stubbed to the card's own scrape and the seam under test is the dedupe + cursor.
-        crawler._read_note = lambda *a, **k: {}
+        # 帖子标题 mode never opens the note; the seam under test is the card dedupe + cursor.
         return crawler
 
     return _make
@@ -515,7 +513,6 @@ class TestVirtualisedFeed:
         # are not this seam — the grid recycle + ``seen`` dedupe is the unit under test.
         crawler.scroll_down = lambda **k: driver.advance()
         crawler._polite_pause = lambda *a, **k: None
-        crawler._read_note = lambda *a, **k: {}
         return crawler, driver
 
     def test_a_recycling_grid_is_walked_past_its_first_screen(self, make_crawler, monkeypatch):
@@ -552,7 +549,6 @@ class TestUnderTargetWiring:
         crawler, driver = make_crawler(driver_cls=RecyclingGridDriver, notes=notes, page=page)
         crawler.scroll_down = lambda **k: driver.advance()
         crawler._polite_pause = lambda *a, **k: None
-        crawler._read_note = lambda *a, **k: {}
         return crawler
 
     def test_a_grid_short_of_target_with_no_attested_end_is_convicted(self, make_crawler, monkeypatch):
@@ -632,7 +628,7 @@ class TestResumeIdentityAndCursor:
     def test_the_search_cursor_holds_position_only_never_a_link_list(self, make_grid):
         crawler = make_grid([_GridCard(self._link(self.ID_A, 't1')), _GridCard(self._link(self.ID_B, 't2'))])
         for card in crawler._mounted_cards():
-            row = crawler._note_row(card, set())
+            row = crawler._card_row(card, set())
             if row is not None:
                 crawler._emit_note(row)
         assert crawler.collected() == 2, 'both notes were new and stored'
@@ -649,10 +645,77 @@ class TestResumeIdentityAndCursor:
         assert seen == {self.ID_A}, 'the resume skip-set is seeded from stored rows, not the cursor'
         crawler.driver.cards = [_GridCard(self._link(self.ID_A, 'NEW')), _GridCard(self._link(self.ID_B, 'NEW'))]
         for card in crawler._mounted_cards():
-            row = crawler._note_row(card, seen)
+            row = crawler._card_row(card, seen)
             if row is not None:
                 crawler._emit_note(row)
         ids = [row.get('笔记ID') for row in crawler.results()]
         assert ids.count(self.ID_A) == 1, f'A (new token) was re-collected — the token is not the identity: {ids}'
         assert self.ID_B in ids, 'a genuinely new note still gets collected'
         assert len(ids) == 2, f'expected the stored A plus new B, got {ids}'
+
+
+class TestPostsTitlesIsCardOnly:
+    """帖子标题 mode: keyword search harvests cards and never opens a note."""
+
+    def test_search_never_opens_the_note(self, make_grid):
+        link = 'https://www.xiaohongshu.com/explore/' + 'a' * 18 + '?xsec_token=T'
+        crawler = make_grid([_GridCard(link, title='三亚攻略', author='某人', like='9')])
+        crawler._read_note = lambda *a, **k: (_ for _ in ()).throw(AssertionError('帖子标题 must not open notes'))
+        rows = crawler.search('三亚', target_count=1)
+        assert rows == [{'笔记链接': link, '笔记ID': 'a' * 18, '标题': '三亚攻略', '作者': '某人', '点赞数': 9}], rows
+        # only the search page was navigated; no note URL was opened
+        assert all('/search_result?keyword=' in v for v in crawler.driver.visited), crawler.driver.visited
+        assert not any('xsec_token' in v for v in crawler.driver.visited), crawler.driver.visited
+
+
+class TestPostsBody:
+    """帖子正文 mode: one note page per link, one body row out, no comment panel."""
+
+    def _crawler(self, make_crawler, detail):
+        crawler, _driver = make_crawler()
+        opened = []
+
+        def fake_read_note(url):
+            opened.append(url)
+            return detail(url) if callable(detail) else detail
+
+        crawler._read_note = fake_read_note
+        return crawler, opened
+
+    def test_one_row_per_link_and_no_comment_panel(self, make_crawler):
+        crawler, opened = self._crawler(make_crawler, lambda url: {'笔记链接': url, '标题': 't', '正文': 'b'})
+        links = ['https://www.xiaohongshu.com/explore/' + 'a' * 18, 'https://www.xiaohongshu.com/explore/' + 'b' * 18]
+        rows = crawler.posts_body(urls=links)
+        assert opened == links
+        assert [r['笔记链接'] for r in rows] == links
+        assert all('评论列表' not in r for r in rows)
+        # position-only cursor, no link list (§6 U5); advanced past proven links
+        pos = crawler.position
+        assert pos['url_total'] == 2 and pos['url_index'] == 2 and pos['done'] == 2, pos
+        assert not any(isinstance(v, (list, tuple, set)) for v in pos.values()), pos
+
+    def test_a_dead_note_is_named_no_row_and_pins_the_cursor(self, make_crawler):
+        def detail(url):
+            return None if url.endswith('a' * 18) else {'笔记链接': url, '标题': 't'}
+
+        crawler, opened = self._crawler(make_crawler, detail)
+        links = ['https://www.xiaohongshu.com/explore/' + 'a' * 18, 'https://www.xiaohongshu.com/explore/' + 'b' * 18]
+        rows = crawler.posts_body(urls=links)
+        assert opened == links, 'a dead first link does not stop the walk'
+        assert len(rows) == 1 and rows[0]['笔记链接'] == links[1]
+        # a hole at the first link pins url_index before it; done keeps advancing
+        assert crawler.position['url_index'] == 0, crawler.position
+        assert crawler.position['done'] == 1, crawler.position
+
+    def test_an_exception_from_one_note_costs_its_row_not_the_walk(self, make_crawler):
+        crawler, _opened = self._crawler(make_crawler, lambda url: {'笔记链接': url})
+        crawler._read_note = lambda url: (_ for _ in ()).throw(RuntimeError('x'))
+        links = ['https://www.xiaohongshu.com/explore/' + 'a' * 18]
+        assert crawler.posts_body(urls=links) == []
+        assert crawler.position['url_index'] == 0
+
+    def test_resume_replays_from_the_first_hole_not_a_stored_link_list(self, make_crawler):
+        crawler, opened = self._crawler(make_crawler, lambda url: {'笔记链接': url, '标题': 't'})
+        links = ['https://www.xiaohongshu.com/explore/' + 'a' * 18, 'https://www.xiaohongshu.com/explore/' + 'b' * 18]
+        crawler.posts_body(urls=links, resume={'url_total': 2, 'url_index': 1, 'done': 1})
+        assert opened == [links[1]], 'a proven prefix link is not re-fetched'

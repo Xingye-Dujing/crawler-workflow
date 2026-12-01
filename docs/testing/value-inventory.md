@@ -4,7 +4,7 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**466**
-- 用例（定义数，参数化会展开成更多次运行）：**8889**
+- 用例（定义数，参数化会展开成更多次运行）：**8890**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -253,7 +253,7 @@
 | `tests/unit/crawlers/test_catbus_bridge.py` | 52 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_catbus_capability_dimension.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_catbus_crawler.py` | 39 | 0 | 0 | 0 |
-| `tests/unit/crawlers/test_collection_depth.py` | 9 | 0 | 0 | 0 |
+| `tests/unit/crawlers/test_collection_depth.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_comment_time_filter.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_comment_walk_plugins.py` | 12 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_comments.py` | 89 | 0 | 0 | 0 |
@@ -283,7 +283,7 @@
 | `tests/unit/crawlers/test_wechat_diagnose.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_wechat_search_cursor.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_weibo_search_cursor.py` | 8 | 0 | 0 | 0 |
-| `tests/unit/crawlers/test_xhs_crawler.py` | 25 | 0 | 0 | 0 |
+| `tests/unit/crawlers/test_xhs_crawler.py` | 30 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_zhihu_resume_hole.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/datasets/test_cumulative_dataset.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/datasets/test_dataset_merge.py` | 5 | 0 | 0 | 0 |

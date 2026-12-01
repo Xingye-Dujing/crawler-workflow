@@ -1,4 +1,3 @@
-import contextlib
 import logging
 import re
 from urllib.parse import quote, urljoin
@@ -20,13 +19,15 @@ logger = logging.getLogger(__name__)
 class XiaohongshuCrawler(Crawler):
     """Scrapes xiaohongshu's search results and the notes behind them.
 
-    The search grid is an infinite scroll of ``section.note-item`` cards, and
-    every card already carries the note link, title, author and like count. The
-    note *body* only exists on the detail page, and a detail page costs a
-    navigation — so the crawl harvests cards as they render, and reads the
-    detail in a **throwaway tab**: the search page keeps its scroll offset, the
-    crawl emits a row per note as soon as that note is done, and it stops the
-    moment the target is met instead of pre-collecting a link list.
+    Two post modes share one crawler. ``search`` (帖子标题) harvests the search grid and emits one
+    row per card; ``posts_body`` (帖子正文) opens each note link and reads the note body and its
+    data. The search grid is an infinite scroll of ``section.note-item`` cards, and every card
+    already carries the note link, title, author and like count. The note *body* only exists on
+    the detail page, and a detail page costs a navigation.
+
+    In ``search`` the card-only walk emits a row per note as soon as that card is read, and it
+    stops the moment the target is met instead of pre-collecting a link list. A combined
+    "search + open every note" crawl is two chained modes: ``search`` → ``posts_body``.
 
     A note link is only openable with its ``xsec_token`` (without it the site
     answers 安全限制 / 404), so the tokenised URL is kept as ``笔记链接`` and the
@@ -46,18 +47,6 @@ class XiaohongshuCrawler(Crawler):
     STUCK_ROUNDS = 3
     POLITE_BASE = 0.9
     POLITE_SPREAD = 0.3
-    #: How many of a note's comments a search row carries as a preview. It was a
-    #: literal 5 buried in the scraper; the node parameter overrides it, because
-    #: 0 is a legitimate choice (skip the panel entirely, which is also the
-    #: fastest crawl) and a large one is what "I want the comments in the table"
-    #: means. The note's own 评论数 is a different thing and is always kept.
-    DEFAULT_COMMENT_PREVIEW = 5
-
-    #: The preview size the crawl asked for, folded from the node's parameters at the top of
-    #: ``search``. A class default so a detail read that never went through ``search``
-    #: (``get_detail``, a resumed cursor landing straight on a note) gets the documented default
-    #: instead of an AttributeError — the value is never invented per row.
-    comment_preview = DEFAULT_COMMENT_PREVIEW
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -67,7 +56,6 @@ class XiaohongshuCrawler(Crawler):
         self._notes_opened = 0
 
     def search(self, keyword: str, target_count: int = 50, **_kwargs):
-        self.comment_preview = self._comment_preview_of(_kwargs)
         resume = self.resume_of(_kwargs)
         have = self.collected()
         if have:
@@ -113,7 +101,7 @@ class XiaohongshuCrawler(Crawler):
         # flat ~8 as scrolling swaps card *identities* rather than appending — new 笔记ID enter
         # the DOM, old ones leave). So the walk is keyed on ``_window_key`` — the ids ON SCREEN,
         # which turn over while the node count does not — and the ``seen`` set filed into it by
-        # :meth:`_note_row` is what de-dupes each screen read whole. Keying on ``_card_count``
+        # :meth:`_card_row` is what de-dupes each screen read whole. Keying on ``_card_count``
         # growth is §6 U3's silent under-collect: a recycling feed looks exhausted after one
         # screen and stops. This is the same ``feed.walk_feed`` zhihu/bilibili/X run on, so the
         # walk lives in one place (it used to be a second copy here).
@@ -124,7 +112,7 @@ class XiaohongshuCrawler(Crawler):
 
         result = feed.walk_feed(
             self._mounted_cards,
-            lambda card, index: self._note_row(card, seen),
+            lambda card, index: self._card_row(card, seen),
             self._emit_note,
             scroll=lambda: self.scroll_down(steps=self.SCROLL_STEPS),
             target=target_count,
@@ -152,6 +140,59 @@ class XiaohongshuCrawler(Crawler):
         logger.info(t('crawl.xhs.finished', n=self.collected()))
         return self.results()
 
+    def posts_body(self, urls: list | None = None, **_kwargs):
+        """帖子正文：open each note link and read its body and data, one row per link.
+
+        The link-list form mirrors 评论采集 (``urls``, feedable from an upstream column) but the
+        walk is NOT the comment engine: one note page per link, one body row out, no comment panel.
+        Full comments belong on the ``comments`` mode.
+
+        Resume is position-only, like ``wechat``: the cursor carries ``url_total``/``url_index``/
+        ``done`` and never the link list (§6 U5); ``url_index`` advances past a link only once it
+        produced a row — a dead note (``crawl.xhs.deadNote``: 安全验证 / timeout / token expired)
+        names itself, yields no row, leaves a hole at its position, and the walk keeps going. A
+        stopped crawl and a session wall settle upstream; this handler makes no under-target claim
+        (a link list has no site-attested total).
+        """
+        resume = self.resume_of(_kwargs)
+        links = [str(u).strip() for u in (urls or []) if str(u).strip()]
+        start_index = as_index(resume.get('url_index'))
+        have = self.collected()
+        if have:
+            logger.info(t('crawl.resume_have', n=have))
+        total = len(links)
+        logger.info(t('crawl.xhs.body_start', n=total))
+        self.mark_position(url_total=total, url_index=start_index, done=have)
+
+        unproven = False
+        for idx, url in enumerate(links, start=1):
+            if idx <= start_index:
+                continue
+            # Per-link progress, like the comment walk: which note is in flight, and out of how many.
+            logger.info(t('crawl.xhs.body_processing', i=idx, total=total, url=url))
+            try:
+                detail = self._read_note(url)
+            except Exception as e:
+                # One unopenable note costs its row, not the walk; ``_scrape_note`` names a dead
+                # note itself, this catches whatever escapes it.
+                logger.error(t('crawl.xhs.note_error', err=e), exc_info=True)
+                detail = None
+            if detail:
+                self._emit_note(detail)
+            else:
+                # A link that produced no row is not proof: it leaves a hole at its position.
+                unproven = True
+            # The cursor moves with the note ONLY while no hole has appeared; past the first failed
+            # link ``url_index`` stays pinned (``done`` keeps advancing) so 继续 re-fetches it
+            # rather than silently skipping a link that failed.
+            if unproven:
+                self.mark_position(done=self.collected())
+            else:
+                self.mark_position(url_index=idx, done=self.collected())
+
+        logger.info(t('crawl.xhs.finished', n=self.collected()))
+        return self.results()
+
     def _mounted_cards(self) -> list:
         return self.driver.find_elements(By.CSS_SELECTOR, self.CARD_SELECTOR)
 
@@ -168,48 +209,45 @@ class XiaohongshuCrawler(Crawler):
             keys.append(note_id(link) or link)
         return tuple(keys)
 
-    def _note_row(self, card, seen: set) -> dict | None:
-        """Read one mounted card once into a row, dropping anything already collected.
+    def _card_row(self, card, seen: set) -> dict | None:
+        """Read one mounted card once into a card-only row, dropping anything already collected.
 
-        The detail is read in a throwaway tab (``keep_page=True``) so the search grid keeps its
-        scroll offset while the walk pages. A card already in ``seen`` is skipped BEFORE its detail
-        navigation, so re-reading a mounted card that came back with a fresh ``xsec_token`` costs no
-        re-pay. Returns ``None`` for a card with no link or an already-seen note; ``walk_feed``
+        帖子标题 mode never opens the note; the detail read is 帖子正文's own job. A card already in
+        ``seen`` is skipped, so re-reading a mounted card that came back with a fresh ``xsec_token``
+        costs nothing. Returns ``None`` for a card with no link or an already-seen note; ``walk_feed``
         counts those as refused and moves on.
         """
         link = self._card_link(card)
         if not link:
             return None
         # Dedupe on the session-independent 笔记ID, not the tokenised link: the grid re-promotes the
-        # same note with a fresh token, so keying on the link would re-read (and re-pay) it.
+        # same note with a fresh token, so keying on the link would re-read it.
         key = note_id(link) or link
         if key in seen:
             return None
         try:
             item = self._scrape_card(card, link)
-            detail = self._read_note(link, keep_page=True)
         except Exception as e:
-            # One unopenable note costs its row, not the crawl: the same per-card guard the hand-rolled
-            # loop had. A note that threw before ``seen.add`` is left OUT of ``seen``, so a later round
-            # (the grid re-promotes it) can still recover it — 不漏采 over a transient failure.
+            # One unreadable card costs its row, not the crawl. A card that threw before
+            # ``seen.add`` is left OUT of ``seen``, so a later round (the grid re-promotes it)
+            # can still recover it — 不漏采 over a transient failure.
             logger.error(t('crawl.xhs.note_error', err=e), exc_info=True)
             return None
-        if detail:
-            item.update({k: v for k, v in detail.items() if v not in ('', 0, None, [])})
         seen.add(key)
         return item
 
     def _emit_note(self, row: dict) -> bool:
         """The sink :func:`walk_feed` feeds each built row through — and the per-note console line.
 
-        Dedupe happens here, not in :meth:`_note_row`: ``walk_feed`` calls ``emit`` itself, so calling
+        Dedupe happens here, not in :meth:`_card_row`: ``walk_feed`` calls ``emit`` itself, so calling
         it inside the scrape would file every note twice. The store answers whether the row was kept,
         which is what the “采到一篇” line reports.
         """
         kept = self.emit(row)
         if kept:
             title_preview = row['标题'][:30] if row['标题'] else t('crawl.xhs.untitled')
-            logger.info(t('crawl.xhs.note_ok', title=title_preview))
+            # Console progress: how many notes are stored so far.
+            logger.info(t('crawl.xhs.note_ok', title=title_preview, n=self.collected()))
         else:
             logger.debug(t('crawl.xhs.note_dup', url=row['笔记链接']))
         return kept
@@ -238,28 +276,7 @@ class XiaohongshuCrawler(Crawler):
             '作者': self._text_of(card, '.author .name') or self._text_of(card, '.name'),
             # An unrendered counter is blank, never 0: the page printed no number.
             '点赞数': parse_count(likes) if has_count(likes) else '',
-            '正文': '',
-            '发布时间': '',
-            # A search card does not print these two at all: 0 would be a measurement the page
-            # never made. The detail crawl fills them when the row is opened.
-            '收藏数': '',
-            '评论数': '',
-            '评论列表': [],
         }
-
-    @classmethod
-    def _comment_preview_of(cls, kwargs: dict) -> int:
-        """The node's 评论预览数, defensively: the panel sends a string, and a
-        negative or nonsense value means "use the default", never "open the
-        whole panel" and never a crash inside the crawl."""
-        raw = (kwargs or {}).get('comment_preview')
-        if raw is None or str(raw).strip() == '':
-            return cls.DEFAULT_COMMENT_PREVIEW
-        try:
-            value = int(float(str(raw).strip()))
-        except (TypeError, ValueError):
-            return cls.DEFAULT_COMMENT_PREVIEW
-        return value if value >= 0 else cls.DEFAULT_COMMENT_PREVIEW
 
     def _collected_ids(self) -> set:
         """The 笔记IDs this crawl already holds, read off its stored rows.
@@ -273,38 +290,19 @@ class XiaohongshuCrawler(Crawler):
 
     # ─── note detail ─────────────────────────────────────────────────
 
-    def _read_note(self, url: str, keep_page: bool = False) -> dict | None:
-        """Scrape one note. With *keep_page* the search tab survives.
+    def _read_note(self, url: str) -> dict | None:
+        """Scrape one note in the current tab.
 
-        Opening the note in a second tab is what lets the crawl emit while the
-        grid is still scrolling: the search page never reloads, so its virtualised
-        card list and scroll offset are intact when the tab is closed again.
+        A human does not open forty notes back to back. The pause sits here, on the one path that
+        opens a note (a single open after a 停止/resume pays nothing), and it is the page-interval
+        knob — 小红书 watches the rate at which pages are opened, not only how their panels scroll.
         """
-        # A human does not open forty notes back to back. The pause sits here, on the one
-        # path that opens a note (a resumed cursor landing on a note is a single open and
-        # pays nothing), and it is the page-interval knob — 小红书 watches the rate at
-        # which pages are opened, not only how their panels are scrolled.
         opened = self._notes_opened
         if opened:
             pacing.between_pages()
         self._notes_opened = opened + 1
         logger.info(t('crawl.xhs.detail_visit', url=url))
-        search_handle = self.driver.current_window_handle if keep_page else None
-        opened_tab = False
-        if keep_page:
-            try:
-                self.driver.switch_to.new_window('tab')
-                opened_tab = True
-            except Exception as e:
-                logger.debug(t('crawl.xhs.note_error', err=e))
-                search_handle = None
-        try:
-            return self._scrape_note(url)
-        finally:
-            if opened_tab:
-                with contextlib.suppress(Exception):
-                    self.driver.close()
-                    self.driver.switch_to.window(search_handle)
+        return self._scrape_note(url)
 
     def _scrape_note(self, url: str) -> dict | None:
         # Same reason as the search page: this navigation is where a note row is paid
@@ -317,8 +315,8 @@ class XiaohongshuCrawler(Crawler):
         # verdict and named dead, while the crawl keeps collecting the rest.
         #
         # The navigation asks for the site's own web-feed spelling (``xsec_source=pc_feed``)
-        # when the card's link names no source; an existing source (``pc_search`` from the
-        # grid) is kept as issued. The row keeps the card's link, so identity never moves.
+        # when the link names no source; an existing source (``pc_search``, ``pc_user``) is kept
+        # as issued. The row keeps the link it was given, so identity never moves.
         target = with_feed_source(url)
         self.open(target, judge=False)
         if self.verdict(target) != 'ok':
@@ -359,9 +357,6 @@ class XiaohongshuCrawler(Crawler):
         comment_count = self._engage_count('chat-wrapper')
         logger.info(t('crawl.xhs.metrics', likes=like_count, favs=collect_count, comments=comment_count))
 
-        comments = self.extract_comments(max_comments=self.comment_preview)
-        logger.info(t('crawl.xhs.comment_count', n=len(comments)))
-
         return {
             '笔记链接': url,
             '笔记ID': note_id(url),
@@ -376,7 +371,6 @@ class XiaohongshuCrawler(Crawler):
             '评论数': comment_count,
             '图片数': len(self.driver.find_elements(By.CSS_SELECTOR, '.media-container img, .note-slider img')),
             '话题': ' | '.join(self._topics(content)),
-            '评论列表': comments,
         }
 
     def _wait_for_text(self, selector: str, polls: int = 6) -> str:
@@ -461,82 +455,6 @@ class XiaohongshuCrawler(Crawler):
     def _topics(content: str) -> list:
         """'#tag' tokens of the note body, in order, without the leading #."""
         return list(dict.fromkeys(re.findall(r'#([^#\s\[\]]{1,40})', content or '')))
-
-    #: A comment panel's cards, one entry per TOP-LEVEL comment (the measured wrapper), with a
-    #: fallback for a layout that has no wrapper. ``.comment-item`` alone matched both the wrapper's
-    #: inner card AND the wrapper, so every parent was read twice and half the preview budget went to
-    #: duplicates (measured on the real panel: 2 parents yielded 4 matches).
-    TOP_LEVEL_COMMENT_SELECTORS = (
-        '.comments-container .parent-comment',
-        '.comment-item:not(.comment-item-sub)',
-    )
-
-    def extract_comments(self, max_comments: int = 5):
-        if max_comments <= 0:
-            # Asking for no comments must cost nothing. Left as it was, a
-            # preview of 0 still waited 10 s per note for a panel nobody would
-            # read, so the fastest crawl setting was the slowest one.
-            logger.debug(t('crawl.xhs.comment_skip'))
-            return []
-        logger.info(t('crawl.xhs.comment_start', n=max_comments))
-        comments = []
-        comment_items = self._top_level_comments()
-        if not comment_items:
-            logger.debug(t('crawl.debug.comments_missing'))
-            return comments
-        logger.info(t('crawl.xhs.comment_found', n=len(comment_items)))
-
-        for idx, item in enumerate(comment_items[:max_comments]):
-            try:
-                comment_author = self._text_of(item, '.name')
-                comment_content = self._text_of(item, '.content .note-text') or self._text_of(item, '.content')
-                like_count = parse_count(self._text_of(item, '.like .count, .like-wrapper .count'))
-                comment_time = self._text_of(item, '.date')
-
-                if comment_content:
-                    comments.append(
-                        {
-                            '评论者': comment_author,
-                            '评论内容': comment_content,
-                            '点赞数': like_count,
-                            '评论时间': comment_time,
-                        }
-                    )
-                    logger.debug(
-                        t(
-                            'crawl.debug.comment_item',
-                            i=idx + 1,
-                            author=comment_author,
-                            text=comment_content[:20],
-                        )
-                    )
-            except Exception as e:
-                logger.error(t('crawl.xhs.comment_error', i=idx + 1, err=e))
-
-        logger.info(t('crawl.xhs.comment_done', n=len(comments)))
-        return comments
-
-    def _top_level_comments(self) -> list:
-        """The panel's top-level comment cards, each matched once.
-
-        One wait for the measured wrapper, then a cheap fallback read for a layout without it. The
-        wait is paid once on purpose: a preview of 0 already costs nothing, and a note whose panel
-        never mounts must not buy two waits. Returns ``[]`` when there is nothing to preview (the
-        caller says "no preview", never an empty comment it invented).
-        """
-        waited, fallback = self.TOP_LEVEL_COMMENT_SELECTORS
-        try:
-            found = WebDriverWait(self.driver, pacing.wait(10)).until(
-                ec.presence_of_all_elements_located((By.CSS_SELECTOR, waited))
-            )
-        except TimeoutException:
-            found = []
-        if not found:
-            # No wait here: the measured shape already had its turn, and this only catches a page
-            # whose cards render without the wrapper.
-            with contextlib.suppress(Exception):
-                found = self.driver.find_elements(By.CSS_SELECTOR, fallback)
-        return list(found or [])
 
     def get_detail(self, url: str) -> dict | None:
         return self._scrape_note(url)
