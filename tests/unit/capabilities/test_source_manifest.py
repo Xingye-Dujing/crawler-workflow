@@ -74,7 +74,32 @@ class TestValidation:
     def test_the_engine_wires_the_manifest_validator(self):
         workflow = {'nodes': [_node({}, platform='')], 'connections': []}
         entries = WorkflowEngine(workflow).validate_detailed()
-        assert [(entry['id'], entry['code']) for entry in entries] == [('s', 'engine.source')]
+        assert [(entry['id'], entry['code']) for entry in entries] == [
+            # A static manifest rule is answered first; the executor's own checks follow.
+            ('s', 'engine.source_no_downstream'),
+            ('s', 'engine.source'),
+        ]
+
+    def test_a_data_source_with_nothing_downstream_is_named(self):
+        """A crawl is the most expensive node on the canvas; with nothing wired downstream its
+        rows are paid for and never read. Refused before the run by the same rule kind the name
+        node uses, on a node whose every other field is already valid."""
+        node = _node({'collect': 'hot'}, platform='weibo')
+        bare = WorkflowEngine({'nodes': [node], 'connections': []}).validate_detailed()
+        assert [(entry['id'], entry['code']) for entry in bare] == [('s', 'engine.source_no_downstream')]
+
+        wired = WorkflowEngine(
+            {
+                'nodes': [node, {'id': 'o', 'type': 'output', 'params': {}}],
+                'connections': [{'from': 's', 'to': 'o'}],
+            }
+        ).validate_detailed()
+        assert 'engine.source_no_downstream' not in [entry['code'] for entry in wired]
+
+        # A wire that reaches no node on the canvas is not a downstream; the dangling wire is
+        # reported on its own and the source stays unconnected.
+        dangling = WorkflowEngine({'nodes': [node], 'connections': [{'from': 's', 'to': 'ghost'}]}).validate_detailed()
+        assert 'engine.source_no_downstream' in [entry['code'] for entry in dangling]
 
     def test_no_platform_is_named(self):
         assert _keys({}, platform='') == ['engine.source_no_platform']

@@ -124,7 +124,16 @@ def _source(node_id, platform, keyword=None):
 
 
 def _canvas(nodes, mode='parallel', **settings):
-    return {'nodes': nodes, 'connections': [], 'settings': dict({'mode': mode, 'headless': True}, **settings)}
+    # A source must wire into a downstream (engine.source_no_downstream); a save node per source
+    # cannot change the gate-concurrency this file measures, and nothing asserts node counts.
+    nodes = list(nodes)
+    conns = []
+    for node in nodes:
+        if node.get('type') == 'source':
+            sink = f'sink-{node.get("id")}'
+            nodes.append({'id': sink, 'type': 'output', 'params': {'operation': 'save', 'filename': f'{sink}.csv'}})
+            conns.append({'from': node.get('id'), 'to': sink})
+    return {'nodes': nodes, 'connections': conns, 'settings': dict({'mode': mode, 'headless': True}, **settings)}
 
 
 def _overlaps(spans: list | None = None):

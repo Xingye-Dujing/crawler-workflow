@@ -8,7 +8,7 @@
 | id | 标题键 | 分组 | 文档 | 技能 | 契约测试 | digest |
 |---|---|---|---|---|---|---|
 | name | `nodeType.name` | meta | [docs/capabilities/nodes/name.md](../capabilities/nodes/name.md) | [技能](skills/nodes/name.md) | `tests/unit/capabilities/test_name_manifest.py` | `0d06d25f7aad` |
-| source | `nodeType.source` | data | [docs/capabilities/nodes/source.md](../capabilities/nodes/source.md) | [技能](skills/nodes/source.md) | `tests/unit/capabilities/test_source_manifest.py` | `d0246621f3b3` |
+| source | `nodeType.source` | data | [docs/capabilities/nodes/source.md](../capabilities/nodes/source.md) | [技能](skills/nodes/source.md) | `tests/unit/capabilities/test_source_manifest.py` | `ccd095a678cb` |
 | upload | `nodeType.upload` | data | [docs/capabilities/nodes/upload.md](../capabilities/nodes/upload.md) | [技能](skills/nodes/upload.md) | `tests/unit/capabilities/test_upload_manifest.py` | `5b3a83e0e6dc` |
 | resume | `nodeType.resume` | data | [docs/capabilities/nodes/resume.md](../capabilities/nodes/resume.md) | [技能](skills/nodes/resume.md) | `tests/unit/capabilities/test_resume_manifest.py` | `7d679a669449` |
 | comment | `nodeType.comment` | data | [docs/capabilities/nodes/comment.md](../capabilities/nodes/comment.md) | [技能](skills/nodes/comment.md) | `tests/unit/capabilities/test_comment_manifest.py` | `0404ec4f7c2d` |

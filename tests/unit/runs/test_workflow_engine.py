@@ -5,7 +5,8 @@ contracts pinned here are the ones the executor silently relies on:
 
 - a cycle is *always* fatal for both orderings, with one shared message, and
   that message is translated and names the nodes in the loop,
-- an isolated node still gets scheduled (it is a workflow of its own),
+- an isolated node still gets scheduled (it is a workflow of its own; only a lone
+  data source is refused, because engine.source_no_downstream asks for a sink),
 - several disconnected sub-workflows are split, ordered by creation index,
 - ``validate()`` returns ready-to-print translated text, never a key, and says
   nothing about node types the engine does not own (``resume`` and friends).
@@ -33,6 +34,23 @@ def en():
         yield
     finally:
         set_lang(previous)
+
+
+def _validate_without_the_data_source_downstream_rule(self, samples=None, columns=None):
+    """This file pins ONE rule per case on graphs that are not necessarily wired through; the
+    data-source-must-connect-a-downstream rule has its own pinned cases in
+    ``tests/unit/capabilities/test_source_manifest.py``. Filter it off the engine's own error list
+    — nothing about any other node's legality is hidden."""
+    return [
+        entry['message']
+        for entry in self.validate_detailed(samples=samples, columns=columns)
+        if entry['severity'] == 'error' and entry['code'] != 'engine.source_no_downstream'
+    ]
+
+
+@pytest.fixture(autouse=True)
+def _one_rule_per_case(monkeypatch):
+    monkeypatch.setattr(WorkflowEngine, 'validate', _validate_without_the_data_source_downstream_rule)
 
 
 def _node(nid, ntype='source', **extra):

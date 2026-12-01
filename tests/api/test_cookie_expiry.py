@@ -83,7 +83,10 @@ def _source_workflow(target=10):
         'source',
         {'platform': 'zhihu', 'keyword': '测试', 'target_count': target, 'headless': True},
     )
-    return {'nodes': [node], 'connections': [], 'settings': {'mode': 'serial'}}
+    # A source must wire into a downstream (engine.source_no_downstream); a save node is the
+    # smallest sink, and these cases address the crawl node by id, not by count.
+    sink = _node('node-2', 'output', {'operation': 'save', 'filename': 'sink.csv'})
+    return {'nodes': [node, sink], 'connections': [{'from': 'node-1', 'to': 'node-2'}], 'settings': {'mode': 'serial'}}
 
 
 PAGE = [{'作者': f'a{i}', '正文': f'body {i}'} for i in range(10)]

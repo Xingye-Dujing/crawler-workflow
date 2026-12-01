@@ -69,6 +69,7 @@ ZH = {
         '请等到解冻时间，或在 Cookie 面板手动解冻/停用'
     ),
     'engine.source_no_platform': '节点 {nid}：数据源节点没有选择平台',
+    'engine.source_no_downstream': '节点 {nid}：数据源节点还没有连接下游节点，采到的行不会被任何节点使用',
     'engine.source_unknown_mode': '节点 {nid}：{platform} 没有这种采集内容，请在该节点的“采集内容”里改选一种',
     'engine.source_unknown_platform': '节点 {nid}：{platform} 还没有可用的采集实现，请改用已支持的平台',
     'engine.tokenize_no_column': '节点 {nid}：分词节点缺少文本列',
@@ -547,6 +548,9 @@ EN = {
         'wait for the unfreeze time, or unfreeze/disable one in the Cookie panel'
     ),
     'engine.source_no_platform': 'Node {nid}: source node has no platform',
+    'engine.source_no_downstream': (
+        'Node {nid}: the data source has no downstream node — the rows it crawls would not be used by anything'
+    ),
     'engine.source_unknown_mode': 'Node {nid}: {platform} has no such collection mode — pick one under Collect',
     'engine.source_unknown_platform': 'Node {nid}: {platform} has no crawler yet — pick a supported platform',
     'engine.tokenize_no_column': 'Node {nid}: tokenize node is missing its text column',

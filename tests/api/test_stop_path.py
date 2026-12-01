@@ -197,8 +197,28 @@ def _wf(nodes, conns=None):
     return {'nodes': nodes, 'connections': conns or [], 'settings': {'mode': 'serial'}}
 
 
+def _with_source_sink(workflow):
+    """A source must wire into a downstream (engine.source_no_downstream); these cases measure
+    stopping, not saving. A save node appended after any unconnected source cannot change what
+    is being measured, and nothing in this file asserts node counts."""
+    nodes = list(workflow.get('nodes') or [])
+    conns = list(workflow.get('connections') or [])
+    have_output = {str(c.get('from')) for c in conns}
+    for node in nodes:
+        if node.get('type') == 'source' and str(node.get('id')) not in have_output:
+            sink_id = f'sink-{node.get("id")}'
+            nodes.append(
+                {'id': sink_id, 'type': 'output', 'params': {'operation': 'save', 'filename': f'{sink_id}.csv'}}
+            )
+            conns.append({'from': node.get('id'), 'to': sink_id})
+    return {**workflow, 'nodes': nodes, 'connections': conns}
+
+
 def _start(client, workflow, name):
-    started = client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': name})
+    started = client.post(
+        '/api/workflow/execute',
+        json={'workflow': _with_source_sink(workflow), 'workflow_name': name},
+    )
     assert started.status_code == 200, started.get_json()
     return started.get_json()['run_id']
 

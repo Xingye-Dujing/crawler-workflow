@@ -67,7 +67,14 @@ def _workflow():
         'title': 'source',
         'params': {'platform': 'zhihu', 'keyword': '测试', 'target_count': 10, 'headless': True},
     }
-    return {'nodes': [node], 'connections': [], 'settings': {'mode': 'serial'}}
+    # A source must wire into a downstream (engine.source_no_downstream); a save node is the
+    # smallest sink, and this file's assertions address nodes by id, not by count.
+    sink = {'id': 'node-2', 'type': 'output', 'title': 'sink', 'params': {'operation': 'save', 'filename': 'sink.csv'}}
+    return {
+        'nodes': [node, sink],
+        'connections': [{'from': 'node-1', 'to': 'node-2'}],
+        'settings': {'mode': 'serial'},
+    }
 
 
 class _Probe:

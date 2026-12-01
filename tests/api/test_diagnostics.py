@@ -161,9 +161,12 @@ def test_diagnostics_carries_the_run_gates_validation(client):
     }
     data = client.post('/api/workflow/diagnostics', json=body).get_json()
     validation = data['validation']
-    assert validation['entries'][0]['id'] == 's'
-    assert validation['entries'][0]['code'] == 'engine.source'
-    assert validation['perNode']['s'] == [validation['entries'][0]['message']]
+    mine = [entry for entry in validation['entries'] if entry['id'] == 's']
+    codes = [entry['code'] for entry in mine]
+    assert 'engine.source' in codes
+    # A lone source has no downstream; the same one rule body that gates a run is on the badge.
+    assert 'engine.source_no_downstream' in codes
+    assert validation['perNode']['s'] == [entry['message'] for entry in mine]
     assert validation['messages'] == [entry['message'] for entry in validation['entries']]
 
 
@@ -180,7 +183,7 @@ def test_the_run_gate_is_its_own_endpoint_and_answers_by_name(client):
     assert data['ok'] is True
     assert data['messages'], 'an empty platform is refused'
     assert data['perNode']['s'] == data['messages']
-    assert data['entries'][0]['code'] == 'engine.source'
+    assert 'engine.source' in [entry['code'] for entry in data['entries']]
 
 
 def test_a_clean_canvas_passes_the_run_gate(client):

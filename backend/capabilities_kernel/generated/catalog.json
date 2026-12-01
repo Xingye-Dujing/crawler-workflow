@@ -146,7 +146,7 @@
     {
       "kind": "node",
       "id": "source",
-      "digest": "d0246621f3b394bf5ed8cdcf65202d84a84f92459379b01e861e71f187d4ce28",
+      "digest": "ccd095a678cb113ad9b356385940094b2462b9b8993dc45d07059a1ecb37eda1",
       "manifest": {
         "identity": {
           "id": "source",
@@ -170,7 +170,15 @@
           "handler": "nodes.executors.source:run",
           "quiet": false
         },
-        "rules": [],
+        "rules": [
+          {
+            "kind": "requires_output",
+            "code": "engine.source_no_downstream",
+            "message_key": "engine.source_no_downstream",
+            "param": "",
+            "severity": "error"
+          }
+        ],
         "validators": [
           "nodes.executors.source:validate_node"
         ],
@@ -196,7 +204,8 @@
           "steps": [
             "Pick a platform, then an engine (Selenium or CatBus) and a mode; the form shows that cell’s fields.",
             "Fill the mode’s required fields (a keyword, a board, a link list or an author link).",
-            "Pick the login account when the mode needs a session; anonymous modes are not asked."
+            "Pick the login account when the mode needs a session; anonymous modes are not asked.",
+            "Wire it into the node that consumes its table (analysis, process, visualize or save)."
           ],
           "examples": [
             {
@@ -223,7 +232,8 @@
             "No platform: engine.source_no_platform.",
             "A platform/mode this matrix does not offer: engine.source_unknown_platform / _unknown_mode.",
             "A missing required field: engine.source_missing; a value off the offered list: engine.source_bad_option.",
-            "A session-required mode whose account holds no login: the preflight keys."
+            "A session-required mode whose account holds no login: the preflight keys.",
+            "Nothing wired downstream: engine.source_no_downstream."
           ],
           "acceptance": [
             "The run stores rows with the columns the mode declares.",

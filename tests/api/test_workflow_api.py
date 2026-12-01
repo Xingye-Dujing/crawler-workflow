@@ -1213,9 +1213,12 @@ class TestProgressiveOutput:
                         'part_size': 2,
                         'keep_parts': keep_parts,
                     },
-                )
+                ),
+                # A source must wire into a downstream (engine.source_no_downstream); a save node
+                # appended after it cannot affect the source's own part files or merged output.
+                _node('node-2', 'output', params={'operation': 'save', 'filename': 'sink.csv'}),
             ],
-            [],
+            [{'from': 'node-1', 'to': 'node-2'}],
         )
         started = client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'parts-test'})
         run_id = started.get_json()['run_id']
@@ -1477,9 +1480,12 @@ class TestSourceCommentsMode:
                         'urls': 'https://www.zhihu.com/question/1/answer/2',
                         'headless': True,
                     },
-                )
+                ),
+                # A source must wire into a downstream (engine.source_no_downstream); a save node
+                # appended after it does not touch the comments routing being measured.
+                _node('node-2', 'output', params={'operation': 'save', 'filename': 'sink.csv'}),
             ],
-            [],
+            [{'from': 'node-1', 'to': 'node-2'}],
         )
         started = client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'cmt-mode'})
         assert started.get_json()['ok'] is True
@@ -1730,8 +1736,12 @@ class TestSourceAuthorMode:
     def test_an_author_node_reaches_the_author_method_and_settles_done(self, client, app_module, routing):
         author = 'https://space.bilibili.com/546195'
         workflow = _workflow(
-            [_node('node-1', 'source', params={'platform': 'bilibili', 'collect': 'author', 'author': author})],
-            [],
+            [
+                _node('node-1', 'source', params={'platform': 'bilibili', 'collect': 'author', 'author': author}),
+                # A source must wire into a downstream (engine.source_no_downstream).
+                _node('node-2', 'output', params={'operation': 'save', 'filename': 'sink.csv'}),
+            ],
+            [{'from': 'node-1', 'to': 'node-2'}],
         )
         started = client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'author-mode'})
         body = started.get_json()
@@ -1766,8 +1776,13 @@ class TestSourceHotMode:
     def test_a_board_with_nothing_to_ask_for_runs_and_settles_done(self, client, app_module, routing):
         """weibo 热搜: the mode declares no required field and no board choice."""
         workflow = _workflow(
-            [_node('node-1', 'source', params={'platform': 'weibo', 'collect': 'hot'})],
-            [],
+            [
+                _node('node-1', 'source', params={'platform': 'weibo', 'collect': 'hot'}),
+                # A source must wire into a downstream (engine.source_no_downstream); a save node
+                # appended after it does not touch the hot-board routing being measured.
+                _node('node-2', 'output', params={'operation': 'save', 'filename': 'sink.csv'}),
+            ],
+            [{'from': 'node-1', 'to': 'node-2'}],
         )
         started = client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'hot-plain'})
         body = started.get_json()
@@ -1795,8 +1810,12 @@ class TestSourceHotMode:
         question than the canvas asked and still reported success.
         """
         workflow = _workflow(
-            [_node('node-1', 'source', params={'platform': 'bilibili', 'collect': 'hot', 'board': 'ranking'})],
-            [],
+            [
+                _node('node-1', 'source', params={'platform': 'bilibili', 'collect': 'hot', 'board': 'ranking'}),
+                # A source must wire into a downstream (engine.source_no_downstream).
+                _node('node-2', 'output', params={'operation': 'save', 'filename': 'sink.csv'}),
+            ],
+            [{'from': 'node-1', 'to': 'node-2'}],
         )
         started = client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'hot-ranking'})
         assert started.get_json()['ok'] is True

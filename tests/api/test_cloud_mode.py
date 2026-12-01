@@ -263,7 +263,11 @@ class TestEverythingRunsHeadless:
         monkeypatch.setattr(app_module, 'get_crawler', lambda platform, **kwargs: _Quiet())
         workflow = _canvas_with_model()
         workflow['nodes'] = workflow['nodes'][:1]
-        workflow['connections'] = []
+        # A source must wire into a downstream (engine.source_no_downstream); a save node is the
+        # smallest sink, and this case asserts only the run row's `headless`, not node counts.
+        sink = {'id': 'sink', 'type': 'output', 'params': {'operation': 'save', 'filename': 'sink.csv'}}
+        workflow['nodes'] = workflow['nodes'] + [sink]
+        workflow['connections'] = [{'from': workflow['nodes'][0].get('id'), 'to': 'sink'}]
         body = client.post(
             '/api/workflow/execute',
             json={'workflow': dict(workflow, settings={'mode': 'serial', 'headless': False}), 'queue': False},

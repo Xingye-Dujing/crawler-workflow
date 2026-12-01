@@ -90,7 +90,15 @@ window.NODE_TYPE_CATALOGUE = {
       "defaults": null,
       "defaultsFrom": "capabilities",
       "params": [],
-      "rules": [],
+      "rules": [
+        {
+          "kind": "requires_output",
+          "code": "engine.source_no_downstream",
+          "messageKey": "engine.source_no_downstream",
+          "param": "",
+          "severity": "error"
+        }
+      ],
       "ports": {
         "rows": "table",
         "inputs": 1,

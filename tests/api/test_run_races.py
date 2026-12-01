@@ -511,7 +511,15 @@ class TestPurgeProtectsTheLiveRun:
                 return [{'标题': 'a'}]
 
         monkeypatch.setattr(app_module, 'get_crawler', lambda *a, **k: _Slow())
-        live_flow = _wf([_node('node-1', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 1})], [])
+        # A source must wire into a downstream (engine.source_no_downstream); the sink never runs
+        # because the test purges while the crawl is parked on its gate.
+        live_flow = _wf(
+            [
+                _node('node-1', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 1}),
+                _node('node-2', 'output', {'operation': 'save', 'filename': 'sink.csv'}),
+            ],
+            [{'from': 'node-1', 'to': 'node-2'}],
+        )
         started = client.post('/api/workflow/execute', json={'workflow': live_flow, 'workflow_name': 'live-purge'})
         assert started.status_code == 200, started.get_json()
         run_id = started.get_json()['run_id']
@@ -596,7 +604,15 @@ class TestResumeAfterInterruption:
         _GatedCrawler.release.set()
 
     def _interrupted_run(self, client, app_module):
-        workflow = _wf([_node('node-1', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 9})], [])
+        # A source must wire into a downstream (engine.source_no_downstream); a save node is the
+        # smallest sink, and the returned canvas is reused for resume + resumable as-is.
+        workflow = _wf(
+            [
+                _node('node-1', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 9}),
+                _node('node-2', 'output', {'operation': 'save', 'filename': 'sink.csv'}),
+            ],
+            [{'from': 'node-1', 'to': 'node-2'}],
+        )
         started = client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'interrupted'})
         assert started.status_code == 200, started.get_json()
         run_id = started.get_json()['run_id']
@@ -957,12 +973,11 @@ class TestUploadNodeLosesItsFile:
     def _upload_then_crawl(self, dataset, name):
         upload = _node('node-1', 'upload', {'dataset_id': dataset, 'dataset_name': name, 'row_count': len(RECORDS)})
         source = _node('node-2', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 9})
-        # Two disconnected boxes, not a wire: a keyword crawl behind a wired table is
-        # now refused by name (the feed gate — a wire must FEED, and this pair never
-        # exchanged data even when the wire was allowed). Disconnected keeps the run
-        # order this test measures (upload settles first, then the crawl) without the
-        # wire that would no longer validate.
-        return _wf([upload, source], [])
+        # A source must wire into a downstream (engine.source_no_downstream); the Upload stays a
+        # disconnected box (a keyword crawl behind a wired table is refused by name), and the
+        # sink is a save node that cannot change the run order this test measures.
+        sink = _node('node-3', 'output', {'operation': 'save', 'filename': 'sink.csv'})
+        return _wf([upload, source, sink], [{'from': 'node-2', 'to': 'node-3'}])
 
     def _crawl_then_upload(self, dataset, name):
         # Two disconnected components, ordered by node index: the crawl runs
@@ -970,7 +985,10 @@ class TestUploadNodeLosesItsFile:
         # which is the only way to test what 继续 does with a file that is gone.
         source = _node('node-1', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 9})
         upload = _node('node-2', 'upload', {'dataset_id': dataset, 'dataset_name': name, 'row_count': len(RECORDS)})
-        return _wf([source, upload], [])
+        # A source must wire into a downstream (engine.source_no_downstream); the sink joins the
+        # crawl's own component, and Upload stays a disconnected box that runs second.
+        sink = _node('node-3', 'output', {'operation': 'save', 'filename': 'sink.csv'})
+        return _wf([source, upload, sink], [{'from': 'node-1', 'to': 'node-3'}])
 
     @staticmethod
     def _console(client):
@@ -1072,7 +1090,7 @@ class TestUploadNodeLosesItsFile:
         assert continued.status_code == 200, continued.get_json()
         assert _wait(app_module)
         crawl_row = app_module._RUN_STORE.get_run(run_id)
-        assert {node['node_id'] for node in crawl_row['nodes']} == {'node-1'}, (
+        assert {node['node_id'] for node in crawl_row['nodes']} == {'node-1', 'node-3'}, (
             'the resumed crawl continues on its own row, not on the new one'
         )
         rows = app_module._RUN_STORE.list_resumable(include_finished=True, limit=10)
@@ -1114,8 +1132,17 @@ class TestAStoppedRunOwnsItsThreads:
                 _node('node-1', 'source', {'platform': 'zhihu', 'keyword': '海南'}),
                 _node('node-2', 'source', {'platform': 'weibo', 'keyword': '三亚'}),
                 _node('node-3', 'source', {'platform': 'bilibili', 'keyword': '小镇'}),
+                # A source must wire into a downstream (engine.source_no_downstream); each save
+                # node joins its own source's component and is never reached in a stopped test.
+                _node('node-4', 'output', {'operation': 'save', 'filename': 'a.csv'}),
+                _node('node-5', 'output', {'operation': 'save', 'filename': 'b.csv'}),
+                _node('node-6', 'output', {'operation': 'save', 'filename': 'c.csv'}),
             ],
-            'connections': [],
+            'connections': [
+                {'from': 'node-1', 'to': 'node-4'},
+                {'from': 'node-2', 'to': 'node-5'},
+                {'from': 'node-3', 'to': 'node-6'},
+            ],
             'settings': {'mode': 'parallel'},
         }
 

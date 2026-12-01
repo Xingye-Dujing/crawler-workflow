@@ -112,6 +112,12 @@ def _run_node(
     for extra in extra_inputs or []:
         chain.append(extra)
         conns.append({'from': extra['id'], 'to': 'node-target'})
+    if node_type == 'source':
+        # A source must wire into a downstream (engine.source_no_downstream); these cases address
+        # node-target by id, not by count. A source node reads no upstream itself, so a save node
+        # appended after it cannot change what is being measured.
+        chain.append(_node('node-sink', 'output', {'operation': 'save', 'filename': 'sink.csv'}))
+        conns.append({'from': 'node-target', 'to': 'node-sink'})
     payload = {'workflow': _wf(chain, conns + list(extra_conns or [])), 'workflow_name': 'matrix'}
     if llm:
         # Emotion and tendency are LLM-capable, so the run is gated on a configured
@@ -1225,7 +1231,12 @@ class _ReplayCrawler:
 
 
 def _source_workflow(params):
-    return _wf([_node('node-1', 'source', params)], [])
+    # A source must wire into a downstream (engine.source_no_downstream); a save node is the
+    # smallest sink, and these cases address node-1 by id, not by count.
+    return _wf(
+        [_node('node-1', 'source', params), _node('node-2', 'output', {'operation': 'save', 'filename': 'sink.csv'})],
+        [{'from': 'node-1', 'to': 'node-2'}],
+    )
 
 
 class TestSourceNodeRecrawl:

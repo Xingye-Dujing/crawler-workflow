@@ -23,6 +23,9 @@
 
 校验由 `nodes.executors.source.validate_node` 回答，和 executor 读同一份矩阵：
 
+- `engine.source_no_downstream`：节点没有连到任何下游节点——采到的行不会被任何节点使用（采集要花钱/占账号；
+  与“名称”节点的 `engine.name_no_downstream` 是分开的两条规则，同一个 `requires_output` 规则类型；
+  2026-12-01 确认，“只采集不保存”的画布因此不可运行）。
 - `engine.source_no_platform`：节点没有平台。
 - `engine.source_unknown_platform` / `engine.source_unknown_mode`：这个平台/后端不提供所选模式。
 - `engine.source_bad_backend`：采集后端不是 `selenium`/`catbus`。

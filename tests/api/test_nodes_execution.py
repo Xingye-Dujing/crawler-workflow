@@ -260,9 +260,11 @@ class TestABrowserThatWasRefused:
                     'node-1',
                     'source',
                     {'platform': 'zhihu', 'keyword': '测试', 'target_count': 5, 'headless': True},
-                )
+                ),
+                # A source must wire into a downstream (engine.source_no_downstream).
+                _node('node-2', 'output', {'operation': 'save', 'filename': 'sink.csv'}),
             ],
-            [],
+            [{'from': 'node-1', 'to': 'node-2'}],
         )
         started = client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'browser-refused'})
         assert _wait(app_module)
@@ -1167,7 +1169,15 @@ class TestStopAndKill:
                 return kept
 
         monkeypatch.setattr(app_module, 'get_crawler', lambda *a, **k: _Slow())
-        workflow = _wf([_node('node-1', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 99999})], [])
+        workflow = _wf(
+            [
+                _node('node-1', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 99999}),
+                # A source must wire into a downstream (engine.source_no_downstream); the sink
+                # never runs in a stopped test, which addresses the crawl node by id.
+                _node('node-2', 'output', {'operation': 'save', 'filename': 'sink.csv'}),
+            ],
+            [{'from': 'node-1', 'to': 'node-2'}],
+        )
         started = client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'slow'})
         assert started.get_json()['ok'] is True
         run_id = started.get_json()['run_id']
@@ -1180,7 +1190,8 @@ class TestStopAndKill:
         assert _wait(app_module)
         run = app_module._RUN_STORE.get_run(run_id)
         assert run['status'] == 'interrupted', 'a stopped run must be resumable, not completed'
-        assert run['nodes'][0]['row_count'] > 0, 'everything the stopped crawl kept must stay stored'
+        source_node = next(node for node in run['nodes'] if node['node_id'] == 'node-1')
+        assert source_node['row_count'] > 0, 'everything the stopped crawl kept must stay stored'
 
     def test_stopping_keeps_the_console_that_explains_it(self, client, app_module, monkeypatch):
         """Stop used to wipe the console and zero the node counters.
@@ -1209,7 +1220,14 @@ class TestStopAndKill:
                 pass
 
         monkeypatch.setattr(app_module, 'get_crawler', lambda *a, **k: _Slow())
-        workflow = _wf([_node('node-1', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 99999})], [])
+        workflow = _wf(
+            [
+                _node('node-1', 'source', {'platform': 'zhihu', 'keyword': 'k', 'target_count': 99999}),
+                # A source must wire into a downstream (engine.source_no_downstream).
+                _node('node-2', 'output', {'operation': 'save', 'filename': 'sink.csv'}),
+            ],
+            [{'from': 'node-1', 'to': 'node-2'}],
+        )
         client.post('/api/workflow/execute', json={'workflow': workflow, 'workflow_name': 'slow-console'})
         for _ in range(200):
             if app_module.execution_state['logs']:

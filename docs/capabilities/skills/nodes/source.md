@@ -21,6 +21,7 @@ Do not use it when:
 1. Pick a platform, then an engine (Selenium or CatBus) and a mode; the form shows that cell’s fields.
 2. Fill the mode’s required fields (a keyword, a board, a link list or an author link).
 3. Pick the login account when the mode needs a session; anonymous modes are not asked.
+4. Wire it into the node that consumes its table (analysis, process, visualize or save).
 
 ## Examples
 
@@ -61,6 +62,7 @@ This capability takes no declared parameters.
 - A platform/mode this matrix does not offer: engine.source_unknown_platform / _unknown_mode.
 - A missing required field: engine.source_missing; a value off the offered list: engine.source_bad_option.
 - A session-required mode whose account holds no login: the preflight keys.
+- Nothing wired downstream: engine.source_no_downstream.
 
 ## Acceptance
 
