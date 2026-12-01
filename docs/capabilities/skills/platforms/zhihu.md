@@ -64,7 +64,7 @@ This capability takes no declared parameters.
 
 ## Reach it
 
-Tools: `workflow_schema`, `apply_workflow`, `workflow_validate`
+Tools: `workflow_schema`, `present_artifact`, `workflow_validate`
 Documentation: `docs/capabilities/platforms/zhihu.md`
 Skill page: `docs/capabilities/skills/platforms/zhihu.md`
 Contract tests: `tests/unit/capabilities/test_platform_manifests.py`

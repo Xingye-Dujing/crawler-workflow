@@ -82,7 +82,7 @@ Do not use it when:
 
 ## Reach it
 
-Tools: `workflow_schema`, `apply_workflow`, `workflow_validate`
+Tools: `workflow_schema`, `present_artifact`, `workflow_validate`
 Documentation: `docs/capabilities/nodes/process.md`
 Skill page: `docs/capabilities/skills/nodes/process.md`
 Contract tests: `tests/unit/capabilities/test_process_manifest.py`

@@ -71,7 +71,7 @@ Do not use it when:
 
 ## Reach it
 
-Tools: `workflow_schema`, `apply_workflow`, `workflow_validate`
+Tools: `workflow_schema`, `present_artifact`, `workflow_validate`
 Documentation: `docs/capabilities/operators/anti_join.md`
 Skill page: `docs/capabilities/skills/operators/anti_join.md`
 Contract tests: `tests/unit/capabilities/test_operator_manifests.py`

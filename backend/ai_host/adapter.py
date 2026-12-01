@@ -460,10 +460,11 @@ class CaiXiHuiHost(DefaultHostAdapter):
     # ── universally offered domain tools ─────────────────────────────────────
 
     def universal_tools(self) -> tuple[str, ...]:
-        """The product's always-offered verbs (the old agent's UNIVERSAL_TOOLS).
+        """The product's always-allowed verbs (the old agent's UNIVERSAL_TOOLS).
 
         A skill names what is special to it; reading the project, the workflow file and the working
-        folder, asking for dataset rows and proposing an apply are every turn's vocabulary.
+        folder, asking for dataset rows and applying mutations (subject to approval) are every
+        turn's vocabulary. `core_tools()` separately decides guaranteed advertising slots.
         """
         return legacy_tools.UNIVERSAL_TOOLS
 
@@ -474,7 +475,7 @@ class CaiXiHuiHost(DefaultHostAdapter):
         12-tool budget meaningless: the framework kept them all and checked the count afterwards, so
         a local model was offered 27 tools — none of them the active skill's own. "Offered to every
         turn" (``universal_tools``) is eligibility, not immunity; only the verb that unblocks a
-        refused read and the one that loads a skill's body earn a guaranteed slot.
+        refused read and the skill-catalog/body verbs earn a guaranteed slot. Three names are kept.
         """
         return ('request_dataset_access', 'skill_catalog', 'skill_load')
 

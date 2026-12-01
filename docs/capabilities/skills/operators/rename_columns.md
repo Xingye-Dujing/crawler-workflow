@@ -64,7 +64,7 @@ Do not use it when:
 
 ## Reach it
 
-Tools: `workflow_schema`, `apply_workflow`, `workflow_validate`
+Tools: `workflow_schema`, `present_artifact`, `workflow_validate`
 Documentation: `docs/capabilities/operators/rename_columns.md`
 Skill page: `docs/capabilities/skills/operators/rename_columns.md`
 Contract tests: `tests/unit/capabilities/test_operator_manifests.py`

@@ -70,7 +70,7 @@ Do not use it when:
 
 ## Reach it
 
-Tools: `workflow_schema`, `apply_workflow`, `workflow_validate`
+Tools: `workflow_schema`, `present_artifact`, `workflow_validate`
 Documentation: `docs/capabilities/operators/sentiment_evolution.md`
 Skill page: `docs/capabilities/skills/operators/sentiment_evolution.md`
 Contract tests: `tests/unit/capabilities/test_operator_manifests.py`

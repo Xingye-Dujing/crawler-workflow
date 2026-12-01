@@ -232,8 +232,8 @@ W7-5 修好了预算的两个洞，但留下一个自相矛盾的角落：**中�
 
 1. 预算是预算：非控制工具 ≤ `limit`，core 装不下就按相关度裁。
 2. 技能自有工具是预算的地板（`priority=skill.tools`）：超过 12 就把预算抬到技能规模，不裁它。
-3. 排序用 BM25（IDF + 长度归一 + 名字按 `_` 拆词）；宿主 `core_tools()` 21 → 2
-   （`request_dataset_access`、`skill_load`）。
+3. 排序用 BM25（IDF + 长度归一 + 名字按 `_` 拆词）；宿主 `core_tools()` 21 → 3
+   （`request_dataset_access`、`skill_catalog`、`skill_load`；当时的 2 名记录已由 `skill_catalog` 补齐）。
 
 再测：技能自有工具丢失 **0/18**；26 条原话在对应技能允许表下可达 **22/26**。
 

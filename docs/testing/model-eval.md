@@ -53,8 +53,9 @@ python tools/eval_tool_routing.py --model qwen3.5:4b --model qwen3.5:9b --model 
 
 ## 技能自动路由（R7，18 条，不需要模型）
 
-面板默认是“自动”：`skill='auto'` 交给框架的 `Skills.route` 从这句话里选专家模式，并在回合的
-`meta.context.skill` 里写明 `{requested, chosen}`。路由是确定性的关键词打分（`suggested` 整句 +5、
+面板默认是“自动”：`skills=[]` 交给框架的 `Skills.route_many` 从这句话里选专家模式（默认最多 3 个），
+并在回合的 `meta.context.skills` 里写明 `{requested, auto, loaded, resolved}`。评测 `tools/eval_skill_routing.py`
+用 `route_many` 取首个可用候选记 `chosen`。路由是确定性的关键词打分（`suggested` 整句 +5、
 `keywords` +词长、技能 id 的英文词 +3），所以它是可重复的读数，也是可以进测试的规则：
 
 ```bash

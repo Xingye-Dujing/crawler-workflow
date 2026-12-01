@@ -4,8 +4,8 @@ A skill used to be a long document beside the code, so its parameter table drift
 manifest the first time a default changed. Here the manifest is the only declaration: ``catalog()``
 projects the words a router selects on (~100 tokens per skill), and ``render()`` builds the
 seven-section body with the parameter table re-read from ``manifest.params``. The AI tools
-(``skill_catalog``/``skill_load``) and the generated documentation page call these two functions,
-so a loaded skill and a published page cannot disagree.
+(``capability_catalog``/``capability_load``) and the generated documentation page call these two
+functions, so a loaded skill and a published page cannot disagree.
 
 The module imports only the kernel and the standard library: the AI page loads it on the context
 path, and a capability skill must not drag pandas or Flask there.
@@ -24,13 +24,13 @@ from capabilities_kernel.manifest import KINDS, Manifest
 #: the node is reached through the workflow tools every turn already has. This is generic kernel
 #: vocabulary, not a per-capability fact.
 KIND_TOOLS = {
-    'node': ('workflow_schema', 'apply_workflow', 'workflow_validate'),
+    'node': ('workflow_schema', 'present_artifact', 'workflow_validate'),
     # An operator is reached through the analysis node's steps, so the same three verbs teach it.
-    'operator': ('workflow_schema', 'apply_workflow', 'workflow_validate'),
+    'operator': ('workflow_schema', 'present_artifact', 'workflow_validate'),
     # A chart is reached through the visualize node's chart_type, the same way.
-    'chart': ('workflow_schema', 'apply_workflow', 'workflow_validate'),
+    'chart': ('workflow_schema', 'present_artifact', 'workflow_validate'),
     # A platform is reached through the source node's platform + collect pair.
-    'platform': ('workflow_schema', 'apply_workflow', 'workflow_validate'),
+    'platform': ('workflow_schema', 'present_artifact', 'workflow_validate'),
 }
 
 _WORD = re.compile(r'[A-Za-z0-9_]{3,}')
@@ -166,8 +166,8 @@ def catalog(kind: str = '', query: str = '', limit: int = 0) -> list[dict]:
 
 
 #: The kinds whose L1 lines ride in EVERY system prompt. Operator skills are reached through the
-#: analysis node's step vocabulary (already in ``ai.vocabulary``) and through ``skill_catalog``, so
-#: repeating 37 step summaries in the prefix would spend the tokens the strict-mode budget saves.
+#: analysis node's step vocabulary (already in ``ai.vocabulary``) and through ``capability_catalog``, so
+#: repeating 39 step summaries in the prefix would spend the tokens the strict-mode budget saves.
 PROMPT_KINDS = ('node',)
 
 

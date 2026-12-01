@@ -1,6 +1,7 @@
 # 能力内核（capabilities_kernel）
 
-> 状态：P1 骨架已落地；`tokenize` 是 pilot。目标契约见 [ADR-002](ADR-002-capability-manifest.md)。
+> 状态：能力内核已落地；16 个节点、39 个分析算子、30 个图表、10 个平台全部清单化。目标契约见
+> [ADR-002](ADR-002-capability-manifest.md)；`tokenize` 只是最初 pilot，不再是当前状态。
 
 `backend/capabilities_kernel/` 是“一个能力只声明一次”的落点。它替换的不是业务实现，而是**同一事实被复制到十几个表面**的做法：节点类型、默认参数、端口契约、验证、UI、AI 知识、测试和文档，都从同一份清单派生，或者由同一套门禁拒绝。
 
@@ -168,7 +169,7 @@ PyInstaller 把模块编进 PYZ 归档、不保留源码目录，所以桌面构
 `nodes.executors.source.validate_node` 回答。
 前端表单与 `canvas.js`/`runs.js` 的第二套规则在 P2 后续切片删除。
 
-P7 第一类：37 个分析算子已全部迁到 `capabilities_kernel/operators/<id>/`（见上一节）；P7 第二类：30 个图表类型
+P7 第一类：39 个分析算子已全部迁到 `capabilities_kernel/operators/<id>/`（见上一节）；P7 第二类：30 个图表类型
 在 `capabilities_kernel/charts/<id>/`，`services.charts.registry.SPECS` 是其投影（字段词汇在
 `charts/_fields.py`，绘图函数是清单的 handler）；P7 第三类：10 个平台在
 `capabilities_kernel/platforms/<id>/`，`capabilities.platforms.CAPABILITIES` 与
@@ -213,7 +214,7 @@ AI 词汇表里的 CatBus-only 平台（京东/淘宝/快手/TikTok/闲鱼）不
 `ai.knowledge` 与 `engine.workflow` 的薄封装，所以终端或编辑器里看到的能力不会比产品多一个。
 
 浏览器侧同理：`/api/node-types` 现在同时服务 `types`、`charts` 与 `operators`（`registry.operator_entries()`
-= id/词/分组/声明的参数/读列/写形状/表单盒子），`panels/node-analysis.js` 的“步骤”下拉与**全部 37 个算子的
+= id/词/分组/声明的参数/读列/写形状/表单盒子），`panels/node-analysis.js` 的“步骤”下拉与**全部 39 个算子的
 字段**都由清单渲染——`renderOperatorPanel` 按 `panel` 的声明顺序画 text/number/select/checkbox，另有两个
 虚拟控件：`note`（一行业务提示、无输入）与 `roles`（双表步骤的“过滤表/基准表”实时角色行，随
 `toggle_param` 指向的复选框更新）。冷页的 `node-types-fallback.js` 也带同一份 `operators`，所以页面在

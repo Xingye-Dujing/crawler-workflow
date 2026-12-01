@@ -1,9 +1,10 @@
 """The verbs the agent may call, one module per domain.
 
 Most tools only read: a dataset, a run, the capability matrix or the docs, and return a bounded
-JSON/text result. Writes to application state are **artifacts**: a proposal the user applies
-through the app's normal route. That boundary is why an AI mistake cannot delete a run or rewrite
-a canvas.
+JSON/text result. Writes are either **artifacts** (a proposal the user applies through the app's
+normal route) or explicitly approved mutating tools (`APPROVAL_TOOLS` / `ALWAYS_APPROVAL_TOOLS`).
+`UNIVERSAL_TOOLS` is always-allowed eligibility, not a guarantee that every tool is advertised in
+strict local mode. Not every write is an artifact.
 
 Two groups are the deliberate exception, both off by default and both refused on a cloud host:
 ``read:code`` (the repository source) needs ``ai_allow_code_context``, and ``read:python`` /
@@ -14,8 +15,9 @@ list is built — a replayed history can name a tool the current turn does not o
 This package is the aggregation, exactly like ``nodes/catalog.py``: each domain module ends with a
 ``TOOLS`` tuple of its own ``ToolSpec``s, and ``TOOLS`` below is the one dict every reader uses.
 
-``ask_user_question``, ``update_plan`` and ``present_artifact`` are control tools: the runtime
-intercepts them and never looks for a handler here.
+``ask_user_question``, ``update_plan``, ``present_artifact``, ``request_approval``,
+``recipe_start`` and ``recipe_skip`` are control tools: the runtime intercepts them and never looks
+for a handler here.
 
 | module | answers |
 |---|---|

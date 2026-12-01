@@ -128,8 +128,10 @@ TOOLS = (
     ToolSpec(
         'capability_catalog',
         'List the capability documentation (level 1: id, category, one-sentence summary, when to use and '
-        'when not to). Pass query to search and kind to narrow (node/operator/chart/platform/tool/skill). '
-        'Load one body with capability_load before acting on a capability you are not sure about.',
+        'when not to). Pass query to search and kind to narrow; concrete kinds are '
+        'node/operator/chart/platform (tool and skill are reserved; tools and expert skills have their '
+        'own registries). Load one body with capability_load before acting on a capability you are not '
+        'sure about.',
         {
             'type': 'object',
             'properties': {

@@ -61,7 +61,8 @@ def project_facts() -> str:
     """A compact, generated map of the product."""
     lines = [
         '# 采析绘项目事实',
-        '产品：Flask + 无构建 vanilla JS；采集 9 个社交平台与 CNKI 导出；工作流画布；文本清洗、分析与可视化。',
+        '产品：Flask + 无构建 vanilla JS；采集能力矩阵见下方实时注册表（Selenium 平台 + CatBus 第二后端）；'
+        '工作流画布；文本清洗、分析与可视化。',
         '数据根：每次调用 runtime.paths.active() 解析；运行、数据集、会话都按账号隔离。',
         '规则：缺失的列、未知模式、未知 provider/skill 必须按名字拒绝；不能静默降级。',
     ]
@@ -79,7 +80,7 @@ def project_facts() -> str:
         lines.append('## 能力技能')
         lines.append(
             '用 capability_catalog 检索、capability_load 读全文；专家技能用 skill_catalog/skill_load。'
-            '每个能力都有前置/步骤/模板/失败/验收七段。'
+            '每个能力都有何时用/何时不用、前置、步骤、示例、模板、失败模式、验收，参数表随清单重渲染。'
         )
         lines.extend(knowledge.prompt_lines(limit=40))
     except Exception:  # a partial install must not take the whole context down

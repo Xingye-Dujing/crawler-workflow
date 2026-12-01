@@ -52,14 +52,14 @@ class TestTheFrameworkSeesIt:
             events, _answer = workspace.ask_text('placeholder', provider='complete')
             conversation_id = next(item['conversation_id'] for item in events if item['type'] == 'meta')
             state = workspace.start_recipe(conversation_id, 'workflow_build')
-            allowed = {'workflow_schema', 'apply_workflow', 'workflow_validate', 'workflow_run', 'dataset_peek'}
+            allowed = {'workflow_schema', 'workflow_update', 'workflow_validate', 'workflow_run', 'dataset_peek'}
             masked = workspace.recipes.mask(allowed, state)
         finally:
             workspace.close()
         assert state['current']['tool'] == 'workflow_schema'
         assert state['steps'][0]['status'] == 'current'
         assert 'workflow_schema' in masked
-        assert 'apply_workflow' not in masked
+        assert 'workflow_update' not in masked
 
     def test_the_project_context_lists_the_recipes(self):
         from ai import context

@@ -71,7 +71,7 @@ This capability takes no declared parameters.
 
 ## Reach it
 
-Tools: `workflow_schema`, `apply_workflow`, `workflow_validate`
+Tools: `workflow_schema`, `present_artifact`, `workflow_validate`
 Documentation: `docs/capabilities/nodes/source.md`
 Skill page: `docs/capabilities/skills/nodes/source.md`
 Contract tests: `tests/unit/capabilities/test_source_manifest.py`

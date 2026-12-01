@@ -70,7 +70,7 @@ This capability takes no declared parameters.
 
 ## Reach it
 
-Tools: `workflow_schema`, `apply_workflow`, `workflow_validate`
+Tools: `workflow_schema`, `present_artifact`, `workflow_validate`
 Documentation: `docs/capabilities/charts/wordcloud.md`
 Skill page: `docs/capabilities/skills/charts/wordcloud.md`
 Contract tests: `tests/unit/capabilities/test_chart_manifests.py`

@@ -14,7 +14,7 @@ Object.assign(AIRender, {
         const families = [
             ['present_artifact', 'ai.toolRunningArtifact'],
             ['ask_user_question', 'ai.toolRunningQuestion'],
-            ['apply_workflow', 'ai.toolRunningWorkflow'],
+            ['workflow_update', 'ai.toolRunningWorkflow'],
             ['rerun_node', 'ai.toolRunningRerun'],
             ['request_approval', 'ai.toolRunningApproval'],
             ['update_plan', 'ai.toolRunningPlan'],

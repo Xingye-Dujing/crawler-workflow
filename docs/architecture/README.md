@@ -4,7 +4,7 @@
 
 ## 先读什么
 
-**每次会话第一步**（与读压缩交接文档同等义务）：本目录的 README → ADR-001/002/003/004 → handoff →
+**每次会话第一步**（与读压缩交接文档同等义务）：本目录的 README → ADR-001/002/003/004/005 → handoff →
 rewrite-plan 的未勾选项。代码可能有意落后于契约；与 ADR 冲突的改动必须先写成决策，不能默默绕过。
 
 1. [ADR-001：内核替换，而不是推倒重来](ADR-001-kernel-replacement.md)
@@ -13,7 +13,7 @@ rewrite-plan 的未勾选项。代码可能有意落后于契约；与 ADR 冲�
 4. [ADR-004：AI 上下文、产物分组与会话执行](ADR-004-ai-context-artifacts-sessions.md)
    / [ADR-005：表格分割采用分片列](ADR-005-table-splitting.md)
 5. [AI 工作区四模块实施规划](ai-workspace-modules-plan.md) —— Skills 多选/自检索、产物分组、会话工作夹与执行恢复
-6. [能力内核（P1 骨架）](capabilities-kernel.md) —— 清单、注册表、pilot 落点
+6. [能力内核](capabilities-kernel.md) —— 已落地的清单、注册表、全量迁移与 `tokenize` 最初 pilot
 7. [问题台账](problem-ledger.md) —— 每个用户问题属于“直接修 / 重构 / 已决策”
 8. [实施计划](rewrite-plan.md) —— Workbuddy 式勾选，未过验收不打勾
 9. [架构改进计划](improvement-plan.md) —— W0–W7：还剩哪些结构债、每笔怎么还、用哪个门禁证明
@@ -35,7 +35,7 @@ rewrite-plan 的未勾选项。代码可能有意落后于契约；与 ADR 冲�
 
 - 当前阶段：**P6 技能/工具/小模型**（P1 内核骨架、P2 全量节点迁移、P3 验证完整化、P4/P5 AI 框架与接入已完成）
 - **P4.0 已全部完成（框架 0.1.17，F1–F18）**；P4 接入与 P5 前端切换已收口（`/api/ai/ws` 是唯一 AI 表面）。
-  P6 第一片已完成：16 个节点能力技能的 L1/L2 目录、`skill_catalog`/`skill_load`、生成页面与门禁
+  P6 第一片已完成：16 个节点能力技能的 L1/L2 目录、`capability_catalog`/`capability_load`、生成页面与门禁
 - **W0/W1 已完成（2026-11-24）**：清单与代码校准；导入方向 / 模块预算 / HTTP 表面 / 死模块四个门禁上线，
   `core/values.py`、`services/datasets/frames.py`、`api/sessions.py`、`api/pool.py` 落位。见
   [improvement-plan.md](improvement-plan.md)

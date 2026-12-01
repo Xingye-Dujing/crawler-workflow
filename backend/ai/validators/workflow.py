@@ -26,5 +26,5 @@ def _check(payload: dict) -> Validation:
 
 
 register(Validator('workflow_draft', _check))
-#: ``workflow`` is the kind older harnesses and ``apply_workflow`` still send.
+#: ``workflow`` is the kind older harnesses and artifact-apply callers still send.
 register(Validator('workflow', _check))

@@ -52,7 +52,7 @@ class TestTheTools:
         assert answer['id'] == 'node.tokenize'
         assert answer['template']['type'] == 'tokenize'
         assert '| `text_column` |' in answer['markdown']
-        assert answer['tools'] == ['workflow_schema', 'apply_workflow', 'workflow_validate']
+        assert answer['tools'] == ['workflow_schema', 'present_artifact', 'workflow_validate']
 
     def test_loading_an_unknown_skill_is_refused_with_the_id(self):
         with pytest.raises(AIError) as raised:

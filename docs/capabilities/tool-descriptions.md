@@ -1,18 +1,20 @@
 # AI 工具描述规范与目录
 
-> 工具是模型能做的**动词**，也是它的全部权限面。本页是 `backend/ai/tools/` 这七个模块的人工页；
-> 机器可读的唯一真源是各模块末尾的 `TOOLS` 元组，`ai.tools.TOOLS` 只是它们的合并字典。
+> 工具是模型能做的**动词**，也是它的全部权限面。本页是 `backend/ai/tools/` 这八个模块的人工页；
+> 机器可读的唯一真源是各贡献模块末尾的 `TOOLS` 元组，`ai.tools.TOOLS` 只是它们的合并字典
+> （`policy.py`/`shared.py` 不贡献 `TOOLS`；框架通用工具与控制工具见 `ai_host.adapter.FRAMEWORK_TOOLS`）。
 > 门禁 `tests/unit/gates/test_tool_descriptions.py` 拒绝：名字里没有域前缀、描述短于 40 字、
 > 参数超过 8 个、任何叫 `code`/`script`/`command` 的自由文本参数、权限不在已知动词里、本页漏列或多列。
 
 ## 命名
 
-`<域>_<名词>[_<限定>]`，域取 `dataset` / `run` / `workflow` / `export` / `model` / `code` / `skill` / `ai`。
+`<域>_<名词>[_<限定>]`，例如 `dataset` / `run` / `workflow` / `export` / `model` / `code` / `skill` / `ai` /
+`capability` / `catbus` / `chart` / `analysis` / `process` / `apply` / `request` / `rerun` / `workspace` / `python`。
 
 - 名字要让小模型**按名字选得出来**：`dataset_query` 比 `query` 好，`query` 会与分析算子词汇撞车。
 - 同一域的动作按同一顺序出现（读 → 写 → 删除），因为技能白名单和提示词里也按这个顺序读。
-- 控制工具（`ask_user_question` / `update_plan` / `present_artifact` / `request_approval`）由框架拦截，
-  不在本目录里，也不在本包的 `TOOLS` 里。
+- 控制工具（`ask_user_question` / `update_plan` / `present_artifact` / `request_approval` /
+  `recipe_start` / `recipe_skip`）由框架拦截，不在本目录里，也不在本包的 `TOOLS` 里。
 
 ## 三条硬规则
 
@@ -95,6 +97,6 @@
 
 ### `policy.py` — 三张名单
 
-`UNIVERSAL_TOOLS`（每轮都提供）、`APPROVAL_TOOLS`（auto-approve 关闭时需确切参数授权）、
+`UNIVERSAL_TOOLS`（每轮都允许，不等于每轮都公布；strict local 仍排序+预算）、`APPROVAL_TOOLS`（auto-approve 关闭时需确切参数授权）、
 `ALWAYS_APPROVAL_TOOLS`（删除与数据授权，auto-approve 也不覆盖）。改一个工具的权限就是改这三张表之一，
 不是在新地方加一个 `if`。

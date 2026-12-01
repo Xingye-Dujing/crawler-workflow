@@ -54,7 +54,7 @@ Object.assign(AIWorkspace, {
     /* ─── Failed nodes and rerun ─── */
 
     /* A plan or a chart spec has no mechanical "apply" of its own: the honest action is to ask the
-       assistant to BUILD it with the same validated tools (apply_workflow, workspace_write), so the
+       assistant to BUILD it with the same validated tools (present_artifact, workspace_write), so the
        card is a proposal that can become a canvas rather than a dead frame. */
     _implementArtifact(id) {
         const artifact = (this._artifactsById || {})[id] || null;

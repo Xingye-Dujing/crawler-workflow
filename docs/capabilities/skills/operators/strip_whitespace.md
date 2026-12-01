@@ -62,7 +62,7 @@ Do not use it when:
 
 ## Reach it
 
-Tools: `workflow_schema`, `apply_workflow`, `workflow_validate`
+Tools: `workflow_schema`, `present_artifact`, `workflow_validate`
 Documentation: `docs/capabilities/operators/strip_whitespace.md`
 Skill page: `docs/capabilities/skills/operators/strip_whitespace.md`
 Contract tests: `tests/unit/capabilities/test_operator_manifests.py`

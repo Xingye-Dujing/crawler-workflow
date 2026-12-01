@@ -24,8 +24,9 @@ from typing import Any
 #: being interpreted with fields the writer did not mean.
 API_VERSION = 1
 
-#: The capability kinds the registry knows. Only ``node`` has manifests in P1; the vocabulary is
-#: declared here so an operator/chart/platform manifest is a data change, not a second registry.
+#: The capability kinds the registry knows. ``tool`` and ``skill`` are reserved vocabulary; today
+#: concrete manifests live under ``node``, ``operator``, ``chart`` and ``platform``. Tool and expert
+#: skill contributions have their own registries (``ai.tools.TOOLS`` / ``ai.skills.BUILTIN``).
 KINDS = ('node', 'operator', 'chart', 'platform', 'tool', 'skill')
 
 #: Row shapes a capability can carry downstream. ``nodes/catalog.py`` imports this tuple rather than

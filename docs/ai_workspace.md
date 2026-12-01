@@ -19,7 +19,7 @@ index.html → ai/kernel/store.js（唯一状态记录 + AIWorkspace 对象）
 POST /api/ai/ws/chat → AgentService
   ├─ ContextBuilder   项目事实 / 实时数据 / 文档 / 预算
   ├─ SkillRegistry    内置 + 用户技能
-  ├─ ToolRegistry     只读工具 + ask_user/update_plan/present_artifact
+  ├─ ToolRegistry     只读工具 + 显式审批写工具 + ask_user/update_plan/present_artifact/request_approval/recipe 控制工具
   └─ ProviderCatalog  DeepSeek / OpenCode Go / OpenRouter / Ollama
               │
 事件：meta, thinking, text, citation, server_tool, tool_start, tool_result,
@@ -65,17 +65,18 @@ Key 只存浏览器 `localStorage`，随请求体发送（拉模型列表走 `X-
 
 ## 3. 技能、上下文与工具
 
-内置技能（`backend/ai/skills.py`）：`project`、`crawl`、`catbus`、`diagnose`、`monitor`、`analysis`、
-`workflow`、`charts`、`report`、`research`、`python`、`conductor`、`skill_author`、`developer`。
-技能声明提示词、上下文来源、只读工具和所需能力；用户技能是数据，可 Fork/编辑/删除，不能包含代码或写操作。
+内置技能（`backend/ai/skills.py`，共 18 个）：`project`、`crawl`、`catbus`、`diagnose`、`monitor`、
+`python`、`conductor`、`models`、`model_tuning`、`qualitative_coding`、`quantitative_coding`、`analysis`、
+`workflow`、`charts`、`report`、`research`、`skill_author`、`developer`。
+技能声明提示词、上下文来源、工具和所需能力；用户技能是数据，可 Fork/编辑/删除，不能包含代码或写操作。
 
-**“自动”是一个真实的选择，不是空串**：面板默认 `skill='auto'`，框架的 `Skills.route` 用
-`suggested`（整句 +5）、`keywords`（+词长）与技能 id 的英文词（+3）打分，回合把 `{requested, chosen}`
-写进 `meta.context.skill`。所以每个内置技能都要声明中英 `keywords`——只按 id/suggested 打分时实测
-18 条真实提问只对 2 条；选中的技能在本机不可用时回落 `general` 而不是报错。
-读数与语料：`tools/eval_skill_routing.py`、`docs/testing/model-eval.md`；回归：`tests/unit/ai/test_skill_routing.py`。
+**“自动”是一个真实的选择，不是空串**：面板默认 `skills=[]` 表示 `auto`，框架的 `Skills.route_many` 用
+`suggested`（整句 +5）、`keywords`（+词长）与技能 id 的英文词（+3）打分，默认最多返回 3 个；回合把
+`{requested, auto, loaded, resolved}` 写进 `meta.context.skills`。所以每个内置技能都要声明中英 `keywords`——
+只按 id/suggested 打分时实测 18 条真实提问只对 2 条；自动候选不可用时回落 `general`，**显式选择的技能不可用
+按名拒绝**。读数与语料：`tools/eval_skill_routing.py`、`docs/testing/model-eval.md`；回归：`tests/unit/ai/test_skill_routing.py`。
 
-**能力技能（capability skill）**：每个能力（16 个节点、37 个分析算子、30 个图表类型与 10 个平台）在自己的清单第七段
+**能力技能（capability skill）**：每个能力（16 个节点、39 个分析算子、30 个图表类型与 10 个平台）在自己的清单第七段
 （`ai=Ai(...)`）声明七段技能内容：何时用/何时不用（含最近的可混淆技能）、前置、步骤、示例、模板 JSON、
 命名拒绝、验收。算子、图表与平台的前置/步骤/失败/验收由各自契约机械推导（模板从必填框生成），
 人工只写“选它/别选它”的话。`capabilities_kernel.knowledge` 从清单投影 **L1 目录**（id/分组/一句话/何时用）并渲染
@@ -207,10 +208,11 @@ AI 工作区是采析绘自己的 agent/harness，不只是问答：
   生成一份稳定文本（节点类型与参数种子、平台模式必填字段、算子契约、图表必需列、工作流文件形状），
   进系统提示词前缀（可被 DeepSeek 前缀缓存命中）。`workflow_schema`/`workflow_validate` 工具给出同一份答案。
 - **草案先验证再落地**：`ai/workflow_draft.py` 的结构检查 + `WorkflowEngine.validate()` 的运行时检查
-  合成一个答案；`present_artifact`/`apply_workflow` 不合法就按名字拒绝并列出节点。
-- **直接载入/运行**：`apply_workflow` 校验 → 写进本账号 `data/workflows/`（重名加序号，不覆盖）→ 发
-  `workflow_apply` 事件给页面；页面用真实 `workflow.loadFromJSON()` 载入，`run=true` 时接着走正常 Run 通道。
-  失败时页面把原因作为“自动反馈”消息送回 AI，让它改完再试。
+  合成一个答案；`present_artifact(kind="workflow")` 不合法就按名字拒绝并列出节点。
+- **直接载入/运行**：`present_artifact(kind="workflow")` → `POST /api/ai/ws/artifacts/<id>/apply` →
+  页面用真实 `workflow.loadFromJSON()` 载入；运行走正常 Run 通道。`workflow_update` 可直接校验后
+  同名替换已保存文件，`workflow_run` 从已保存文件走正常启动路径。失败时页面把原因作为“自动反馈”
+  消息送回 AI，让它改完再试。
 - **工作文件夹**：`ai/workspace.py`，每账号存在 `ai.db` 的 `prefs` 表；所有路径解析后必须留在根内，
   `..`/绝对路径/越界符号链接按名字拒绝。页面顶栏 chip 打开目录选择器（服务端 `/api/ai/ws/workspace/browse`）；
   选择器顶部列出本机**所有磁盘/挂载点**（`core.machine.filesystem_roots`，Windows 盘符、macOS `/Volumes`、
@@ -223,7 +225,7 @@ AI 工作区是采析绘自己的 agent/harness，不只是问答：
   运行监控可把结果作为新一轮消息送回。
 - **工具预算不是硬墙**：默认 30 轮（`ai_max_tool_rounds`，0=不限）；到达时 AI 通过同一个
   `ask_user_question` 通道询问“继续/到此为止”，回答即续跑一轮，按钮/选项照常进入历史。
-- **Plan / Build 与安全开关**：`agent_mode=plan` 时变更类工具不下发（`apply_workflow`、`rerun_node`、
+- **Plan / Build 与安全开关**：`agent_mode=plan` 时变更类工具不下发（`workflow_update`、`rerun_node`、
   `workspace_write`、`workspace_import`、`run_cmd`、Python 写入/运行）；`approval.auto`（采析绘键
   `ai_auto_approve`）关闭时，变更类工具先进入框架的审批暂停（`request_approval`），批准按确切参数生效。
   单次工具结果上限 `tools.max_result_chars`（键 `ai_max_tool_result_chars`）默认 12000。
@@ -353,7 +355,9 @@ provider-pack / tool-pack）是数据、可移植；`kind: "code"` 的本地插�
 | GET/POST | `/api/ai/ws/codebooks` · `/codebooks/<id>` | 编码簿 |
 | GET | `/api/ai/ws/traces/<run_id>` · POST `/traces/<id>/apply` | 节点轨迹列表 / 应用编辑结果 |
 
-搜索与抓页没有独立路由：它们只作为工具（`web_search`/`web_fetch`）在回合内调用，密钥随该请求到工具上下文。
+搜索与抓页没有独立路由：它们只作为工具在回合内调用，密钥随该请求到工具上下文。框架本地工具是
+`web_search`/`fetch_url`；DeepSeek 服务端工具事件使用 `deepseek_web_search`/`deepseek_read_url` 与
+`web_search`/`web_fetch` 结果块，具体以供应商能力声明为准。
 
 ## 10. 测试
 

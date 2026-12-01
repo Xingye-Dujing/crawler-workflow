@@ -64,7 +64,7 @@ def workflow(name: str) -> str:
     nodes = data.get('nodes') or []
     if isinstance(nodes, dict):
         nodes = list(nodes.values())
-    lines = [f'工作流 {name}（{len(nodes)} 个节点，文件可直接用 apply_workflow 改后重载）：']
+    lines = [f'工作流 {name}（{len(nodes)} 个节点，文件可用 workflow_update 改后重载）：']
     for node in nodes[:24]:
         if not isinstance(node, dict):
             continue

@@ -3,14 +3,16 @@
 They are data, and they are read by the host adapter and the coverage gate as well as by the engine,
 which is why they live beside the specs rather than inside one domain module:
 
-* ``UNIVERSAL_TOOLS`` — always offered, whatever skill was chosen;
+* ``UNIVERSAL_TOOLS`` — always allowed/eligible, whatever skill was chosen; strict local mode
+  still ranks and budgets which tools are advertised;
 * ``APPROVAL_TOOLS`` — a change on the user's machine or their run records, so an exact-call grant is
   required when auto-approve is off;
 * ``ALWAYS_APPROVAL_TOOLS`` — deletions and a dataset grant, which auto-approve never covers.
 """
 
-#: The product's always-offered vocabulary: every turn may read the project, its workflow files,
-#: the working folder, propose an apply and ask for dataset rows, whatever skill was chosen.
+#: The product's always-allowed vocabulary: every turn may read the project, its workflow files,
+#: the working folder, apply mutations (subject to approval), and ask for dataset rows, whatever
+#: skill was chosen. Strict local mode may still limit advertised tools.
 UNIVERSAL_TOOLS = frozenset(
     {
         'ai_coverage',

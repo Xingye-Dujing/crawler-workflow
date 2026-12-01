@@ -146,7 +146,7 @@ P4.0 的第一片就是表中前四行：`fsm.py` + `turns`/`turn_events`/`pendi
 - **排序换 BM25**（IDF + 长度归一 + 名字按 `_` 拆词）：原来的子串计数让“描述里重复三次的词”压过
   被命名的工具。同时记下量到的边界：**中文提问对英文描述没有词法信号**（全部 0 分），排序这时退化成
   按名字，所以能保证“技能工具一定在”的是地板规则，而不是打分；跨语言检索要等多语言 embedding。
-- 宿主侧：`core_tools()` 从 21 个收成 2 个（`request_dataset_access`、`skill_load`）。“每个回合都可
+- 宿主侧：`core_tools()` 从 21 个收成 3 个（`request_dataset_access`、`skill_catalog`、`skill_load`）。“每个回合都可
   提供”（`universal_tools`）是资格，不是豁免。
 
 之后实测（真宿主注册表、18 个技能 × 3 种提问）：技能自有工具丢失 **0**；`limit=0` 的全量列表在

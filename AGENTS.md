@@ -417,7 +417,7 @@ repository root.
   turn's assistant row is `streaming` until settled; a crash leaves `interrupted`.
 - **A turn is several assistant rows**: every `tool_use` has an immediate tool result, grouped in the UI by `turn_id`.
   `ask_user_question` pauses the turn; its answer is a tool result, not a new user message. Most tools read; a
-  workflow/analysis/chart/report proposal is an artifact the user applies. Explicit mutating tools (`apply_workflow`,
+  workflow/analysis/chart/report proposal is an artifact the user applies. Explicit mutating tools (artifact-apply,
   `apply_node_result`, `rerun_node`, `workspace_import`, `run_cmd`, …) act only when called and are permission-gated;
   host-bound ones exist only on desktop/local web and are refused by name on cloud. A mutating call may require
   `request_approval` when auto-consent is off.

@@ -114,4 +114,4 @@ class TestTheBody:
     def test_the_reach_section_names_the_generic_workflow_tools(self):
         body = knowledge.render(knowledge.find('node.upload'))
         assert '`workflow_schema`' in body
-        assert '`apply_workflow`' in body
+        assert '`present_artifact`' in body

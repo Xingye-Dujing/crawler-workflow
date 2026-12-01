@@ -309,7 +309,7 @@ def serial_only_of(platform: str) -> bool:
     return bool(cap and cap.serial_only)
 
 
-#: The vocabulary of :attr:`Mode.collects`. One of these four on every mode, checked
+#: The vocabulary of :attr:`Mode.collects`. One of these six on every mode, checked
 #: by the tests so a mode cannot declare a word the panel and executor do not know.
 COLLECT_KINDS = ('fetch', 'dom_read', 'dom_scroll', 'modal_per_row', 'page_per_row', 'external_app')
 
