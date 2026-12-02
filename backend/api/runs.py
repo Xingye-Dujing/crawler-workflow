@@ -106,7 +106,31 @@ def runs_for_workflow():
     # previous process — same as the resumable list, so both doors agree.
     settle_orphaned_records()
     fingerprint = workflow_fingerprint(effective_workflow(workflow))
-    runs = get_run_store().list_resumable(fingerprint, limit=limit, include_finished=True)
+    exact = get_run_store().list_resumable(fingerprint, limit=limit, include_finished=True)
+    exact_ids = {str(r.get('run_id') or '') for r in exact}
+    # The panel's “当前工作流” is a question about the WORKFLOW FILE, not about one exact
+    # canvas shape. Adding a second source→save pair to a saved file changes the structure
+    # fingerprint, so every earlier component record stopped being “current” and the tab
+    # said “no runs yet” while 全部记录 still showed them. For DISPLAY only, accept records
+    # filed under the same workflow name (including the component suffix the serial runner
+    # adds); a 继续/载入 still goes through the strict fingerprint + node-id checks, so this
+    # widening cannot write one canvas's rows onto another.
+    name = str(data.get('workflow_name') or workflow.get('name') or '').strip()
+    related = []
+    # Node ids alone are NOT enough: `node-1` is the first box of nearly every canvas. Only
+    # widen when the caller told us which workflow file is open (the panel always does).
+    if name:
+        for record in get_run_store().list_resumable(None, limit=limit * 4, include_finished=True):
+            rid = str(record.get('run_id') or '')
+            if rid in exact_ids or record.get('status') == RUN_RUNNING:
+                continue
+            recorded = str(record.get('workflow_name') or '').strip()
+            same_name = recorded == name or recorded.startswith(name + '（') or recorded.startswith(name + '(')
+            if same_name:
+                related.append(record)
+    runs = exact + related
+    runs.sort(key=lambda r: int(r.get('seq') or 0), reverse=True)
+    runs = runs[:limit]
     return jsonify(
         {
             'ok': True,

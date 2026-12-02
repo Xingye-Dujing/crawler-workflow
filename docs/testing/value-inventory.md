@@ -4,7 +4,7 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**466**
-- 用例（定义数，参数化会展开成更多次运行）：**8890**
+- 用例（定义数，参数化会展开成更多次运行）：**8894**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -77,7 +77,7 @@
 | `tests/api/test_run_races.py` | 35 | 0 | 0 | 0 |
 | `tests/api/test_run_records_parallel.py` | 24 | 0 | 0 | 0 |
 | `tests/api/test_run_results_loading.py` | 8 | 0 | 0 | 0 |
-| `tests/api/test_runs_api.py` | 42 | 0 | 0 | 0 |
+| `tests/api/test_runs_api.py` | 43 | 0 | 0 | 0 |
 | `tests/api/test_schedules_api.py` | 20 | 0 | 0 | 0 |
 | `tests/api/test_settings_api.py` | 36 | 0 | 0 | 0 |
 | `tests/api/test_settings_presets_io.py` | 19 | 0 | 0 | 0 |
@@ -357,7 +357,7 @@
 | `tests/unit/frontend/test_frontend_fuse_panel_js.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_handlers_exist.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_i18n_js.py` | 15 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_js.py` | 101 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_js.py` | 102 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_js_budget.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_label_layout_js.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_menu_js.py` | 28 | 0 | 0 | 0 |
@@ -436,7 +436,7 @@
 | `tests/unit/runs/test_execution_history.py` | 21 | 0 | 0 | 0 |
 | `tests/unit/runs/test_history_record_id.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/runs/test_housekeeping.py` | 19 | 0 | 0 | 0 |
-| `tests/unit/runs/test_run_asset.py` | 20 | 0 | 0 | 0 |
+| `tests/unit/runs/test_run_asset.py` | 22 | 0 | 0 | 0 |
 | `tests/unit/runs/test_run_compare.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/runs/test_run_log_writer.py` | 18 | 0 | 0 | 0 |
 | `tests/unit/runs/test_run_memory_note.py` | 5 | 0 | 0 | 0 |

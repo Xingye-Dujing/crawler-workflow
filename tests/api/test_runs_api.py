@@ -111,6 +111,52 @@ class TestRunsForWorkflow:
         }
         assert client.post('/api/runs/for-workflow', json={'workflow': rewired}).get_json()['runs'] == []
 
+    def test_a_file_that_grew_a_second_component_still_finds_its_earlier_records(self, client, app_module):
+        """The 当前工作流 tab classifies by workflow file, not by one exact canvas shape.
+        A saved file that gained another source→save pair changes its structure fingerprint,
+        so the earlier component records no longer match it exactly; they are still the same
+        workflow file and must not read as "no runs yet" while 全部记录 shows them."""
+        store = app_module._RUN_STORE
+        old = _workflow()
+        _seed(
+            store,
+            'r-old',
+            name='wf',
+            fingerprint=workflow_fingerprint(old),
+            status=RUN_COMPLETED,
+            nodes=[('node-1', 'source', NODE_DONE, 3)],
+            total=1,
+        )
+        _seed(
+            store,
+            'r-shape',
+            name='wf',
+            fingerprint='fp-other-shape',
+            status=RUN_COMPLETED,
+            nodes=[('node-2', 'source', NODE_DONE, 3)],
+            total=1,
+        )
+        _seed(
+            store,
+            'r-component',
+            name='wf（第 1/2 条）',
+            fingerprint='fp-component',
+            status=RUN_COMPLETED,
+            nodes=[('node-3', 'source', NODE_DONE, 3)],
+            total=1,
+        )
+        _seed(store, 'r-stranger', name='another wf', fingerprint='fp-stranger', status=RUN_COMPLETED)
+        grew = {
+            'nodes': old['nodes'] + [{'id': 'node-2', 'type': 'source', 'operation': '', 'params': {'keyword': 'x'}}],
+            'connections': [],
+        }
+        body = client.post('/api/runs/for-workflow', json={'workflow': grew, 'workflow_name': 'wf'}).get_json()
+        assert [run['run_id'] for run in body['runs']] == ['r-component', 'r-shape', 'r-old']
+        assert body['latest_run_id'] == 'r-component'
+        # Without the file name the endpoint stays strict: generic node ids must never be
+        # enough to claim another workflow's records.
+        assert client.post('/api/runs/for-workflow', json={'workflow': grew}).get_json()['runs'] == []
+
     def test_an_empty_canvas_asks_nothing_and_answers_honestly(self, client):
         body = client.post('/api/runs/for-workflow', json={'workflow': {'nodes': [], 'connections': []}}).get_json()
         assert body == {'ok': True, 'runs': [], 'latest_run_id': '', 'workflow_fingerprint': '', 'queue': []}

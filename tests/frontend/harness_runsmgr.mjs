@@ -566,6 +566,15 @@ Object.defineProperty(sandbox.__routes, '/api/runs/list', {
 });
 manager._tab = 'workflow';
 manager._detail = null;
+/* The file name travels with the structure: a canvas that gained a second component
+   no longer matches the earlier records' fingerprint, but they are still this file's. */
+wf.currentFile = '当前画布';
+/* A boot restore may still be re-fetching the file. Classifying before it finishes used
+   to read a half-built canvas and answer "no runs yet". */
+let restoreResolved = false;
+wf._reloadPromise = new Promise((resolve) => {
+    setImmediate(() => { restoreResolved = true; resolve(); });
+});
 const postsBeforeWorkflow = captured.posts.length;
 await manager.refresh();
 const workflowHtml = sandbox.__byId('runs-mgr-body').innerHTML;
@@ -575,7 +584,9 @@ const workflowRequests = captured.posts
     .filter((p) => String(p.url).indexOf('/api/runs/for-workflow') >= 0);
 const tabScenario = {
     posted: workflowRequests.length,
+    waitedForRestore: restoreResolved,
     bodyHasWorkflow: !!(workflowRequests[0] && workflowRequests[0].body && workflowRequests[0].body.workflow),
+    bodyHasWorkflowName: !!(workflowRequests[0] && workflowRequests[0].body && workflowRequests[0].body.workflow_name),
     tabLabels: [workflowTabs.indexOf('CURRENT-WF') >= 0, workflowTabs.indexOf('ALL-RUNS') >= 0],
     activeIsWorkflow: /runs-tab active[^>]*>CURRENT-WF/.test(workflowTabs),
     loadedNote: workflowHtml.indexOf('SHOWING 2026-10-24T09:00:00 / r-loaded') >= 0,
@@ -584,6 +595,19 @@ const tabScenario = {
     reloadButton: workflowHtml.indexOf('>RELOAD<') >= 0,
     loadButton: workflowHtml.indexOf('>LOAD<') >= 0,
 };
+/* An empty 当前工作流 is not a dead end: the earlier records are often still in 全部记录. */
+sandbox.__routes['/api/runs/for-workflow'] = {
+    ok: true,
+    runs: [],
+    latest_run_id: '',
+    workflow_fingerprint: 'fp-this',
+    queue: [],
+};
+await manager.refresh();
+const emptyWorkflowHtml = sandbox.__byId('runs-mgr-body').innerHTML || '';
+tabScenario.emptyHasAllLink = emptyWorkflowHtml.indexOf("runsManager.switchTab('all')") >= 0;
+tabScenario.emptySaysNoMatch = emptyWorkflowHtml.indexOf('NO-WF-RUNS') >= 0;
+
 /* Switching to the global list must not carry the load action with it: those rows
    are not guaranteed to share this canvas's node ids. */
 manager.switchTab('all');

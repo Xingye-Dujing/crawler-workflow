@@ -247,6 +247,7 @@ var runsManager = {
     async refresh() {
         var body = document.getElementById('runs-mgr-body');
         if (!body) return;
+        if (typeof workflow !== 'undefined' && workflow && workflow._reloadPromise) await workflow._reloadPromise.catch(function () {});
         /* The console polls this panel every second and stop() polls it faster. Without a
            generation an older "running" snapshot could land after the newer "completed" one
            and flip the displayed status back until the next manual open. */
@@ -256,8 +257,8 @@ var runsManager = {
             var result;
             if (this._tab === 'workflow') {
                 /* A POST because the question is "which runs belong to THIS canvas",
-                   and the answer is its structure fingerprint. A GET with the whole
-                   workflow in a query string is not an option. */
+                   and the answer is its structure fingerprint plus the workflow file name.
+                   A GET with the whole workflow in a query string is not an option. */
                 var wf = typeof canvas !== 'undefined' && canvas ? canvas.toWorkflowJSON() : null;
                 if (!wf || !wf.nodes || !wf.nodes.length) {
                     this._lastRuns = [];
@@ -266,10 +267,11 @@ var runsManager = {
                     this._detail = null;
                     return;
                 }
+                var wfName = (typeof workflow !== 'undefined' && workflow && workflow.runName) ? workflow.runName() : '';
                 var resp = await fetch('/api/runs/for-workflow', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ workflow: wf, limit: 50 }),
+                    body: JSON.stringify({ workflow: wf, workflow_name: wfName, limit: 50 }),
                 });
                 result = await resp.json();
             } else {
@@ -522,12 +524,10 @@ var runsManager = {
               '</div>'
             : '';
         if (!runs.length) {
-            body.innerHTML =
-                queue +
-                loadedNote +
-                '<div class="runs-mgr-empty">' +
-                I18n.t(this._tab === 'workflow' ? 'runsMgr.emptyWorkflow' : 'runsMgr.empty') +
-                '</div>';
+            var allLink = this._tab === 'workflow'
+                ? ' <button class="runs-mgr-btn" onclick="runsManager.switchTab(\'all\')">' + escapeHtml(I18n.t('runsMgr.tabAll')) + '</button>'
+                : '';
+            body.innerHTML = queue + loadedNote + '<div class="runs-mgr-empty">' + escapeHtml(I18n.t(this._tab === 'workflow' ? 'runsMgr.emptyWorkflow' : 'runsMgr.empty')) + allLink + '</div>';
             this.renderTabs();
             return;
         }

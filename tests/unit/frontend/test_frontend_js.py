@@ -1123,12 +1123,16 @@ class TestRunRecordsTabs:
     the second manages every run this machine ever made. Loading is offered only
     in the first, because rows keyed by node id are guaranteed to line up there —
     an orphan record from another shape must not graft its table onto this one.
+    The first also carries the workflow file name so a canvas that grew a second
+    component still finds the records of the file it came from.
     """
 
     def test_the_current_workflow_tab_posts_the_canvas_and_marks_the_loaded_run(self, runsmgr):
         tab = runsmgr['runsTab']
         assert tab['posted'] == 1, 'the tab did not ask the server once'
-        assert tab['bodyHasWorkflow'] is True, 'the question needs the canvas structure, not a name'
+        assert tab['waitedForRestore'] is True, 'the tab classified a half-restored canvas'
+        assert tab['bodyHasWorkflow'] is True, 'the question needs the canvas structure'
+        assert tab['bodyHasWorkflowName'] is True, 'the file name is needed to find records of a grown canvas'
         assert tab['tabLabels'] == [True, True], 'both tabs must be named'
         assert tab['activeIsWorkflow'] is True, tab
         assert tab['loadedNote'] is True, 'the loaded record was not announced above the table'
@@ -1141,6 +1145,11 @@ class TestRunRecordsTabs:
         assert tab['allActive'] is True
         assert tab['allHasNoLoad'] is True, 'an unrelated run must not offer to load into this canvas'
         assert tab['allStillMarksLoaded'] is True, 'switching lists must not hide which run is loaded'
+
+    def test_an_empty_current_workflow_points_at_the_list_that_has_the_records(self, runsmgr):
+        tab = runsmgr['runsTab']
+        assert tab['emptySaysNoMatch'] is True, 'the empty message must say no record matched'
+        assert tab['emptyHasAllLink'] is True, 'an empty 当前工作流 must offer the 全部记录 tab'
 
 
 class TestThePanelFollowsALiveRun:
