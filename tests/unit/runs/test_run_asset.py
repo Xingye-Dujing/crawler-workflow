@@ -162,7 +162,7 @@ class TestTheSettlementReadsTheLineage:
 
         monkeypatch.setattr(node_module, 'execute_node', fake_execute)
 
-        def attempt(resume: bool, upstream_rows, label='first'):
+        def attempt(resume: bool, upstream_rows, label='first', node_type='process'):
             ctx = {
                 'store': store,
                 'run_id': 'r1',
@@ -170,10 +170,11 @@ class TestTheSettlementReadsTheLineage:
                 'fingerprints': {'node-2': 'fp-child'},
                 'statuses': store.node_statuses('r1'),
                 'open_records': [],
+                'export_dir': str(store.db_path) + '-exports',
             }
             return node_module.run_node_durable(
                 ctx,
-                {'id': 'node-2', 'type': 'process'},
+                {'id': 'node-2', 'type': node_type},
                 True,
                 [],
                 [('node-1', upstream_rows)],
@@ -209,3 +210,53 @@ class TestTheSettlementReadsTheLineage:
         assert status == 'done'
         assert calls == ['node-2', 'node-2'], 'a 继续 restored rows computed from a table that no longer exists'
         assert rows == [{'out': 2}]
+
+    def test_a_save_node_is_never_restored_because_its_product_is_a_file(self, harness, monkeypatch):
+        """A restored save node would never call ``DataExporter.save``: the old file stays on
+        disk while the crawl has grown. The side effect must be re-rendered on every attempt."""
+        from engine.run import node as node_module
+
+        calls = []
+        monkeypatch.setattr(
+            node_module,
+            'execute_node',
+            lambda node, *_a, **_k: calls.append(node['id']) or [{'out': len(calls)}],
+        )
+        attempt, _calls, store = harness
+        _asset(store, {'run_id': 'r1'}, 'node-1', [{'X': 1}])
+        rows, status = attempt(resume=False, upstream_rows=[{'X': 1}], node_type='output')
+        assert status == 'done' and rows == [{'out': 1}]
+        rows, status = attempt(resume=True, upstream_rows=[{'X': 1}], node_type='output')
+        assert status == 'done', 'a save node must re-run even when nothing about it changed'
+        assert calls == ['node-2', 'node-2'], 'a 继续 skipped the file write'
+        assert rows == [{'out': 2}]
+
+    def test_a_partial_node_records_the_content_it_paid_for(self, store, monkeypatch):
+        """A crawl that ends partial still owns real rows. Without an asset for them a child
+        cannot see that its input grew from 788 to 1493 rows and reuses the old table."""
+        from runtime.state import execution_state
+
+        from engine.run import node as node_module
+
+        monkeypatch.setattr(node_module, 'add_log', lambda *_a, **_k: None)
+
+        def boom(node, *_a, **_k):
+            execution_state['results']['node-9'] = [{'X': 1}]
+            raise RuntimeError('crawler died')
+
+        monkeypatch.setattr(node_module, 'execute_node', boom)
+        ctx = {
+            'store': store,
+            'run_id': 'r1',
+            'resume': False,
+            'fingerprints': {'node-9': 'fp-src'},
+            'statuses': store.node_statuses('r1'),
+            'open_records': [],
+        }
+        _run(store)
+        try:
+            rows, status = node_module.run_node_durable(ctx, {'id': 'node-9', 'type': 'source'}, True, [], [], 0)
+            assert status == 'partial' and rows == [{'X': 1}]
+            assert store.asset_for('r1', 'node-9') is not None, 'a partial source left no lineage'
+        finally:
+            execution_state['results'].pop('node-9', None)

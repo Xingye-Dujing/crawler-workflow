@@ -316,7 +316,8 @@ class TestParallelResumeIndependence:
 
     def test_each_workflow_resumes_with_its_own_rows(self, client, app_module, first_attempt):
         """The point of the whole feature: both components continue, and neither
-        borrows the other's data."""
+        borrows the other's data. Analysis nodes are restored; the save node re-renders
+        its file from those restored rows instead of leaving the old file on disk."""
         ds, run_id = first_attempt
         store = app_module.get_run_store()
         before = {nid: store.row_count(run_id, nid) for nid in ('an-1', 'an-2')}
@@ -335,7 +336,7 @@ class TestParallelResumeIndependence:
         nodes = {node['node_id']: node for node in after['nodes']}
         assert nodes['an-1']['status'] == 'restored', nodes['an-1']
         assert nodes['an-2']['status'] == 'restored', nodes['an-2']
-        assert nodes['out-1']['status'] == 'restored', nodes['out-1']
+        assert nodes['out-1']['status'] == 'done', nodes['out-1']
         kept = [row['城市'] for row in store.load_rows(run_id, 'an-1')]
         assert kept == ['三亚', '三亚'], 'workflow A lost its own rows'
         assert [row['城市'] for row in store.load_rows(run_id, 'an-2')] == ['海口'], 'workflow B lost its own rows'

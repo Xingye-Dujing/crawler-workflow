@@ -150,6 +150,12 @@ def run_node_durable(
         # ledger still prevents any double-append.
         and int(stored.get('row_count') or 0) > 0
         and ntype != 'source'
+        # A save node's product is a FILE, not its stored rows. Restoring it would replay the
+        # rows and settle NODE_RESTORED without ever calling ``execute_output_node``, so a 继续
+        # left the previous attempt's file on disk while the crawl grew to more rows — exactly
+        # what the user sees when a source finished partial and the file stayed at the old size.
+        # Output is a side effect: it must re-render from the current upstream on every attempt.
+        and ntype != 'output'
         # …and the rows must have been computed from the content that is upstream NOW. The
         # fingerprint says the node was not edited; it cannot say the parent's table is the same
         # one. Only a KNOWN mismatch refuses (see ``engine.run.asset.lineage_conflict``), so an
@@ -247,7 +253,12 @@ def run_node_durable(
             downstream=downstream,
         )
     except CrawlerStopped:
-        return settle_node_as_stopped(store, run_id, nid, label, wf_idx)
+        rows, status = settle_node_as_stopped(store, run_id, nid, label, wf_idx)
+        # A stopped crawl has already paid for the rows it kept. Record their content now:
+        # without an asset here a later 继续 cannot tell that this source delivered MORE than
+        # the previous attempt, and a child (notably a save node) may reuse stale rows.
+        record_asset(store, ctx, node, nid, rows, upstream)
+        return rows, status
     except Exception as e:
         if stop_requested():
             # The browser was killed under a Stop, so what reaches here is a dead
@@ -260,6 +271,10 @@ def run_node_durable(
         rows = _settle_published_rows(store, run_id, nid, label)
         status = NODE_PARTIAL if rows else NODE_FAILED
         store.finish_node(run_id, nid, status, error=str(e), schema=schema_of_rows(rows))
+        # Same as the stopped path: a partial result is real data. Its lineage must be on disk
+        # so a downstream reuse refuses rows computed from the smaller, earlier table.
+        if rows:
+            record_asset(store, ctx, node, nid, rows, upstream)
         add_log(
             t(
                 'wf.node_failed',

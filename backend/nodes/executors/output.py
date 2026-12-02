@@ -314,10 +314,10 @@ def execute_output_node(
         # fingerprint on every attempt: 继续 could not recognise the node, every
         # LLM cache key would miss and a renamed chain would re-crawl.
         #
-        # One limitation this trades away, stated so it is not discovered later:
-        # on 继续 an output node whose stored rows still match its fingerprint is
-        # *restored*, so this line never runs and no second file appears. Re-running
-        # for a new timestamp means re-running the chain it writes out of.
+        # A save node is never *restored* on 继续 (see ``run_node_durable``): the file is
+        # a side effect, so every attempt re-renders it from the current upstream. Otherwise
+        # a crawl that grew after an interrupted attempt left the previous attempt's smaller
+        # file on disk while the run record reported the newer rows.
         if as_bool(params.get('filename_time_range')):
             # Which stretch of the calendar this table covers is a fact about the CRAWL,
             # and a save node is handed only rows — so the window is whatever this run's
