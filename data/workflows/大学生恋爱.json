@@ -165,7 +165,7 @@
         "comment_limit": 0,
         "comment_preview": 0,
         "comment_start": "",
-        "enabled": true,
+        "enabled": false,
         "format": "csv",
         "full_body": true,
         "include_replies": true,
@@ -199,6 +199,106 @@
       "x": 340,
       "y": 542,
       "folded": false
+    },
+    {
+      "id": "node-10",
+      "type": "source",
+      "title": "数据源",
+      "platform": "xiaohongshu",
+      "params": {
+        "account": "default",
+        "author": "",
+        "backend": "selenium",
+        "catbus_account": "",
+        "collect": "posts_titles",
+        "comment_end": "",
+        "comment_limit": 0,
+        "comment_preview": 0,
+        "comment_start": "",
+        "enabled": false,
+        "format": "csv",
+        "full_body": true,
+        "include_replies": true,
+        "input_column": "",
+        "keep_parts": true,
+        "keyword": "#大学生失恋",
+        "part_size": 500,
+        "part_timestamp": true,
+        "per_article_file": true,
+        "platform": "xiaohongshu",
+        "recrawl": false,
+        "target_count": 5000,
+        "urls": "",
+        "watermark": false
+      },
+      "x": 0,
+      "y": 688,
+      "folded": false
+    },
+    {
+      "id": "node-11",
+      "type": "output",
+      "title": "输出",
+      "params": {
+        "filename": "#大学生失恋.csv",
+        "format": "csv",
+        "operation": "save",
+        "filename_timestamp": true
+      },
+      "operation": "save",
+      "x": 340,
+      "y": 714,
+      "folded": false
+    },
+    {
+      "id": "node-12",
+      "type": "source",
+      "title": "数据源",
+      "platform": "xiaohongshu",
+      "params": {
+        "account": "default",
+        "author": "",
+        "backend": "selenium",
+        "catbus_account": "",
+        "collect": "posts_titles",
+        "comment_end": "",
+        "comment_limit": 0,
+        "comment_preview": 0,
+        "comment_start": "",
+        "enabled": false,
+        "format": "csv",
+        "full_body": true,
+        "include_replies": true,
+        "input_column": "",
+        "keep_parts": true,
+        "keyword": "#大学生分手",
+        "part_size": 500,
+        "part_timestamp": true,
+        "per_article_file": true,
+        "platform": "xiaohongshu",
+        "recrawl": false,
+        "target_count": 5000,
+        "urls": "",
+        "watermark": false
+      },
+      "x": 0,
+      "y": 860,
+      "folded": false
+    },
+    {
+      "id": "node-13",
+      "type": "output",
+      "title": "输出",
+      "params": {
+        "filename": "#大学生分手.csv",
+        "format": "csv",
+        "operation": "save",
+        "filename_timestamp": true
+      },
+      "operation": "save",
+      "x": 340,
+      "y": 886,
+      "folded": false
     }
   ],
   "connections": [
@@ -217,6 +317,14 @@
     {
       "from": "node-8",
       "to": "node-9"
+    },
+    {
+      "from": "node-10",
+      "to": "node-11"
+    },
+    {
+      "from": "node-12",
+      "to": "node-13"
     }
   ],
   "settings": {
@@ -224,9 +332,9 @@
     "headless": false,
     "disabledTypes": [],
     "view": {
-      "panX": 573.5,
-      "panY": 166,
-      "zoom": 1
+      "panX": 626.5645161290323,
+      "panY": 88,
+      "zoom": 0.8104838709677419
     }
   },
   "name": "大学生恋爱"
