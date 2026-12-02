@@ -1,0 +1,233 @@
+{
+  "nodes": [
+    {
+      "id": "node-1",
+      "type": "source",
+      "title": "数据源",
+      "platform": "xiaohongshu",
+      "params": {
+        "account": "default",
+        "author": "",
+        "backend": "selenium",
+        "catbus_account": "",
+        "collect": "posts_titles",
+        "comment_end": "",
+        "comment_limit": 0,
+        "comment_preview": 0,
+        "comment_start": "",
+        "enabled": false,
+        "format": "csv",
+        "full_body": true,
+        "include_replies": true,
+        "input_column": "",
+        "keep_parts": true,
+        "keyword": "#大学生恋爱 ",
+        "part_size": 500,
+        "part_timestamp": true,
+        "per_article_file": true,
+        "platform": "xiaohongshu",
+        "recrawl": false,
+        "target_count": 5000,
+        "urls": "",
+        "watermark": false
+      },
+      "x": 0,
+      "y": 0,
+      "folded": false
+    },
+    {
+      "id": "node-3",
+      "type": "output",
+      "title": "输出",
+      "params": {
+        "filename": "#大学生恋爱.csv",
+        "format": "csv",
+        "operation": "save",
+        "filename_timestamp": true
+      },
+      "operation": "save",
+      "x": 340,
+      "y": 26,
+      "folded": false
+    },
+    {
+      "id": "node-4",
+      "type": "source",
+      "title": "数据源",
+      "platform": "xiaohongshu",
+      "params": {
+        "account": "default",
+        "author": "",
+        "backend": "selenium",
+        "catbus_account": "",
+        "collect": "posts_titles",
+        "comment_end": "",
+        "comment_limit": 0,
+        "comment_preview": 0,
+        "comment_start": "",
+        "enabled": false,
+        "format": "csv",
+        "full_body": true,
+        "include_replies": true,
+        "input_column": "",
+        "keep_parts": true,
+        "keyword": "#大学生校园恋爱 ",
+        "part_size": 500,
+        "part_timestamp": true,
+        "per_article_file": true,
+        "platform": "xiaohongshu",
+        "recrawl": false,
+        "target_count": 5000,
+        "urls": "",
+        "watermark": false
+      },
+      "x": 0,
+      "y": 172,
+      "folded": false
+    },
+    {
+      "id": "node-5",
+      "type": "output",
+      "title": "输出",
+      "params": {
+        "filename": "#大学生校园恋爱 .csv",
+        "format": "csv",
+        "operation": "save",
+        "filename_timestamp": true
+      },
+      "operation": "save",
+      "x": 340,
+      "y": 198,
+      "folded": false
+    },
+    {
+      "id": "node-6",
+      "type": "source",
+      "title": "数据源",
+      "platform": "xiaohongshu",
+      "params": {
+        "account": "default",
+        "author": "",
+        "backend": "selenium",
+        "catbus_account": "",
+        "collect": "posts_titles",
+        "comment_end": "",
+        "comment_limit": 0,
+        "comment_preview": 0,
+        "comment_start": "",
+        "enabled": false,
+        "format": "csv",
+        "full_body": true,
+        "include_replies": true,
+        "input_column": "",
+        "keep_parts": true,
+        "keyword": "#大学生恋爱日常",
+        "part_size": 500,
+        "part_timestamp": true,
+        "per_article_file": true,
+        "platform": "xiaohongshu",
+        "recrawl": false,
+        "target_count": 5000,
+        "urls": "",
+        "watermark": false
+      },
+      "x": 0,
+      "y": 344,
+      "folded": false
+    },
+    {
+      "id": "node-7",
+      "type": "output",
+      "title": "输出",
+      "params": {
+        "filename": "#大学生恋爱日常 .csv",
+        "format": "csv",
+        "operation": "save",
+        "filename_timestamp": true
+      },
+      "operation": "save",
+      "x": 340,
+      "y": 370,
+      "folded": false
+    },
+    {
+      "id": "node-8",
+      "type": "source",
+      "title": "数据源",
+      "platform": "xiaohongshu",
+      "params": {
+        "account": "default",
+        "author": "",
+        "backend": "selenium",
+        "catbus_account": "",
+        "collect": "posts_titles",
+        "comment_end": "",
+        "comment_limit": 0,
+        "comment_preview": 0,
+        "comment_start": "",
+        "enabled": true,
+        "format": "csv",
+        "full_body": true,
+        "include_replies": true,
+        "input_column": "",
+        "keep_parts": true,
+        "keyword": "#大学生谈恋爱 ",
+        "part_size": 500,
+        "part_timestamp": true,
+        "per_article_file": true,
+        "platform": "xiaohongshu",
+        "recrawl": false,
+        "target_count": 5000,
+        "urls": "",
+        "watermark": false
+      },
+      "x": 0,
+      "y": 516,
+      "folded": false
+    },
+    {
+      "id": "node-9",
+      "type": "output",
+      "title": "输出",
+      "params": {
+        "filename": "#大学生谈恋爱  .csv",
+        "format": "csv",
+        "operation": "save",
+        "filename_timestamp": true
+      },
+      "operation": "save",
+      "x": 340,
+      "y": 542,
+      "folded": false
+    }
+  ],
+  "connections": [
+    {
+      "from": "node-1",
+      "to": "node-3"
+    },
+    {
+      "from": "node-4",
+      "to": "node-5"
+    },
+    {
+      "from": "node-6",
+      "to": "node-7"
+    },
+    {
+      "from": "node-8",
+      "to": "node-9"
+    }
+  ],
+  "settings": {
+    "mode": "serial",
+    "headless": false,
+    "disabledTypes": [],
+    "view": {
+      "panX": 573.5,
+      "panY": 166,
+      "zoom": 1
+    }
+  },
+  "name": "大学生恋爱"
+}
