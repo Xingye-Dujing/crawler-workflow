@@ -93,7 +93,20 @@ def legacy_events(events):
                 payload['error'] = event.get('content')
             yield payload
         elif kind == 'error':
-            yield {**event, 'error': event.get('message') or event.get('error') or ''}
+            key = str(event.get('key') or '')
+            message = event.get('message') or event.get('error') or ''
+            if key:
+                # The engine names a stable key; this host owns the sentence. A key it does not
+                # know falls back to the engine's own (already-readable) message, never to the key.
+                from i18n import t
+
+                fields = dict(event.get('fields') or {})
+                fields.setdefault('detail', str(event.get('detail') or ''))
+                fields.setdefault('status', int(event.get('status') or 0))
+                localized = t(key, **fields)
+                if localized != key:
+                    message = localized
+            yield {**event, 'error': message}
         elif kind == 'citation':
             yield {**event, 'type': 'citation', 'citation': event.get('payload') or {}}
         elif kind == 'server_tool':

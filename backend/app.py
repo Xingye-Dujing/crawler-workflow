@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from ai_host.manager import WorkspaceManager
 from api import auth as web_auth
 from api.accounts import bp as accounts_bp
+from api.ai_surface import create_blueprint as create_ai_surface_blueprint
 from api.ai_workspace import create_blueprint as create_ai_workspace_blueprint
 from api.analysis import bp as analysis_bp
 from api.biblio import bp as biblio_bp
@@ -22,6 +23,7 @@ from api.history import bp as history_bp
 from api.lexicon import bp as lexicon_bp
 from api.llm import bp as llm_bp
 from api.locks import bp as locks_bp
+from api.mcp import bp as mcp_bp
 from api.node_types import bp as node_types_bp
 from api.phases import bp as phases_bp
 from api.pool import bp as pool_bp
@@ -677,6 +679,8 @@ app.register_blueprint(llm_bp)
 # The AI workspace is the framework-backed surface (`/api/ai/ws`); the old engine is gone.
 ai_workspace_manager = WorkspaceManager()
 app.register_blueprint(create_ai_workspace_blueprint(ai_workspace_manager))
+app.register_blueprint(create_ai_surface_blueprint())
+app.register_blueprint(mcp_bp)
 
 
 # ─── Execution History API (time-series comparison across runs) ───

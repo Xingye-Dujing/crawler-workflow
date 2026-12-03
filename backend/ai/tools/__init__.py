@@ -1,10 +1,8 @@
 """The verbs the agent may call, one module per domain.
 
-Most tools only read: a dataset, a run, the capability matrix or the docs, and return a bounded
-JSON/text result. Writes are either **artifacts** (a proposal the user applies through the app's
-normal route) or explicitly approved mutating tools (`APPROVAL_TOOLS` / `ALWAYS_APPROVAL_TOOLS`).
-`UNIVERSAL_TOOLS` is always-allowed eligibility, not a guarantee that every tool is advertised in
-strict local mode. Not every write is an artifact.
+Most tools read a dataset, a run, the capability matrix or the docs. Writes execute directly: the
+engine no longer gates a mutating verb behind an approval, so `UNIVERSAL_TOOLS` is the vocabulary
+every turn may use rather than a subset of an offer budget. Not every write is an artifact.
 
 Two groups are the deliberate exception, both off by default and both refused on a cloud host:
 ``read:code`` (the repository source) needs ``ai_allow_code_context``, and ``read:python`` /
@@ -31,12 +29,10 @@ for a handler here.
 """
 
 from ai.tools import catalog, code, datasets, models, runs, workflows
-from ai.tools.policy import ALWAYS_APPROVAL_TOOLS, APPROVAL_TOOLS, UNIVERSAL_TOOLS
+from ai.tools.policy import UNIVERSAL_TOOLS
 from ai.tools.runs import RERUN_REFUSAL_KEYS, rerun_refusal_message
 
 __all__ = [
-    'ALWAYS_APPROVAL_TOOLS',
-    'APPROVAL_TOOLS',
     'RERUN_REFUSAL_KEYS',
     'TOOLS',
     'UNIVERSAL_TOOLS',

@@ -66,6 +66,8 @@ class ProviderSpec:
     local_only: bool = False
     capabilities: frozenset = frozenset()
     models_url: str = ''
+    #: Where the provider publishes the account's current usage meters, when it has such an endpoint.
+    usage_url: str = ''
 
     def supports(self, capability: str, model: str = '') -> bool:
         chosen = self.model(model)
@@ -90,6 +92,7 @@ class ProviderSpec:
             'capabilities': sorted(self.capabilities),
             'models': [model.to_dict() for model in self.models],
             'models_url': self.models_url,
+            'usage_url': self.usage_url,
         }
 
 

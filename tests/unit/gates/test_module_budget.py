@@ -44,7 +44,9 @@ BUDGETS: dict[str, int] = {
     'sessions/profiles.py': 776,
     'crawlers/platforms/weibo/crawler.py': 884,
     'nodes/executors/source.py': 883,
-    'app.py': 859,
+    # 2026-12-02: two new surfaces registered here (MCP over HTTP, the AI canvas/usage surface);
+    # both live in their own modules, app.py only wires them.
+    'app.py': 863,
     'services/datasets/store.py': 835,
     'services/charts/tikz_console.py': 809,
     'capabilities/registry.py': 789,

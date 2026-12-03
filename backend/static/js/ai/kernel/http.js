@@ -185,6 +185,19 @@ Object.assign(AIWorkspace, {
         } else {
             this._balance = null;
         }
+        try {
+            if (key) {
+                const { data } = await AIHttp.get('/providers/' + encodeURIComponent(provider) + '/usage', {
+                    'X-Provider-Key': key,
+                });
+                this._providerUsage = data && data.supported ? data : null;
+            } else {
+                this._providerUsage = null;
+            }
+        } catch (error) {
+            /* A meter endpoint the provider refuses is not a session failure: hide the block. */
+            this._providerUsage = null;
+        }
         if (this._conversationId) {
             try {
                 const { data } = await AIHttp.get('/usage?conversation_id=' + encodeURIComponent(this._conversationId));
@@ -363,21 +376,8 @@ Object.assign(AIWorkspace, {
         this._showChat(true);
     },
 
-    async _refreshModels() {
-        const key = AISettings.keyFor(this._provider);
-        try {
-            const { data } = await AIHttp.get('/providers/' + encodeURIComponent(this._provider) + '/models', {
-                'X-Provider-Key': key,
-            });
-            if (!data.ok) throw new Error(data.error || 'models failed');
-            const provider = this._bootstrap?.providers?.find((item) => item.id === this._provider);
-            if (provider) provider.models = data.models.map((item) => ({ id: item.id, label: item.label || item.id, capabilities: provider.capabilities || [] }));
-            this._renderSettings();
-            this._toast(I18n.t('ai.refreshModelsBtn') + ': ' + (data.models || []).length);
-        } catch (error) {
-            this._toast(I18n.t('ai.testFail') + ': ' + error.message);
-        }
-    },
+    /* `_refreshModels` lives in features/dock.js: the picker, the settings panel and the button all
+       share the one live-catalogue read. */
 
     async _testProvider() {
         const keyInput = this._dom.panel.querySelector('[data-ai-key]');

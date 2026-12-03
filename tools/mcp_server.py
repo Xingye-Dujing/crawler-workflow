@@ -1,8 +1,8 @@
-"""MCP server over stdio for the capability tree. Thin wrapper over ``services.mcp``.
+"""MCP server over stdio for 采析绘. Thin wrapper over ``services.mcp``.
 
-Register it with an MCP client as ``python tools/mcp_server.py`` (from this repository). The tools are
-``capabilities_list``, ``capabilities_show`` and ``workflow_validate``; everything they answer comes
-from the same registry, skills and engine the app uses.
+Run it from the repository root: ``python tools/mcp_server.py``. The tool list is the assistant's
+own registry (see ``docs/mcp.md``); ``services.mcp`` also answers ``POST /api/mcp`` for a client
+that cannot start a local process.
 """
 
 from __future__ import annotations

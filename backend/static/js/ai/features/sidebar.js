@@ -163,7 +163,40 @@ Object.assign(AIWorkspace, {
             '<section class="ai-side-block ai-spend"><h3>' + AIRender.escape(I18n.t('ai.spend.heading')) +
             '<button type="button" class="ai-ghost" data-ai-spend-refresh="1">' + AIRender.escape(I18n.t('ai.spend.refresh')) + '</button></h3>' +
             this._spendHtml() + '</section>' +
+            (this._providerUsage
+                ? '<section class="ai-side-block ai-usage-meters"><h3>' + AIRender.escape(I18n.t('ai.usage.heading')) +
+                  '<button type="button" class="ai-ghost" data-ai-spend-refresh="1">' + AIRender.escape(I18n.t('ai.spend.refresh')) + '</button></h3>' +
+                  this._usageMetersHtml() + '</section>'
+                : '') +
             '<section class="ai-side-block"><h3>' + AIRender.escape(I18n.t('ai.usage')) + '</h3>' + (usage || '<p class="ai-hint">—</p>') + '</section>';
+    },
+
+    /* The provider's own meters (OpenCode Go: rolling / weekly / monthly). Every number and every
+       reset time comes from the gateway; the bar only draws what it returned. */
+    _usageMetersHtml() {
+        const meters = (this._providerUsage && this._providerUsage.usage) || {};
+        const order = ['rolling', 'weekly', 'monthly'];
+        const rows = order
+            .filter((key) => meters[key] && typeof meters[key] === 'object')
+            .map((key) => {
+                const row = meters[key] || {};
+                const percent = Math.max(0, Math.min(100, Math.round(Number(row.percent) || 0)));
+                const limited = String(row.status || '') === 'rate-limited';
+                const when = row.resetsAt ? new Date(row.resetsAt) : null;
+                const date = when && !Number.isNaN(when.getTime())
+                    ? when.toLocaleString(I18n.lang === 'en' ? 'en-US' : 'zh-CN', { hour12: false })
+                    : '';
+                return '<div class="ai-meter' + (limited ? ' is-limited' : '') + '">' +
+                    '<div class="ai-meter-head"><span>' + AIRender.escape(I18n.t('ai.usage.' + key)) + '</span><b>' + percent + '%</b></div>' +
+                    '<div class="ai-meter-bar" role="progressbar" aria-valuenow="' + percent + '" aria-valuemin="0" aria-valuemax="100">' +
+                    '<span style="width:' + percent + '%"></span></div>' +
+                    '<div class="ai-meter-foot">' +
+                    (limited ? '<span class="ai-meter-alert">' + AIRender.escape(I18n.t('ai.usage.rateLimited')) + '</span>' : '') +
+                    (date ? '<span class="ai-hint">' + AIRender.escape(I18n.t('ai.usage.resets', { when: date })) + '</span>' : '') +
+                    '</div></div>';
+            })
+            .join('');
+        return rows || '<p class="ai-hint">' + AIRender.escape(I18n.t('ai.usage.unsupported')) + '</p>';
     },
 
     /* The conversation's own numbers: which models it used, the tokens, how much of the input came

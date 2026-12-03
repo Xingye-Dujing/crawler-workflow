@@ -650,11 +650,11 @@ qwen3.5:4b 就是 26/26。所以这层预算换来的是上下文长度与鲁棒
 
 ## P7 多表面：MCP server 与能力 CLI（2026-11-24）
 
-- **`services.mcp`**：传输无关的 JSON-RPC（`initialize`/`ping`/`tools/list`/`tools/call`），工具
-  `capabilities_list`、`capabilities_show`、`workflow_validate`；转调 `ai.knowledge` 与
-  `engine.workflow`，所以编辑器/终端看到的能力不会比产品多一个。通知不回包、未知方法与未知工具按名
-  拒绝、工具级拒绝是 `isError` 结果（不是传输层错误），`serve()` 是逐行 JSON 的 stdio 传输。
-  `tools/mcp_server.py` 是入口。
+- **`services.mcp`**：传输无关的 JSON-RPC（`initialize`/`ping`/`tools/list`/`tools/call`）。
+  **2026-12-02 扩为完整表面**：工具列表就是助手自己的注册表（`AgentWorkspace.tools` 减控制工具，
+  70 余个），执行走同一条门；stdio 入口 `tools/mcp_server.py`，HTTP 入口 `POST /api/mcp`
+  （`api/mcp.py`），见 `docs/mcp.md`。通知不回包、未知方法与未知工具按名拒绝、工具级拒绝是
+  `isError` 结果（不是传输层错误），`serve()` 是逐行 JSON 的 stdio 传输。
 - **`services.capability_cli`**：`list [--kind] [--query]` / `show <skill_id>` / `validate <file>`，
   退出码区分“未知 id”（2）与“校验不通过”（1）；入口 `tools/capability_cli.py`。两个列表都取
   `MAX_LIMIT`，避免默认短页静默截断。

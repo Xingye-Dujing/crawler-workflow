@@ -20,7 +20,12 @@ LEGACY_MODELS = {
 
 
 def resolve_model(provider_id: str, model: str) -> str:
-    """The stored model if it still exists, else its legacy alias, else the provider's first."""
+    """The stored model, unless it is one of the framework's retired placeholder ids.
+
+    A gateway publishes its catalogue live; a model id that is not in the static fallback is NOT
+    automatically wrong (the whole point of the live list). Only an id the framework once shipped
+    as a placeholder is rewritten, and only when it is empty or a known alias.
+    """
     from ai.providers import registry as product_registry
 
     provider = product_registry.PROVIDERS.get(str(provider_id or '').strip())
@@ -28,10 +33,10 @@ def resolve_model(provider_id: str, model: str) -> str:
         return model
     valid = {item.id for item in provider.spec.models}
     chosen = str(model or '')
-    if chosen in valid:
+    if chosen and chosen not in LEGACY_MODELS.get(provider.spec.id, {}):
         return chosen
     alias = LEGACY_MODELS.get(provider.spec.id, {}).get(chosen, '')
-    return alias if alias in valid else provider.spec.models[0].id
+    return alias if alias in valid else (chosen or provider.spec.models[0].id)
 
 
 def sync_workspace_catalog(workspace) -> None:

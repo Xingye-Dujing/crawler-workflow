@@ -86,13 +86,13 @@ def test_go_catalogue_is_the_chat_completions_subset():
     from ai.providers.opencode_go import SPEC, OpenCodeGoProvider
 
     by_id = {model.id: model for model in SPEC.models}
-    assert {'deepseek-v4.1-flash', 'deepseek-v4-pro', 'glm-5.3', 'kimi-k3', 'hy4-flash-free'} <= set(by_id)
+    assert {'deepseek-v4.1-flash', 'deepseek-v4-pro', 'glm-5.3', 'kimi-k3', 'hy4-flash'} <= set(by_id)
     # Responses-only and Messages-only models cannot be called through this transport.
     assert 'gpt-6-luna' not in by_id
     assert 'qwen3.8-flash' not in by_id
     assert by_id['deepseek-v4.1-flash'].max_context == 1_000_000
     assert by_id['kimi-k3'].max_context == 1_048_576
-    assert 'vision' in by_id['deepseek-v4.1-flash'].capabilities
+    assert 'vision' not in by_id['deepseek-v4.1-flash'].capabilities
     assert 'vision' not in by_id['deepseek-v4-pro'].capabilities
     assert SPEC.base_url == 'https://opencode.ai/inference/go/openai/v1/chat/completions'
     assert SPEC.models_url == 'https://opencode.ai/inference/go/v1/models'

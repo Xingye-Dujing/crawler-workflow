@@ -136,9 +136,19 @@ def _offered(surface: str, kind: str) -> set[str]:
     if surface == 'ai:skill-catalog':
         return {row['capability'] for row in knowledge.catalog(kind)}
     if surface == 'mcp:capabilities':
-        from services.mcp import capabilities_list
+        # The MCP surface IS the assistant's tool registry: the same capability_catalog call,
+        # through the JSON-RPC handler an external client uses.
+        from services import mcp
 
-        return {row['capability'] for row in capabilities_list(kind=kind)['skills']}
+        response = mcp.handle(
+            {
+                'jsonrpc': '2.0',
+                'id': 0,
+                'method': 'tools/call',
+                'params': {'name': 'capability_catalog', 'arguments': {'kind': kind, 'limit': 200}},
+            }
+        )
+        return {row['capability'] for row in json.loads(response['result']['content'][0]['text'])['skills']}
     if surface == 'cli:capabilities':
         from services.capability_cli import listed
 

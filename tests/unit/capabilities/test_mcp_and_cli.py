@@ -32,14 +32,16 @@ class TestTheProtocolHandler:
         response = mcp.handle(
             {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2024-11-05'}}
         )
-        assert response['result']['protocolVersion'] == '2024-11-05'
+        assert response['result']['protocolVersion'] == '2024-11-05'  # the client's version wins
         assert response['result']['serverInfo']['name'] == 'caixihui'
-        assert response['result']['capabilities'] == {'tools': {}}
+        assert response['result']['capabilities'] == {'tools': {'listChanged': False}}
 
-    def test_tools_list_names_three_tools_with_schemas(self):
+    def test_tools_list_is_the_assistants_whole_registry(self):
         response = mcp.handle({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'})
         tools = {tool['name']: tool for tool in response['result']['tools']}
-        assert set(tools) == {'capabilities_list', 'capabilities_show', 'workflow_validate'}
+        assert {'capability_catalog', 'capability_load', 'workflow_validate'} <= set(tools)
+        assert {'workflow_current', 'workflow_node', 'dataset_query', 'workflow_run'} <= set(tools)
+        assert len(tools) >= 40
         for tool in tools.values():
             assert tool['inputSchema']['type'] == 'object'
 
@@ -61,24 +63,24 @@ class TestTheProtocolHandler:
 
 class TestTheToolsAnswerFromTheOneRegistry:
     def test_list_covers_every_kind_and_filters(self):
-        rows = _payload(_call('capabilities_list'))['skills']
+        rows = _payload(_call('capability_catalog'))['skills']
         assert {row['id'] for row in rows} == {
             f'{manifest.identity.kind}.{manifest.identity.id}'
             for kind in ('node', 'operator', 'chart', 'platform')
             for manifest in registry.manifests(kind)
         }
-        charts = _payload(_call('capabilities_list', {'kind': 'chart'}))['skills']
+        charts = _payload(_call('capability_catalog', {'kind': 'chart'}))['skills']
         assert charts and all(row['kind'] == 'chart' for row in charts)
 
     def test_show_renders_the_same_body_as_skill_load(self):
         from ai import knowledge
 
-        body = _payload(_call('capabilities_show', {'id': 'chart.bar'}))
+        body = _payload(_call('capability_load', {'skill_id': 'chart.bar'}))
         assert body['markdown'] == knowledge.load('chart.bar')['markdown']
         assert '## Fields' in body['markdown']
 
     def test_an_unknown_address_is_a_tool_error_not_a_transport_error(self):
-        result = _call('capabilities_show', {'id': 'chart.nope'})
+        result = _call('capability_load', {'skill_id': 'chart.nope'})
         assert result.get('isError') is True
         assert 'chart.nope' in result['content'][0]['text']
 
@@ -94,7 +96,7 @@ class TestTheToolsAnswerFromTheOneRegistry:
                 },
             )
         )
-        assert good['ok'] == (not good['problems']), 'the tool must report the engine verdict as it is'
+        assert good['ok'] == (not good['engine']), 'the tool must report the engine verdict as it is'
         bad = _payload(
             _call(
                 'workflow_validate',
@@ -107,7 +109,7 @@ class TestTheToolsAnswerFromTheOneRegistry:
             )
         )
         assert bad['ok'] is False
-        assert any('chart_unknown' in str(problem.get('code')) for problem in bad['problems'])
+        assert bad['engine'] and 'nope' in ' '.join(bad['engine'])
 
 
 class TestTheStdioTransport:

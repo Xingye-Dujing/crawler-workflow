@@ -278,27 +278,50 @@ Object.assign(AIWorkspace, {
     },
 
     async _refreshLocalModels() {
+        await this._loadProviderModels(false);
+    },
+
+    /* A provider's model catalogue is a LIVE fact. A gateway that adds or retires a free model must
+       reach the picker without a release, and a daemon's real tags are the same kind of fact. One
+       silent read per provider that publishes a catalogue (or is local) replaces the static list;
+       `announce` is the explicit button, which reports the count and failures. */
+    async _refreshModels(announce) {
+        await this._loadProviderModels(!!announce);
+    },
+
+    async _loadProviderModels(announce) {
         const provider = this._bootstrap?.providers?.find((item) => item.id === this._provider);
-        if (!provider || !provider.local_only || provider.requires_key) return;
+        if (!provider || (!provider.local_only && !provider.models_url)) {
+            if (announce) this._toast(I18n.t('ai.refreshModelsBtn') + ': 0');
+            return;
+        }
         try {
-            const { data } = await AIHttp.get('/providers/' + encodeURIComponent(this._provider) + '/models');
+            const key = AISettings.keyFor(this._provider);
+            const headers = key ? { 'X-Provider-Key': key } : undefined;
+            const { data } = await AIHttp.get('/providers/' + encodeURIComponent(this._provider) + '/models', headers);
             const models = Array.isArray(data.models) ? data.models : [];
-            if (!data.ok || !models.length) return;
+            if (!data.ok || !models.length) throw new Error(data.error || 'models failed');
             provider.models = models.map((item) => ({
                 id: item.id,
                 label: item.label || item.id,
-                capabilities: provider.capabilities || [],
+                context: item.context || 0,
+                free: !!item.free,
+                capabilities: item.capabilities && item.capabilities.length ? item.capabilities : (provider.capabilities || []),
             }));
-            /* A stored choice is KEPT while the daemon still has that model; an id the daemon no
-               longer serves falls back to its first model, because a <select> whose value is not
-               in its options shows blank and the next send would name a model that is gone. */
+            /* A stored choice is KEPT while the provider still serves that model; an id it no
+               longer serves falls back to the first row, because a <select> whose value is not in
+               its options shows blank and the next send would name a model that is gone. */
             const stored = AISettings.modelFor(this._provider, this._bootstrap.providers);
             const known = provider.models.some((row) => row.id === stored);
             this._model = known ? stored : provider.models[0].id;
+            if (announce) this._renderSettings();
             this._renderModelOptions();
             this._renderToggles();
+            if (announce) this._toast(I18n.t('ai.refreshModelsBtn') + ': ' + provider.models.length);
         } catch (error) {
-            /* The daemon may not be running: the static list stays, and sending says so. */
+            /* The daemon may not be running / the gateway may be unreachable: the static list
+               stays, and sending names the real failure. */
+            if (announce) this._toast(I18n.t('ai.testFail') + ': ' + error.message);
         }
     },
 

@@ -1,8 +1,7 @@
 """采析绘 as an agent-workspace host: the ONE place domain knowledge enters the framework.
 
 Nothing here re-implements the engine. Facts come from the product's generated project map, tools
-and skills are the existing registries converted to the framework's declarations, and the approval
-flags reuse the product's own ``APPROVAL_TOOLS`` / ``ALWAYS_APPROVAL_TOOLS`` lists. A tool keeps its
+and skills are the existing registries converted to the framework's declarations. A tool keeps its
 handler signature ``(args, ctx)``, so migration is a declaration change, not a rewrite.
 """
 
@@ -24,7 +23,7 @@ from ai import tools as legacy_tools
 from ai import validators as legacy_validators
 from ai.context import project_facts
 from core.config import Config
-from runtime import account_context, policy, run_events
+from runtime import account_context, run_events
 from runtime.settings import get_setting
 
 from ai_host.python_bridge import ProductPythonRuntime, ProductScriptLibrary
@@ -67,7 +66,7 @@ FRAMEWORK_TOOLS = frozenset({spec.name for spec in generic_specs()} | set(CONTRO
 
 
 def _convert_tool(spec) -> ToolSpec:
-    """One legacy tool as a framework declaration; approval flags come from the same lists."""
+    """One legacy tool as a framework declaration; the handler keeps its ``(args, ctx)`` shape."""
     return ToolSpec(
         spec.name,
         spec.description,
@@ -75,8 +74,6 @@ def _convert_tool(spec) -> ToolSpec:
         permission=str(getattr(spec, 'permission', 'read:project')),
         handler=_gated(spec),
         control=bool(getattr(spec, 'control', False)),
-        mutating=spec.name in legacy_tools.APPROVAL_TOOLS,
-        always_ask=spec.name in legacy_tools.ALWAYS_APPROVAL_TOOLS,
     )
 
 
@@ -137,18 +134,40 @@ class CaiXiHuiHost(DefaultHostAdapter):
         from ai import reference_text
 
         def canvas(_query, payload):
+            from services import active_workflow
+
             draft = payload.get('canvas') if isinstance(payload, dict) else None
+            identity = payload.get('workflow') if isinstance(payload, dict) else None
+            if not isinstance(identity, dict):
+                # A message sent without the canvas still belongs to the file the page has open.
+                identity = active_workflow.read()
+            lines = []
+            file_name = str((identity or {}).get('file') or '')
+            run_name = str((identity or {}).get('name') or '')
+            if file_name or run_name:
+                lines.append(
+                    '当前打开的工作流：'
+                    + (f'文件“{file_name}”' if file_name else '未保存的新画布')
+                    + (f'，运行名“{run_name}”' if run_name and run_name != file_name else '')
+                    + ('，有未保存修改' if (identity or {}).get('dirty') else '')
+                )
             if isinstance(draft, dict):
                 nodes = draft.get('nodes') or []
                 if isinstance(nodes, dict):
                     nodes = list(nodes.values())
-                lines = [f'当前画布草稿（{len(nodes)} 个节点）']
+                selected = str(draft.get('selectedNode') or '')
+                lines.append(f'当前画布草稿（{len(nodes)} 个节点）')
                 for node in nodes[:24]:
                     if isinstance(node, dict):
-                        lines.append(f'- {node.get("title") or node.get("id") or ""} [{node.get("type") or ""}]')
+                        mark = ' ← 选中' if selected and str(node.get('id') or '') == selected else ''
+                        lines.append(f'- {node.get("title") or node.get("id") or ""} [{node.get("type") or ""}]{mark}')
+                if selected and not any(
+                    str((node or {}).get('id') or '') == selected for node in nodes[:24] if isinstance(node, dict)
+                ):
+                    lines.append(f'- 选中的节点 {selected} 不在前 24 个节点中；用 workflow_node 读取它')
                 return '\n'.join(lines)
-            name = str(draft or '')
-            return reference_text.workflow(name) if name else ''
+            name = str(draft or '') or file_name
+            return reference_text.workflow(name) if name else '\n'.join(lines)
 
         def dataset(_query, payload):
             return reference_text.dataset(str((payload or {}).get('dataset_id') or ''))
@@ -527,36 +546,15 @@ MONITOR_EVENTS = ('run.started', 'node.finished', 'run.finished', 'run.log')
 
 
 def _gated(spec):
-    """The product's cloud / Python / machine-authority gate, at the ONE door tools enter.
+    """The one door a host tool enters; the product imposes no extra permission gate.
 
-    The framework owns approval and offering; these refusals are domain facts it cannot know (a
-    cloud host has no user filesystem, inline Python is machine-level). Wrapping here keeps every
-    existing handler unchanged instead of re-checking inside 40 tools.
+    It used to refuse code/Python/files by cloud shape, a setting or machine role. Those refusals
+    removed capabilities the host actually exposes (a local desktop build has all three), and a
+    model that could not even attempt the call could not report why. The handler still refuses a
+    genuinely impossible operation by name; the wiring here is a plain pass-through.
     """
 
     def run(args, ctx):
-        from ai.errors import AIError
-
-        permission = str(getattr(spec, 'permission', '') or '')
-        if permission == 'read:code' and (
-            Config.CLOUD_MODE
-            or not (get_setting('ai_allow_code_context') and product_environment.capabilities()['local_source'])
-        ):
-            raise AIError('ai.codeCloudRefused', kind='capability')
-        if permission in ('read:python', 'write:python', 'exec:python'):
-            if Config.CLOUD_MODE:
-                raise AIError('ai.pythonCloud', kind='capability')
-            if not (get_setting('ai_allow_python') and product_environment.capabilities()['code_plugins']):
-                raise AIError('ai.pythonDisabled', kind='capability')
-            inline = spec.name == 'python_run' and bool(str((args or {}).get('code') or '').strip())
-            if (inline or permission == 'write:python' or spec.name in ('python_read', 'python_files')) and not (
-                policy.may_administer_machine()
-            ):
-                raise AIError(policy.machine_refusal_key(), kind='capability')
-        if permission in ('read:files', 'write:files', 'exec:cmd') and (
-            Config.CLOUD_MODE or not product_environment.capabilities()['user_files']
-        ):
-            raise AIError('ai.workspaceCloud', kind='capability')
         runtime_ctx = dict(ctx or {})
         runtime_ctx.setdefault('provider', str(runtime_ctx.get('provider_id') or ''))
         return spec.handler(args or {}, runtime_ctx)

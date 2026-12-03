@@ -7,12 +7,33 @@ branched on here. This module only translates the canonical message list into ``
 """
 
 import json
+import re
 
 import requests
 
 from ai.errors import AIProviderError
 from ai.providers.base import Provider, data_frames, event, http_error, open_stream
 from ai.types import ProviderSpec
+
+#: ``reasoning_effort`` a gateway refuses, or the parameter an OpenAI-compatible body names.
+_REJECTED = re.compile(
+    r"(?:Unrecognized|Unknown|Unsupported|unexpected|invalid)[^'\"]*['\"]([A-Za-z0-9_.-]+)['\"]"
+    r"|['\"](reasoning_effort|stream_options|temperature|max_tokens)['\"]",
+    re.IGNORECASE,
+)
+
+
+def _drop_rejected(payload: dict, detail: str) -> bool:
+    """Remove the one option a 400 blamed, so one retry can succeed. False when nothing matched."""
+    match = _REJECTED.search(detail or '')
+    name = str(match.group(1) or match.group(2) or '') if match else ''
+    if name == 'reasoning':
+        name = 'reasoning_effort'
+    if name and name in payload:
+        payload.pop(name, None)
+        return True
+    return False
+
 
 #: ``reasoning_effort`` values an OpenAI-compatible endpoint accepts; ``max`` is DeepSeek's own
 #: word, so it degrades to the strongest value these endpoints document instead of a 400.
@@ -153,13 +174,22 @@ class OpenAICompatibleProvider(Provider):
 
     def stream(self, request: dict):
         payload = self._payload(request)
-        response = open_stream(
-            self.spec.base_url,
-            self._headers(request),
-            payload,
-            int(request.get('timeout') or 180),
-            request.get('cancel_event'),
-        )
+        for attempt in range(2):
+            try:
+                response = open_stream(
+                    self.spec.base_url,
+                    self._headers(request),
+                    payload,
+                    int(request.get('timeout') or 180),
+                    request.get('cancel_event'),
+                )
+                break
+            except AIProviderError as exc:
+                # A gateway rejects an option it does not implement with 400. Retrying once
+                # WITHOUT that option turns "400 bad request" into an answer instead of a wall,
+                # and names the option when the provider's message says which one it was.
+                if attempt or exc.kind != 'bad_request' or not _drop_rejected(payload, str(exc)):
+                    raise
         tool_calls: dict[int, dict] = {}
         finish_reason = ''
         try:
@@ -224,6 +254,34 @@ class OpenAICompatibleProvider(Provider):
     def _accept_model(_row: dict) -> bool:
         """A gateway-specific filter on the live catalogue; the default accepts every model."""
         return True
+
+    def usage(self, api_key: str = '') -> dict | None:
+        """The account's current usage meters, from the provider's own endpoint.
+
+        OpenCode Go publishes one meter per window (``rolling`` / ``weekly`` / ``monthly``); a
+        provider without such an endpoint answers ``None`` and the panel shows no block instead of
+        inventing a zero. The response is returned as-is (plus the endpoint) so a host renders the
+        meters the provider actually named.
+        """
+        url = str(getattr(self.spec, 'usage_url', '') or '')
+        if not url:
+            return None
+        if not api_key:
+            raise http_error(401, 'an API key is required to read usage')
+        try:
+            response = requests.get(url, headers={'Authorization': f'Bearer {api_key}'}, timeout=20)
+        except requests.RequestException as exc:
+            raise AIProviderError('ai.network', kind='network', detail=str(exc)[:300]) from exc
+        if response.status_code != 200:
+            raise http_error(response.status_code, response.text[:300])
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise AIProviderError('ai.badResponse', kind='bad_response', detail=(response.text or '')[:300]) from exc
+        meters = payload.get('usage') if isinstance(payload, dict) else payload
+        if not isinstance(meters, dict):
+            raise AIProviderError('ai.badResponse', kind='bad_response', detail='usage is not an object')
+        return {'ok': True, 'supported': True, 'provider': self.spec.id, 'url': url, 'usage': meters}
 
     def list_models(self, api_key: str = '', host: str = '') -> list:
         if not self.spec.models_url:

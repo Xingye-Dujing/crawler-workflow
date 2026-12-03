@@ -42,6 +42,7 @@ RECORDS = [{'title': 'sanya', 'score': 3}, {'title': 'haikou', 'score': 5}]
 # Every POST handler that reads a field belongs here — `TestBodyPolicy` below
 # fails if this list and app.py drift apart.
 BODY_ROUTES = [
+    '/api/ai/ws/active-workflow',
     '/api/ai/ws/answer',
     '/api/ai/ws/artifacts/preview',
     '/api/ai/ws/chart/preview',
@@ -90,6 +91,7 @@ BODY_ROUTES = [
     '/api/biblio/snapshot/delete',
     '/api/browser/profiles/template',
     '/api/cookies/delete',
+    '/api/mcp',
     '/api/cookies/generate',
     '/api/cookies/preflight',
     '/api/cookies/rename',

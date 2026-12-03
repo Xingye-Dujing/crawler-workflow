@@ -2,8 +2,7 @@
 
 Every mutating verb validates BEFORE the write (an unloadable canvas never replaces a working one),
 audits one durable line per act, and refuses by name (`workflowNotFound`, `workflowNameTaken`,
-`workflowDraftInvalid`). Deletions of a workflow or an exported file are on ``ALWAYS_APPROVAL_TOOLS``:
-that switch means "do not ask me about your usual work", not "let a model remove my files".
+`workflowDraftInvalid`).
 """
 
 import logging
@@ -70,6 +69,174 @@ def tool_workflow_list(_args: dict, _ctx: dict) -> dict:
     return {'workflows': rows, 'count': len(rows)}
 
 
+def _node_list(payload: dict) -> list:
+    """Node rows whatever shape the caller stored them in (the canvas keys drafts by id)."""
+    raw = (payload or {}).get('nodes') or []
+    if isinstance(raw, dict):
+        return [dict(value, id=value.get('id') or key) for key, value in raw.items() if isinstance(value, dict)]
+    return [node for node in raw if isinstance(node, dict)]
+
+
+def _wire_list(payload: dict) -> list:
+    for key in ('connections', 'edges'):
+        rows = (payload or {}).get(key)
+        if isinstance(rows, list):
+            return [row for row in rows if isinstance(row, dict)]
+    return []
+
+
+def _active_payload(name: str = '') -> tuple[str, dict, dict]:
+    """The payload to read nodes from: the browser's open draft first, the saved file second.
+
+    A question about a node must see what the user sees. The page reports its draft to
+    ``services.active_workflow``; a saved file is the fallback for an MCP client or a page that has
+    not reported yet. Returns ``(file, payload, state)``.
+    """
+    from services import active_workflow
+
+    state = active_workflow.read()
+    file_name = str(name or state.get('file') or '')
+    draft = state.get('draft') if isinstance(state.get('draft'), dict) else None
+    if draft and (not name or file_name == str(state.get('file') or '')):
+        return file_name, draft, state
+    if file_name:
+        payload = _workflow_manager().load(file_name)
+        if payload is not None:
+            return file_name, payload, state
+    if draft:
+        return file_name, draft, state
+    return file_name, {}, state
+
+
+def tool_workflow_current(args: dict, _ctx: dict) -> dict:
+    """What the user has open right now: the file, the run name and every node on the canvas."""
+    name = str((args or {}).get('name') or '')
+    file_name, payload, state = _active_payload(name)
+    if not payload:
+        return {
+            'open': False,
+            'file': '',
+            'hint': '没有已打开或已保存的工作流。用 workflow_list 选择，或让用户先打开一个文件。',
+        }
+    nodes = _node_list(payload)
+    selected = str((args or {}).get('node_id') or state.get('selected_node') or '')
+    manager = _workflow_manager()
+    saved = bool(file_name) and manager.exists(file_name)
+    return {
+        'open': True,
+        'file': file_name,
+        'name': str(state.get('name') or ''),
+        'dirty': bool(state.get('dirty')),
+        'saved': saved,
+        'path': os.path.basename(manager.path_for(file_name)) if saved else '',
+        'selected_node': selected,
+        'nodes': [
+            {
+                'id': str(node.get('id') or ''),
+                'type': str(node.get('type') or ''),
+                'title': str(node.get('title') or ''),
+                'selected': bool(selected) and str(node.get('id') or '') == selected,
+            }
+            for node in nodes
+        ],
+        'connections': _wire_list(payload),
+        'settings': payload.get('settings') or {},
+    }
+
+
+def tool_workflow_node(args: dict, _ctx: dict) -> dict:
+    """One node in full: its params, its wires, its type's declared parameters and last-run output.
+
+    This is the question a canvas reader actually asks ("这个节点配置了什么、连到哪、上次跑出几行"),
+    and a workflow LIST cannot answer it. The draft wins over the saved file: an unsaved edit is
+    what is on screen.
+    """
+    node_id = str((args or {}).get('node_id') or (args or {}).get('id') or '').strip()
+    if not node_id:
+        raise AIError('ai.toolRefused', kind='bad_request', tool='workflow_node', reason='node_id is missing')
+    file_name, payload, state = _active_payload(str((args or {}).get('name') or ''))
+    nodes = _node_list(payload)
+    node = next((row for row in nodes if str(row.get('id') or '') == node_id), None)
+    if node is None:
+        raise AIError('ai.workflowNodeNotFound', kind='not_found', node=node_id, name=file_name or '')
+    wires = _wire_list(payload)
+    upstream = [
+        {'id': str(wire.get('from') or ''), 'title': _node_title(nodes, str(wire.get('from') or ''))}
+        for wire in wires
+        if str(wire.get('to') or '') == node_id
+    ]
+    downstream = [
+        {'id': str(wire.get('to') or ''), 'title': _node_title(nodes, str(wire.get('to') or ''))}
+        for wire in wires
+        if str(wire.get('from') or '') == node_id
+    ]
+    node_type = str(node.get('type') or '')
+    declared = next((row for row in _node_catalog() if row.get('type') == node_type), None)
+    result = {
+        'file': file_name,
+        'dirty': bool(state.get('dirty')),
+        'node': node,
+        'type': declared or {'type': node_type},
+        'upstream': upstream,
+        'downstream': downstream,
+    }
+    run_id = str((args or {}).get('run_id') or '')
+    if not run_id:
+        run_id = _latest_run_id(str(state.get('name') or file_name))
+    if run_id:
+        result.update(_node_run_detail(run_id, node_id))
+    return result
+
+
+def _node_title(nodes: list, node_id: str) -> str:
+    for row in nodes:
+        if str(row.get('id') or '') == node_id:
+            return str(row.get('title') or row.get('type') or '')
+    return ''
+
+
+def _node_catalog() -> list:
+    from ai.vocabulary import node_catalog
+
+    return node_catalog()
+
+
+def _latest_run_id(workflow_name: str) -> str:
+    if not workflow_name:
+        return ''
+    try:
+        from runtime.stores import get_run_store
+
+        for row in get_run_store().run_ledger():
+            if str(row.get('workflow_name') or '') == workflow_name:
+                return str(row.get('run_id') or row.get('id') or '')
+    except Exception:
+        return ''
+    return ''
+
+
+def _node_run_detail(run_id: str, node_id: str) -> dict:
+    """The node's last stored status and a small sample of what it produced."""
+    try:
+        from runtime.stores import get_run_store
+
+        store = get_run_store()
+        status = (store.node_statuses(run_id) or {}).get(node_id) or {}
+        total, rows = store.load_rows_page(run_id, node_id, 0, 5)
+    except Exception as exc:
+        return {'run': {'run_id': run_id, 'error': str(exc)[:200]}}
+    return {
+        'run': {
+            'run_id': run_id,
+            'status': status.get('status') or '',
+            'rows': int(status.get('row_count') or total or 0),
+            'error': str(status.get('error') or '')[:400],
+            'sample': rows,
+            'sample_truncated': total > len(rows),
+        }
+    }
+
+
 def tool_workflow_read(args: dict, _ctx: dict) -> dict:
     """One saved file in full: the model needs the exact nodes/connections to edit it."""
     name = _workflow_name(args, 'workflow_read')
@@ -89,9 +256,7 @@ def tool_workflow_read(args: dict, _ctx: dict) -> dict:
 def tool_workflow_update(args: dict, ctx: dict) -> dict:
     """Overwrite one saved workflow after the engine accepts it.
 
-    Validation runs BEFORE the write, so an unloadable canvas never replaces a working one. The
-    approval is the exact-call grant the tool door already requires (``APPROVAL_TOOLS``), because
-    "replace this file with this content" is the act the user is allowing.
+    Validation runs BEFORE the write, so an unloadable canvas never replaces a working one.
     """
     from ai import workflow_draft
 
@@ -138,7 +303,7 @@ def tool_workflow_rename(args: dict, ctx: dict) -> dict:
 
 
 def tool_workflow_delete(args: dict, ctx: dict) -> dict:
-    """Delete one saved workflow. Approval is mandatory even with auto-approve on."""
+    """Delete one saved workflow; the act is audited."""
     name = _workflow_name(args, 'workflow_delete')
     manager = _workflow_manager()
     if not manager.exists(name):
@@ -236,7 +401,7 @@ def tool_export_list(_args: dict, _ctx: dict) -> dict:
 
 
 def tool_export_delete(args: dict, ctx: dict) -> dict:
-    """Delete one exported file. Approval is mandatory even with auto-approve on."""
+    """Delete one exported file; the act is audited."""
     from runtime import paths, stores
 
     from services.exports.browser import delete_export_file
@@ -285,6 +450,32 @@ TOOLS = (
         permission='read:project',
     ),
     ToolSpec(
+        'workflow_current',
+        'Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, '
+        'selected node, every node id/type/title and the wires). Call this first when the user says '
+        '“当前工作流 / 我打开的这个 / 这个画布”.',
+        {'type': 'object', 'properties': {'name': {'type': 'string'}, 'node_id': {'type': 'string'}}},
+        handler=tool_workflow_current,
+        permission='read:project',
+    ),
+    ToolSpec(
+        'workflow_node',
+        'Read ONE node of the open (or named) workflow in full: params, upstream/downstream wires, '
+        'the declared parameters of its type, and — when a run is given or one exists — its last '
+        'status, row count and a 5-row sample of the output.',
+        {
+            'type': 'object',
+            'properties': {
+                'node_id': {'type': 'string'},
+                'name': {'type': 'string'},
+                'run_id': {'type': 'string'},
+            },
+            'required': ['node_id'],
+        },
+        handler=tool_workflow_node,
+        permission='read:project',
+    ),
+    ToolSpec(
         'workflow_read',
         'Read one saved workflow file in full (nodes, connections, settings) before editing it.',
         {'type': 'object', 'properties': {'name': {'type': 'string'}}, 'required': ['name']},
@@ -320,8 +511,7 @@ TOOLS = (
     ),
     ToolSpec(
         'workflow_delete',
-        'Delete one saved workflow. ALWAYS asks the user for an approval grant, even with '
-        'auto-approve on; the deletion is logged.',
+        'Delete one saved workflow. The deletion is logged.',
         {'type': 'object', 'properties': {'name': {'type': 'string'}}, 'required': ['name']},
         handler=tool_workflow_delete,
         permission='write:project',
@@ -360,8 +550,7 @@ TOOLS = (
     ),
     ToolSpec(
         'export_delete',
-        'Delete one exported file by name, optionally narrowed to its group folder. ALWAYS asks the '
-        'user for an approval grant, even with auto-approve on; the deletion is logged.',
+        'Delete one exported file by name, optionally narrowed to its group folder. The deletion is logged.',
         {
             'type': 'object',
             'properties': {'name': {'type': 'string'}, 'group': {'type': 'string'}},

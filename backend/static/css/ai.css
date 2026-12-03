@@ -2154,6 +2154,50 @@
   word-break: break-word;
 }
 
+/* Plan usage meters (OpenCode Go): one bar per window, the provider's own percent. */
+.ai-usage-meters h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ai-meter {
+  margin: 7px 0 10px;
+  display: grid;
+  gap: 4px;
+}
+.ai-meter-head,
+.ai-meter-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.ai-meter-head b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ai-meter-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.18));
+  overflow: hidden;
+}
+.ai-meter-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.ai-meter.is-limited .ai-meter-bar > span {
+  background: var(--danger, #d05b5b);
+}
+.ai-meter-alert {
+  color: var(--danger, #d05b5b);
+}
+
 /* Pinned: the dock's own frame says so, so a reader can tell why a click outside did nothing. */
 .ai-workspace.pinned {
   box-shadow: 0 0 0 1px var(--accent) inset;

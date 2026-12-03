@@ -887,17 +887,6 @@ SETTINGS = (
         consumer='server',
     ),
     Setting(
-        'ai_max_tool_rounds',
-        'int',
-        0,
-        'ai',
-        'set.aiMaxToolRounds',
-        hint='set.aiMaxToolRoundsHint',
-        minimum=0,
-        maximum=1000,
-        consumer='server',
-    ),
-    Setting(
         'ai_budget_conversation_tokens',
         'int',
         0,
@@ -971,15 +960,6 @@ SETTINGS = (
         hint='set.aiTemperatureHint',
         minimum=0.0,
         maximum=2.0,
-        consumer='server',
-    ),
-    Setting(
-        'ai_auto_approve',
-        'bool',
-        True,
-        'ai',
-        'set.aiAutoApprove',
-        hint='set.aiAutoApproveHint',
         consumer='server',
     ),
     Setting(

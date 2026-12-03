@@ -97,17 +97,17 @@ const workflow = {
     currentFile: null,
 
     /* The file that is open is part of the session, not of a single page load: a refresh or a
-       backend restart must reopen what the user was editing, and only 新建 clears it. The canvas
-       itself is already drafted to localStorage; this records WHICH saved file that draft belongs
-       to, so runName()/export identity survives a restart instead of the draft reading as new. */
+       backend restart must reopen what the user was editing, and only 新建 clears it. This records
+       WHICH saved file the localStorage draft belongs to, so runName()/export identity survives. */
     _persistOpenFile() {
         try {
             if (this.currentFile) localStorage.setItem('crawler_open_file', this.currentFile);
             else localStorage.removeItem('crawler_open_file');
         } catch (e) {
-            /* A browser that refuses localStorage (private mode) simply will not carry the name
-               across a reload; the canvas draft behaves the same way, so this is a soft decline. */
+            /* private mode: a soft decline, the canvas draft behaves the same way */
         }
+        /* The assistant runs on the server; AIContext also re-reports every 2.5s while up. */
+        if (typeof AIContext !== 'undefined' && AIContext && AIContext.report) AIContext.report(true);
     },
 
     /* A deep link for demos and runbooks: ?workflow=<saved name>[&autorun=1][&layout=1].

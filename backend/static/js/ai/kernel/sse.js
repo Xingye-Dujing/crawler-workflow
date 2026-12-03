@@ -263,6 +263,18 @@ Object.assign(AIWorkspace, {
            Events for a conversation nobody is looking at are dropped; the store still has them. */
         const owner = String(this._streamConversation || '');
         if (owner && String(this._conversationId || '') !== owner) return;
+        if (type === 'conversation') {
+            /* The store created (or reopened) the conversation before the provider was even
+               contacted. Remembering it HERE means a turn that dies in its first step still
+               reopens on its own transcript, instead of a blank new chat. */
+            if (event.conversation_id) {
+                this._conversationId = String(event.conversation_id);
+                this._streamConversation = this._conversationId;
+                this._rememberConversation(this._conversationId);
+                this._renderSessions();
+            }
+            return;
+        }
         if (type === 'meta') {
             this._conversationId = event.conversation_id || this._conversationId;
             if (!this._streamConversation) this._streamConversation = this._conversationId;

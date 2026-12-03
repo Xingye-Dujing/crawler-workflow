@@ -25,7 +25,7 @@ def tool_capability_catalog(args: dict, _ctx: dict) -> dict:
     return knowledge.catalog(
         kind=str(args.get('kind') or ''),
         query=str(args.get('query') or ''),
-        limit=_int_arg(args.get('limit'), 30, 1, 200),
+        limit=_int_arg(args.get('limit'), 200, 1, 200),
     )
 
 

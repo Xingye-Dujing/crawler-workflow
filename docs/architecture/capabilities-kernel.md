@@ -208,10 +208,11 @@ kernel，再补九段：identity 的 `category` 就是 `cn`/`overseas`，`execut
 AI 词汇表里的 CatBus-only 平台（京东/淘宝/快手/TikTok/闲鱼）不属于本树（门禁显式排除而不是假装它们
 不存在）。
 
-浏览器之外的两种用法也读同一份清单：`services.mcp`（JSON-RPC，工具
-`capabilities_list`/`capabilities_show`/`workflow_validate`，`tools/mcp_server.py` 走 stdio）与
-`services.capability_cli`（`python tools/capability_cli.py list|show|validate`）。两者都只是
-`ai.knowledge` 与 `engine.workflow` 的薄封装，所以终端或编辑器里看到的能力不会比产品多一个。
+浏览器之外有两种用法。`services.mcp` 是完整的 MCP 表面（JSON-RPC：`initialize`/`ping`/
+`tools/list`/`tools/call`），工具列表就是助手自己的注册表（`AgentWorkspace.tools` 减去控制工具），
+`tools/mcp_server.py` 走 stdio、`POST /api/mcp` 走 HTTP，两个传输看到同一个表面；
+`services.capability_cli`（`python tools/capability_cli.py list|show|validate`）仍然只做能力清单。
+MCP 不是 `ai.knowledge` 的薄封装——它执行真实的工具，所以它能看到并做到产品能做的一切。
 
 浏览器侧同理：`/api/node-types` 现在同时服务 `types`、`charts` 与 `operators`（`registry.operator_entries()`
 = id/词/分组/声明的参数/读列/写形状/表单盒子），`panels/node-analysis.js` 的“步骤”下拉与**全部 39 个算子的

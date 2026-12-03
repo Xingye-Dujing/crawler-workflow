@@ -45,21 +45,19 @@ class TestTheFrameworkSeesIt:
         host = CaiXiHuiHost(data_dir=tmp_path / 'ai', lang='zh')
         assert [row['id'] for row in host.recipes()] == [row['id'] for row in recipes.RECIPES]
 
-    def test_the_first_step_mask_hides_the_write(self, tmp_path):
+    def test_the_first_step_is_current_but_masks_nothing(self, tmp_path):
         host = CaiXiHuiHost(data_dir=tmp_path / 'ai', lang='zh')
         workspace = AgentWorkspace(host)
         try:
             events, _answer = workspace.ask_text('placeholder', provider='complete')
             conversation_id = next(item['conversation_id'] for item in events if item['type'] == 'meta')
             state = workspace.start_recipe(conversation_id, 'workflow_build')
-            allowed = {'workflow_schema', 'workflow_update', 'workflow_validate', 'workflow_run', 'dataset_peek'}
-            masked = workspace.recipes.mask(allowed, state)
         finally:
             workspace.close()
         assert state['current']['tool'] == 'workflow_schema'
         assert state['steps'][0]['status'] == 'current'
-        assert 'workflow_schema' in masked
-        assert 'workflow_update' not in masked
+        # A recipe is progress, not a gate: the write verb of a LATER step is not removed.
+        assert not hasattr(workspace.recipes, 'mask')
 
     def test_the_project_context_lists_the_recipes(self):
         from ai import context
