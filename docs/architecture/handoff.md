@@ -39,6 +39,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 | `7afc2a64` | P12.2 项目台账与导出绑定（`runs/runs.db`、`exports/`、`project.busy`） |
 | `758dc963` | P12.4 审批三条通道 + 审计账本与 `operation.audit` |
 | `6602556d` | P11 回合开关（thinking/web_search/agent_mode）+ `web_search`/`fetch_url` 工具 |
+| `f344d1fd` | P12.4 项目边界：`agents.allowed_groups` 限定外部宿主 |
 | `288958c2` | P12.4 操作审计 + 项目写操作 `--dry-run` |
 | `dd4a9ea4` | P12.2 画布/运行绑定 `.cixi` 项目 |
 
