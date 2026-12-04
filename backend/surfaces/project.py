@@ -35,7 +35,8 @@ def _wrap(call):
 
 def _init(args: dict, _ctx: dict) -> dict:
     project = _project(args)
-    meta = _wrap(lambda: project.init(str(args.get('name') or '')))
+    groups = args.get('allowed_groups')
+    meta = _wrap(lambda: project.init(str(args.get('name') or ''), allowed_groups=groups))
     return {'ok': True, 'root': str(project.root), 'name': str(meta.get('name') or '')}
 
 
@@ -91,11 +92,20 @@ def _declared() -> tuple[Operation, ...]:
             id='project.init',
             title='Create or open a project',
             description=(
-                'Create .cixi/ in a directory (workflows, datasets, runs, exports), or return the existing one.'
+                'Create .cixi/ in a directory (workflows, datasets, runs, exports), or return the existing one. '
+                'allowed_groups writes the boundary an external host is held to; the owner is never limited.'
             ),
             input_schema={
                 'type': 'object',
-                'properties': {'project': {'type': 'string'}, 'name': {'type': 'string'}},
+                'properties': {
+                    'project': {'type': 'string'},
+                    'name': {'type': 'string'},
+                    'allowed_groups': {
+                        'type': 'array',
+                        'items': {'type': 'string'},
+                        'description': 'Operation groups a host may use, e.g. dataset, run, workflow. Empty = all.',
+                    },
+                },
                 'required': ['project'],
             },
             handler=_init,

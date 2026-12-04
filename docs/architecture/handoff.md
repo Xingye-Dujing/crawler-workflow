@@ -57,6 +57,9 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
   `node_result.apply`、`codebook.apply`、`dataset.request_access`）声明 `approval=True`，由 `run()` 统一把关：
   CLI 用 `--yes`，内置助手用 `request_approval`，外部宿主拿到 `approval.required` 后由主人本机执行
   `cixi approval grant <digest>`（摘要绑定操作+参数，单次、10 分钟）。`cixi approval list` 看未用授权。
+- **项目边界**：`project.json` 的 `agents.allowed_groups` 限定外部宿主可用的操作组，越界按名拒绝
+  （`project.forbidden`）；有边界的项目不能由宿主 `project.open/init/close`，本机 `cixi` 与面板不受限。
+  边界只在 `mcp`/`http` 调用方生效。
 
 ## 3. 已知接缝与缺口
 
@@ -68,10 +71,10 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 - **CLI/MCP 与多账号**：`cixi` 与 stdio MCP 是没有登录的本地进程，`paths.active()` 对它们是本机主人树；
   开启账号系统后，它们打开的项目与某个账号在页面里打开的项目不是同一个指针。要多账号共用，得先给
   CLI/MCP 一个账号身份（登录令牌或 `--user`），这是宿主实测阶段要一起定的。
+- **项目边界只在外部调用方生效**：`agents.allowed_groups` 不约束 `cli` 与面板；想连本机主人也锁住，需要
+  另一层（目前没有需求）。边界由人编辑 `project.json` 修改，还没有 CLI/面板入口。
 - **宿主实测**：五种包已生成，但没有在真实 Codex/WorkBuddy/Kimi 里安装验收；ChatGPT 网页的
   Secure MCP Tunnel 只写了步骤，未做过端到端。
-- **项目边界**：`project.json` 还没有声明“允许的操作组/目录边界”，所以审批只区分“花钱/销毁”，不区分
-  “这个项目允许哪些操作”。多人和远程场景需要它，属于 P12.4 剩余部分。
 - **请求字段**：`references`、`thinking`、`web_search`、`agent_mode` 都已逐项消费（前两个生效，`plan` 按名
   拒绝）。旧面板的 Plan 开关还在，但发送会被拒；assistant-ui 切换时直接去掉这个开关。
 - **技能名单与工具表**：多个内置技能的 `tools` 仍写着 `docs_search`/`project_facts`/`run_cmd`/`workspace_*`
@@ -92,7 +95,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 1. **宿主实测**：本机 Codex + WorkBuddy 各安装一次，跑
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
-2. **项目边界**：`project.json` 声明允许的操作组与目录边界，越界按名拒绝（P12.4 剩余部分）。
+2. **项目边界的入口**：给边界加 CLI/面板入口（现在只能手改 `project.json`），并决定是否也要约束本机主人。
 3. **项目的 datasets**：把内容寻址库落进 `.cixi/datasets/`（工作流按 id 引用，需一起解决引用边界）。
 4. **技能名单对齐**：内置技能引用的 `docs_search`/`project_facts` 等宿主工具补成真工具或改名单（P12.6 前奏）。
 5. **10 题任务评测**、**assistant-ui 面板切换**、**桌面打包实测**（各自独立批次）。

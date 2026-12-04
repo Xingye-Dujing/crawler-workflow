@@ -19,8 +19,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from runtime import paths, project_context, stores
-from runtime.state import _RUN_QUEUE, account_context, execution_state, run_in_flight, run_is_foreign
+from runtime import project_context
 
 from services.workflows.manager import WorkflowManager
 
@@ -78,8 +77,14 @@ class Project:
             raise ProjectError('project.invalid', f'unreadable project file: {exc}', status=400) from exc
         return data if isinstance(data, dict) else {}
 
-    def init(self, name: str = '') -> dict:
-        """Create the directory once; a second init with the same name is a no-op."""
+    def init(self, name: str = '', allowed_groups=None) -> dict:
+        """Create the directory once; a second init with the same name is a no-op.
+
+        ``allowed_groups`` writes the project's agent boundary at creation: the operation groups an
+        EXTERNAL host may use (``mcp``/``http``). The owner's own shell and panel are never limited —
+        a boundary is a promise the project makes to a host, not a lock on its author. Empty means
+        unrestricted, which is what every project created before this field existed is.
+        """
         self.meta_dir.mkdir(parents=True, exist_ok=True)
         for directory in (self.workflows_dir, self.datasets_dir, self.runs_dir, self.exports_dir):
             directory.mkdir(parents=True, exist_ok=True)
@@ -93,8 +98,29 @@ class Project:
                 )
             return meta
         meta = {'name': str(name or self.root.name or 'project'), 'version': 1, 'created_at': _now()}
+        groups = [str(group).strip() for group in (allowed_groups or []) if str(group).strip()]
+        if groups:
+            meta['agents'] = {'allowed_groups': groups}
         self._write_json(self.meta_path, meta)
         return meta
+
+    def policy(self) -> dict:
+        """The agent boundary this project declares, as ``{'allowed_groups': (...)}``.
+
+        Absent or empty means unrestricted. A field of the wrong shape is refused by name: guessing
+        would either widen a boundary the author meant to close or close one they left open.
+        """
+        agents = self.meta().get('agents')
+        if agents is None:
+            return {'allowed_groups': ()}
+        if not isinstance(agents, dict):
+            raise ProjectError('project.invalid', 'agents must be a JSON object', status=400)
+        groups = agents.get('allowed_groups')
+        if groups is None:
+            return {'allowed_groups': ()}
+        if not isinstance(groups, list) or any(not isinstance(group, str) for group in groups):
+            raise ProjectError('project.invalid', 'agents.allowed_groups must be a list of strings', status=400)
+        return {'allowed_groups': tuple(str(group).strip() for group in groups if str(group).strip())}
 
     def _write_json(self, path: Path, payload: dict) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -191,8 +217,44 @@ def _count_runs(ledger: Path) -> int | None:
 
 def active_project() -> Project | None:
     """The project this scope has open, or ``None`` when it has none."""
+    from runtime import paths
+
     opened = project_context.root(paths.scope().data_dir)
     return Project(opened) if opened is not None else None
+
+
+#: Callers that are NOT the machine's owner: a host (or an HTTP client) holding the project's
+#: operations. The CLI and the panel are the owner's own hands and are never limited by a boundary.
+EXTERNAL_CALLERS = frozenset({'mcp', 'http'})
+
+#: The verbs that choose WHICH project is open. A host under a boundary may not call them: it could
+#: step into an unrestricted project and make the boundary meaningless. The owner opens and closes.
+BINDING_OPERATIONS = frozenset({'project.open', 'project.init', 'project.close'})
+
+
+def external_refusal(operation_id: str, group: str, caller: str) -> str:
+    """The sentence refusing one external call under the open project's boundary, or ``''``.
+
+    A project with no ``agents.allowed_groups`` (every project created before the field existed) is
+    unrestricted. The boundary is read from ``project.json`` at CALL time, so an owner who edits the
+    file changes what the host may do on its next request — no restart, no second copy in memory.
+    """
+    if str(caller or '') not in EXTERNAL_CALLERS:
+        return ''
+    project = active_project()
+    if project is None:
+        return ''
+    try:
+        allowed = project.policy()['allowed_groups']
+    except ProjectError as exc:
+        return exc.message
+    if not allowed:
+        return ''
+    if operation_id in BINDING_OPERATIONS:
+        return f'{operation_id} switches projects; a project with an agent boundary is opened by its owner'
+    if str(group) not in allowed:
+        return f'{operation_id} is outside this project’s agent boundary ({", ".join(allowed)})'
+    return ''
 
 
 def _refuse_switch_while_busy() -> None:
@@ -202,6 +264,8 @@ def _refuse_switch_while_busy() -> None:
     workflow the next project may not have. Both are refused BY NAME, and only for THIS
     account: another account's run resolves its own project.
     """
+    from runtime.state import _RUN_QUEUE, account_context, run_in_flight, run_is_foreign
+
     if run_in_flight() and not run_is_foreign():
         raise ProjectError('project.busy', 'a run is in flight; stop it before switching projects', status=409)
     account = account_context.current()
@@ -218,6 +282,8 @@ def _settle_before_switch() -> None:
     still could not be settled keeps the switch refused rather than filing it under the wrong
     project.
     """
+    from runtime.state import execution_state
+
     from services.runs.settlement import settle_orphaned_records
 
     settle_orphaned_records()
@@ -232,6 +298,8 @@ def bind(root: str | Path) -> Project:
     entry point — the browser panel, the CLI, MCP — goes through this one function, so they
     cannot disagree about what "open" means.
     """
+    from runtime import paths, stores
+
     project = Project(root)
     project.meta()
     _refuse_switch_while_busy()
@@ -243,6 +311,8 @@ def bind(root: str | Path) -> Project:
 
 def unbind() -> None:
     """Close the open project; the scope returns to its account tree."""
+    from runtime import paths, stores
+
     _refuse_switch_while_busy()
     _settle_before_switch()
     project_context.clear(paths.scope().data_dir)

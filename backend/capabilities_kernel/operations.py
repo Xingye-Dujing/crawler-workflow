@@ -193,6 +193,9 @@ def run(operation: Operation, args: dict, ctx: dict) -> dict:
     ctx = ctx if isinstance(ctx, dict) else {}
     args = args if isinstance(args, dict) else {}
     try:
+        refusal = _boundary_refusal(operation, ctx)
+        if refusal:
+            raise OperationError('project.forbidden', refusal, status=403)
         if operation.approval and not _consented(operation, args, ctx):
             raise OperationError('approval.required', _approval_text(operation, args), status=409)
         result = operation.handler(args, ctx)
@@ -204,6 +207,13 @@ def run(operation: Operation, args: dict, ctx: dict) -> dict:
         raise
     _file(operation, args, ctx, 'ok', result)
     return result
+
+
+def _boundary_refusal(operation: Operation, ctx: dict) -> str:
+    """An open project may restrict which operation groups an EXTERNAL host may call."""
+    from services.projects.store import external_refusal
+
+    return external_refusal(operation.id, operation.group, str(ctx.get('caller') or ''))
 
 
 def _consented(operation: Operation, args: dict, ctx: dict) -> bool:

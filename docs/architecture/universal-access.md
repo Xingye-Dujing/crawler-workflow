@@ -65,7 +65,7 @@ Agent 使用。目标不是“再做一个 Agent”，而是让采析绘的学�
 | 宿主包 | `tools/gen_host_bundles.py` 生成五种 | 真实宿主安装跑通 |
 | CLI | `python tools/cixi.py`（操作生成） | 打包后的 `cixi` 可执行 |
 | 项目状态 | 数据库 + 画布 | `.cixi/` 文件 + revision，画布是编辑器 |
-| 审批 | 7 个花钱/销毁操作带 `approval`：CLI `--yes`、宿主拿本机授权码、`request_approval` | 项目级操作组/目录边界（`project.json`） |
+| 审批 | 7 个花钱/销毁操作带 `approval`：CLI `--yes`、宿主拿本机授权码、`request_approval`；（`project.json` 的 `agents.allowed_groups` 限定外部宿主的操作组） | 管理界面的策略编辑（目前是编辑 `project.json`） |
 | 审计 | `<账号>/audit.jsonl` + `operation.audit` 查询（脱敏、裁剪） | 保留期设置与导出 |
 
 
@@ -254,7 +254,10 @@ my-paper/
 
 - **调用方身份**：`cli`（本机用户）、`mcp`（stdio 或 HTTP 宿主）、`internal`（内置助手）。审计行记录
   调用方、账号、操作与参数摘要。
-- **能力范围**：项目级 `project.json` 声明允许的操作组与目录边界；越界按名拒绝（未实现，见 §11 进度）。
+- **能力范围**：项目级 `project.json` 的 `agents.allowed_groups` 声明**外部宿主**可用的操作组（如 `dataset`、
+  `run`）；不在名单里的操作按名拒绝（`project.forbidden`），有边界的项目不能由宿主切换
+  （`project.open/init/close` 仍是主人的动作），本机 `cixi` 与面板不受限。目录边界目前是结构性的：所有
+  写操作都落在 `paths.active()` 决定的项目 `workflows/`、`exports/` 里，没有接受任意路径的写操作。
 - **审批**：花钱或销毁数据的操作在声明上带 `approval = True`（运行、重跑节点、删除、套用结果/编码、
   取整表数据）。同意必须来自**人**，三条通道各自成立：
   - CLI：`cixi … --yes`，就是本机主人自己的确认；
@@ -302,7 +305,7 @@ ChatGPT Plugins 的 URL 与认证说明。它不代替用户开隧道，也不�
 | P0 契约 | `Operation` 数据类、注册表、投影器骨架；把 5 个只读操作（capability/dataset/workflow/run）接上（**进度：注册表 + 5 个只读操作 + `cixi` CLI 已落地；MCP 投影待接**） | 同一操作在 CLI 与 MCP 的名称/参数/错误一致 || P1 CLI + MCP | `cixi` 命令树、stdio MCP、`--json`、错误码；WorkBuddy/Codex 本地连接跑通（**进度：stdio MCP 已改为操作投影，宿主包生成器已落地；真实宿主安装待做**） | Codex 与 WorkBuddy 各完成一次“导入→预览” |
 | P2 项目目录 | `.cixi/` 布局、revision、运行/产物记录；画布改为读写文件（**进度：`.cixi/` + project 操作 + revision + 画布/运行/产物绑定已落地；datasets 与 agent 会话仍在账号目录**） | CLI 改工作流后画布能打开，冲突按名拒绝 |
 | P3 能力覆盖 | 节点/算子/图表/文献/成稿全部操作化；生成 OpenAPI、SDK 类型、技能 | 能力矩阵无空格；OpenAPI 通过校验 |
-| P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计（**进度：审批三条通道 + 审计账本/查询 + 项目写 dry-run 已落地；项目级操作组/目录边界待做**） | 未审批的写调用按名拒绝；审计行可查 |
+| P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计（**进度：审批三条通道 + 审计账本/查询 + 项目边界（`agents.allowed_groups`）+ 项目写 dry-run 已落地**） | 未审批的写调用按名拒绝；审计行可查 |
 | P5 宿主 bundle | Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道文档 | 四个宿主各完成一次真实任务 |
 | P6 前端切换 | assistant-ui + AG-UI 面板；画布作为客户端；删除旧 AI 模块 | 功能/视觉 parity；旧模块删除 |
 | P7 插件生态 | 能力包（manifest + 可选 entrypoint）、远程 MCP 提供者、注册表 | 第三方包可安装/禁用/卸载，不越权 |

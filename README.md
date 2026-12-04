@@ -139,7 +139,7 @@ ECharts 与 Matplotlib 双引擎的论文风格图表、知识图谱与叠加图
 - **技能与插件**：内置技能只读，可 Fork；用户技能是数据（提示词 + 上下文来源 + 只读工具）。插件支持声明式技能包、Provider 包、HTTP 工具包与仅本地/管理员的代码插件，云端按名拒绝代码插件。Provider/工具/代码包会写进整个进程共用的表，所以开启账号系统时只有管理员能安装；技能包是本账号的数据，人人可装。**安装是机器级的，使用不是**：某个账号装的工具/Provider/技能只在该账号自己的对话里出现，别的账号既看不到也调不动。停用或卸载会真正撤掉它的工具与 Provider，不是只改个标签。
 - 架构与权限： [`docs/ai_workspace.md`](docs/ai_workspace.md)。
 - **能力树在终端与编辑器里也能用**：`python tools/capability_cli.py list [--kind chart] | show chart.bar | validate 画布.json`；现有的 MCP 服务（`python tools/mcp_server.py` stdio、`POST /api/mcp` HTTP）暴露助手的全部工具，读同一个能力清单与同一个校验引擎。
-- **接入其他 Agent（P12，进行中）**：操作注册表现在同时投影为 `cixi` CLI 与 MCP（stdio/HTTP，带 annotations），`tools/gen_host_bundles.py` 生成五种宿主包；`.cixi/` 项目目录、`project.open/close`、workflow revision 与写操作 `--dry-run`/`ai.auditLog` 已可用。打开项目后画布、运行记录（`runs/runs.db`）与图表/报告产物（`exports/`）都落在 `.cixi/` 里，运行中或排队时拒绝切换并按名说明原因。花钱或销毁数据的操作要人同意：CLI 用 `--yes`，外部宿主被拒后由你在本机执行 `cixi approval grant <digest>` 放行一次；`cixi operation audit` 可查这些调用。下一步：项目的 datasets/agent 会话、项目级操作边界、真实宿主安装。ChatGPT 网页经用户自己的 Secure MCP Tunnel 连本机，不运营云服务器。设计见 [`universal-access.md`](docs/architecture/universal-access.md)。
+- **接入其他 Agent（P12，进行中）**：操作注册表现在同时投影为 `cixi` CLI 与 MCP（stdio/HTTP，带 annotations），`tools/gen_host_bundles.py` 生成五种宿主包；`.cixi/` 项目目录、`project.open/close`、workflow revision 与写操作 `--dry-run`/`ai.auditLog` 已可用。打开项目后画布、运行记录（`runs/runs.db`）与图表/报告产物（`exports/`）都落在 `.cixi/` 里，运行中或排队时拒绝切换并按名说明原因。花钱或销毁数据的操作要人同意：CLI 用 `--yes`，外部宿主被拒后由你在本机执行 `cixi approval grant <digest>` 放行一次；`project.json` 里的 `agents.allowed_groups` 还能限定某个项目对宿主的操作组。`cixi operation audit` 可查这些调用。下一步：项目的 datasets/agent 会话、边界入口、真实宿主安装。ChatGPT 网页经用户自己的 Secure MCP Tunnel 连本机，不运营云服务器。设计见 [`universal-access.md`](docs/architecture/universal-access.md)。
 
 ## 设置与采集节奏
 

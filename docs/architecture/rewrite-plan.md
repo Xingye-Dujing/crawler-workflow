@@ -68,8 +68,9 @@
   （`.cixi/` + project 操作 + revision + 画布/运行台账 `runs/runs.db`/产物 `exports/` 绑定已落地；
   datasets 与 agent 会话仍在账号目录 → 见 P12.8）
 - [ ] P12.3 能力覆盖：节点/算子/图表/文献/成稿全部操作化；OpenAPI + SDK 类型 + 技能生成
-- [ ] P12.4 写操作与审批：dry-run、annotations、审计、项目边界
-  （审批三条通道 + 审计账本/`operation.audit` 已落地；`project.json` 的操作组/目录边界待做）
+- [x] P12.4 写操作与审批：dry-run、annotations、审计、项目边界
+  （审批三条通道 + 审计账本/`operation.audit` + `project.json` 的 `agents.allowed_groups` 已落地；
+  目录边界是结构性的：没有接受任意路径的写操作）
 - [ ] P12.5 宿主 bundle：Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道自检；四个本机宿主各跑通一次
 - [ ] P12.6 内置 Agent 改用操作注册表，删除重复工具描述
 - [ ] P12.7 插件生态：能力包、远程 MCP 提供者、注册表
