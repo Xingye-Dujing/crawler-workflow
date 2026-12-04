@@ -65,7 +65,7 @@ Agent 使用。目标不是“再做一个 Agent”，而是让采析绘的学�
 | 宿主包 | `tools/gen_host_bundles.py` 生成五种 | 真实宿主安装跑通 |
 | CLI | `python tools/cixi.py`（操作生成） | 打包后的 `cixi` 可执行 |
 | 项目状态 | 数据库 + 画布 | `.cixi/` 文件 + revision，画布是编辑器 |
-| 审批 | annotations | dry-run + `request_approval` + 审计 |
+| 审批 | annotations + 项目写操作 dry_run | 通用 dry-run、`request_approval`、审计查询 |
 
 
 ## 3. 总体架构
@@ -287,7 +287,7 @@ ChatGPT Plugins 的 URL 与认证说明。它不代替用户开隧道，也不�
 | P0 契约 | `Operation` 数据类、注册表、投影器骨架；把 5 个只读操作（capability/dataset/workflow/run）接上（**进度：注册表 + 5 个只读操作 + `cixi` CLI 已落地；MCP 投影待接**） | 同一操作在 CLI 与 MCP 的名称/参数/错误一致 || P1 CLI + MCP | `cixi` 命令树、stdio MCP、`--json`、错误码；WorkBuddy/Codex 本地连接跑通（**进度：stdio MCP 已改为操作投影，宿主包生成器已落地；真实宿主安装待做**） | Codex 与 WorkBuddy 各完成一次“导入→预览” |
 | P2 项目目录 | `.cixi/` 布局、revision、运行/产物记录；画布改为读写文件（**进度：`.cixi/` + project/workflow 操作 + revision 已落地；画布切换待做**） | CLI 改工作流后画布能打开，冲突按名拒绝 |
 | P3 能力覆盖 | 节点/算子/图表/文献/成稿全部操作化；生成 OpenAPI、SDK 类型、技能 | 能力矩阵无空格；OpenAPI 通过校验 |
-| P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计 | 未审批的写调用按名拒绝；审计行可查 |
+| P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计（**进度：操作层审计 + 项目写操作 dry-run 已落地；通用审批待做**） | 未审批的写调用按名拒绝；审计行可查 |
 | P5 宿主 bundle | Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道文档 | 四个宿主各完成一次真实任务 |
 | P6 前端切换 | assistant-ui + AG-UI 面板；画布作为客户端；删除旧 AI 模块 | 功能/视觉 parity；旧模块删除 |
 | P7 插件生态 | 能力包（manifest + 可选 entrypoint）、远程 MCP 提供者、注册表 | 第三方包可安装/禁用/卸载，不越权 |

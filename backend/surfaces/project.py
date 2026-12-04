@@ -50,8 +50,14 @@ def _workflow_read(args: dict, _ctx: dict) -> dict:
 
 
 def _workflow_write(args: dict, _ctx: dict) -> dict:
+    project = _project(args)
+    if args.get('dry_run'):
+        preview = _wrap(
+            lambda: project.workflow_preview(str(args.get('name') or ''), str(args.get('expected_revision') or ''))
+        )
+        return {'ok': True, 'dry_run': True, **preview}
     written = _wrap(
-        lambda: _project(args).workflow_write(
+        lambda: project.workflow_write(
             str(args.get('name') or ''),
             args.get('workflow'),
             str(args.get('expected_revision') or ''),
@@ -133,6 +139,7 @@ def _declared() -> tuple[Operation, ...]:
             output_schema={'type': 'object'},
             annotations={'readOnlyHint': False, 'destructiveHint': True, 'openWorldHint': False},
             errors=('project.unknown', 'workflow.invalid', 'workflow.revision_conflict'),
+            dry_run=True,
         ),
     )
 

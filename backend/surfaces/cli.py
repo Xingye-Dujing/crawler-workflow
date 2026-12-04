@@ -78,6 +78,8 @@ def build_parser() -> argparse.ArgumentParser:
             description=operation.description,
         )
         command_parser.add_argument('--json', action='store_true', help='machine-readable JSON output')
+        if operation.dry_run:
+            command_parser.add_argument('--dry-run', action='store_true', help='preview without writing')
         command_parser.set_defaults(operation=operation.id)
         required = set(operation.input_schema.get('required') or ())
         for name, schema in (operation.input_schema.get('properties') or {}).items():
@@ -117,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f'{namespace.operation}: unknown operation', file=sys.stderr)
         return EXIT_REFUSED
     try:
-        result = operation.handler(_arguments(namespace), {'caller': 'cli'})
+        result = operations.run(operation, _arguments(namespace), {'caller': 'cli'})
     except OperationError as exc:
         print(f'{exc.code}: {exc.message}', file=sys.stderr)
         return EXIT_REFUSED

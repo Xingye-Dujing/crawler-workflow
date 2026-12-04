@@ -52,9 +52,11 @@ def call_tool(name: str, arguments: dict | None) -> dict:
         raise KeyError(f'unknown tool {name!r}; call tools/list for the current surface')
     args = arguments if isinstance(arguments, dict) else {}
     try:
-        content = operation.handler(
+        content = _operations().run(
+            operation,
             args,
             {
+                'caller': 'mcp',
                 'account': 'default',
                 'conversation_id': '',
                 'turn_id': '',

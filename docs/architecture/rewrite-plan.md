@@ -65,6 +65,7 @@
   （`.cixi/` + `project.init/status` + `project.workflow_list/read/write` + revision 已落地；画布切换待做）
 - [ ] P12.3 能力覆盖：节点/算子/图表/文献/成稿全部操作化；OpenAPI + SDK 类型 + 技能生成
 - [ ] P12.4 写操作与审批：dry-run、annotations、审计、项目边界
+  （操作层审计 + 项目写操作 `--dry-run` 已落地；通用审批与审计查询待做）
 - [ ] P12.5 宿主 bundle：Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道自检
 - [ ] P12.6 内置 Agent 改用操作注册表，删除重复工具描述
 - [ ] P12.7 插件生态：能力包、远程 MCP 提供者、注册表

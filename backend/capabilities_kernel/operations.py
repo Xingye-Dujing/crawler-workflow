@@ -12,9 +12,15 @@ The registry imports only the standard library. A handler may import services la
 
 from __future__ import annotations
 
+import contextlib
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+
+#: One durable line per mutating call, to the same logger the domain writes its own audit lines to.
+_AUDIT = logging.getLogger('ai.auditLog')
+_SECRET = re.compile(r'(api[_-]?key|token|password|secret|authorization)', re.I)
 
 #: ``group.verb``. A stable id is a public name: renaming it is a breaking change for every host.
 _ID = re.compile(r'^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$')
@@ -49,6 +55,9 @@ class Operation:
     errors: tuple[str, ...] = ()
     surface: tuple[str, ...] = ('mcp', 'cli', 'openapi')
     examples: tuple[dict, ...] = ()
+    #: A mutating operation may preview its effect; the handler reads ``args['dry_run']`` and writes
+    #: nothing. The CLI adds ``--dry-run`` and MCP injects the property only when this is true.
+    dry_run: bool = False
 
     @property
     def group(self) -> str:
@@ -83,11 +92,16 @@ class Operation:
 
     def tool(self) -> dict:
         """The MCP ``tools/list`` entry, identical to what the handler receives."""
+        schema = self.input_schema
+        if self.dry_run:
+            properties = dict(schema.get('properties') or {})
+            properties['dry_run'] = {'type': 'boolean', 'default': False}
+            schema = {**schema, 'properties': properties}
         return {
             'name': self.id.replace('.', '_'),
             'title': self.title,
             'description': self.description,
-            'inputSchema': self.input_schema,
+            'inputSchema': schema,
             'outputSchema': self.output_schema or {'type': 'object'},
             'annotations': dict(self.annotations),
         }
@@ -105,6 +119,7 @@ class Operation:
             'errors': list(self.errors),
             'surface': list(self.surface),
             'examples': [dict(item) for item in self.examples],
+            'dry_run': self.dry_run,
         }
 
 
@@ -146,6 +161,39 @@ def mcp_tools() -> list[dict]:
 
 def catalog_problems() -> list[str]:
     return [problem for operation in all_operations() for problem in operation.problems()]
+
+
+def audit_summary(args: dict) -> str:
+    """One bounded, redacted argument summary for the audit line."""
+    kept = []
+    for key in sorted(args or {}):
+        if str(key) == 'dry_run':
+            continue
+        value = args[key]
+        if _SECRET.search(str(key)):
+            kept.append(f'{key}=***')
+        else:
+            kept.append(f'{key}={str(value)[:120]}')
+    return ', '.join(kept)
+
+
+def run(operation: Operation, args: dict, ctx: dict) -> dict:
+    """Call one operation and file an audit line for a mutation (a read is not an event).
+
+    An audit failure never changes the operation's answer: the log is evidence, not a gate.
+    """
+    result = operation.handler(args, ctx or {})
+    if not operation.annotations.get('readOnlyHint'):
+        with contextlib.suppress(Exception):  # a logger that cannot write must not fail the write it described
+            _AUDIT.info(
+                'operation=%s caller=%s account=%s dry_run=%s args=[%s]',
+                operation.id,
+                str((ctx or {}).get('caller') or ''),
+                str((ctx or {}).get('account') or ''),
+                bool((args or {}).get('dry_run')),
+                audit_summary(args),
+            )
+    return result
 
 
 def reset_for_tests() -> None:

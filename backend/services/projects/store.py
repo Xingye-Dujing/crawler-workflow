@@ -131,6 +131,19 @@ class Project:
         store.save(str(name or ''), workflow)
         return {'name': store.clean_name(name), 'revision': _digest(path)}
 
+    def workflow_preview(self, name: str, expected_revision: str = '') -> dict:
+        """Answer what a write would replace, without writing it (the operation's dry run)."""
+        store = self.workflows()
+        path = Path(store.path_for(str(name or '')))
+        current = _digest(path)
+        if str(expected_revision or '') != current:
+            raise ProjectError(
+                'workflow.revision_conflict',
+                f'{name!r} changed since it was read; reload and retry',
+                status=409,
+            )
+        return {'name': store.clean_name(name), 'revision': current, 'would_write': True}
+
     def status(self) -> dict:
         meta = self.meta()
         return {

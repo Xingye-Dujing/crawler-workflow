@@ -19,6 +19,9 @@
 
 每个工具带 `inputSchema`、`outputSchema`、`annotations`（`readOnlyHint`/`destructiveHint`/
 `idempotentHint`/`openWorldHint`）。只读操作可自动允许；写入/运行/采集会真正执行，宿主应要求确认。
+支持预览的写操作（当前是 `project.workflow_write`）在 schema 里带 `dry_run`，CLI 对应 `--dry-run`：
+它校验 revision 后返回将写入的目标，不落盘。每次非只读调用在 `ai.auditLog` 写一行（调用方、账号、
+参数摘要、是否 dry-run；key/token/password 一律脱敏）。
 
 这条边界是刻意的：**引擎可以换，动词不能跟着换**。MCP 只依赖领域注册表与操作清单，不依赖任何
 Agent 引擎；新增一个工具或操作，MCP 同一次提交里就有它。

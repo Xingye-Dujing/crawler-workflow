@@ -138,7 +138,7 @@ ECharts 与 Matplotlib 双引擎的论文风格图表、知识图谱与叠加图
 - **技能与插件**：内置技能只读，可 Fork；用户技能是数据（提示词 + 上下文来源 + 只读工具）。插件支持声明式技能包、Provider 包、HTTP 工具包与仅本地/管理员的代码插件，云端按名拒绝代码插件。Provider/工具/代码包会写进整个进程共用的表，所以开启账号系统时只有管理员能安装；技能包是本账号的数据，人人可装。**安装是机器级的，使用不是**：某个账号装的工具/Provider/技能只在该账号自己的对话里出现，别的账号既看不到也调不动。停用或卸载会真正撤掉它的工具与 Provider，不是只改个标签。
 - 架构与权限： [`docs/ai_workspace.md`](docs/ai_workspace.md)。
 - **能力树在终端与编辑器里也能用**：`python tools/capability_cli.py list [--kind chart] | show chart.bar | validate 画布.json`；现有的 MCP 服务（`python tools/mcp_server.py` stdio、`POST /api/mcp` HTTP）暴露助手的全部工具，读同一个能力清单与同一个校验引擎。
-- **接入其他 Agent（P12，进行中）**：操作注册表现在同时投影为 `cixi` CLI 与 MCP（stdio/HTTP，带 `readOnlyHint`/`destructiveHint` 等 annotations），`tools/gen_host_bundles.py` 生成 Codex / WorkBuddy / Kimi / Claude / ChatGPT 五种宿主包；`.cixi/` 项目目录与 `project.workflow_list/read/write`（revision 乐观锁）已可用。下一步：画布改为读写项目文件、写操作审批，再在真实宿主里安装跑通。ChatGPT 网页经用户自己的 Secure MCP Tunnel 连本机，不运营云服务器。设计见 [`universal-access.md`](docs/architecture/universal-access.md)。
+- **接入其他 Agent（P12，进行中）**：操作注册表现在同时投影为 `cixi` CLI 与 MCP（stdio/HTTP，带 `readOnlyHint`/`destructiveHint` 等 annotations），`tools/gen_host_bundles.py` 生成五种宿主包；`.cixi/` 项目目录与 `project.workflow_list/read/write`（revision 乐观锁、写操作 `--dry-run`、`ai.auditLog` 审计）已可用。下一步：画布改为读写项目文件、通用审批，再在真实宿主里安装跑通。ChatGPT 网页经用户自己的 Secure MCP Tunnel 连本机，不运营云服务器。设计见 [`universal-access.md`](docs/architecture/universal-access.md)。
 
 ## 设置与采集节奏
 

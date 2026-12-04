@@ -84,3 +84,70 @@ def test_operations_are_registered_and_the_cli_can_write(tmp_path, capsys):
     assert payload['ok'] and payload['revision']
     assert cli.main(['project', 'workflow_read', str(tmp_path), 'demo', '--json']) == 0
     assert json.loads(capsys.readouterr().out)['workflow']['name'] == 'demo'
+
+
+def test_a_dry_run_previews_without_creating_the_file(tmp_path, capsys):
+    from surfaces import cli
+
+    assert cli.main(['project', 'init', str(tmp_path), '--name', 'paper', '--json']) == 0
+    capsys.readouterr()
+    workflow = tmp_path / 'wf.json'
+    workflow.write_text(json.dumps(WORKFLOW), encoding='utf-8')
+    assert (
+        cli.main(
+            [
+                'project',
+                'workflow_write',
+                str(tmp_path),
+                'demo',
+                '--workflow',
+                f'@{workflow}',
+                '--dry-run',
+                '--json',
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload['dry_run'] is True and payload['would_write'] is True
+    assert not (tmp_path / '.cixi' / 'workflows' / 'demo.json').exists()
+    assert cli.main(['project', 'workflow_list', str(tmp_path), '--json']) == 0
+    assert json.loads(capsys.readouterr().out)['workflows'] == []
+
+
+def test_a_mutation_is_audited_and_a_secret_is_redacted(tmp_path, caplog):
+    from capabilities_kernel import operations
+    from surfaces import project as project_operations
+
+    project_operations.register_project_operations()
+    Project(tmp_path).init('paper')
+    operation = operations.get('project.workflow_write')
+    with caplog.at_level('INFO', logger='ai.auditLog'):
+        operations.run(
+            operation,
+            {
+                'project': str(tmp_path),
+                'name': 'demo',
+                'workflow': WORKFLOW,
+                'expected_revision': '',
+                'dry_run': True,
+                'api_key': 'sk-must-not-appear',
+            },
+            {'caller': 'cli', 'account': 'a1'},
+        )
+    line = next(record.getMessage() for record in caplog.records if record.name == 'ai.auditLog')
+    assert 'operation=project.workflow_write' in line
+    assert 'dry_run=True' in line
+    assert 'sk-must-not-appear' not in line
+    assert 'api_key=***' in line
+
+
+def test_a_read_is_not_audited(tmp_path, caplog):
+    from capabilities_kernel import operations
+    from surfaces import project as project_operations
+
+    project_operations.register_project_operations()
+    Project(tmp_path).init('paper')
+    with caplog.at_level('INFO', logger='ai.auditLog'):
+        operations.run(operations.get('project.status'), {'project': str(tmp_path)}, {'caller': 'cli'})
+    assert not [record for record in caplog.records if record.name == 'ai.auditLog']

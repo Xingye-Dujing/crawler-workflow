@@ -31,10 +31,15 @@ def test_the_mcp_projection_carries_the_same_schema_and_annotations():
     for operation in operations.all_operations():
         tool = operation.tool()
         assert tool['name'] == operation.id.replace('.', '_')
-        assert tool['inputSchema'] == operation.input_schema
         assert tool['description'] == operation.description
         assert tool['annotations'] == operation.annotations
         assert tool['outputSchema'] == (operation.output_schema or {'type': 'object'})
+        if operation.dry_run:
+            properties = tool['inputSchema']['properties']
+            assert properties['dry_run'] == {'type': 'boolean', 'default': False}
+            assert set(properties) == set(operation.input_schema.get('properties') or {}) | {'dry_run'}
+        else:
+            assert tool['inputSchema'] == operation.input_schema
 
 
 def test_a_malformed_declaration_names_each_problem():
