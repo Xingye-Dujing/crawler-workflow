@@ -57,17 +57,20 @@
 > 目标：同一份能力清单投影为 MCP / CLI / OpenAPI / SDK / 技能；ChatGPT 网页（经用户隧道）、Codex、
 > WorkBuddy、Kimi、DeepSeek Harness、Claude 与采析绘自己的 Agent 共用；画布与 CLI 读写同一份项目文件。
 
-- [ ] P12.0 操作清单：`Operation` 数据类、注册表、投影器；先把 5 个只读操作接上
-  （注册表 + `capability/dataset/workflow/run` 只读操作 + `python tools/cixi.py` 已落地；MCP/OpenAPI 投影待接）
-- [ ] P12.1 CLI + stdio MCP：`cixi` 命令树、`--json`、错误码；Codex 与 WorkBuddy 各跑通一次
-  （stdio MCP 已改为操作投影并带 annotations；`tools/gen_host_bundles.py` 生成五种宿主包；真实宿主安装待做）
-- [ ] P12.2 项目目录：`.cixi/` 布局、workflow revision、运行/产物记录；画布改为读写文件
-  （`.cixi/` + project 操作 + revision + 画布/运行/产物绑定已落地；项目的 datasets 与 agent 会话仍在账号目录，待迁移）
+- [x] P12.0 操作清单：`Operation` 数据类、注册表、投影器；先把 5 个只读操作接上
+  （注册表 + 55 个操作 + `capabilities_kernel/operations.py::run` 的审计/审批门已落地；
+  投影已接 MCP 与 CLI，OpenAPI/SDK 类型归 P12.3）
+- [x] P12.1 CLI + stdio MCP：`cixi` 命令树、`--json`、错误码
+  （stdio MCP 与 `POST /api/mcp` 都是操作投影并带 annotations；命令树由清单生成，未知名退出码 3）
+- [x] P12.2 项目目录：`.cixi/` 布局、workflow revision、运行/产物记录；画布改为读写文件
+  （`.cixi/` + project 操作 + revision + 画布/运行台账 `runs/runs.db`/产物 `exports/` 绑定已落地；
+  datasets 与 agent 会话仍在账号目录 → 见 P12.8）
 - [ ] P12.3 能力覆盖：节点/算子/图表/文献/成稿全部操作化；OpenAPI + SDK 类型 + 技能生成
 - [ ] P12.4 写操作与审批：dry-run、annotations、审计、项目边界
-  （操作层审计 + 项目写操作 `--dry-run` 已落地；通用审批与审计查询待做）
-- [ ] P12.5 宿主 bundle：Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道自检
+  （审批三条通道 + 审计账本/`operation.audit` 已落地；`project.json` 的操作组/目录边界待做）
+- [ ] P12.5 宿主 bundle：Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道自检；四个本机宿主各跑通一次
 - [ ] P12.6 内置 Agent 改用操作注册表，删除重复工具描述
 - [ ] P12.7 插件生态：能力包、远程 MCP 提供者、注册表
+- [ ] P12.8 项目状态收尾：datasets 与 agent 会话落进 `.cixi/`（ADR-009 的“项目目录是唯一状态”）
 - **DoD**：同一操作在 CLI/MCP/OpenAPI 的名称、参数、错误码一致；四个本机宿主各完成一次真实任务；
   ChatGPT 网页经隧道只读可用、写操作需审批；没有第二份工具描述或项目状态。
