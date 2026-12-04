@@ -198,13 +198,14 @@ class TestTheStandards:
     _PRODUCT_ROOTS = ('backend', 'desktop', 'tools', 'ml_train/scripts')
 
     def _optional_import_names(self) -> set[str]:
-        """Package names declared in `requirements-optional.txt`, spelled as Python imports them."""
+        """Package names declared in the optional files, spelled as Python imports them."""
         names = set()
-        for line in (REPO / 'requirements-optional.txt').read_text(encoding='utf-8').splitlines():
-            text = line.split(';')[0].strip()  # a platform marker is not part of the name
-            if not text or text.startswith('#'):
-                continue
-            names.add(re.split(r'[<>=!~\[]', text)[0].strip().replace('-', '_'))
+        for name in ('requirements-optional.txt', 'desktop/requirements-hongguo.txt'):
+            for line in (REPO / name).read_text(encoding='utf-8').splitlines():
+                text = line.split(';')[0].strip()  # a platform marker is not part of the name
+                if not text or text.startswith('#'):
+                    continue
+                names.add(re.split(r'[<>=!~\[]', text)[0].strip().replace('-', '_'))
         return names
 
     def _imported_optional_names(self, optional: set[str]) -> set[str]:

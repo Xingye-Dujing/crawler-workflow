@@ -1,0 +1,10 @@
+# Hongguo short-drama comment harvest: the desktop player's proxy signer.
+#
+# These two are NOT installed into the app venv. mitmproxy 11 pins `h11<=0.14`, while the agent
+# harness (langchain -> httpx -> httpcore) needs `h11>=0.16`: one environment cannot satisfy both.
+# The app probes for the `mitmdump` executable by name, so install this file into a separate tool
+# environment, put that environment's Scripts/bin on PATH, and the Hongguo comment mode finds it.
+#
+# Used by: the Data Source node, platform hongguo, mode comments.
+mitmproxy==11.0.2; sys_platform == "win32"
+uiautomation==2.0.29; sys_platform == "win32"

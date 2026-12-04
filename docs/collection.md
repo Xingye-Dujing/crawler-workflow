@@ -66,7 +66,7 @@ Instagram 只能保存登录 Cookie，不是数据源。快手、TikTok、京东
 
 - 四个榜：热播榜、真人剧热播榜、AI剧热播榜、漫剧热播榜（`hot_drama`/`hot_real_drama`/`hot_ai_drama`/`hot_comic_drama`），每榜 5 页、每页 20 条、排名跨页连续；匿名可采，不点、不滚、不逐条开详情。
 - 评论模式不开 Selenium：带本地代理启动第三方桌面播放器，由播放器完成 App 协议签名，节点从 mitmproxy 明文响应收割 `comment/list` 与 `reply/list`。播放器须已登录；发现它已开着但没走本代理时具名拒绝。
-- 每部剧按“采集集数”逐集走查，默认连子回复；某集没收满在节点结束时具名报错并保留已采行。依赖 `mitmproxy`/`uiautomation`（`requirements-optional.txt`），非 Windows 与 cloud 模式按名拒绝。
+- 每部剧按“采集集数”逐集走查，默认连子回复；某集没收满在节点结束时具名报错并保留已采行。依赖 `mitmproxy`/`uiautomation`（`desktop/requirements-hongguo.txt`，装在独立工具环境并放进 PATH），非 Windows 与 cloud 模式按名拒绝。
 
 ## 第二采集后端：CatBus
 

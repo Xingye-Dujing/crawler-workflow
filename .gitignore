@@ -24,6 +24,12 @@ samples/workflows/videos/frames/
 /video/.remotion/
 /video/.data/
 
+# ─── AI panel (assistant-ui island) ───
+# Dependencies and the Vite build cache are machine-local; the built page lands in
+# backend/static/ai2/ and IS committed so a source checkout needs no Node toolchain to run.
+/ai_ui/node_modules/
+/ai_ui/.vite/
+
 # ─── Runtime state ───
 # data/ holds runs.db / datasets.db / cookies / exports. A saved workflow is authored work and IS
 # versioned: it references datasets by id, so a checkout is only useful beside the same data/.

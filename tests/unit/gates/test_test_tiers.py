@@ -833,7 +833,7 @@ class TestLiveTierSessionShape:
         assert 'user' in str(refused.value).lower(), refused.value
         assert not (tmp_path / 'settings.json').exists(), 'the refusal must come before anything is written'
 
-    def test_the_operators_flag_hands_the_tier_the_user_own_profiles(self, monkeypatch):
+    def test_the_operators_flag_hands_the_tier_the_user_own_profiles(self, monkeypatch, tmp_path):
         """The consent is read once, from the guard — so the tier and the guard can never disagree
         about whether crawling in ``data/chrome_profile`` was allowed this run.
 
@@ -846,10 +846,12 @@ class TestLiveTierSessionShape:
         import isolation_guard
 
         module = _live_conftest()
+        target = tmp_path / 'live_profiles'
+        monkeypatch.setattr(module, 'LIVE_PROFILE_ROOT', target)
         monkeypatch.setenv(isolation_guard.USER_PROFILE_ENV, '1')
         assert module.resolve_profile_root(True) == isolation_guard.user_profile_dir().resolve()
         monkeypatch.delenv(isolation_guard.USER_PROFILE_ENV)
-        assert module.resolve_profile_root(False) == module.LIVE_PROFILE_ROOT.resolve()
+        assert module.resolve_profile_root(False) == target.resolve()
 
     def test_the_refresh_question_is_asked_about_this_platforms_own_file(self, monkeypatch):
         """The tier asks the panel's question instead of holding a rule of its own, so a cookie the

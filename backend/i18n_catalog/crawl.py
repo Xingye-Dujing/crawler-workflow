@@ -200,7 +200,8 @@ ZH = {
         '[红果短剧] 桌面版未打包 {names}：评论收割要 mitmdump 与驱动桌面窗口的 UI Automation，只能在源码版运行该节点'
     ),
     'crawl.hg.cmt.noMitmdump': (
-        '[红果短剧] 找不到 mitmdump（{detail}）——安装：pip install mitmproxy（见 requirements-optional.txt）'
+        '[红果短剧] 找不到 mitmdump（{detail}）——安装：'
+        'pip install -r desktop/requirements-hongguo.txt 到一个独立环境，并把它的 Scripts 放进 PATH'
     ),
     'crawl.hg.cmt.portBusy': (
         '[红果短剧] 127.0.0.1:{port} 已被占用：可能是上次崩溃留下的 mitmdump。请结束该进程后重试，'

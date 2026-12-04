@@ -681,9 +681,13 @@ class TestTheDeployFilesSayWhatTheCodeReads:
     def test_the_windows_only_optional_packages_are_marked(self):
         # ``uiautomation`` is a comtypes-based Windows sdist: unmarked, `pip install -r
         # requirements-optional.txt` was a Windows-only command on a project that deploys to Linux.
-        text = (BACKEND.parent / 'requirements-optional.txt').read_text(encoding='utf-8')
+        # The Hongguo pair lives in its own tool file because mitmproxy pins h11 below the app's.
+        root = BACKEND.parent
+        rows = []
+        for name in ('requirements-optional.txt', 'desktop/requirements-hongguo.txt'):
+            rows.extend((root / name).read_text(encoding='utf-8').splitlines())
         for name in ('mitmproxy', 'uiautomation'):
-            line = next((row for row in text.splitlines() if row.strip().startswith(name)), '')
+            line = next((row for row in rows if row.strip().startswith(name)), '')
             assert 'sys_platform == "win32"' in line, f'{name} must be Windows-marked: {line}'
 
 

@@ -121,7 +121,7 @@ $env:CIXI_DRIVER_PATH='C:\path\to\chromedriver.exe'
 
 - 一份供应商目录（`ai/providers/registry.py`）同时服务工作和行分析器；JS 不持模型表。
 - Key 留浏览器；`ai.db`/日志不出现 Key；只读工具 + 产物写入。
-- 上下文生成、限额、脱敏；省略写进 `context_meta`。
+- 上下文由 `HarnessPolicy` 生成并受 `ai_max_context_chars` 限制；实时数据由工具按账号重读。
 - **先读最小证据**：`dataset_peek`（列名 + 5 行，120 字/格）→ `dataset_profile` → `dataset_page`（≤50 行）；
   `python_run` 返回行数 + 小样本；工具结果 >12k 字截断并注明。整张采集表不进上下文。
 - **Python 是扩展接口**：脚本库 `services/python_scripts.py` 同时供 AI 与画布 Python 节点；节点存

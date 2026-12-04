@@ -1,7 +1,6 @@
 """Would an operator-level cache ever pay for itself? Measured, not assumed.
 
-``docs/architecture/w7-incremental.md`` refuses to build the W7-2 cache without a hit-rate number
-from a real canvas, and the two halves of the question are answered by different machinery:
+The two halves of the question are answered by different machinery:
 
 * node-level reuse (fingerprint + asset lineage) decides whether the analysis node runs AT ALL;
 * the operator cache would sit inside one run of that node, keyed ``(op, params, input_hash,
@@ -9,8 +8,8 @@ from a real canvas, and the two halves of the question are answered by different
 
 So the measurement has to go through ``run_node_durable`` with a real ``RunStore`` — a test that
 calls ``execute_analysis_node`` directly would report every step as a cache opportunity because it
-never asks the reuse question. What it counts is OP INVOCATIONS per scenario; the numbers quoted in
-the doc are the ones asserted here.
+never asks the reuse question. What it counts is OP INVOCATIONS per scenario; the numbers asserted
+here are the ones that justify the decision.
 """
 
 import nodes.executors.analysis as analysis_exec

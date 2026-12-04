@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**466**
-- 用例（定义数，参数化会展开成更多次运行）：**8890**
+- 文件：**479**
+- 用例（定义数，参数化会展开成更多次运行）：**8926**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -50,9 +50,11 @@
 | `tests/api/test_exports_api.py` | 42 | 0 | 0 | 0 |
 | `tests/api/test_fan_in_fan_out_results.py` | 8 | 0 | 0 | 0 |
 | `tests/api/test_fuse_api.py` | 3 | 0 | 0 | 0 |
+| `tests/api/test_harness_switch.py` | 1 | 0 | 0 | 0 |
 | `tests/api/test_lexicon_api.py` | 6 | 0 | 0 | 0 |
 | `tests/api/test_locks_api.py` | 11 | 0 | 0 | 0 |
 | `tests/api/test_machine_authority.py` | 6 | 0 | 0 | 0 |
+| `tests/api/test_mcp_transport.py` | 6 | 0 | 0 | 0 |
 | `tests/api/test_models_api.py` | 7 | 0 | 0 | 0 |
 | `tests/api/test_multi_model_api.py` | 13 | 0 | 0 | 0 |
 | `tests/api/test_node_matrix.py` | 103 | 0 | 0 | 0 |
@@ -146,26 +148,35 @@
 | `tests/unit/accounts/test_preflight_scope.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_run_ownership.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_scoped_stores.py` | 11 | 0 | 0 | 0 |
-| `tests/unit/ai/test_ai_host_adapter.py` | 16 | 0 | 0 | 0 |
-| `tests/unit/ai/test_ai_workspace_blueprint.py` | 22 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_previews.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_validators.py` | 7 | 0 | 0 | 0 |
+| `tests/unit/ai/test_canvas_tools.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_catbus_skill.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_chat_stream.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/ai/test_dataset_access.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_dataset_query.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_file_text.py` | 15 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_engine.py` | 7 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_guidance.py` | 3 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_monitors.py` | 3 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_parity.py` | 5 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_plugins.py` | 3 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_policy.py` | 5 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_product_reads.py` | 8 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_projection.py` | 3 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_recipes.py` | 4 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_service.py` | 2 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_workspace.py` | 12 | 0 | 0 | 0 |
 | `tests/unit/ai/test_knowledge_tools.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_llm_trace_store.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/ai/test_models_tools.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/ai/test_ollama_transport.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/ai/test_openrouter_stream.py` | 1 | 0 | 0 | 0 |
-| `tests/unit/ai/test_provider_catalog.py` | 7 | 0 | 0 | 0 |
+| `tests/unit/ai/test_provider_catalog.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/ai/test_python_node.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/ai/test_python_scripts.py` | 3 | 0 | 0 | 0 |
-| `tests/unit/ai/test_recipes.py` | 6 | 0 | 0 | 0 |
+| `tests/unit/ai/test_recipes.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/ai/test_reference_text.py` | 6 | 0 | 0 | 0 |
-| `tests/unit/ai/test_skill_routing.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/ai/test_vocabulary.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_workflow_admin.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_aggression.py` | 20 | 0 | 0 | 0 |
@@ -329,7 +340,7 @@
 | `tests/unit/foundation/test_values.py` | 19 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_accounts.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_ai_boundary.py` | 7 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_ai_js.py` | 84 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_ai_js.py` | 85 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_analysis_badge_js.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_app_state_js.py` | 46 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_async_panels_js.py` | 16 | 0 | 0 | 0 |
@@ -389,10 +400,12 @@
 | `tests/unit/frontend/test_frontend_workflow_deeplink.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_zenviz_parse.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/gates/test_account_paths_resolve_at_call.py` | 3 | 0 | 0 | 0 |
+| `tests/unit/gates/test_agent_engine_boundary.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/gates/test_ai_coverage.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/gates/test_capability_completeness.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/gates/test_capability_matrix.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/gates/test_capability_surfaces.py` | 3 | 0 | 0 | 0 |
+| `tests/unit/gates/test_cleanliness.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/gates/test_console_seam_census.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/gates/test_doc_paths.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/gates/test_event_contract.py` | 6 | 0 | 0 | 0 |
@@ -407,7 +420,7 @@
 | `tests/unit/gates/test_module_budget.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/gates/test_module_shadowing.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/gates/test_quote_style.py` | 4 | 0 | 0 | 0 |
-| `tests/unit/gates/test_requirements_pinned.py` | 5 | 0 | 0 | 0 |
+| `tests/unit/gates/test_requirements_pinned.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/gates/test_run_worker_module_scope.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/gates/test_settings_schema.py` | 14 | 0 | 0 | 0 |
 | `tests/unit/gates/test_test_inventory.py` | 4 | 0 | 0 | 0 |

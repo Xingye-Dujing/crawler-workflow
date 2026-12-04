@@ -74,10 +74,10 @@ CORE_EXCEPTIONS: dict[str, dict[str, str]] = {
 ORPHAN_EXEMPTIONS: dict[str, str] = {
     'crawlers.platforms.hongguo.addon': 'mitmdump runs the file by path, it is never imported',
     'runtime.events': 'P1 contract, imported by its gate test only; W6 re-decides',
-    'runtime.flags': 'P1 migration switches, read by its gate test only; W6 re-decides',
     'runtime.fsm': 'P1 contract, imported by its gate test only; W6 re-decides',
     'services.components.feed': 'the installer bootstrap imports it before the app exists',
     'services.update_worker': 'started as `--update-worker <job>` by the updater, never imported',
+    'runtime.flags': 'migration switch mechanism, imported by its gate test only; the harness is the only path',
 }
 
 

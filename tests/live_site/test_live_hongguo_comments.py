@@ -104,7 +104,7 @@ def test_one_drama_two_episodes_harvest_real_comments():
     if not _configure_player():
         pytest.skip('红果播放器未配置（settings hongguo_player_path）—— live 层专属')
     if not find_mitmdump():
-        pytest.skip('mitmproxy 未安装（requirements-optional.txt）—— live 层专属')
+        pytest.skip('mitmproxy 未安装（desktop/requirements-hongguo.txt）—— live 层专属')
     link = _first_board_link()
     assert hg_series_id(link), f'board link names no series: {link}'
     said = []
@@ -160,7 +160,7 @@ def test_a_drama_title_walks_the_players_own_board():
     if not _configure_player():
         pytest.skip('红果播放器未配置（settings hongguo_player_path）—— live 层专属')
     if not find_mitmdump():
-        pytest.skip('mitmproxy 未安装（requirements-optional.txt）—— live 层专属')
+        pytest.skip('mitmproxy 未安装（desktop/requirements-hongguo.txt）—— live 层专属')
     link = _first_board_link()
     title = _detail_title(link)
     assert title, f'the detail page printed no drama name for {link}'

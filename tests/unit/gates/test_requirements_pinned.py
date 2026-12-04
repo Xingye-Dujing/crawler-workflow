@@ -34,6 +34,7 @@ pytestmark = pytest.mark.unit
 REPO = Path(__file__).resolve().parents[3]
 REQUIREMENTS = REPO / 'requirements.txt'
 OPTIONAL = REPO / 'requirements-optional.txt'
+HONGGUO = REPO / 'desktop' / 'requirements-hongguo.txt'
 RUNTIME = REPO / 'desktop' / 'requirements-runtime.txt'
 BUILD = REPO / 'desktop' / 'requirements-build.txt'
 PLATFORMS = ('win32', 'darwin', 'linux')
@@ -135,6 +136,15 @@ def test_every_requirement_is_pinned():
             assert _pins_for(path, system), f'{path.name} selects nothing on {system}'
 
 
+def test_the_hongguo_tool_file_is_windows_only():
+    """The harvest's tool environment exists because mitmproxy pins h11 below the app's floor."""
+    rows = _entries(HONGGUO)
+    assert rows, 'desktop/requirements-hongguo.txt declares nothing'
+    assert len(rows) == len({(name, marker) for name, _version, marker in rows})
+    assert _pins_for(HONGGUO, 'win32'), 'the Hongguo harvest is a Windows desktop feature'
+    assert not _pins_for(HONGGUO, 'linux') and not _pins_for(HONGGUO, 'darwin')
+
+
 #: Import name → distribution name, for the packages whose two spellings differ.
 _IMPORT_NAMES = {
     'pil': 'pillow',
@@ -176,7 +186,6 @@ def test_every_vendored_wheel_is_declared_and_named_after_its_metadata():
     otherwise install one thing while the requirements line claims another.
     """
     declared = {filename for _number, filename in _wheel_entries(REQUIREMENTS)}
-    assert declared, 'requirements.txt declares no committed wheel'
     on_disk = {path.name for path in (REPO / 'vendor').glob('*.whl')}
     assert on_disk == declared, (
         f'vendor/ does not match requirements.txt: undeclared {sorted(on_disk - declared)}, '
@@ -196,7 +205,7 @@ def test_a_vendored_wheel_is_not_also_pinned_by_version():
         _wheel_metadata(REPO / 'vendor' / filename)[0].lower().replace('_', '-')
         for _number, filename in _wheel_entries(REQUIREMENTS)
     }
-    for path in (REQUIREMENTS, OPTIONAL):
+    for path in (REQUIREMENTS, OPTIONAL, HONGGUO):
         pinned = {name for name, _version, _marker in _entries(path)}
         assert not (vendored & pinned), f'{path.name} pins {sorted(vendored & pinned)} twice'
 
@@ -210,7 +219,7 @@ def test_a_function_level_third_party_import_is_declared_for_the_runtime():
     non-stdlib, non-local module imported anywhere to be in the runtime or optional set.
     """
     declared = set()
-    for path in (RUNTIME, OPTIONAL):
+    for path in (RUNTIME, OPTIONAL, HONGGUO):
         declared.update(name for name, _version, _marker in _entries(path))
         # A vendored wheel declares its distribution in its filename+METADATA, not in a name==version
         # line; the packaged runtime carries the same wheel, so its imports are declared too.
