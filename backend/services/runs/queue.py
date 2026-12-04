@@ -284,12 +284,14 @@ def load_pending_queue() -> int:
     restored_requests = []
     for account in _owner_scopes():
         user_id = account.user_id if account is not None else ''
-        # An account that has never run has no mirror to read, and asking for one would CREATE
-        # its empty ``runs.db`` (the stores are lazy on purpose) and hold the handle open until
-        # shutdown — a leak that grows with the account count. Same rule as the boot housekeep.
-        if user_id and not os.path.isfile(paths.for_user(user_id).runs_db):
-            continue
         with account_context.use(account):
+            # The mirror lives in the ledger the runs would land in — the account's file, or the
+            # open project's. Asking for a store the scope has never opened would CREATE that empty
+            # ledger (the stores are lazy on purpose) and hold the handle open until shutdown, so
+            # the gate resolves the path first. Same rule as the boot housekeep.
+            ledger = paths.active().runs_db
+            if user_id and not os.path.isfile(ledger):
+                continue
             try:
                 rows = get_run_store().load_queue()
             except Exception:

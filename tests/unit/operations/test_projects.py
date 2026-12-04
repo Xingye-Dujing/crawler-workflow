@@ -79,6 +79,77 @@ def test_status_reports_the_counts(tmp_path):
     assert status['datasets'] == 0
 
 
+def test_status_counts_the_run_ledger_and_the_export_files(tmp_path):
+    from services.runs.store import RunStore
+
+    project = Project(tmp_path)
+    project.init('paper')
+    ledger = RunStore(str(project.runs_dir / 'runs.db'))
+    try:
+        ledger.start_run('run-1', 'demo', 'fp')
+    finally:
+        ledger.close()
+    assert project.status()['runs'] == 1
+    (project.exports_dir / 'figure.png').write_bytes(b'x')
+    (project.exports_dir / 'group').mkdir()
+    (project.exports_dir / 'group' / 'figure.pdf').write_bytes(b'x')
+    assert project.status()['exports'] == 2
+
+
+def test_the_run_store_moves_with_the_open_project(tmp_path):
+    from runtime.stores import get_run_store
+
+    from services.projects.store import bind, unbind
+
+    project = Project(tmp_path)
+    project.init('paper')
+    bind(tmp_path)
+    try:
+        store = get_run_store()
+        assert Path(store.db_path) == project.runs_dir / 'runs.db'
+        store.save_queue([{'id': 'parked', 'workflow_name': 'demo'}])
+        assert [row['id'] for row in get_run_store().load_queue()] == ['parked']
+    finally:
+        unbind()
+    # Closing the project returns the scope to its account ledger, which never saw that entry.
+    assert Path(get_run_store().db_path) != project.runs_dir / 'runs.db'
+    assert get_run_store().load_queue() == []
+
+
+def test_switching_projects_is_refused_while_a_run_is_live(tmp_path):
+    from runtime.state import execution_state
+
+    from services.projects.store import ProjectError, bind, unbind
+
+    Project(tmp_path).init('paper')
+    execution_state['running'] = True
+    try:
+        with pytest.raises(ProjectError) as refused:
+            bind(tmp_path)
+        assert refused.value.code == 'project.busy'
+        with pytest.raises(ProjectError):
+            unbind()
+    finally:
+        execution_state['running'] = False
+    bind(tmp_path)
+    unbind()
+
+
+def test_switching_projects_is_refused_while_a_run_is_queued(tmp_path):
+    from runtime.state import _RUN_QUEUE
+
+    from services.projects.store import ProjectError, bind
+
+    Project(tmp_path).init('paper')
+    _RUN_QUEUE.append({'id': 'parked', 'user_id': '', 'workflow_name': 'demo'})
+    try:
+        with pytest.raises(ProjectError) as refused:
+            bind(tmp_path)
+        assert refused.value.code == 'project.busy'
+    finally:
+        _RUN_QUEUE.clear()
+
+
 def test_operations_are_registered_and_the_cli_can_write(tmp_path, capsys):
     from surfaces import cli
 
@@ -163,25 +234,29 @@ def test_a_read_is_not_audited(tmp_path, caplog):
 def test_opening_a_project_moves_the_canvas_manager(tmp_path):
     from runtime.stores import get_workflow_manager
 
-    from services.projects import active
+    from services.projects.store import bind, unbind
 
     project = Project(tmp_path)
     project.init('paper')
     workflows = (tmp_path / '.cixi' / 'workflows').resolve()
-    active.set_root(tmp_path)
+    bind(tmp_path)
     try:
         manager = get_workflow_manager()
         assert Path(manager.workflow_dir).resolve() == workflows
         manager.save('demo', WORKFLOW)
         assert (workflows / 'demo.json').is_file()
     finally:
-        active.clear()
+        unbind()
     assert Path(get_workflow_manager().workflow_dir).resolve() != workflows
 
 
 def test_opening_something_that_is_not_a_project_is_refused(tmp_path):
-    from services.projects import active
+    from runtime import paths, project_context
 
-    with pytest.raises(ValueError):
-        active.set_root(tmp_path)
-    assert active.root() is None
+    from services.projects.store import ProjectError, active_project, bind
+
+    with pytest.raises(ProjectError) as refused:
+        bind(tmp_path)
+    assert refused.value.code == 'project.unknown'
+    assert active_project() is None
+    assert project_context.root(paths.scope().data_dir) is None

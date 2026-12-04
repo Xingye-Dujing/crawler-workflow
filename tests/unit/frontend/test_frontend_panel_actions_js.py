@@ -742,6 +742,26 @@ class TestWorkflowFilePanel:
         assert len(got['toasts']) == 1 and 'run is live' in str(got['toasts'][0]), got['toasts']
 
 
+class TestProjectFolder:
+    """Opening a `.cixi` folder is the same server binding `cixi project open` writes."""
+
+    def test_the_typed_path_is_the_whole_request(self, pa):
+        got = pa['project_open_ok']
+        assert got['body'] == {'root': 'D:/papers/paper'}, got['body']
+
+    def test_the_chip_shows_the_open_project_and_the_toast_names_it(self, pa):
+        got = pa['project_open_ok']
+        assert got['chip'] == 'Project: paper', got['chip']
+        assert any('paper' in str(line) for line in got['toasts']), got['toasts']
+
+    def test_a_refused_open_names_the_reason_in_the_pages_language(self, pa):
+        """A run in flight is the refusal the user can act on: the page must say so
+        itself, not print the server's English sentence."""
+        got = pa['project_open_busy']
+        assert got['posted'] == 1, 'the request was sent and refused'
+        assert got['toasts'] == [got['expected']], (got['toasts'], got['expected'])
+
+
 class TestItemLock:
     """#182 — the lock button posts to /api/locks and the row repaints as engaged."""
 

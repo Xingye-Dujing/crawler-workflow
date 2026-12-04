@@ -12,15 +12,20 @@ write that refuses a stale revision instead of overwriting another writer.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
+from runtime import paths, project_context, stores
+from runtime.state import _RUN_QUEUE, account_context, execution_state, run_in_flight, run_is_foreign
+
 from services.workflows.manager import WorkflowManager
 
-PROJECT_DIR = '.cixi'
-PROJECT_FILE = 'project.json'
+PROJECT_DIR = project_context.DIR
+PROJECT_FILE = project_context.PROJECT_FILE
 
 
 class ProjectError(ValueError):
@@ -154,7 +159,91 @@ class Project:
             'root': str(self.root),
             'name': str(meta.get('name') or ''),
             'workflows': len(self.workflows().list_workflows()),
-            'datasets': len(list(self.datasets_dir.glob('*'))) if self.datasets_dir.is_dir() else 0,
-            'runs': len(list(self.runs_dir.glob('*'))) if self.runs_dir.is_dir() else 0,
-            'exports': len(list(self.exports_dir.glob('*'))) if self.exports_dir.is_dir() else 0,
+            'datasets': _count_files(self.datasets_dir),
+            'runs': _count_runs(self.runs_dir / 'runs.db'),
+            'exports': _count_files(self.exports_dir),
         }
+
+
+def _count_files(directory: Path) -> int:
+    """Files under *directory*, groups included — a chart lives in ``<group>/<name>.png``."""
+    if not directory.is_dir():
+        return 0
+    return sum(1 for path in directory.rglob('*') if path.is_file())
+
+
+def _count_runs(ledger: Path) -> int | None:
+    """Rows in a project's run ledger, or ``None`` when the file exists but cannot be read.
+
+    ``None`` is not ``0``: an unreadable ledger is a fact the caller must not round down to
+    "this project never ran anything". A missing file IS zero — nobody has run there yet.
+    """
+    if not ledger.is_file():
+        return 0
+    try:
+        # ``closing``, not ``with connect(...)``: the connection's own context manager commits a
+        # transaction, it does not close the handle (which on Windows keeps the file locked).
+        with contextlib.closing(sqlite3.connect(ledger, timeout=2)) as conn:
+            return int(conn.execute('SELECT COUNT(*) FROM runs').fetchone()[0])
+    except sqlite3.Error:
+        return None
+
+
+def active_project() -> Project | None:
+    """The project this scope has open, or ``None`` when it has none."""
+    opened = project_context.root(paths.scope().data_dir)
+    return Project(opened) if opened is not None else None
+
+
+def _refuse_switch_while_busy() -> None:
+    """A switch moves the canvas file AND the run ledger, so nothing may be in flight.
+
+    A live run keeps writing through the store it already holds; a parked request names a
+    workflow the next project may not have. Both are refused BY NAME, and only for THIS
+    account: another account's run resolves its own project.
+    """
+    if run_in_flight() and not run_is_foreign():
+        raise ProjectError('project.busy', 'a run is in flight; stop it before switching projects', status=409)
+    account = account_context.current()
+    owner = account.user_id if account is not None else ''
+    if any(str(entry.get('user_id') or '') == owner for entry in _RUN_QUEUE):
+        raise ProjectError('project.busy', 'a run is queued; wait for it or cancel it first', status=409)
+
+
+def _settle_before_switch() -> None:
+    """Settle records this process opened while the OLD pointer is still in place.
+
+    ``settle_orphaned_records`` looks a record up in the active ledger; after the switch it
+    would search the next project's file and leave the old row 运行中 for good. A record that
+    still could not be settled keeps the switch refused rather than filing it under the wrong
+    project.
+    """
+    from services.runs.settlement import settle_orphaned_records
+
+    settle_orphaned_records()
+    if execution_state.get('owned_records'):
+        raise ProjectError('project.busy', 'a run record is still being settled; retry in a moment', status=409)
+
+
+def bind(root: str | Path) -> Project:
+    """Open *root* as the project the canvas, runs and exports speak for.
+
+    Refused for a directory that is not a project, and while a run is live or parked. Every
+    entry point — the browser panel, the CLI, MCP — goes through this one function, so they
+    cannot disagree about what "open" means.
+    """
+    project = Project(root)
+    project.meta()
+    _refuse_switch_while_busy()
+    _settle_before_switch()
+    project_context.set_root(paths.scope().data_dir, project.root)
+    stores.forget_project_stores()
+    return project
+
+
+def unbind() -> None:
+    """Close the open project; the scope returns to its account tree."""
+    _refuse_switch_while_busy()
+    _settle_before_switch()
+    project_context.clear(paths.scope().data_dir)
+    stores.forget_project_stores()

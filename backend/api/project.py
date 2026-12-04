@@ -27,8 +27,7 @@ from flask import Blueprint, jsonify, request, send_file
 
 from api.http import _bad_body, _json_body
 from i18n import t
-from services.projects import active
-from services.projects.store import Project, ProjectError
+from services.projects.store import Project, ProjectError, active_project, bind, unbind
 from services.reports import jobs
 from services.workflows.bundle import build_bundle, import_bundle
 from services.workflows.manager import WorkflowManager
@@ -117,10 +116,10 @@ def _status_payload(root) -> dict:
 
 @bp.route('/api/projects/status', methods=['GET'])
 def project_dir_status():
-    root = active.root()
-    if root is None:
+    project = active_project()
+    if project is None:
         return jsonify({'ok': True, 'active': False})
-    return jsonify(_status_payload(root))
+    return jsonify(_status_payload(project.root))
 
 
 @bp.route('/api/projects/open', methods=['POST'])
@@ -130,15 +129,18 @@ def project_dir_open():
         return _bad_body()
     root = str(body.get('root') or '').strip()
     try:
-        bound = active.set_root(root)
-    except ValueError as exc:
-        return jsonify({'ok': False, 'error': str(exc), 'key': 'project.unknown'}), 404
-    return jsonify(_status_payload(bound))
+        bound = bind(root)
+    except ProjectError as exc:
+        return jsonify({'ok': False, 'error': exc.message, 'key': exc.code}), exc.status
+    return jsonify(_status_payload(bound.root))
 
 
 @bp.route('/api/projects/close', methods=['POST'])
 def project_dir_close():
-    active.clear()
+    try:
+        unbind()
+    except ProjectError as exc:
+        return jsonify({'ok': False, 'error': exc.message, 'key': exc.code}), exc.status
     return jsonify({'ok': True, 'active': False})
 
 

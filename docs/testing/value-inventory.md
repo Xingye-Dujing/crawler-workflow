@@ -4,7 +4,7 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**483**
-- 用例（定义数，参数化会展开成更多次运行）：**8952**
+- 用例（定义数，参数化会展开成更多次运行）：**8960**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -144,7 +144,7 @@
 | `tests/live_site/test_live_zhihu.py` | 3 | 0 | 0 | 0 |
 | `tests/live_site/test_live_zhihu_author.py` | 2 | 0 | 0 | 0 |
 | `tests/live_site/test_live_zhihu_workflow.py` | 31 | 0 | 0 | 0 |
-| `tests/unit/accounts/test_account_paths.py` | 4 | 0 | 0 | 0 |
+| `tests/unit/accounts/test_account_paths.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_accounts_service.py` | 27 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_preflight_scope.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_run_ownership.py` | 13 | 0 | 0 | 0 |
@@ -378,7 +378,7 @@
 | `tests/unit/frontend/test_frontend_page_markup.py` | 19 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_page_scripts_js.py` | 14 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_palette_js.py` | 4 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_panel_actions_js.py` | 110 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_panel_actions_js.py` | 113 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_panel_wrap.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_panels_js.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_phase_log_js.py` | 7 | 0 | 0 | 0 |
@@ -436,7 +436,7 @@
 | `tests/unit/ml/test_ml_base.py` | 24 | 0 | 0 | 0 |
 | `tests/unit/operations/test_host_bundles.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/operations/test_operations.py` | 6 | 0 | 0 | 0 |
-| `tests/unit/operations/test_projects.py` | 13 | 0 | 0 | 0 |
+| `tests/unit/operations/test_projects.py` | 17 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_contracts.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_health.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_policy.py` | 12 | 0 | 0 | 0 |

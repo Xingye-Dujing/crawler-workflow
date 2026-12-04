@@ -227,10 +227,10 @@ my-paper/
 ├── .cixi/
 │   ├── project.json         # 名称、默认模型、权限、导出目录
 │   ├── workflows/           # 画布文件（JSON，带 revision）
-│   ├── datasets/            # 原始/清洗后的表（csv/parquet）
-│   ├── runs/                # 运行记录索引（SQLite）+ 每轮日志
+│   ├── datasets/            # 预留：项目的表文件（当前数据集仍是账号级内容寻址库）
+│   ├── runs/                # 运行台账 runs.db（行、日志、续跑索引都在里面）
 │   ├── exports/             # 图表、报告、LaTeX、PDF、分组
-│   ├── agent/               # 会话、产物、记忆（本地）
+│   ├── agent/               # 预留：会话、产物、记忆（当前仍在账号目录）
 │   └── cache/               # 可删缓存（模型/网页/渲染）
 ├── notes/                   # 人写的笔记，Agent 可读
 └── paper/                   # LaTeX 源与图
@@ -239,7 +239,11 @@ my-paper/
 - **workflow JSON 是唯一画布状态**：节点、连线、参数、`revision`。画布保存时 `If-Match: revision`，
   CLI/MCP 修改时同样递增；冲突按名拒绝（`workflow.revision_conflict`），不静默覆盖。
 - 画布是文件的编辑器/查看器，不是数据库的另一个副本；打开文件、保存文件、运行都走同一服务层。
-- 数据集按内容哈希去重；产物按运行分组；`data/`（应用级缓存/账号）与项目目录分离。
+- **打开项目后，随项目走的是三样东西**：`workflows/`、运行台账 `runs/runs.db`、产物 `exports/`。
+  运行记录与图表/报告都写进项目目录，关闭项目后回到账号目录；因此运行中或排队时拒绝切换
+  （`project.busy`），不会把台账从正在写入的 worker 脚下移走。
+- 数据集仍按内容哈希去重、存在账号级 `datasets.db`（`datasets/` 目录保留给项目的表文件）；
+  cookies、账号档案、AI 会话与计划任务属于人，不随项目走。
 - 外部 Agent 可以直接读写 `notes/`、`paper/` 与 `.cixi/workflows/`；采析绘的操作保证 schema 与
   revision，不阻止外部编辑。
 
@@ -285,7 +289,7 @@ ChatGPT Plugins 的 URL 与认证说明。它不代替用户开隧道，也不�
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | P0 契约 | `Operation` 数据类、注册表、投影器骨架；把 5 个只读操作（capability/dataset/workflow/run）接上（**进度：注册表 + 5 个只读操作 + `cixi` CLI 已落地；MCP 投影待接**） | 同一操作在 CLI 与 MCP 的名称/参数/错误一致 || P1 CLI + MCP | `cixi` 命令树、stdio MCP、`--json`、错误码；WorkBuddy/Codex 本地连接跑通（**进度：stdio MCP 已改为操作投影，宿主包生成器已落地；真实宿主安装待做**） | Codex 与 WorkBuddy 各完成一次“导入→预览” |
-| P2 项目目录 | `.cixi/` 布局、revision、运行/产物记录；画布改为读写文件（**进度：`.cixi/` + project 操作 + revision + 画布绑定已落地；项目的 runs/exports 仍走账号目录，待迁移**） | CLI 改工作流后画布能打开，冲突按名拒绝 |
+| P2 项目目录 | `.cixi/` 布局、revision、运行/产物记录；画布改为读写文件（**进度：`.cixi/` + project 操作 + revision + 画布/运行/产物绑定已落地；datasets 与 agent 会话仍在账号目录**） | CLI 改工作流后画布能打开，冲突按名拒绝 |
 | P3 能力覆盖 | 节点/算子/图表/文献/成稿全部操作化；生成 OpenAPI、SDK 类型、技能 | 能力矩阵无空格；OpenAPI 通过校验 |
 | P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计（**进度：操作层审计 + 项目写操作 dry-run 已落地；通用审批待做**） | 未审批的写调用按名拒绝；审计行可查 |
 | P5 宿主 bundle | Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道文档 | 四个宿主各完成一次真实任务 |

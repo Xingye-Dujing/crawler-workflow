@@ -1330,4 +1330,37 @@ out.dataset_source_labels = {
 sandbox.setLang('en');
 out.dataset_source_labels_en = pa.datasetManager._sourceLabel('upload');
 
+/* ── the project folder ─────────────────────────────────────────────
+ * Opening a project is one server binding shared with `cixi project open`, so the panel
+ * must send exactly what was typed and nothing else; a refused open (a run is in flight)
+ * must say WHY in the page's language instead of echoing the server's English. */
+fresh();
+answers.dialog = 'D:/papers/paper';
+route('/api/projects/open', { ok: true, active: true, name: 'paper', workflows: 2 });
+route('/api/projects/status', { ok: true, active: true, name: 'paper' });
+route('/api/workflow/list', { ok: true, workflows: [] });
+requests.length = 0;
+await pa.wfFiles.openProjectDir();
+await drain();
+out.project_open_ok = {
+    body: sentTo('/api/projects/open'),
+    urls: requests.map((r) => r.url),
+    chip: id('wf-project-active').textContent,
+    toasts: toasts.slice(),
+};
+
+fresh();
+answers.dialog = 'D:/papers/paper';
+route('/api/projects/open', { ok: false, key: 'project.busy', error: 'a run is in flight' });
+requests.length = 0;
+await pa.wfFiles.openProjectDir();
+await drain();
+out.project_open_busy = {
+    posted: requests.filter((r) => r.url === '/api/projects/open').length,
+    toasts: toasts.slice(),
+    /* `I18n` is a top-level `const` in the loaded module, not a sandbox property; a new
+       script in the same realm still sees it. */
+    expected: vm.runInContext('I18n.t("wfDir.busy")', sandbox),
+};
+
 process.stdout.write(JSON.stringify(out));

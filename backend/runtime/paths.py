@@ -10,8 +10,12 @@ module turns that tree into a value object:
   user's real database after the switch.
 * :func:`for_user` — ``<DATA_DIR>/users/<user_id>/…``, a pure string-join, never cached. The id is
   server-generated and shape-checked here, so a username can never become a path segment.
-* :func:`active` — whoever :mod:`runtime.account_context` says this thread speaks for; ``None``
-  means the local owner.
+* :func:`scope` — whoever :mod:`runtime.account_context` says this thread speaks for; ``None``
+  means the local owner. **No project applied.**
+* :func:`active` — that scope **with its open ``.cixi/`` project overlaid**. Workflows, the run
+  ledger and exports follow the project, so the canvas, the CLI and an external agent edit the same
+  files; cookies, datasets and AI state stay with the account. :func:`active_for` is the same answer
+  for a named account, for a store slot opened on its behalf rather than the caller's.
 
 Machine-level state is deliberately NOT part of this object: trained models and
 ``model_registry.json``, the jieba dictionary, the editable lexicons and ``settings.json`` stay
@@ -21,9 +25,11 @@ describe the machine, not a person.
 
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from core.config import Config
+
+from runtime import account_context, project_context
 
 #: The shape :mod:`services.accounts` mints (``u_`` + 12 hex). Checked wherever an id enters a
 #: filesystem path; an id read from a cookie or a database row is still untrusted input.
@@ -183,8 +189,31 @@ def for_user(user_id: str) -> DataPaths:
 
 
 def active() -> DataPaths:
-    """The paths of the scope this thread speaks for (local owner when no account is bound)."""
-    from runtime import account_context
+    """The paths of the scope this thread speaks for, with its open project applied."""
+    account = account_context.current()
+    return active_for(account.user_id) if account is not None else active_for('')
 
+
+def scope() -> DataPaths:
+    """The scope's own tree, **before** an open project overlays it.
+
+    The project pointer and anything that must keep talking about the account itself (cookies,
+    datasets, the pointer file, account deletion) read this, never :func:`active`.
+    """
     account = account_context.current()
     return for_user(account.user_id) if account is not None else system()
+
+
+def active_for(user_id: str) -> DataPaths:
+    """One account's tree with ITS open project applied (``''`` is the local owner)."""
+    base = for_user(user_id) if user_id else system()
+    opened = project_context.root(base.data_dir)
+    if opened is None:
+        return base
+    meta = opened / project_context.DIR
+    return replace(
+        base,
+        workflow_dir=str(meta / 'workflows'),
+        runs_db=str(meta / 'runs' / 'runs.db'),
+        export_dir=str(meta / 'exports'),
+    )

@@ -55,3 +55,32 @@ def test_active_is_the_bound_account_then_the_owner(monkeypatch, tmp_path):
         assert account_context.current() == alice
     assert account_context.current() is None
     assert account_context.scope_key() == 'system'
+
+
+def test_an_open_project_moves_workflows_runs_and_exports_only(monkeypatch, tmp_path):
+    """The canvas, its run ledger and its deliverables follow the project; the rest stays the account's."""
+    from pathlib import Path
+
+    from services.projects.store import Project, bind, unbind
+
+    monkeypatch.setattr(Config, 'DATA_DIR', str(tmp_path / 'data'))
+    project = Project(tmp_path / 'paper')
+    project.init('paper')
+    account = paths.scope()
+    bind(project.root)
+    try:
+        live = paths.active()
+        meta = Path(project.root) / '.cixi'
+        assert live.workflow_dir == str(meta / 'workflows')
+        assert live.runs_db == str(meta / 'runs' / 'runs.db')
+        assert live.export_dir == str(meta / 'exports')
+        # Cookies, datasets and the AI workspace are still the person's, not the folder's.
+        assert live.cookie_dir == account.cookie_dir
+        assert live.datasets_db == account.datasets_db
+        assert live.ai_db == account.ai_db
+        # ``scope()`` answers about the account itself, never the project.
+        assert paths.scope().runs_db == account.runs_db
+    finally:
+        unbind()
+    assert paths.active().runs_db == account.runs_db
+    assert paths.active().export_dir == account.export_dir

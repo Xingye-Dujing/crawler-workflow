@@ -23,7 +23,7 @@ Object.assign(wfFiles, {
             return null;
         });
         if (!result || !result.ok) {
-            showToast((result && result.error) || I18n.t('wfDir.failed'));
+            this._showProjectRefusal(result);
             return;
         }
         showToast(I18n.t('wfDir.opened', { name: result.name || '' }));
@@ -32,11 +32,20 @@ Object.assign(wfFiles, {
     },
 
     async closeProjectDir() {
-        await fetchJSON('/api/projects/close', { method: 'POST' }).catch(function () {
+        const result = await fetchJSON('/api/projects/close', { method: 'POST' }).catch(function () {
             return null;
         });
+        if (result && !result.ok) {
+            this._showProjectRefusal(result);
+            return;
+        }
         await this.refresh();
         await this.refreshProjectDir();
+    },
+
+    _showProjectRefusal(result) {
+        // A run in flight is the one refusal the user can fix; say so instead of echoing English.
+        showToast(result && result.key === 'project.busy' ? I18n.t('wfDir.busy') : (result && result.error) || I18n.t('wfDir.failed'));
     },
 
     async refreshProjectDir() {

@@ -16,8 +16,10 @@
   `<account>/harness/checkpoints.sqlite`。历史会话零迁移。
 - **领域层**：`backend/ai/`（工具、技能、产物、校验、供应商、上下文）；HTTP/SSE 是
   `backend/api/ai_workspace.py`（`/api/ai/ws`）。域层不 import 引擎。
-- **项目目录**：`.cixi/` 由 `services/projects/` 管理；打开后 `WorkflowManager` 与运行引擎直接读写
-  `<project>/.cixi/workflows`。绑定是账号级、调用时解析。
+- **项目目录**：`.cixi/` 由 `services/projects/` 管理。打开后画布（`workflows/`）、运行台账
+  （`runs/runs.db`）与产物（`exports/`）都写进项目；cookies、数据集、AI 会话、计划任务仍属于账号。
+  绑定（`runtime/project_context.py` 的指针文件）是账号级、调用时解析，画布、CLI、MCP 走同一个
+  `services.projects.store.bind/unbind`。运行中或排队时切换按名拒绝（`project.busy`）。
 - **AI 前端**：仍是 `backend/static/js/ai/` 的 24 个手写模块、约 6,165 行；assistant-ui 切换未开始。
 
 **验证基线（最近一次全量 fast tier）**：`12,713 passed / 7 skipped / 387 deselected`，`10:28`；
@@ -47,8 +49,14 @@
 
 ## 3. 已知接缝与缺口
 
-- **项目 runs/exports**：仍写账号目录，不在 `<project>/.cixi/runs|exports`；这是 P12.2 的尾项。
+- **项目仍未收进去的**：`datasets`（仍是账号级内容寻址库，`.cixi/datasets/` 只是预留目录）与 agent
+  会话/产物（`ai.db` 仍在账号）；ADR-009 的完整项目状态还差这两块。
+- **项目台账的保留期**：启动清扫只处理“当前打开”的项目台账；关闭着的项目要等下次打开才清（没有项目
+  注册表），账号删除也不会动项目目录（项目是用户自己的文件夹，含运行记录与产物）。
 - **项目选择 UI**：文件面板用文本输入路径，没有原生文件夹选择器；路径来自 CLI 也可。
+- **CLI/MCP 与多账号**：`cixi` 与 stdio MCP 是没有登录的本地进程，`paths.active()` 对它们是本机主人树；
+  开启账号系统后，它们打开的项目与某个账号在页面里打开的项目不是同一个指针。要多账号共用，得先给
+  CLI/MCP 一个账号身份（登录令牌或 `--user`），这是宿主实测阶段要一起定的。
 - **宿主实测**：五种包已生成，但没有在真实 Codex/WorkBuddy/Kimi 里安装验收；ChatGPT 网页的
   Secure MCP Tunnel 只写了步骤，未做过端到端。
 - **通用审批**：只有 annotations 与项目写 dry-run；`run/crawl/artifact` 的 `approval_required` 与审计
@@ -67,9 +75,9 @@
 
 ## 5. 下一批（按顺序）
 
-1. **P12.2 尾项**：项目内的 `runs/`、`exports/` 绑定；`Project.status` 计数随之真实。
-2. **P12.4 收口**：`run/crawl/artifact` 等写操作的 `approval_required`/`request_approval` 与审计查询；
-   项目写操作已有 dry-run，可作模板。
+1. **P12.4 收口**：`run/crawl/artifact` 等写操作的 `approval_required`/`request_approval` 与审计查询；
+   项目写操作已有 dry-run 与 `project.busy` 拒绝，可作模板。
+2. **项目的 datasets**：把内容寻址库落进 `.cixi/datasets/`（工作流按 id 引用，需一起解决引用边界）。
 3. **宿主实测**：本机 Codex + WorkBuddy 各安装一次，跑
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_write`；记录缺口。
 4. **P11 请求字段**：`thinking` / `web_search` / `agent_mode` 实现或按名拒绝。

@@ -62,7 +62,7 @@
 - [ ] P12.1 CLI + stdio MCP：`cixi` 命令树、`--json`、错误码；Codex 与 WorkBuddy 各跑通一次
   （stdio MCP 已改为操作投影并带 annotations；`tools/gen_host_bundles.py` 生成五种宿主包；真实宿主安装待做）
 - [ ] P12.2 项目目录：`.cixi/` 布局、workflow revision、运行/产物记录；画布改为读写文件
-  （`.cixi/` + project 操作 + revision + 画布/运行绑定已落地；项目的 runs/exports 仍走账号目录，待迁移）
+  （`.cixi/` + project 操作 + revision + 画布/运行/产物绑定已落地；项目的 datasets 与 agent 会话仍在账号目录，待迁移）
 - [ ] P12.3 能力覆盖：节点/算子/图表/文献/成稿全部操作化；OpenAPI + SDK 类型 + 技能生成
 - [ ] P12.4 写操作与审批：dry-run、annotations、审计、项目边界
   （操作层审计 + 项目写操作 `--dry-run` 已落地；通用审批与审计查询待做）

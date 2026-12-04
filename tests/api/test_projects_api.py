@@ -10,7 +10,7 @@ WORKFLOW = {'nodes': [{'id': 'n1', 'type': 'name', 'params': {'workflow_name': '
 
 
 def test_open_switches_the_canvas_routes_and_close_restores_them(client, tmp_path):
-    from services.projects import active
+    from services.projects.store import unbind
 
     try:
         created = client.post('/api/projects/init', json={'root': str(tmp_path), 'name': 'paper'})
@@ -33,7 +33,7 @@ def test_open_switches_the_canvas_routes_and_close_restores_them(client, tmp_pat
         names = {row['name'] if isinstance(row, dict) else row for row in after['workflows']}
         assert 'demo' not in names
     finally:
-        active.clear()
+        unbind()
 
 
 def test_open_refuses_a_directory_that_is_not_a_project(client, tmp_path):
@@ -43,7 +43,7 @@ def test_open_refuses_a_directory_that_is_not_a_project(client, tmp_path):
 
 
 def test_status_without_a_project_is_inactive(client):
-    from services.projects import active
+    from services.projects.store import unbind
 
-    active.clear()
+    unbind()
     assert client.get('/api/projects/status').get_json() == {'ok': True, 'active': False}

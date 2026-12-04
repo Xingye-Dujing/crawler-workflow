@@ -22,7 +22,7 @@ import threading
 
 import pandas as pd
 
-from runtime import account_context, paths
+from runtime import account_context, paths, project_context
 from runtime.settings import get_setting
 from runtime.state import _dataset_cache, dataset_cache_key, forget_ambient
 from services.accounts.errors import AccountError
@@ -60,8 +60,14 @@ class _UserStores:
 
     def run_store(self) -> RunStore:
         with self._lock:
-            if self._run is None:
-                self._run = RunStore(paths.for_user(self.user_id).ensure().runs_db)
+            wanted = paths.active_for(self.user_id).ensure().runs_db
+            if self._run is None or self._run.db_path != wanted:
+                # The account opened or closed a project: its runs moved to another ledger. The old
+                # handle is RELEASED, not closed — a concurrent request may still be reading it, and
+                # closing under that reader answers “Cannot operate on a closed database”. sqlite3
+                # closes the connection itself when the last reference goes.
+                self._run = RunStore(wanted)
+                self._housekeeper = None
         return self._run
 
     def dataset_store(self) -> DatasetStore:
@@ -83,16 +89,17 @@ class _UserStores:
         return self._workflow_history
 
     def workflow_manager(self) -> WorkflowManager:
-        paths.for_user(self.user_id).ensure()
-        wanted = WorkflowManager.default_dir()
+        wanted = paths.active_for(self.user_id).ensure().workflow_dir
         with self._lock:
             if self._workflow_manager is None or self._workflow_manager.workflow_dir != wanted:
-                self._workflow_manager = WorkflowManager()
+                self._workflow_manager = WorkflowManager(wanted)
         return self._workflow_manager
 
     def housekeeper(self) -> Housekeeping:
         with self._lock:
-            if self._housekeeper is None:
+            ledger = paths.active_for(self.user_id).runs_db
+            if self._housekeeper is None or self._housekeeper.ledger != ledger:
+                # The sweep holds both stores, and the run half is the one a project moves.
                 self._housekeeper = Housekeeping(
                     self.run_store(),
                     self.dataset_store(),
@@ -112,6 +119,17 @@ class _UserStores:
             self._workflow_history = None
             self._workflow_manager = None
             self._housekeeper = None
+
+    def forget_project_stores(self) -> None:
+        """Release the ledger and sweep handles so a switched project opens its own file.
+
+        Released rather than closed on purpose: a concurrent request may still hold the old
+        store, and closing under it answers “Cannot operate on a closed database”. ``sqlite3``
+        closes the connection when the last reference goes, i.e. when no reader is left.
+        """
+        with self._lock:
+            self._housekeeper = None
+            self._run = None
 
 
 _USER_STORES: dict[str, _UserStores] = {}
@@ -275,11 +293,44 @@ def user_slots() -> dict:
         return dict(_USER_STORES)
 
 
+def forget_project_stores() -> None:
+    """Drop the handles that follow an open project, so the next call opens the new ledger.
+
+    The project binding calls this after the pointer moved. It is a release, never a close:
+    see :meth:`_UserStores.forget_project_stores`. Workflow files, the run ledger and
+    exports follow the project; datasets, cookies and AI state do not, so those handles stay.
+    """
+    slot = _user_slot()
+    if slot is not None:
+        slot.forget_project_stores()
+        return
+    global _RUN_STORE, _RUN_STORE_PROJECT, _HOUSEKEEPER, _HOUSEKEEPER_PROJECT
+    with _RUN_STORE_LOCK:
+        _RUN_STORE = None
+        _RUN_STORE_PROJECT = None
+    with _HOUSEKEEPER_LOCK:
+        _HOUSEKEEPER = None
+        _HOUSEKEEPER_PROJECT = None
+
+
 # ─── Durable run state ──────────────────────────────────────────
 
 #: The resumable-run ledger, opened on first use. The test harness rebinds this per test.
 _RUN_STORE = None
 _RUN_STORE_LOCK = threading.Lock()
+
+#: The project the current handles were opened for (``''`` = the account tree). ``None`` means
+#: "assigned from outside, not opened here": the test harness plants ``_RUN_STORE`` directly, and
+#: a planted store must be adopted by the scope the test runs in, never replaced under it. A store
+#: this module opens always carries a mark, so a project pointer moved by ANOTHER process (the CLI
+#: opens a project while the server runs) is noticed on the next call.
+_RUN_STORE_PROJECT = None
+_HOUSEKEEPER_PROJECT = None
+
+
+def _project_key() -> str:
+    """The open project of this thread's scope, in the one form the handles compare on."""
+    return str(project_context.root(paths.scope().data_dir) or '')
 
 
 def get_run_store() -> RunStore:
@@ -288,16 +339,28 @@ def get_run_store() -> RunStore:
     Deliberately lazy: at import time nothing here is ready, and anything that
     merely imports app.py would otherwise pay for opening a connection and
     running recovery on every start.
+
+    The ledger follows the scope's open project, so the project is re-asked on every call: a
+    switch must hand back a store on the new file, never the old one. The replaced handle is
+    RELEASED, not closed — a concurrent request may still be reading it, and closing under that
+    reader answers “Cannot operate on a closed database”; ``sqlite3`` closes the connection when
+    the last reference goes.
     """
     slot = _user_slot()
     if slot is not None:
         return slot.run_store()
-    global _RUN_STORE
-    if _RUN_STORE is None:
-        with _RUN_STORE_LOCK:
-            if _RUN_STORE is None:
-                _RUN_STORE = RunStore()
-    return _RUN_STORE
+    global _RUN_STORE, _RUN_STORE_PROJECT
+    opened = _project_key()
+    if _RUN_STORE is not None and _RUN_STORE_PROJECT in (None, opened):
+        _RUN_STORE_PROJECT = opened
+        return _RUN_STORE
+    with _RUN_STORE_LOCK:
+        if _RUN_STORE is not None and _RUN_STORE_PROJECT in (None, opened):
+            _RUN_STORE_PROJECT = opened
+            return _RUN_STORE
+        _RUN_STORE = RunStore(paths.active().runs_db)
+        _RUN_STORE_PROJECT = opened
+        return _RUN_STORE
 
 
 #: Retention sweep, opened on first use; it holds a handle on both stores below.
@@ -309,21 +372,28 @@ def get_housekeeper() -> Housekeeping:
     """Retention sweep for run records and orphaned stored files.
 
     Lazy for the same reason the stores are: it holds a handle on both, and
-    merely importing this module must not open a database.
+    merely importing this module must not open a database. Rebuilt when the run
+    ledger moves, because the sweep must prune the ledger that is being written.
     """
     slot = _user_slot()
     if slot is not None:
         return slot.housekeeper()
-    global _HOUSEKEEPER
-    if _HOUSEKEEPER is None:
-        with _HOUSEKEEPER_LOCK:
-            if _HOUSEKEEPER is None:
-                _HOUSEKEEPER = Housekeeping(
-                    get_run_store(),
-                    get_dataset_store(),
-                    interval_seconds=lambda: max(0, int(get_setting('housekeeping_interval_minutes'))) * 60,
-                )
-    return _HOUSEKEEPER
+    global _HOUSEKEEPER, _HOUSEKEEPER_PROJECT
+    opened = _project_key()
+    if _HOUSEKEEPER is not None and _HOUSEKEEPER_PROJECT in (None, opened):
+        _HOUSEKEEPER_PROJECT = opened
+        return _HOUSEKEEPER
+    with _HOUSEKEEPER_LOCK:
+        if _HOUSEKEEPER is not None and _HOUSEKEEPER_PROJECT in (None, opened):
+            _HOUSEKEEPER_PROJECT = opened
+            return _HOUSEKEEPER
+        _HOUSEKEEPER = Housekeeping(
+            get_run_store(),
+            get_dataset_store(),
+            interval_seconds=lambda: max(0, int(get_setting('housekeeping_interval_minutes'))) * 60,
+        )
+        _HOUSEKEEPER_PROJECT = opened
+        return _HOUSEKEEPER
 
 
 # ─── Dataset store ──────────────────────────────────────────────

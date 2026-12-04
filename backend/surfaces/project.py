@@ -44,20 +44,17 @@ def _status(args: dict, _ctx: dict) -> dict:
 
 
 def _open(args: dict, _ctx: dict) -> dict:
-    from services.projects import active
+    from services.projects.store import bind
 
     root = str(args.get('project') or '')
-    try:
-        bound = active.set_root(root)
-    except ValueError as exc:
-        raise OperationError('project.unknown', str(exc), status=404) from exc
-    return {'ok': True, 'root': str(bound), **Project(bound).status()}
+    bound = _wrap(lambda: bind(root))
+    return {'ok': True, 'root': str(bound.root), **bound.status()}
 
 
 def _close(_args: dict, _ctx: dict) -> dict:
-    from services.projects import active
+    from services.projects.store import unbind
 
-    active.clear()
+    _wrap(unbind)
     return {'ok': True, 'active': False}
 
 
@@ -119,21 +116,25 @@ def _declared() -> tuple[Operation, ...]:
         Operation(
             id='project.open',
             title='Open a project for the canvas',
-            description='Bind the canvas and run engine to this .cixi/ project until project.close.',
+            description=(
+                'Bind the canvas, the run ledger and the export folder to this .cixi/ project until '
+                'project.close. Refused while a run is live or queued.'
+            ),
             input_schema=PROJECT_SCHEMA,
             handler=_open,
             output_schema={'type': 'object'},
             annotations={'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False},
-            errors=('project.unknown',),
+            errors=('project.unknown', 'project.invalid', 'project.busy'),
         ),
         Operation(
             id='project.close',
             title='Close the active project',
-            description='Return the canvas and run engine to the account workflow directory.',
+            description='Return the canvas, run ledger and exports to the account tree. Refused while a run is live.',
             input_schema={'type': 'object', 'properties': {}},
             handler=_close,
             output_schema={'type': 'object'},
             annotations={'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False},
+            errors=('project.busy',),
         ),
         Operation(
             id='project.workflow_list',

@@ -232,6 +232,12 @@ def clear_cached_datasets() -> None:
 _completed_lock = threading.Lock()
 
 
+def run_in_flight() -> bool:
+    """Whether a run's worker still owns the slot — running, or settling after 停止."""
+    thread = execution_state.get('thread')
+    return bool(execution_state['running']) or (thread is not None and thread.is_alive())
+
+
 def live_run_ids() -> list:
     """Every run id a live thread may still be writing — ONE definition of “活着”.
 
@@ -244,8 +250,7 @@ def live_run_ids() -> list:
     owns. It lives here (not ``app.py``) so the export Blueprint can hold the SAME line as
     the run-record routes without importing the whole Flask module (a cycle).
     """
-    thread = execution_state.get('thread')
-    if not execution_state['running'] and not (thread is not None and thread.is_alive()):
+    if not run_in_flight():
         return []
     ids = [str(rid) for rid in execution_state['open_records']]
     current = str(execution_state.get('run_id') or '')

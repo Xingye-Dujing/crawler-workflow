@@ -40,9 +40,9 @@ class WorkflowManager:
     @staticmethod
     def default_dir() -> str:
         """The account's canvas folder, or the open project's ``.cixi/workflows``."""
-        from services.projects.active import workflow_dir
+        from runtime import paths
 
-        return workflow_dir()
+        return paths.active().workflow_dir
 
     def clean_name(self, name: str) -> str:
         """Turn a user-typed workflow name into a safe file stem."""
