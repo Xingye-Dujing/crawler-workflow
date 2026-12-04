@@ -22,9 +22,9 @@ from pathlib import Path
 
 from ai import skills as product_skills
 from ai.providers import registry
-from ai.tools import TOOLS
 from langgraph.checkpoint.sqlite import SqliteSaver
 from runtime import paths
+from surfaces.agent import internal_tools
 
 from ai_host.harness import control, plugins
 from ai_host.harness import skills as skill_files
@@ -104,7 +104,7 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
     declared = dict(product_skills.all_skills())
     declared.update(plugins.skill_overlay(store_for(account), account))
     skill_files.sync(root, declared)
-    tools = build_all(TOOLS) + control.control_tools()
+    tools = build_all(internal_tools()) + control.control_tools()
     graph = build_graph(
         model=model_factory(provider, model),
         tools=tools,

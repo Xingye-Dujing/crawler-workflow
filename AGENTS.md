@@ -107,7 +107,9 @@ a defect, not a shortcut.
   **spends or destroys** sets `approval=True`: `operations.run` gates it, `cixi … --yes` is the owner's inline
   consent, a host instead gets `approval.required` and the owner grants that one exact call with
   `cixi approval grant <digest>` (single use, argument-bound); every write also files one row through
-  `services/audit.py` (redacted, bounded) that `operation.audit` reads.
+  `services/audit.py` (redacted, bounded) that `operation.audit` reads. The built-in assistant's toolset is
+  `surfaces/agent.py` — every product `ToolSpec` plus the operations marked `internal` — and its consent is
+  the `request_approval` card, because it runs on the human's side of the gate.
 - **AI extensions**: typed contributions through `extensions/` (`ExtensionRegistry`), providers in
   `ai/providers/registry.py`, skills in `ai/skills.py` and tools in `ai/tools/<domain>.py` (one file per domain, each
   ending in a `TOOLS` tuple that `ai/tools/__init__.py` merges); manifests are data, local code plugins are

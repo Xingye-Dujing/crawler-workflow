@@ -25,6 +25,10 @@
   （本轮指向 `web_search`/`fetch_url` 工具，走 DeepSeek 独立检索 API）、`agent_mode`（只接受 build，
   plan 按名拒绝）都已消费。
 
+- **内置助手的工具面**：`surfaces/agent.py` 把全部产品工具与 `surface` 含 `internal` 的手写操作合并
+  （`project_status`、`project_policy`、`operation_audit`）；它的同意是 `request_approval` 卡片，
+  操作层审批门只对外部调用方。`project.status`/`project.policy` 不带 root 时回答“当前打开的项目”。
+
 **验证基线（最近一次全量 fast tier）**：`12,721 passed / 7 skipped / 387 deselected`，`11:14`；
 其中 1 条失败是跑批期间改名的旧收集（`current` → `active_project`），已单独通过、未在该读数里重跑。
 P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工具 12），只跑了相关域；下一次全量收口时更新读数。

@@ -148,5 +148,8 @@
 `ai/coverage.py` 因此不要求它们出现在技能里）、`UNIVERSAL_TOOLS`（产品自己的覆盖词汇：每轮都允许，
 不等于每轮都公布）。改一个工具的可达性就是改这三张表之一，不是在新地方加一个 `if`。
 
+内置助手的工具集不是第四张表：`surfaces/agent.py` 把全部产品工具与 `surface` 含 `internal` 的手写操作合并
+（`project.status`/`project.policy`/`operation.audit`），所以外部宿主和内置助手不会各自长出一份能力表。
+
 审批不在这三张表里：`capabilities_kernel.operations.Operation(approval=True)` 是唯一声明，
 CLI/宿主/内置助手各自带同意（见 `docs/architecture/universal-access.md` §8）。

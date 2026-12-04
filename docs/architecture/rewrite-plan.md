@@ -72,9 +72,10 @@
   （审批三条通道 + 审计账本/`operation.audit` + `project.json` 的 `agents.allowed_groups` 已落地；
   目录边界是结构性的：没有接受任意路径的写操作）
 - [ ] P12.5 宿主 bundle：Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道自检；四个本机宿主各跑通一次
-- [ ] P12.6 内置 Agent 改用操作注册表，删除重复工具描述
-  （宿主工具债务已清零：`docs_search`、`workspace_import`、`run_cmd`、7 个 `python_*` 都是产品工具，
-  `test_skill_tools.py` 的债务表为空）
+- [x] P12.6 内置 Agent 改用操作注册表，删除重复工具描述
+  （不是把 harness 改成读注册表——`ToolSpec` 仍是唯一声明、操作是它的投影；助手工具集在
+  `surfaces/agent.py` 里合并“全部产品工具 + `surface` 含 `internal` 的手写操作”，并写明内置同意走
+  `request_approval`、操作层审批门只对外部调用方）
 - [ ] P12.7 插件生态：能力包、远程 MCP 提供者、注册表
 - [ ] P12.8 项目状态收尾：datasets 与 agent 会话落进 `.cixi/`（ADR-009 的“项目目录是唯一状态”）
 - **DoD**：同一操作在 CLI/MCP/OpenAPI 的名称、参数、错误码一致；四个本机宿主各完成一次真实任务；

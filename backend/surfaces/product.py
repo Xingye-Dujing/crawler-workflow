@@ -145,6 +145,7 @@ def _declared() -> tuple[Operation, ...]:
             handler=_operation_audit,
             output_schema={'type': 'object'},
             annotations={'readOnlyHint': True, 'idempotentHint': True, 'openWorldHint': False},
+            surface=('mcp', 'cli', 'openapi', 'internal'),
         ),
     )
 

@@ -16,11 +16,24 @@ PROJECT_SCHEMA = {
     'properties': {'project': {'type': 'string'}},
     'required': ['project'],
 }
+#: A read that answers about the OPEN project when no root is named — where am I, what may a host do.
+OPEN_PROJECT_SCHEMA = {
+    'type': 'object',
+    'properties': {'project': {'type': 'string', 'description': 'Defaults to the open project.'}},
+}
 
 
 def _project(args: dict) -> Project:
+    raw = str(args.get('project') or '').strip()
+    if not raw:
+        from services.projects.store import active_project
+
+        opened = active_project()
+        if opened is None:
+            raise OperationError('project.unknown', 'no project is open; pass a project root', status=404)
+        return opened
     try:
-        return Project(str(args.get('project') or ''))
+        return Project(raw)
     except ProjectError as exc:
         raise OperationError(exc.code, exc.message, status=exc.status) from exc
 
@@ -67,6 +80,21 @@ def _init(args: dict, _ctx: dict) -> dict:
 
 
 def _policy(args: dict, _ctx: dict) -> dict:
+    if not str(args.get('project') or '').strip():
+        from services.projects.store import active_project
+
+        opened = active_project()
+        if opened is None:
+            # No project, no boundary: the assistant learns that instead of an error.
+            return {'ok': True, 'active': False, 'allowed_groups': [], 'groups': _known_groups()}
+        policy = _wrap(opened.policy)
+        return {
+            'ok': True,
+            'active': True,
+            'root': str(opened.root),
+            'allowed_groups': list(policy['allowed_groups']),
+            'groups': _known_groups(),
+        }
     project = _project(args)
     policy = _wrap(project.policy)
     return {
@@ -85,6 +113,14 @@ def _policy_write(args: dict, _ctx: dict) -> dict:
 
 
 def _status(args: dict, _ctx: dict) -> dict:
+    if not str(args.get('project') or '').strip():
+        from services.projects.store import active_project
+
+        opened = active_project()
+        if opened is None:
+            # "Which project am I in?" has an answer — none — and it is not a refusal.
+            return {'ok': True, 'active': False}
+        return {'ok': True, 'active': True, **_wrap(opened.status)}
     return _wrap(_project(args).status)
 
 
@@ -160,25 +196,31 @@ def _declared() -> tuple[Operation, ...]:
         Operation(
             id='project.status',
             title='Read project status',
-            description='Project name, workflow/dataset/run/export counts under a .cixi/ directory.',
-            input_schema=PROJECT_SCHEMA,
+            description=(
+                'Project name, workflow/dataset/run/export counts. Defaults to the open project; pass a '
+                'root to ask about another one.'
+            ),
+            input_schema=OPEN_PROJECT_SCHEMA,
             handler=_status,
             output_schema={'type': 'object'},
             annotations=read,
             errors=('project.unknown', 'project.invalid'),
+            surface=('mcp', 'cli', 'openapi', 'internal'),
         ),
         Operation(
             id='project.policy',
             title='Read the project’s agent boundary',
             description=(
                 'Which operation groups an external host may use in this project, plus this build’s full '
-                'group vocabulary. Empty means unrestricted; the owner is never limited.'
+                'group vocabulary. Empty means unrestricted; the owner is never limited. Defaults to the '
+                'open project.'
             ),
-            input_schema=PROJECT_SCHEMA,
+            input_schema=OPEN_PROJECT_SCHEMA,
             handler=_policy,
             output_schema={'type': 'object'},
             annotations=read,
             errors=('project.unknown', 'project.invalid'),
+            surface=('mcp', 'cli', 'openapi', 'internal'),
         ),
         Operation(
             id='project.policy_write',
