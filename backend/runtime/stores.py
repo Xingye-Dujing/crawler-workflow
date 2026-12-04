@@ -83,9 +83,11 @@ class _UserStores:
         return self._workflow_history
 
     def workflow_manager(self) -> WorkflowManager:
+        paths.for_user(self.user_id).ensure()
+        wanted = WorkflowManager.default_dir()
         with self._lock:
-            if self._workflow_manager is None:
-                self._workflow_manager = WorkflowManager(paths.for_user(self.user_id).ensure().workflow_dir)
+            if self._workflow_manager is None or self._workflow_manager.workflow_dir != wanted:
+                self._workflow_manager = WorkflowManager()
         return self._workflow_manager
 
     def housekeeper(self) -> Housekeeping:
@@ -418,9 +420,10 @@ def get_workflow_manager() -> WorkflowManager:
     if slot is not None:
         return slot.workflow_manager()
     global _WORKFLOW_MANAGER
-    if _WORKFLOW_MANAGER is None:
+    wanted = WorkflowManager.default_dir()
+    if _WORKFLOW_MANAGER is None or _WORKFLOW_MANAGER.workflow_dir != wanted:
         with _WORKFLOW_MANAGER_LOCK:
-            if _WORKFLOW_MANAGER is None:
+            if _WORKFLOW_MANAGER is None or _WORKFLOW_MANAGER.workflow_dir != wanted:
                 _WORKFLOW_MANAGER = WorkflowManager()
     return _WORKFLOW_MANAGER
 

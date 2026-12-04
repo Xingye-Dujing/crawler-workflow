@@ -62,6 +62,13 @@ const DICT = {
         'wfProject.export': 'Export project',
         'wfProject.import': 'Import project',
         'wfProject.hint': 'PROJECT-HINT',
+        'wfDir.none': 'NO-PROJECT',
+        'wfDir.active': 'PROJECT:{name}',
+        'wfDir.open': 'OPEN-PROJECT',
+        'wfDir.close': 'CLOSE-PROJECT',
+        'wfDir.prompt': 'PROJECT-PATH',
+        'wfDir.opened': 'OPENED:{name}',
+        'wfDir.failed': 'OPEN-FAILED',
         'wfProject.exportPrompt': 'Export which?',
         'wfProject.current': 'This workflow',
         'wfProject.all': 'All workflows',
@@ -303,6 +310,8 @@ sandbox.fetch = (url, options) => {
         payload = routes.reusableDelete;
     } else if (target.indexOf('/api/reusable') >= 0) {
         payload = { ok: true, templates: routes.reusableList };
+    } else if (target.indexOf('/api/projects/status') >= 0) {
+        payload = { ok: true, active: false };
     }
     const text = JSON.stringify(payload);
     return Promise.resolve({ ok: true, json: () => Promise.resolve(payload), text: () => Promise.resolve(text) });

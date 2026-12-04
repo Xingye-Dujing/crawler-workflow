@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +22,12 @@ def test_init_creates_the_tree_and_is_idempotent(tmp_path):
     for name in ('workflows', 'datasets', 'runs', 'exports'):
         assert (tmp_path / '.cixi' / name).is_dir()
     assert project.init('paper')['name'] == 'paper'
+
+
+def test_an_empty_root_is_refused_not_read_as_the_current_directory():
+    with pytest.raises(ProjectError) as refused:
+        Project('')
+    assert refused.value.code == 'project.unknown'
 
 
 def test_a_second_init_with_another_name_is_refused(tmp_path):
@@ -151,3 +158,30 @@ def test_a_read_is_not_audited(tmp_path, caplog):
     with caplog.at_level('INFO', logger='ai.auditLog'):
         operations.run(operations.get('project.status'), {'project': str(tmp_path)}, {'caller': 'cli'})
     assert not [record for record in caplog.records if record.name == 'ai.auditLog']
+
+
+def test_opening_a_project_moves_the_canvas_manager(tmp_path):
+    from runtime.stores import get_workflow_manager
+
+    from services.projects import active
+
+    project = Project(tmp_path)
+    project.init('paper')
+    workflows = (tmp_path / '.cixi' / 'workflows').resolve()
+    active.set_root(tmp_path)
+    try:
+        manager = get_workflow_manager()
+        assert Path(manager.workflow_dir).resolve() == workflows
+        manager.save('demo', WORKFLOW)
+        assert (workflows / 'demo.json').is_file()
+    finally:
+        active.clear()
+    assert Path(get_workflow_manager().workflow_dir).resolve() != workflows
+
+
+def test_opening_something_that_is_not_a_project_is_refused(tmp_path):
+    from services.projects import active
+
+    with pytest.raises(ValueError):
+        active.set_root(tmp_path)
+    assert active.root() is None

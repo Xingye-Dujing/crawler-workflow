@@ -45,7 +45,10 @@ class Project:
     """One ``.cixi/`` directory, addressable by its root path."""
 
     def __init__(self, root: str | Path):
-        self.root = Path(root).expanduser().resolve()
+        raw = str(root or '').strip()
+        if not raw:
+            raise ProjectError('project.unknown', 'a project root is required', status=400)
+        self.root = Path(raw).expanduser().resolve()
         self.meta_dir = self.root / PROJECT_DIR
         self.workflows_dir = self.meta_dir / 'workflows'
         self.datasets_dir = self.meta_dir / 'datasets'

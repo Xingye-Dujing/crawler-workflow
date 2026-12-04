@@ -38,6 +38,9 @@
         "panels/settings.js",
         "node-types.js"
     ],
+    "panels/files.js": [
+        "panels/project_dir.js"
+    ],
     "panels/settings.js": [
         "panels/node-analysis.js",
         "panels/split-live.js",

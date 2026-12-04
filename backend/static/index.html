@@ -1004,6 +1004,13 @@
         <button class="menu-btn" type="button" onclick="wfFiles.pickProjectBundle()" data-i18n="wfProject.import">
           Import project bundle
         </button>
+        <button class="menu-btn" type="button" onclick="wfFiles.openProjectDir()" data-i18n="wfDir.open">
+          Open project folder
+        </button>
+        <button class="menu-btn" type="button" onclick="wfFiles.closeProjectDir()" data-i18n="wfDir.close">
+          Close project
+        </button>
+        <span id="wf-project-active" class="wf-project-hint"></span>
         <span class="wf-project-hint" data-i18n="wfProject.hint">
           A bundle carries the workflow, its datasets and its reusable templates.
         </span>
@@ -2564,6 +2571,7 @@
     <script src="js/panels/lexicon.js"></script>
     <script src="js/panels/datasets.js"></script>
     <script src="js/panels/files.js"></script>
+ <script src="js/panels/project_dir.js"></script>
     <script src="js/panels/diagnostics.js"></script>
     <script src="js/panels/batch.js"></script>
     <script src="js/node-types-fallback.js"></script>

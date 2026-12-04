@@ -19,7 +19,10 @@ PROJECT_SCHEMA = {
 
 
 def _project(args: dict) -> Project:
-    return Project(str(args.get('project') or ''))
+    try:
+        return Project(str(args.get('project') or ''))
+    except ProjectError as exc:
+        raise OperationError(exc.code, exc.message, status=exc.status) from exc
 
 
 def _wrap(call):
@@ -38,6 +41,24 @@ def _init(args: dict, _ctx: dict) -> dict:
 
 def _status(args: dict, _ctx: dict) -> dict:
     return _wrap(_project(args).status)
+
+
+def _open(args: dict, _ctx: dict) -> dict:
+    from services.projects import active
+
+    root = str(args.get('project') or '')
+    try:
+        bound = active.set_root(root)
+    except ValueError as exc:
+        raise OperationError('project.unknown', str(exc), status=404) from exc
+    return {'ok': True, 'root': str(bound), **Project(bound).status()}
+
+
+def _close(_args: dict, _ctx: dict) -> dict:
+    from services.projects import active
+
+    active.clear()
+    return {'ok': True, 'active': False}
 
 
 def _workflow_list(args: dict, _ctx: dict) -> dict:
@@ -94,6 +115,25 @@ def _declared() -> tuple[Operation, ...]:
             output_schema={'type': 'object'},
             annotations=read,
             errors=('project.unknown', 'project.invalid'),
+        ),
+        Operation(
+            id='project.open',
+            title='Open a project for the canvas',
+            description='Bind the canvas and run engine to this .cixi/ project until project.close.',
+            input_schema=PROJECT_SCHEMA,
+            handler=_open,
+            output_schema={'type': 'object'},
+            annotations={'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False},
+            errors=('project.unknown',),
+        ),
+        Operation(
+            id='project.close',
+            title='Close the active project',
+            description='Return the canvas and run engine to the account workflow directory.',
+            input_schema={'type': 'object', 'properties': {}},
+            handler=_close,
+            output_schema={'type': 'object'},
+            annotations={'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False},
         ),
         Operation(
             id='project.workflow_list',

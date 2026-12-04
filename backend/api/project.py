@@ -1,9 +1,13 @@
-"""Project bundles: download one zip, upload one zip.
+"""Projects: a zip bundle and an active ``.cixi/`` directory.
 
 The packaging logic lives in ``services.workflows.bundle``; this module resolves "which
 workflows", moves the file, and turns a named refusal into a 4xx. Export is a GET
 because it changes nothing; import is a multipart POST because the bundle is a file,
 not JSON. Neither route executes a workflow.
+
+The same module binds the active project directory (``/api/projects/*``). Binding is what makes the
+existing ``/api/workflow/*`` save/load/list/run routes read ``<project>/.cixi/workflows``; the browser
+keeps one file API, and the CLI's ``project.open`` writes the same binding.
 
 Import runs OFF the request thread (:mod:`services.reports.jobs`). A bundle may unpack into
 hundreds of MiB of datasets, and the request thread is the one that serves every other panel: a
@@ -21,7 +25,10 @@ import threading
 
 from flask import Blueprint, jsonify, request, send_file
 
+from api.http import _bad_body, _json_body
 from i18n import t
+from services.projects import active
+from services.projects.store import Project, ProjectError
 from services.reports import jobs
 from services.workflows.bundle import build_bundle, import_bundle
 from services.workflows.manager import WorkflowManager
@@ -98,3 +105,50 @@ def import_project():
         _discard(path)
         return jsonify({'ok': False, 'error': t('project.importBusy')}), 409
     return jsonify({'ok': True, 'job': job}), 202
+
+
+def _status_payload(root) -> dict:
+    try:
+        status = Project(root).status()
+    except ProjectError as exc:
+        return {'ok': False, 'error': exc.message, 'key': exc.code}
+    return {'ok': True, 'active': True, **status}
+
+
+@bp.route('/api/projects/status', methods=['GET'])
+def project_dir_status():
+    root = active.root()
+    if root is None:
+        return jsonify({'ok': True, 'active': False})
+    return jsonify(_status_payload(root))
+
+
+@bp.route('/api/projects/open', methods=['POST'])
+def project_dir_open():
+    body = _json_body()
+    if body is None:
+        return _bad_body()
+    root = str(body.get('root') or '').strip()
+    try:
+        bound = active.set_root(root)
+    except ValueError as exc:
+        return jsonify({'ok': False, 'error': str(exc), 'key': 'project.unknown'}), 404
+    return jsonify(_status_payload(bound))
+
+
+@bp.route('/api/projects/close', methods=['POST'])
+def project_dir_close():
+    active.clear()
+    return jsonify({'ok': True, 'active': False})
+
+
+@bp.route('/api/projects/init', methods=['POST'])
+def project_dir_init():
+    body = _json_body()
+    if body is None:
+        return _bad_body()
+    try:
+        meta = Project(str(body.get('root') or '')).init(str(body.get('name') or ''))
+    except ProjectError as exc:
+        return jsonify({'ok': False, 'error': exc.message, 'key': exc.code}), exc.status
+    return jsonify({'ok': True, **meta})

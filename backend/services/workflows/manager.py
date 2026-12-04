@@ -6,7 +6,6 @@ import uuid
 
 from core.atomic import replace as atomic_replace
 from core.refs import sanitize_filename
-from runtime import paths
 
 from i18n import t
 
@@ -34,8 +33,16 @@ class WorkflowManager:
         # Resolved at construction, not import: a bare ``WorkflowManager()`` (the schedules
         # picker, project export/import, provenance reads) must see the signed-in account's
         # canvas folder, not the checkout-level one. Callers that name a directory are unchanged.
-        self.workflow_dir = workflow_dir or paths.active().workflow_dir
+        # An open ``.cixi/`` project wins: the canvas and the CLI then edit the same files.
+        self.workflow_dir = workflow_dir or self.default_dir()
         os.makedirs(self.workflow_dir, exist_ok=True)
+
+    @staticmethod
+    def default_dir() -> str:
+        """The account's canvas folder, or the open project's ``.cixi/workflows``."""
+        from services.projects.active import workflow_dir
+
+        return workflow_dir()
 
     def clean_name(self, name: str) -> str:
         """Turn a user-typed workflow name into a safe file stem."""
