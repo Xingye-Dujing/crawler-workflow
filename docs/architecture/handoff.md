@@ -48,6 +48,6 @@
 1. 对齐 `thinking` / `web_search` / `agent_mode`，或对不支持的组合按名拒绝。
 2. 建 10 题任务评测并记录结果；不达标先改工具描述，再考虑路由适配器。
 3. assistant-ui 岛：Vite 构建 → `/api/ai/ws` 事件适配 → OMM-ZEN 主题 → 功能/视觉 parity → 删除旧 `ai/*.js`。
-4. P12 通用接入：先做操作清单 + `cixi` CLI + stdio MCP（Codex/WorkBuddy 各跑通一次），再覆盖项目目录、
-   写操作审批、宿主 bundle 与 ChatGPT 隧道自检。
+4. P12 通用接入：操作清单 + `cixi` CLI + stdio MCP 已落地；宿主包由 `tools/gen_host_bundles.py` 生成。
+   下一步在真实 Codex/WorkBuddy 里安装跑通，再接写操作审批与 `.cixi/` 项目目录。
 5. 桌面打包实测（Windows 与 macOS）。

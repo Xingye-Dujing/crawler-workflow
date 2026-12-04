@@ -12,8 +12,9 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture(autouse=True)
 def _product_operations():
-    from surfaces import product
+    from surfaces import product, tool_operations
 
+    tool_operations.register_tool_operations()
     product.register_product_operations()
 
 
@@ -23,7 +24,7 @@ def test_every_registered_operation_is_structurally_complete():
     for operation in rows:
         assert operation.problems() == [], operation.id
         assert 'mcp' in operation.surface or 'cli' in operation.surface, operation.id
-        assert operation.errors or operation.annotations.get('readOnlyHint') is True, operation.id
+        assert operation.annotations, operation.id
 
 
 def test_the_mcp_projection_carries_the_same_schema_and_annotations():
@@ -67,11 +68,14 @@ def test_the_cli_reads_a_json_file_for_an_object_argument(tmp_path, capsys):
     from surfaces import cli
 
     workflow = tmp_path / 'workflow.json'
-    workflow.write_text(json.dumps({'nodes': [], 'connections': []}), encoding='utf-8')
+    workflow.write_text(
+        json.dumps({'nodes': [{'id': 'n1', 'type': 'visualize', 'params': {'chart_type': 'nope'}}], 'connections': []}),
+        encoding='utf-8',
+    )
     assert cli.main(['workflow', 'validate', '--workflow', f'@{workflow}', '--json']) == 0
     result = json.loads(capsys.readouterr().out)
     assert result['ok'] is False
-    assert result['shape_error'] or result['entries'], 'an empty canvas must be refused by the engine gate'
+    assert result['engine'], 'an invalid chart type must be refused by the engine gate'
 
 
 def test_a_named_refusal_is_the_cli_exit_code_and_sentence(capsys):

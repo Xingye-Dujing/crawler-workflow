@@ -60,6 +60,7 @@
 - [ ] P12.0 操作清单：`Operation` 数据类、注册表、投影器；先把 5 个只读操作接上
   （注册表 + `capability/dataset/workflow/run` 只读操作 + `python tools/cixi.py` 已落地；MCP/OpenAPI 投影待接）
 - [ ] P12.1 CLI + stdio MCP：`cixi` 命令树、`--json`、错误码；Codex 与 WorkBuddy 各跑通一次
+  （stdio MCP 已改为操作投影并带 annotations；`tools/gen_host_bundles.py` 生成五种宿主包；真实宿主安装待做）
 - [ ] P12.2 项目目录：`.cixi/` 布局、workflow revision、运行/产物记录；画布改为读写文件
 - [ ] P12.3 能力覆盖：节点/算子/图表/文献/成稿全部操作化；OpenAPI + SDK 类型 + 技能生成
 - [ ] P12.4 写操作与审批：dry-run、annotations、审计、项目边界

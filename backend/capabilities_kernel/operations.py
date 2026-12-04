@@ -130,6 +130,12 @@ def get(operation_id: str) -> Operation | None:
     return _REGISTRY.get(str(operation_id or ''))
 
 
+def by_tool_name(tool_name: str) -> Operation | None:
+    """The operation whose MCP tool name is *tool_name* (``dataset.peek`` → ``dataset_peek``)."""
+    wanted = str(tool_name or '')
+    return next((op for op in all_operations() if op.id.replace('.', '_') == wanted), None)
+
+
 def public_catalog() -> list[dict]:
     return [operation.public() for operation in all_operations()]
 

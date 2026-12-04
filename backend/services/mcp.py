@@ -19,52 +19,39 @@ from __future__ import annotations
 
 import json
 
-from ai.tools.policy import CONTROL_TOOLS
+from capabilities_kernel.operations import OperationError
 
-PROTOCOL_VERSION = '2025-06-18'
-SERVER_INFO = {'name': 'caixihui', 'version': '2.0.0'}
+PROTOCOL_VERSION = '2026-07-28'
+SERVER_INFO = {'name': 'caixihui', 'version': '2.1.0'}
 
 
-def _registry():
-    """The product's own tool table — the one declaration every surface reads.
+def _operations():
+    """The product's operations — the one declaration every surface reads.
 
-    Imported lazily: ``ai.tools`` pulls the domain modules, and the MCP server is also started from
-    a bare CLI where the rest of the app has not been imported yet.
+    Registered lazily: this module is also started from a bare stdio server where the rest of the
+    app has not been imported yet, and a tool handler may pull pandas/Selenium at call time.
     """
-    from ai.tools import TOOLS
+    from capabilities_kernel import operations
+    from surfaces import product, tool_operations
 
-    return TOOLS
+    tool_operations.register_tool_operations()
+    product.register_product_operations()
+    return operations
 
 
 def tools() -> list[dict]:
-    """Every executable tool, as MCP declares it."""
-    registry = _registry()
-    rows = []
-    for name in sorted(registry):
-        if name in CONTROL_TOOLS:
-            continue
-        spec = registry[name]
-        if spec is None or bool(getattr(spec, 'control', False)):
-            continue
-        rows.append(
-            {
-                'name': name,
-                'description': str(getattr(spec, 'description', '') or ''),
-                'inputSchema': getattr(spec, 'parameters', None) or {'type': 'object', 'properties': {}},
-            }
-        )
-    return rows
+    """Every public operation, as MCP declares it (name/schema/annotations from one declaration)."""
+    return _operations().mcp_tools()
 
 
 def call_tool(name: str, arguments: dict | None) -> dict:
-    """Run one tool through the product's own registry; a refusal is data, not a transport error."""
-    registry = _registry()
-    spec = registry.get(name)
-    if spec is None or bool(getattr(spec, 'control', False)):
+    """Run one operation through the product's own registry; a refusal is data, not a transport error."""
+    operation = _operations().by_tool_name(name)
+    if operation is None:
         raise KeyError(f'unknown tool {name!r}; call tools/list for the current surface')
     args = arguments if isinstance(arguments, dict) else {}
     try:
-        content = spec.handler(
+        content = operation.handler(
             args,
             {
                 'account': 'default',
@@ -74,6 +61,8 @@ def call_tool(name: str, arguments: dict | None) -> dict:
                 'cancel_event': None,
             },
         )
+    except OperationError as exc:
+        return _tool_error(f'{exc.code}: {exc.message}')
     except Exception as exc:  # the caller reads the product's sentence, never a dropped line
         message = str(getattr(exc, 'message', '') or exc) or exc.__class__.__name__
         return _tool_error(message)
@@ -107,11 +96,11 @@ def handle(request) -> dict | None:
             'capabilities': {'tools': {'listChanged': False}},
             'serverInfo': dict(SERVER_INFO),
             'instructions': (
-                '采析绘 workflow engine. Start with workflow_current to see the open canvas, '
-                'workflow_node for one node, workflow_schema for the legal vocabulary, then '
-                'dataset_*/run_*/workflow_* to inspect and change real work. For a single edit use '
-                'canvas_add_node / canvas_update_node / canvas_connect / canvas_disconnect instead '
-                'of rewriting the whole file with workflow_update. Writes are real.'
+                '采析绘 workflow engine. Start with capability_list for the legal vocabulary, '
+                'workflow_current/workflow_node for the open canvas, then dataset_*/run_*/workflow_* '
+                'to inspect and change real work. Read tools are marked readOnlyHint; a write executes '
+                'for real. For a single canvas edit prefer canvas_add_node / canvas_update_node / '
+                'canvas_connect / canvas_disconnect over rewriting the whole file.'
             ),
         }
     elif method == 'ping':

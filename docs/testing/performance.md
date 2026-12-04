@@ -11,7 +11,7 @@
 
 | 层级 | 命令 | 预算 | 最近一次 |
 |---|---|---|---|
-| fast | `python -m pytest -q` | ≤ 12 分钟 | **12,686 passed / 7 skipped / 387 deselected in 627.04s (10:27)** |
+| fast | `python -m pytest -q` | ≤ 12 分钟 | **12,690 passed / 7 skipped / 387 deselected in 649.52s (10:49)** |
 | device | `python -m pytest -q -m "integration or live_ollama"` | ≤ 20 分钟 | 本批未运行（需要本机 Chrome/Ollama） |
 
 跳过项都是环境事实：3 个 POSIX executable bit、1 个 macOS `ps`、1 个 POSIX 拒绝分支、1 个 macOS

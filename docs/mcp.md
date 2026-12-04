@@ -1,21 +1,27 @@
 # 采析绘 MCP
 
-> 本文描述**当前**的 MCP 实现。P12 的目标面（约 25 个操作、resources/prompts/annotations、
-> Streamable HTTP、宿主包）见 [`universal-access.md`](architecture/universal-access.md)。
+> 本文描述**当前**的 MCP 实现。目标面与宿主矩阵见 [`universal-access.md`](architecture/universal-access.md)；
+> 工具列表已由操作注册表投影（ADR-009），不再是 `ai.tools.TOOLS` 的直出。
 
 采析绘把"助手能做的一切"通过 Model Context Protocol 暴露出去，所以任何一个支持 MCP 的客户端
-（编辑器、ChatGPT 连接器、OpenBot、另一个 agent）都能做到和内置助手一样多的事：读画布与节点、单点改画布、
-读写工作流、查数据集与运行、跑分析、看错误并重跑失败子树。
+（编辑器、ChatGPT 连接器、WorkBuddy、Kimi、另一个 agent）都能做到和内置助手一样多的事：读画布与节点、
+单点改画布、读写工作流、查数据集与运行、跑分析、看错误并重跑失败子树。
 
 ## 表面（唯一真源）
 
-工具列表不是手工维护的，也不来自任何 Agent 引擎：它就是 `backend/ai/tools/` 各模块末尾的 `TOOLS`
-元组合并成的 `ai.tools.TOOLS`，减去六个控制工具（`ask_user_question`/`update_plan`/`present_artifact`/
-`request_approval`/`recipe_start`/`recipe_skip`——它们要暂停一回合等一个 UI 答案）。
+工具列表来自 **操作注册表**（`backend/capabilities_kernel/operations.py`）：
 
-这条边界是刻意的：**引擎可以换，动词不能跟着换**。上一版从 `AgentWorkspace.tools` 取工具，换引擎就会
-把 MCP 一起带走；现在 MCP 只依赖领域注册表，与 AI 引擎解耦。新增一个工具，MCP 同一次提交里就有它；
-名字、参数 schema、执行路径都与内置助手相同。
+- `surfaces/tool_operations.py` 把 `ai/tools/` 的领域工具（除六个控制工具）包成操作，id 按 `group.verb` 分组
+  （`dataset_peek` → `dataset.peek`），MCP 名仍是 `dataset_peek`；
+- `surfaces/product.py` 补上三个手写只读操作：`capability.list`、`dataset.preview`、`run.log`；
+- 六个控制工具（`ask_user_question`/`update_plan`/`present_artifact`/`request_approval`/
+  `recipe_start`/`recipe_skip`）不暴露：它们要暂停一回合等一个 UI 答案。
+
+每个工具带 `inputSchema`、`outputSchema`、`annotations`（`readOnlyHint`/`destructiveHint`/
+`idempotentHint`/`openWorldHint`）。只读操作可自动允许；写入/运行/采集会真正执行，宿主应要求确认。
+
+这条边界是刻意的：**引擎可以换，动词不能跟着换**。MCP 只依赖领域注册表与操作清单，不依赖任何
+Agent 引擎；新增一个工具或操作，MCP 同一次提交里就有它。
 
 ## 传输
 
@@ -29,6 +35,7 @@
 
 - `GET /api/mcp` 返回 `405` + `Allow: POST`：本服务不提供服务器主动推送流，规范允许客户端据此回退到 POST。
 - `initialize` 会生成 `Mcp-Session-Id`，之后的请求回显；每个请求换一个新 id 会让客户端以为会话丢了。
+- 协议版本默认 `2026-07-28`；`initialize` 回显客户端请求的版本，旧客户端仍能握手。
 - 协议方法：`initialize`、`ping`、`tools/list`、`tools/call`。工具级失败以 `isError: true` 的结果返回
   （客户端能读到产品自己的句子），协议级失败才是 JSON-RPC error。
 
@@ -42,7 +49,7 @@ CIXI_MCP_TOKEN=<随机串>   # 设置后每个请求都要求 Authorization: Bea
 
 未设置时行为完全不变；设置后缺头或错头返回 `401` + `WWW-Authenticate: Bearer`。
 
-## 从 Docker 里的客户端接入（OpenBot 等）
+## 从 Docker 里的客户端接入
 
 容器里的 `127.0.0.1` 是容器自己，不是你的机器。两件事必须同时成立：
 
@@ -51,6 +58,18 @@ CIXI_MCP_TOKEN=<随机串>   # 设置后每个请求都要求 Authorization: Bea
 2. 客户端地址写 `http://host.docker.internal:<端口>/api/mcp`（Docker Desktop 的宿主别名）。
 
 同时设置 `CIXI_MCP_TOKEN`，否则等于把画布写权限开放给整个局域网。
+
+## 宿主包
+
+```bash
+python tools/gen_host_bundles.py --out build/host-bundles
+```
+
+生成 Codex（`AGENTS.md` + `.agents/skills/caixihui` + `mcp.toml`）、WorkBuddy（`connector-meta.json` +
+`mcp.json` + `skills/`）、Kimi（`kimi.plugin.json` + `skills/`）、Claude（`.mcp.json` + `skills/`）与
+ChatGPT（Secure MCP Tunnel 说明）。包里的命令使用本机的 Python 与 `tools/mcp_server.py` 绝对路径，
+所以输出目录不进 git；移动仓库后重新生成。ChatGPT 网页只接受公网 HTTPS，使用 OpenAI Secure MCP Tunnel
+（或用户自己的隧道）把本机 MCP 接进去，不需要采析绘的云服务器。
 
 ## 画布的单点工具
 
