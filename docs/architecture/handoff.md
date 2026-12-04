@@ -48,6 +48,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 | `2521fd73` | `docs_search` 真工具 + 技能名单对齐与债务门禁 |
 | `23455674` | Python 扩展接回助手工具面（7 个 `python_*`） |
 | `8c17f3d0` | `workspace_import` + `run_cmd`（无 shell、白名单），技能债务清零 |
+| `674c835e` | P12.6 助手工具面 = 产品工具 + `internal` 操作，注册收敛到 `surfaces.register_all` |
 | `288958c2` | P12.4 操作审计 + 项目写操作 `--dry-run` |
 | `dd4a9ea4` | P12.2 画布/运行绑定 `.cixi` 项目 |
 
