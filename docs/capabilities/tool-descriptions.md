@@ -123,6 +123,13 @@
 | `code_search` | read:code | 有界源码搜索（20 条命中）；云端按名拒绝 |
 | `code_read` | read:code | 一个源码文件（≤400 行）；只用于引用或补丁提案 |
 
+### `workspace.py` — 本机的表与程序（仅本机，非 shell）
+
+| 工具 | 权限 | 读什么 / 什么时候不该用 |
+|---|---|---|
+| `workspace_import` | write:project | 把本机一个表文件（CSV/TSV/TXT/Excel/JSON/文献导出）按上传面板同一套解析器导入为数据集；附件请走上传，不要用路径 |
+| `run_cmd` | exec:command | 跑**一个**白名单程序（python/git/node/pytest/catbus/curl…），无 shell、无管道/重定向，返回退出码与有界输出；长任务用运行节点，读文件用文件工具 |
+
 ### `python.py` — 本账号的脚本库与工作文件（仅本机，非沙箱）
 
 | 工具 | 权限 | 读什么 / 什么时候不该用 |

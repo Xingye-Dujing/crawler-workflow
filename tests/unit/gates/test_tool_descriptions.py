@@ -33,6 +33,7 @@ PERMISSIONS = {
     'read:web',
     'ask',
     'exec:model',
+    'exec:command',
     'read:python',
     'write:python',
     'exec:python',
@@ -62,15 +63,16 @@ class TestEveryToolIsSelectable:
         assert not wide, f'{wide} take more than eight parameters; split the tool instead'
 
     def test_no_tool_takes_free_form_code(self):
-        """A `code`/`script` parameter would make a read tool an execution surface.
+        """A `code`/`command` parameter would make a READ tool an execution surface.
 
-        ``python_*`` is the one designed execution surface — behind ``ai_allow_python``, the machine
-        administrator, and a named refusal on a hosted deployment — so it is allowed to carry a body.
-        Any other tool that grows one is the defect this test exists to catch.
+        The execution surface is declared by permission: ``exec:*`` (and the Python library's write,
+        which stores bodies) may carry a program or a script; everything else may not. A read tool
+        that grows one is the defect this test exists to catch.
         """
+        executable = {'exec:python', 'exec:command', 'write:python'}
         offenders = []
         for name, spec in _specs().items():
-            if str(getattr(spec, 'permission', '') or '') in ('write:python', 'exec:python'):
+            if str(getattr(spec, 'permission', '') or '') in executable:
                 continue
             for parameter in (spec.parameters or {}).get('properties') or {}:
                 if parameter.lower() in ('code', 'script', 'python', 'command', 'shell'):

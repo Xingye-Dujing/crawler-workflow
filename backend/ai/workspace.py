@@ -209,6 +209,131 @@ def _decode(raw: bytes) -> str:
     return raw.decode('utf-8', errors='replace')
 
 
+#: Characters a command may not contain. There is no shell here: a pipe, a redirect, a separator or
+#: a substitution would make one whitelisted program into an arbitrary script.
+_SHELL_CHARS = ('|', '&', ';', '<', '>', '`', '$(')
+#: The one thing that decides whether a program may run at all: its own name, never its arguments.
+COMMAND_MAX_SECONDS = 300
+
+
+def _outside_quotes(text: str) -> str:
+    """The command line with every quoted run removed.
+
+    A metacharacter inside quotes is an argument's own character (``python -c "a; b"``), and this
+    runner never gives the line to a shell — only an unquoted pipe, redirect or separator is the
+    shape that must be refused.
+    """
+    kept: list[str] = []
+    quote = ''
+    for char in text:
+        if quote:
+            if char == quote:
+                quote = ''
+            continue
+        if char in ('"', "'"):
+            quote = char
+            continue
+        kept.append(char)
+    return ''.join(kept)
+
+
+def _split_command(command: str) -> list[str]:
+    """A command line as argv, without ever handing it to a shell.
+
+    Windows keeps backslashes inside quotes, so it splits with ``posix=False`` and strips the
+    wrapping quotes; POSIX splits normally. An empty or unparsable line is refused by name.
+    """
+    import shlex
+
+    text = str(command or '').strip()
+    if not text:
+        raise AIError('ai.commandEmpty', kind='bad_request')
+    bare = _outside_quotes(text)
+    found = next((char for char in _SHELL_CHARS if char in bare), '')
+    if found:
+        raise AIError('ai.commandShell', kind='bad_request', char=found)
+    try:
+        argv = shlex.split(text, posix=os.name != 'nt')
+    except ValueError as exc:
+        raise AIError('ai.commandUnparsable', kind='bad_request', detail=str(exc)[:160]) from exc
+    stripped = [part[1:-1] if len(part) >= 2 and part[0] == part[-1] == '"' else part for part in argv]
+    return [part for part in stripped if part]
+
+
+def run_command(
+    command: str,
+    *,
+    timeout: int = 120,
+    cancel_event=None,
+) -> dict:
+    """Run one whitelisted program with no shell, in the project root (else the app root).
+
+    Output is read as bytes and decoded by hand (a piped child writes the console code page, not
+    UTF-8), each stream is capped, and the process is terminated on timeout or Stop. Exit codes are
+    reported, never raised: a non-zero command is an answer the agent must read.
+    """
+    import shutil
+    import time
+
+    _refuse_machine()
+    argv = _split_command(command)
+    program = os.path.splitext(os.path.basename(argv[0]))[0].lower()
+    if program not in ALLOWED_COMMANDS:
+        raise AIError('ai.commandNotAllowed', kind='capability', name=argv[0])
+    resolved = shutil.which(argv[0])
+    if not resolved:
+        raise AIError('ai.commandMissing', kind='capability', name=argv[0])
+    argv[0] = resolved
+    cwd = app_root() or os.getcwd()
+    from services.projects.store import active_project
+
+    project = active_project()
+    if project is not None:
+        cwd = str(project.root)
+    seconds = max(1, min(COMMAND_MAX_SECONDS, int(timeout or 120)))
+    started = time.monotonic()
+    try:
+        proc = subprocess.Popen(
+            argv,
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            stdin=subprocess.DEVNULL,
+            **popen_kwargs(),
+        )
+    except OSError as exc:
+        raise AIError('ai.commandSpawnFailed', kind='capability', detail=str(exc)[:200]) from exc
+    timed_out = cancelled = False
+    deadline = started + seconds
+    while proc.poll() is None:
+        if cancel_event is not None and getattr(cancel_event, 'is_set', lambda: False)():
+            cancelled = True
+            break
+        if time.monotonic() > deadline:
+            timed_out = True
+            break
+        time.sleep(0.05)
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    out, err = proc.communicate()
+    return {
+        'command': command,
+        'cwd': cwd,
+        'exit_code': proc.returncode,
+        'ok': proc.returncode == 0 and not (timed_out or cancelled),
+        'stdout': _decode(out or b'')[:MAX_CAPTURE],
+        'stderr': _decode(err or b'')[:MAX_CAPTURE],
+        'truncated': len(out or b'') > MAX_CAPTURE or len(err or b'') > MAX_CAPTURE,
+        'timed_out': timed_out,
+        'cancelled': cancelled,
+        'duration_ms': int((time.monotonic() - started) * 1000),
+    }
+
+
 def import_path(target: str, name: str = '', display: str = '') -> dict:
     """Import an ABSOLUTE path (the framework's workspace already resolved it)."""
     import pandas as pd
@@ -217,6 +342,7 @@ def import_path(target: str, name: str = '', display: str = '') -> dict:
     from services.biblio.importer import BiblioDecodeError, decode_text, parse_bytes, parse_frame, parse_text
     from services.datasets.store import SOURCE_UPLOAD
 
+    _refuse_machine()
     if not os.path.isfile(target):
         raise AIError('ai.workspaceNotFile', kind='bad_request', path=display or target)
     filename = str(name or os.path.basename(target))

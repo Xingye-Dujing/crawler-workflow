@@ -41,6 +41,7 @@ MUTATING = frozenset(
         'model_rerank',
         'request_dataset_access',
         'rerun_node',
+        'run_cmd',
         'workflow_delete',
         'workflow_export',
         'workflow_rename',
@@ -97,7 +98,7 @@ def _annotations(tool_name: str, permission: str) -> dict:
         'readOnlyHint': read_only,
         'destructiveHint': not read_only and tool_name in MUTATING,
         'idempotentHint': read_only,
-        'openWorldHint': str(permission) in ('read:code', 'read:web'),
+        'openWorldHint': str(permission) in ('read:code', 'read:web', 'exec:command'),
     }
 
 

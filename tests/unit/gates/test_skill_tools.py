@@ -4,10 +4,7 @@
 verbs this skill brings". A name with no handler is worse than a missing line: the model plans around
 a call that will fail, and nothing in the suite noticed when the engine swap left several behind.
 
-The remaining debt is the host toolset the harness has not ported (python_*, run_cmd,
-workspace_import). It is listed here with a reason and a plan item, and an entry that stops being
-needed fails the gate — exemptions are debt, not furniture. Deleting a skill's use of a tool is
-always allowed.
+The remaining debt list (``DEBT``) exists for the same reason; it is empty today.
 """
 
 from __future__ import annotations
@@ -20,12 +17,9 @@ from ai.tools.policy import CONTROL_TOOLS
 pytestmark = pytest.mark.unit
 
 #: ``{skill_id: {tool_name: reason}}`` — one entry per tool the harness does not offer yet.
-DEBT: dict[str, dict[str, str]] = {
-    'catbus': {
-        'run_cmd': 'P12.6: the harness offers no command tool (no shell surface by design)',
-        'workspace_import': 'P12.6: workspace_import is a host tool the harness has not ported',
-    },
-}
+#: Empty: every name a built-in skill teaches is a handler this build can call. A new gap must be
+#: added here with a reason and a plan item, or the skill is teaching a call that will fail.
+DEBT: dict[str, dict[str, str]] = {}
 
 
 def _skills() -> dict:

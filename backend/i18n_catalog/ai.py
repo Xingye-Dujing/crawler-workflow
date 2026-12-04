@@ -83,6 +83,12 @@ ZH = {
     'ai.auditLedgerFailed': '审计账本写入失败，本次操作本身已经执行。',
     'ai.agentModeUnsupported': '这个版本没有 plan 模式：每一轮都能读写。把模式切回 build 再发送。',
     'ai.thinkingUnsupported': '当前供应商/模型不支持深度思考（{detail}）。关掉“深度思考”再发送。',
+    'ai.commandEmpty': '命令为空。',
+    'ai.commandShell': '命令里不能有 shell 字符（{char}）：这里没有 shell，只接受一个程序和它的参数。',
+    'ai.commandUnparsable': '命令行无法解析：{detail}',
+    'ai.commandNotAllowed': '“{name}”不在允许的命令清单里。',
+    'ai.commandMissing': '在 PATH 里找不到“{name}”。',
+    'ai.commandSpawnFailed': '程序启动失败：{detail}',
     'ai.workflowNotFound': '找不到工作流“{name}”。',
     'ai.workflowNodeNotFound': '工作流“{name}”里没有节点“{node}”。',
     'ai.workflowNameTaken': '已有同名工作流“{name}”；没有覆盖。',
@@ -272,6 +278,14 @@ EN = {
     'ai.thinkingUnsupported': (
         'The selected provider/model does not support deep thinking ({detail}). Turn it off and send again.'
     ),
+    'ai.commandEmpty': 'The command is empty.',
+    'ai.commandShell': (
+        'A shell character ({char}) is not allowed: there is no shell here — pass one program and its arguments.'
+    ),
+    'ai.commandUnparsable': 'The command line could not be parsed: {detail}',
+    'ai.commandNotAllowed': '“{name}” is not on the command allowlist.',
+    'ai.commandMissing': '“{name}” was not found on PATH.',
+    'ai.commandSpawnFailed': 'The program could not be started: {detail}',
     'ai.workflowNotFound': 'No saved workflow named “{name}”.',
     'ai.workflowNodeNotFound': 'Workflow “{name}” has no node “{node}”.',
     'ai.workflowNameTaken': 'A workflow named “{name}” already exists; nothing was overwritten.',

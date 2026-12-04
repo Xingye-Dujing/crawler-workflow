@@ -81,10 +81,9 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
   Secure MCP Tunnel 只写了步骤，未做过端到端。
 - **请求字段**：`references`、`thinking`、`web_search`、`agent_mode` 都已逐项消费（前两个生效，`plan` 按名
   拒绝）。旧面板的 Plan 开关还在，但发送会被拒；assistant-ui 切换时直接去掉这个开关。
-- **技能的工具债务**：`docs_search`、`python_*`（7 个，含 `python_run`）已是真工具，`capabilities` 已改名
-  `capability_catalog`，`project_facts` 从名单移除（它本来就在系统提示里）；只剩 catbus 技能的 `run_cmd`、
-  `workspace_import`（harness 没有命令面）。`tests/unit/gates/test_skill_tools.py` 把这三处记为**有原因的
-  债务**：新增一个不存在的工具名会失败，债务清掉后没删条目也会失败。
+- **技能的工具债务：已清零**。`docs_search`、`workspace_import`、`run_cmd`、7 个 `python_*` 都是产品工具；
+  `capabilities` 改名 `capability_catalog`；`project_facts` 从名单移除（它本来就在系统提示里）。
+  `tests/unit/gates/test_skill_tools.py` 的债务表为空：任何技能再写一个不存在的工具都会失败。
 - **并发回合**：`turn_inbox` 存储存在但 `HarnessService.turn` 未接线；第二条消息会直接开新一轮。
 - **AI 面板**：`ai_ui/` 只是 4 文件原型（仅文本流式），没有路由、构建产物、工具卡/审批/产物/续传、
   OMM-ZEN 主题。
@@ -102,8 +101,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
    `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
 2. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
 3. **项目的 datasets**：把内容寻址库落进 `.cixi/datasets/`（工作流按 id 引用，需一起解决引用边界）。
-4. **P12.6 宿主工具债务**：只剩 catbus 技能的 `run_cmd`、`workspace_import`（命令面/工作区导入），
-   端口或改技能后删掉 `test_skill_tools.py` 的债务表；然后才是“内置 Agent 改用操作注册表”。
+4. **P12.6 操作注册表**：内置 Agent 改用操作注册表，删除重复的工具/操作描述（宿主工具债务已清零）。
 5. **10 题任务评测**、**assistant-ui 面板切换**、**桌面打包实测**（各自独立批次）。
 
 ## 6. 关键命令
