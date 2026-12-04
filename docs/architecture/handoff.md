@@ -23,9 +23,9 @@
 - **AI 前端**：仍是 `backend/static/js/ai/` 的 24 个手写模块、约 6,165 行；assistant-ui 切换未开始。
 
 **验证基线（最近一次全量 fast tier）**：`12,721 passed / 7 skipped / 387 deselected`，`11:14`；
-其中 1 条失败是跑批期间改名的旧收集（`current` → `active_project`），已单独通过、未在该读数里重跑，
-下一次全量收口时更新。`ruff check`/`format --check` 干净；product 与 tests 两个 pylint tier 均
-`10.00/10`；整洁门禁 0。
+其中 1 条失败是跑批期间改名的旧收集（`current` → `active_project`），已单独通过、未在该读数里重跑。
+P12.4 之后又加了 13 条用例，只跑了相关域（operations/capabilities/MCP/API/gates/i18n 共 2,591 条全绿，
+两个 pylint tier 10.00、ruff 与整洁门禁 0）；下一次全量收口时更新读数。
 
 ## 2. 已提交的 P12 进展
 
@@ -35,6 +35,7 @@
 | `59109ad9` | P12.1 MCP 改为操作投影 + 五种宿主包生成器 |
 | `073b967e` | P12.2 `.cixi/` 项目目录 + workflow revision |
 | `7afc2a64` | P12.2 项目台账与导出绑定（`runs/runs.db`、`exports/`、`project.busy`） |
+| `758dc963` | P12.4 审批三条通道 + 审计账本与 `operation.audit` |
 | `288958c2` | P12.4 操作审计 + 项目写操作 `--dry-run` |
 | `dd4a9ea4` | P12.2 画布/运行绑定 `.cixi` 项目 |
 
