@@ -40,6 +40,8 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 | `758dc963` | P12.4 审批三条通道 + 审计账本与 `operation.audit` |
 | `6602556d` | P11 回合开关（thinking/web_search/agent_mode）+ `web_search`/`fetch_url` 工具 |
 | `f344d1fd` | P12.4 项目边界：`agents.allowed_groups` 限定外部宿主 |
+| `bc616426` | P12.4 边界读写入口（`project.policy` / `policy_write`） |
+| `2521fd73` | `docs_search` 真工具 + 技能名单对齐与债务门禁 |
 | `288958c2` | P12.4 操作审计 + 项目写操作 `--dry-run` |
 | `dd4a9ea4` | P12.2 画布/运行绑定 `.cixi` 项目 |
 
@@ -100,7 +102,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 2. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
 3. **项目的 datasets**：把内容寻址库落进 `.cixi/datasets/`（工作流按 id 引用，需一起解决引用边界）。
 4. **P12.6 宿主工具债务**：把 `python_*`、`run_cmd`、`workspace_import` 端口进 harness（或改技能），
-   清掉 `test_skill_tools.py` 里的债务表；这也是「内置 Agent 改用操作注册表」的前置。
+   清掉 `test_skill_tools.py` 里的债务表；这也是“内置 Agent 改用操作注册表”的前置。
 5. **10 题任务评测**、**assistant-ui 面板切换**、**桌面打包实测**（各自独立批次）。
 
 ## 6. 关键命令
