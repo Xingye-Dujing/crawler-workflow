@@ -55,6 +55,7 @@ BACKEND_PACKAGES = {
     'scheduling',
     'services',
     'sessions',
+    'surfaces',
 }
 
 #: ``core`` may only reach the standard library, the message catalogue, and these dated exceptions.

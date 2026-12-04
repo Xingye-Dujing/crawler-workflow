@@ -176,6 +176,7 @@ _LOCAL_PACKAGES = {
     'scheduling',
     'services',
     'sessions',
+    'surfaces',
 }
 
 

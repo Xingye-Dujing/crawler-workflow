@@ -45,6 +45,7 @@ _PROJECT_DIRS = (
     'sessions',
     'services',
     'static',
+    'surfaces',
     'tests',
     'tools',
 )

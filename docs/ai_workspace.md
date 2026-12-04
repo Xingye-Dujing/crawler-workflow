@@ -14,6 +14,8 @@ backend/ai/                     领域层：providers、tools、skills、validat
                                 monitors、reference_text、workflow_draft、python 桥
 backend/ai_host/harness/        唯一 Agent 引擎适配层（LangGraph 1.2 + Deep Agents 0.7）
 backend/ai_host/store/          内联 MIT 存储，沿用 <account>/ai_workspace/ai.db
+backend/surfaces/               操作投影：cli.py（python tools/cixi.py）、product.py（注册操作）
+backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 ```
 
 一轮的路径：`POST /chat` → `ChatRequest` → `HarnessWorkspace.ask` → `HarnessService.turn` →

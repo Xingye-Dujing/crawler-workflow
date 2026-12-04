@@ -58,6 +58,7 @@
 > WorkBuddy、Kimi、DeepSeek Harness、Claude 与采析绘自己的 Agent 共用；画布与 CLI 读写同一份项目文件。
 
 - [ ] P12.0 操作清单：`Operation` 数据类、注册表、投影器；先把 5 个只读操作接上
+  （注册表 + `capability/dataset/workflow/run` 只读操作 + `python tools/cixi.py` 已落地；MCP/OpenAPI 投影待接）
 - [ ] P12.1 CLI + stdio MCP：`cixi` 命令树、`--json`、错误码；Codex 与 WorkBuddy 各跑通一次
 - [ ] P12.2 项目目录：`.cixi/` 布局、workflow revision、运行/产物记录；画布改为读写文件
 - [ ] P12.3 能力覆盖：节点/算子/图表/文献/成稿全部操作化；OpenAPI + SDK 类型 + 技能生成

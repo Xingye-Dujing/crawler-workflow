@@ -160,6 +160,7 @@ _BACKEND_PACKAGES = {
     'scheduling',
     'services',
     'sessions',
+    'surfaces',
 }
 _SCAN_TREES = ('backend', 'tools', 'desktop', 'ml_train')
 _SKIP_PARTS = ('site-packages', 'node_modules', '__pycache__', '.venv', '.venv-build', 'build', 'dist', 'third_party')

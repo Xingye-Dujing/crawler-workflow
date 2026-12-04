@@ -1,0 +1,128 @@
+"""``cixi`` — the operation registry as a command line (ADR-009).
+
+The command tree is generated from the operations: ``dataset.preview`` becomes
+``cixi dataset preview``, arguments come from the operation's JSON Schema, and the same handler the
+MCP server calls is invoked here. No surface owns a second copy of a description or a parser.
+
+Exit codes: 0 ok, 2 bad arguments (argparse), 3 named refusal, 4 handler failure.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from typing import Any
+
+from capabilities_kernel import operations
+from capabilities_kernel.operations import OperationError
+
+from surfaces import product as product_operations
+
+EXIT_OK = 0
+EXIT_REFUSED = 3
+EXIT_FAILED = 4
+CATALOG = '@catalog'
+
+
+def _json_arg(value: str):
+    """A JSON literal, or ``@path`` for a file; a bare string is not a JSON object by accident."""
+    text = str(value or '').strip()
+    if text.startswith('@'):
+        with open(text[1:], encoding='utf-8') as handle:
+            return json.load(handle)
+    try:
+        return json.loads(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f'not JSON and not @file: {text[:60]!r}') from exc
+
+
+def _add_argument(parser: argparse.ArgumentParser, name: str, schema: dict, required: bool) -> None:
+    kind = str(schema.get('type') or 'string')
+    if kind == 'boolean':
+        parser.add_argument(f'--{name}', action=argparse.BooleanOptionalAction, default=schema.get('default'))
+        return
+    options = {'required': required}
+    if kind == 'integer':
+        options['type'] = int
+    elif kind == 'number':
+        options['type'] = float
+    elif kind in ('object', 'array'):
+        options['type'] = _json_arg
+    else:
+        options['type'] = str
+    if 'default' in schema and not required:
+        options['default'] = schema['default']
+    if required and kind == 'string':
+        # A required id reads naturally as a positional: `cixi dataset preview ds-1`.
+        options.pop('required', None)
+        parser.add_argument(name, metavar=name.replace('_', '-'), **options)
+    else:
+        parser.add_argument(f'--{name.replace("_", "-")}', dest=name, metavar=name.replace('_', '-'), **options)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog='cixi', description='采析绘 operations over a command line.')
+    sub = parser.add_subparsers(dest='group', required=True)
+    groups: dict[str, argparse.ArgumentParser] = {}
+    verbs: dict[str, Any] = {}
+    for operation in operations.all_operations():
+        if operation.group not in groups:
+            groups[operation.group] = sub.add_parser(operation.group, help=f'{operation.group} operations')
+            verbs[operation.group] = groups[operation.group].add_subparsers(dest='verb', required=True)
+        command_parser = verbs[operation.group].add_parser(
+            operation.verb,
+            help=operation.title,
+            description=operation.description,
+        )
+        command_parser.add_argument('--json', action='store_true', help='machine-readable JSON output')
+        command_parser.set_defaults(operation=operation.id)
+        required = set(operation.input_schema.get('required') or ())
+        for name, schema in (operation.input_schema.get('properties') or {}).items():
+            _add_argument(command_parser, name, schema, name in required)
+    catalog = sub.add_parser('ops', help='list every operation')
+    catalog.add_argument('--json', action='store_true', help='machine-readable JSON output')
+    catalog.set_defaults(operation=CATALOG)
+    return parser
+
+
+def _arguments(namespace: argparse.Namespace) -> dict:
+    skip = {'group', 'verb', 'json', 'operation'}
+    return {key: value for key, value in vars(namespace).items() if key not in skip and value is not None}
+
+
+def _print_catalog(as_json: bool) -> None:
+    rows = operations.public_catalog()
+    if as_json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return
+    for row in rows:
+        marks = ','.join(row['surface'])
+        print(f'{row["id"]:<24} {row["title"]}  [{marks}]')
+
+
+def main(argv: list[str] | None = None) -> int:
+    product_operations.register_product_operations()
+    parser = build_parser()
+    namespace = parser.parse_args(argv)
+    if namespace.operation == CATALOG:
+        _print_catalog(namespace.json)
+        return EXIT_OK
+    operation = operations.get(namespace.operation)
+    if operation is None:
+        print(f'{namespace.operation}: unknown operation', file=sys.stderr)
+        return EXIT_REFUSED
+    try:
+        result = operation.handler(_arguments(namespace), {'caller': 'cli'})
+    except OperationError as exc:
+        print(f'{exc.code}: {exc.message}', file=sys.stderr)
+        return EXIT_REFUSED
+    except Exception as exc:  # the CLI reports the reason; the caller never sees a bare traceback
+        print(f'{type(exc).__name__}: {exc}', file=sys.stderr)
+        return EXIT_FAILED
+    print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+    return EXIT_OK
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

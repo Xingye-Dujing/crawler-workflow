@@ -77,6 +77,7 @@ for package in (
     'scheduling',
     'i18n_catalog',
     'runtime',
+    'surfaces',
 ):
     hiddenimports += package_module_names(BACKEND, package)
 hiddenimports += [
