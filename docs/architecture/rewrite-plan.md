@@ -77,6 +77,7 @@
   `surfaces/agent.py` 里合并“全部产品工具 + `surface` 含 `internal` 的手写操作”，并写明内置同意走
   `request_approval`、操作层审批门只对外部调用方）
 - [ ] P12.7 插件生态：能力包、远程 MCP 提供者、注册表
-- [ ] P12.8 项目状态收尾：datasets 与 agent 会话落进 `.cixi/`（ADR-009 的“项目目录是唯一状态”）
+- [x] P12.8 项目状态收尾：datasets 落进 `.cixi/datasets/datasets.db`（按“只切作用域”：项目内只看项目库，
+  关闭回账号库，不复制不回退）；agent 会话仍在 `ai.db`，作为剩余项
 - **DoD**：同一操作在 CLI/MCP/OpenAPI 的名称、参数、错误码一致；四个本机宿主各完成一次真实任务；
   ChatGPT 网页经隧道只读可用、写操作需审批；没有第二份工具描述或项目状态。

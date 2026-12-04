@@ -80,6 +80,10 @@ def test_status_reports_the_counts(tmp_path):
 
 
 def test_status_counts_the_run_ledger_and_the_export_files(tmp_path):
+    import pandas as pd
+    from runtime.stores import register_dataset_result
+
+    from services.projects.store import bind, unbind
     from services.runs.store import RunStore
 
     project = Project(tmp_path)
@@ -90,6 +94,12 @@ def test_status_counts_the_run_ledger_and_the_export_files(tmp_path):
     finally:
         ledger.close()
     assert project.status()['runs'] == 1
+    bind(tmp_path)
+    try:
+        register_dataset_result(pd.DataFrame({'text': ['a row']}), name='one.csv')
+    finally:
+        unbind()
+    assert project.status()['datasets'] == 1, 'the count is the project library, not files in the folder'
     (project.exports_dir / 'figure.png').write_bytes(b'x')
     (project.exports_dir / 'group').mkdir()
     (project.exports_dir / 'group' / 'figure.pdf').write_bytes(b'x')
@@ -114,6 +124,27 @@ def test_the_run_store_moves_with_the_open_project(tmp_path):
     # Closing the project returns the scope to its account ledger, which never saw that entry.
     assert Path(get_run_store().db_path) != project.runs_dir / 'runs.db'
     assert get_run_store().load_queue() == []
+
+
+def test_the_dataset_library_moves_with_the_open_project(tmp_path):
+    import pandas as pd
+    from runtime.stores import get_dataset_store, register_dataset_result
+
+    from services.projects.store import bind, unbind
+
+    project = Project(tmp_path)
+    project.init('paper')
+    account_id, _ = register_dataset_result(pd.DataFrame({'text': ['account row']}), name='account.csv')
+    bind(tmp_path)
+    try:
+        assert Path(get_dataset_store().db_path) == project.datasets_dir / 'datasets.db'
+        assert get_dataset_store().get(account_id) is None, 'no fallback to the account library'
+        project_id, _ = register_dataset_result(pd.DataFrame({'text': ['project row']}), name='project.csv')
+        assert get_dataset_store().get(project_id) is not None
+    finally:
+        unbind()
+    assert get_dataset_store().get(account_id) is not None, 'closing the project returns the account library'
+    assert get_dataset_store().get(project_id) is None
 
 
 def test_switching_projects_is_refused_while_a_run_is_live(tmp_path):

@@ -230,7 +230,7 @@ my-paper/
 ├── .cixi/
 │   ├── project.json         # 名称、默认模型、权限、导出目录
 │   ├── workflows/           # 画布文件（JSON，带 revision）
-│   ├── datasets/            # 预留：项目的表文件（当前数据集仍是账号级内容寻址库）
+│   ├── datasets/            # 数据集库 datasets.db（导入的表；任务按内容哈希去重）
 │   ├── runs/                # 运行台账 runs.db（行、日志、续跑索引都在里面）
 │   ├── exports/             # 图表、报告、LaTeX、PDF、分组
 │   ├── agent/               # 预留：会话、产物、记忆（当前仍在账号目录）
@@ -242,11 +242,13 @@ my-paper/
 - **workflow JSON 是唯一画布状态**：节点、连线、参数、`revision`。画布保存时 `If-Match: revision`，
   CLI/MCP 修改时同样递增；冲突按名拒绝（`workflow.revision_conflict`），不静默覆盖。
 - 画布是文件的编辑器/查看器，不是数据库的另一个副本；打开文件、保存文件、运行都走同一服务层。
-- **打开项目后，随项目走的是三样东西**：`workflows/`、运行台账 `runs/runs.db`、产物 `exports/`。
-  运行记录与图表/报告都写进项目目录，关闭项目后回到账号目录；因此运行中或排队时拒绝切换
-  （`project.busy`），不会把台账从正在写入的 worker 脚下移走。
-- 数据集仍按内容哈希去重、存在账号级 `datasets.db`（`datasets/` 目录保留给项目的表文件）；
-  cookies、账号档案、AI 会话与计划任务属于人，不随项目走。
+- **打开项目后，随项目走的是四样东西**：`workflows/`、运行台账 `runs/runs.db`、数据集库
+  `datasets/datasets.db`、产物 `exports/`。运行记录、数据集、图表/报告都写进项目目录，关闭项目后回到
+  账号目录；因此运行中或排队时拒绝切换（`project.busy`），不会把台账从正在写入的 worker 脚下移走。
+- **数据集按项目隔离，不做回退**：打开项目后列表/导入都属于该项目，账号库里已有的数据集在项目内按
+  “找不到”拒绝（不静默回退），关闭项目就回来。项目 `datasets/` 里的表按内容哈希去重，跨项目复制同一份
+  表得到同一个 id，但读取只认当前库。
+- cookies、账号档案、AI 会话与计划任务属于人，不随项目走。
 - 外部 Agent 可以直接读写 `notes/`、`paper/` 与 `.cixi/workflows/`；采析绘的操作保证 schema 与
   revision，不阻止外部编辑。
 

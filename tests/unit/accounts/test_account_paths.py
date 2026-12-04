@@ -73,13 +73,15 @@ def test_an_open_project_moves_workflows_runs_and_exports_only(monkeypatch, tmp_
         meta = Path(project.root) / '.cixi'
         assert live.workflow_dir == str(meta / 'workflows')
         assert live.runs_db == str(meta / 'runs' / 'runs.db')
+        assert live.datasets_db == str(meta / 'datasets' / 'datasets.db')
         assert live.export_dir == str(meta / 'exports')
-        # Cookies, datasets and the AI workspace are still the person's, not the folder's.
+        # Cookies, the AI workspace and the audit ledger stay the person's, not the folder's.
         assert live.cookie_dir == account.cookie_dir
-        assert live.datasets_db == account.datasets_db
         assert live.ai_db == account.ai_db
+        assert live.python_scripts_db == account.python_scripts_db
         # ``scope()`` answers about the account itself, never the project.
         assert paths.scope().runs_db == account.runs_db
+        assert paths.scope().datasets_db == account.datasets_db
     finally:
         unbind()
     assert paths.active().runs_db == account.runs_db

@@ -209,8 +209,8 @@ def housekeep_every_account() -> None:
 
     Only a scope that already holds something needs the sweep: opening a store for every account
     would CREATE an empty ``runs.db`` per account (the stores are lazy on purpose) and hold each
-    handle open until shutdown. An open project moves the run ledger out of the account tree, so
-    the project's file is the third thing that counts.
+    handle open until shutdown. An open project moves both the run ledger and the dataset library
+    out of the account tree, so the project's files count too.
     """
     from runtime import paths, stores
     from runtime.account_context import Account
@@ -222,10 +222,9 @@ def housekeep_every_account() -> None:
             continue
         user_paths = paths.for_user(row['user_id'])
         with account_context.use(Account(row['user_id'], row['username'], row['role'])):
-            ledger = paths.active().runs_db
-            if not (
-                os.path.isfile(user_paths.runs_db) or os.path.isfile(user_paths.datasets_db) or os.path.isfile(ledger)
-            ):
+            live = paths.active()
+            wanted = (user_paths.runs_db, user_paths.datasets_db, live.runs_db, live.datasets_db)
+            if not any(os.path.isfile(candidate) for candidate in wanted):
                 continue
             try:
                 housekeep(force=True)

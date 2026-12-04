@@ -38,6 +38,11 @@ class Housekeeping:
         """The run ledger this sweep is bound to — a project switch moves it to another file."""
         return str(self._run_store.db_path)
 
+    @property
+    def datasets(self) -> str:
+        """The dataset library this sweep is bound to — a project switch moves it too."""
+        return str(self._dataset_store.db_path)
+
     def _interval_seconds(self) -> float:
         raw = self._interval() if callable(self._interval) else self._interval
         return max(0.0, float(raw))

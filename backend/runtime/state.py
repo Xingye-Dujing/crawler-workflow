@@ -196,15 +196,19 @@ execute_lock = threading.Lock()
 
 #: Read-through cache of loaded datasets. The store is the source of truth, so anything
 #: registered days ago still resolves even after this empties; entries are inserted, popped
-#: and `.clear()`-ed in place. Keys are ``(scope, dataset_id)``: dataset ids are content hashes,
-#: so two accounts that upload identical bytes get the same id — a cache keyed by the id alone
-#: would hand one account the other's frame.
+#: and `.clear()`-ed in place. Keys are ``(scope, project, dataset_id)``: dataset ids are content
+#: hashes, so two accounts — or two projects — that hold identical bytes get the same id, and a
+#: cache keyed by the id alone would hand one of them the other's frame instead of letting its own
+#: library answer "not found".
 _dataset_cache: dict = {}
 
 
 def dataset_cache_key(dataset_id) -> tuple:
-    """The one spelling of a cache key: which scope, which content id."""
-    return (account_context.scope_key(), str(dataset_id))
+    """The one spelling of a cache key: which scope, which open project, which content id."""
+    from runtime import project_context
+
+    opened = project_context.root(paths.scope().data_dir)
+    return (account_context.scope_key(), str(opened or ''), str(dataset_id))
 
 
 def drop_cached_dataset(dataset_id) -> None:

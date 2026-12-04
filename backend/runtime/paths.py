@@ -215,5 +215,6 @@ def active_for(user_id: str) -> DataPaths:
         base,
         workflow_dir=str(meta / 'workflows'),
         runs_db=str(meta / 'runs' / 'runs.db'),
+        datasets_db=str(meta / 'datasets' / 'datasets.db'),
         export_dir=str(meta / 'exports'),
     )

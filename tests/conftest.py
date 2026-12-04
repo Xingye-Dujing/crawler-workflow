@@ -603,10 +603,11 @@ def client(app_module, data_root, request):
     # The housekeeper caches both store handles, so it has to be rebuilt
     # alongside them or a later test would sweep an already-closed database.
     stores._HOUSEKEEPER = None
-    # A store planted here was not opened by ``get_run_store``, so it carries no project mark;
-    # ``None`` makes the store adopt this test's scope instead of being replaced by one opened
-    # at ``Config.RUNS_DB`` (the fixture's file is deliberately unique per test).
+    # A store planted here was not opened by ``get_run_store``/``get_dataset_store``, so it carries
+    # no project mark; ``None`` makes it adopt this test's scope instead of being replaced by one
+    # opened at ``Config.RUNS_DB`` (the fixture's file is deliberately unique per test).
     stores._RUN_STORE_PROJECT = None
+    stores._DATASET_STORE_PROJECT = None
     stores._HOUSEKEEPER_PROJECT = None
     module._dataset_cache.clear()
     stdout_backup = sys.stdout
@@ -634,6 +635,7 @@ def client(app_module, data_root, request):
         stores._BIBLIO_STORE = None
         stores._WORKFLOW_HISTORY_STORE = None
         stores._RUN_STORE_PROJECT = None
+        stores._DATASET_STORE_PROJECT = None
         stores._HOUSEKEEPER_PROJECT = None
         # Per-account slots too: they hold SQLite handles on this test's tmp files, and Windows
         # will not delete a directory while one is open. Releasing them here is also what keeps

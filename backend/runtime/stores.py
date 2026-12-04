@@ -72,8 +72,12 @@ class _UserStores:
 
     def dataset_store(self) -> DatasetStore:
         with self._lock:
-            if self._dataset is None:
-                self._dataset = DatasetStore(paths.for_user(self.user_id).ensure().datasets_db)
+            wanted = paths.active_for(self.user_id).ensure().datasets_db
+            if self._dataset is None or self._dataset.db_path != wanted:
+                # Datasets follow the open project too: a project carries its tables. Released, not
+                # closed, for the same reason as the ledger above.
+                self._dataset = DatasetStore(wanted)
+                self._housekeeper = None
         return self._dataset
 
     def biblio_store(self) -> BiblioStore:
@@ -97,9 +101,10 @@ class _UserStores:
 
     def housekeeper(self) -> Housekeeping:
         with self._lock:
-            ledger = paths.active_for(self.user_id).runs_db
-            if self._housekeeper is None or self._housekeeper.ledger != ledger:
-                # The sweep holds both stores, and the run half is the one a project moves.
+            live = paths.active_for(self.user_id)
+            wanted = (live.runs_db, live.datasets_db)
+            if self._housekeeper is None or (self._housekeeper.ledger, self._housekeeper.datasets) != wanted:
+                # The sweep holds both stores, and a project moves both of them.
                 self._housekeeper = Housekeeping(
                     self.run_store(),
                     self.dataset_store(),
@@ -121,7 +126,7 @@ class _UserStores:
             self._housekeeper = None
 
     def forget_project_stores(self) -> None:
-        """Release the ledger and sweep handles so a switched project opens its own file.
+        """Release the handles that follow a switched project so the next call opens its own files.
 
         Released rather than closed on purpose: a concurrent request may still hold the old
         store, and closing under it answers “Cannot operate on a closed database”. ``sqlite3``
@@ -130,6 +135,7 @@ class _UserStores:
         with self._lock:
             self._housekeeper = None
             self._run = None
+            self._dataset = None
 
 
 _USER_STORES: dict[str, _UserStores] = {}
@@ -294,23 +300,35 @@ def user_slots() -> dict:
 
 
 def forget_project_stores() -> None:
-    """Drop the handles that follow an open project, so the next call opens the new ledger.
+    """Drop the handles that follow an open project, so the next call opens the new files.
 
     The project binding calls this after the pointer moved. It is a release, never a close:
-    see :meth:`_UserStores.forget_project_stores`. Workflow files, the run ledger and
-    exports follow the project; datasets, cookies and AI state do not, so those handles stay.
+    see :meth:`_UserStores.forget_project_stores`. Workflow files, the run ledger, the dataset
+    library and exports follow the project; cookies, the AI store and schedules do not.
+
+    The dataset read-through cache is dropped with it: its keys are account-scoped (content ids are
+    hashes), so a frame read from the account library would otherwise answer a lookup the project
+    library cannot find — the fallback this switch deliberately does not have.
     """
+    from runtime.state import clear_cached_datasets
+
     slot = _user_slot()
     if slot is not None:
         slot.forget_project_stores()
+        clear_cached_datasets()
         return
     global _RUN_STORE, _RUN_STORE_PROJECT, _HOUSEKEEPER, _HOUSEKEEPER_PROJECT
+    global _DATASET_STORE, _DATASET_STORE_PROJECT
     with _RUN_STORE_LOCK:
         _RUN_STORE = None
         _RUN_STORE_PROJECT = None
     with _HOUSEKEEPER_LOCK:
         _HOUSEKEEPER = None
         _HOUSEKEEPER_PROJECT = None
+    with _DATASET_LOCK:
+        _DATASET_STORE = None
+        _DATASET_STORE_PROJECT = None
+    clear_cached_datasets()
 
 
 # ─── Durable run state ──────────────────────────────────────────
@@ -400,22 +418,35 @@ def get_housekeeper() -> Housekeeping:
 
 #: The store behind every persisted file (uploaded/pasted/cleaned), opened on first use.
 _DATASET_STORE = None
+#: Which project the current dataset store was opened for (``''`` = the account library); ``None``
+#: marks a store the test harness planted, adopted by the scope it was planted in (see _RUN_STORE).
+_DATASET_STORE_PROJECT = None
 #: Guards both this singleton's creation and ``app``'s read-through ``_dataset_cache`` — ``app``
 #: imports the very object back so the cache writers and the store creation still share one lock.
 _DATASET_LOCK = threading.Lock()
 
 
 def get_dataset_store() -> DatasetStore:
-    """The single SQLite store behind persisted files, opened on first use."""
+    """The single SQLite store behind persisted files, opened on first use.
+
+    It follows the scope's open project: a project carries its own tables, so a switched project
+    must hand back a store on the new file, never the account library behind it.
+    """
     slot = _user_slot()
     if slot is not None:
         return slot.dataset_store()
-    global _DATASET_STORE
-    if _DATASET_STORE is None:
-        with _DATASET_LOCK:
-            if _DATASET_STORE is None:
-                _DATASET_STORE = DatasetStore()
-    return _DATASET_STORE
+    global _DATASET_STORE, _DATASET_STORE_PROJECT
+    opened = _project_key()
+    if _DATASET_STORE is not None and _DATASET_STORE_PROJECT in (None, opened):
+        _DATASET_STORE_PROJECT = opened
+        return _DATASET_STORE
+    with _DATASET_LOCK:
+        if _DATASET_STORE is not None and _DATASET_STORE_PROJECT in (None, opened):
+            _DATASET_STORE_PROJECT = opened
+            return _DATASET_STORE
+        _DATASET_STORE = DatasetStore(paths.active().datasets_db)
+        _DATASET_STORE_PROJECT = opened
+        return _DATASET_STORE
 
 
 # ─── Lexicon store ──────────────────────────────────────────────

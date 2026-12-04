@@ -196,8 +196,8 @@ class Project:
             'root': str(self.root),
             'name': str(meta.get('name') or ''),
             'workflows': len(self.workflows().list_workflows()),
-            'datasets': _count_files(self.datasets_dir),
-            'runs': _count_runs(self.runs_dir / 'runs.db'),
+            'datasets': _count_rows(self.datasets_dir / 'datasets.db', 'datasets'),
+            'runs': _count_rows(self.runs_dir / 'runs.db', 'runs'),
             'exports': _count_files(self.exports_dir),
         }
 
@@ -209,19 +209,27 @@ def _count_files(directory: Path) -> int:
     return sum(1 for path in directory.rglob('*') if path.is_file())
 
 
-def _count_runs(ledger: Path) -> int | None:
-    """Rows in a project's run ledger, or ``None`` when the file exists but cannot be read.
+#: The two project indexes whose size `status` reports. A mapping, not an f-string: no table name
+#: from outside ever reaches SQL.
+_COUNT_SQL = {'runs': 'SELECT COUNT(*) FROM runs', 'datasets': 'SELECT COUNT(*) FROM datasets'}
+
+
+def _count_rows(ledger: Path, table: str) -> int | None:
+    """Rows in one of a project's own SQLite indexes, or ``None`` when it exists but is unreadable.
 
     ``None`` is not ``0``: an unreadable ledger is a fact the caller must not round down to
-    "this project never ran anything". A missing file IS zero — nobody has run there yet.
+    "this project never ran/had anything". A missing file IS zero — nothing has been written yet.
     """
     if not ledger.is_file():
         return 0
+    sql = _COUNT_SQL.get(table)
+    if sql is None:
+        raise ValueError(f'no count query for {table!r}')
     try:
         # ``closing``, not ``with connect(...)``: the connection's own context manager commits a
         # transaction, it does not close the handle (which on Windows keeps the file locked).
         with contextlib.closing(sqlite3.connect(ledger, timeout=2)) as conn:
-            return int(conn.execute('SELECT COUNT(*) FROM runs').fetchone()[0])
+            return int(conn.execute(sql).fetchone()[0])
     except sqlite3.Error:
         return None
 
