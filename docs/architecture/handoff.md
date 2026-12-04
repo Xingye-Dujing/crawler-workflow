@@ -42,6 +42,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 | `f344d1fd` | P12.4 项目边界：`agents.allowed_groups` 限定外部宿主 |
 | `bc616426` | P12.4 边界读写入口（`project.policy` / `policy_write`） |
 | `2521fd73` | `docs_search` 真工具 + 技能名单对齐与债务门禁 |
+| `23455674` | Python 扩展接回助手工具面（7 个 `python_*`） |
 | `288958c2` | P12.4 操作审计 + 项目写操作 `--dry-run` |
 | `dd4a9ea4` | P12.2 画布/运行绑定 `.cixi` 项目 |
 
