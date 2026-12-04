@@ -889,6 +889,61 @@ out.storedTwoRounds = {
     details: workspace._dom.chat.querySelectorAll('details.ai-tool-detail').length,
 };
 
+/* The framework's stored row shape — what the live API actually returns: a `turn_id` COLUMN (not
+   meta.turn_id), BLOCKS instead of one `content` string, and a tool result in its own block. A
+   reload used to draw an EMPTY user bubble (the text lives in blocks[0]) and one bubble per
+   assistant row because the grouping only read meta.turn_id. */
+workspace._messages = [
+    {
+        id: 'fu1',
+        turn_id: 't-fw',
+        role: 'user',
+        status: 'done',
+        blocks: [
+            { type: 'text', text: '第一问' },
+            { type: 'text', text: '[note.txt]\nattachment body that is context, not the question' },
+        ],
+        meta: { attachments: ['note.txt'] },
+    },
+    {
+        id: 'fa1',
+        turn_id: 't-fw',
+        role: 'assistant',
+        status: 'done',
+        blocks: [{ type: 'tool_use', id: 'call_fw', name: 'run_status', input: {}, status: 'done' }],
+        meta: {},
+        usage: {},
+    },
+    {
+        id: 'ft1',
+        turn_id: 't-fw',
+        role: 'tool',
+        status: 'done',
+        blocks: [{ type: 'tool_result', tool_use_id: 'call_fw', content: { done: 3 }, is_error: false }],
+        meta: { tool: 'run_status', call_id: 'call_fw' },
+    },
+    {
+        id: 'fa2',
+        turn_id: 't-fw',
+        role: 'assistant',
+        status: 'done',
+        blocks: [{ type: 'text', text: '答案在。' }],
+        meta: {},
+        usage: {},
+    },
+];
+workspace._turnsById = new Map();
+workspace._renderMessages([]);
+const fwUser = workspace._dom.chat.querySelector('.ai-message.user');
+out.storedFrameworkRows = {
+    userText: String((fwUser && fwUser.querySelector('.ai-user-text') || {}).textContent || ''),
+    attachment: String((workspace._dom.chat.querySelector('.ai-attachment') || {}).textContent || ''),
+    bubbles: workspace._dom.chat.querySelectorAll('.ai-message.assistant').length,
+    tools: workspace._dom.chat.querySelectorAll('.ai-tool').length,
+    details: workspace._dom.chat.querySelectorAll('details.ai-tool-detail').length,
+    deviceText: String(workspace._dom.chat.textContent || ''),
+};
+
 /* Which model answered a saved conversation, and this session's numbers (tokens, cache hit rate,
    estimated money, balance). Both are the server's facts; the panel only words them. */
 workspace._bootstrap.conversations = [

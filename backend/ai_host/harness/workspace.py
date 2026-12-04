@@ -1,0 +1,271 @@
+"""The workspace-shaped door to the new engine.
+
+`api/ai_workspace.py` calls a workspace: ``ask(request)``, ``answer(...)``, ``stop(...)`` and a long
+list of reads. Swapping the engine should replace those three verbs and nothing else, so this class
+implements them with the harness and forwards every other attribute to the legacy workspace.
+
+That is also why the switch lives in ``WorkspaceManager.workspace``: the routes keep calling the
+same object and never learn which engine answered. A rollback is one environment variable, not a
+deploy.
+"""
+
+from __future__ import annotations
+
+from ai_host.harness.errors import HarnessError
+from ai_host.harness.reads import WorkspaceReads
+
+
+def _answer_value(answers, custom: str, call_id: str):
+    """The panel's answer payload as the value one card expects.
+
+    The card sends a map keyed by call id (plus optional free text); an approval may arrive as
+    ``{'approved': True}``. Both shapes are folded here so the runner only ever sees one value.
+    """
+    if isinstance(answers, dict):
+        value = answers.get(call_id)
+        if isinstance(value, dict) and 'approved' in value:
+            return 'approve' if value.get('approved') else 'reject'
+        if value is not None:
+            return value
+        if isinstance(answers.get('approved'), bool):
+            return 'approve' if answers['approved'] else 'reject'
+        if custom:
+            return custom
+        return answers
+    return answers if answers is not None else custom
+
+
+class HarnessWorkspace(WorkspaceReads):
+    """One account's harness behind the legacy workspace's three turn verbs."""
+
+    def __init__(self, host, account: str, service_factory=None, store=None, workspace_base=None):
+        super().__init__(host, account, service_factory=service_factory, store=store, workspace_base=workspace_base)
+        self._active: dict[str, object] = {}
+
+    @property
+    def host(self):
+        return self._host
+
+    @property
+    def store(self):
+        """The product's store, never the legacy one: routes read ``workspace.store`` directly."""
+        return self._store_for_reads()
+
+    def _service(self, **kwargs):
+        if self._factory is not None:
+            return self._factory(account=self._account, **kwargs)
+        from ai_host.harness.factory import service
+
+        return service(account=self._account, **kwargs)
+
+    def _pinned_skills(self, ids) -> list[tuple[str, str]]:
+        """The skills this turn pins, as ``(id, body)`` in the order the panel listed them.
+
+        Deep Agents discovers skills from disk and lets the model choose; an explicit selection is a
+        product promise that the body is in THIS turn without the model having to load it. An unknown
+        id is refused by name, never silently dropped.
+        """
+        wanted = [str(item).strip() for item in (ids or []) if str(item).strip()]
+        if not wanted:
+            return []
+        from ai import skills as product_skills
+
+        from ai_host.harness import plugins
+
+        declared = dict(product_skills.all_skills())
+        declared.update(plugins.skill_overlay(self._store_for_reads(), self._account))
+        pinned = []
+        for skill_id in wanted:
+            spec = declared.get(skill_id)
+            if spec is None:
+                raise HarnessError(f'unknown skill {skill_id!r}', key='skill.unknown', status=400)
+            pinned.append((skill_id, str(getattr(spec, 'prompt', '') or '')))
+        return pinned
+
+    def ask(self, request):
+        payload = getattr(request, 'context_payload', None) or {}
+        pinned = self._pinned_skills(getattr(request, 'skills', None))
+        service = self._service(
+            conversation_id=str(getattr(request, 'conversation_id', '') or ''),
+            provider_id=str(getattr(request, 'provider', '') or ''),
+            model=str(getattr(request, 'model', '') or ''),
+            api_key=str(getattr(request, 'api_key', '') or ''),
+        )
+        text = str(getattr(request, 'text', '') or '')
+        block = self._reference_block(payload.get('references'))
+        if block:
+            text = f'本轮引用（用户用 @ 指定）：\n\n{block}\n\n---\n\n{text}'
+        attachments = payload.get('attachments') or []
+        events = service.turn(
+            text,
+            attachments,
+            pinned=pinned,
+            tool_context=self._tool_context(request, payload),
+        )
+        self._active[service.conversation_id] = service
+        return events
+
+    def _reference_block(self, rows) -> str:
+        """The user's ``@`` references as bounded text; a stale id is named, never dropped silently."""
+        from ai import reference_text
+
+        parts = []
+        used = 0
+        for row in rows or []:
+            kind = str((row or {}).get('kind') or '')
+            identifier = str((row or {}).get('id') or '')
+            if not kind or not identifier:
+                continue
+            text = str(self._host.resolve_reference(kind, identifier) or '').strip()
+            if not text:
+                parts.append(f'（引用 {kind}:{identifier} 已不可读，已跳过）')
+                continue
+            room = reference_text.TURN_CHARS - used
+            if room <= 0:
+                parts.append(f'（其余引用超出本轮 {reference_text.TURN_CHARS} 字符预算，已省略）')
+                break
+            parts.append(text[:room])
+            used += len(text[:room])
+        return '\n\n'.join(parts)
+
+    def _tool_context(self, request, payload: dict) -> dict:
+        """What a tool may read as this turn's fallback: identity plus the composer's own context."""
+        context = {
+            'account': self._account,
+            'provider': str(getattr(request, 'provider', '') or ''),
+            'model': str(getattr(request, 'model', '') or ''),
+            'api_key': str(getattr(request, 'api_key', '') or ''),
+        }
+        for key in ('dataset_id', 'run_id'):
+            if payload.get(key):
+                context[key] = str(payload[key])
+        return context
+
+    def answer(self, conversation_id, call_id, answers, *, custom: str = '', api_key: str = '', **_kwargs):
+        row = self._store_for_reads().get_conversation(str(conversation_id or ''), self._account) or {}
+        service = self._service(
+            conversation_id=str(conversation_id or ''),
+            provider_id=str(row.get('provider') or ''),
+            model=str(row.get('model') or ''),
+            api_key=str(api_key or ''),
+        )
+        value = _answer_value(answers, str(custom or ''), str(call_id or ''))
+        events = service.answer(str(call_id or ''), value)
+        self._active[service.conversation_id] = service
+        return events
+
+    def usage(self, conversation_id: str) -> dict:
+        """Token totals for one conversation, aggregated from the store's usage rows.
+
+        The price table belonged to the old provider catalog; until the product's prices are wired
+        here, ``cost`` is ``None`` and ``cost_complete`` is false — the panel shows tokens, not a
+        made-up amount.
+        """
+        lines: dict[tuple[str, str], dict] = {}
+        totals = {'prompt': 0, 'completion': 0, 'cached': 0, 'reasoning': 0, 'calls': 0}
+        for row in self._store_for_reads().conversation_usage(conversation_id):
+            provider = str(row.get('provider') or '')
+            model = str(row.get('model') or '')
+            line = lines.setdefault(
+                (provider, model),
+                {
+                    'provider': provider,
+                    'model': model,
+                    'prompt_tokens': 0,
+                    'completion_tokens': 0,
+                    'cached_tokens': 0,
+                    'calls': 0,
+                },
+            )
+            for key, target in (
+                ('prompt_tokens', 'prompt'),
+                ('completion_tokens', 'completion'),
+                ('cached_tokens', 'cached'),
+            ):
+                value = int(row.get(key) or 0)
+                line[key] += value
+                totals[target] += value
+            totals['reasoning'] += int(row.get('reasoning_tokens') or 0)
+            line['calls'] += int(row.get('calls') or 0)
+            totals['calls'] += int(row.get('calls') or 0)
+        return {
+            'prompt_tokens': totals['prompt'],
+            'completion_tokens': totals['completion'],
+            'cached_tokens': totals['cached'],
+            'reasoning_tokens': totals['reasoning'],
+            'total_tokens': totals['prompt'] + totals['completion'],
+            'cache_hit_rate': round(totals['cached'] / totals['prompt'], 4) if totals['prompt'] else 0.0,
+            'calls': totals['calls'],
+            'cost': None,
+            'currency': '',
+            'cost_complete': False,
+            'models': list(lines.values()),
+        }
+
+    def subscribe(self, turn_id: str, after: int = 0):
+        """Replay a turn's durable log from ``after``, then stop when it leaves the running states."""
+        import time
+
+        store = self._store_for_reads()
+        cursor = int(after or 0)
+        while True:
+            for item in store.turn_events(turn_id, cursor):
+                cursor = int(item.get('seq') or cursor)
+                yield item
+            turn = store.get_turn(turn_id)
+            if not turn:
+                return
+            state = str(turn.get('state') or '')
+            if state in ('settled', 'interrupted', 'awaiting_user'):
+                for item in store.turn_events(turn_id, cursor):
+                    yield item
+                return
+            time.sleep(0.2)
+
+    def retry(self, conversation_id: str, account: str = 'default', api_key: str = ''):
+        """Re-run the last user text with the provider/model that turn used."""
+        from ai_host.store._compat import message_text
+
+        store = self._store_for_reads()
+        last = store.last_message(conversation_id, 'user')
+        if not last:
+
+            def _empty():
+                yield {'type': 'error', 'key': 'retry.noUserTurn', 'message': '没有可重跑的用户消息'}
+
+            return _empty()
+        origin = store.get_turn(str(last.get('turn_id') or ''), account or self._account) or {}
+        service = self._service(
+            conversation_id=conversation_id,
+            provider_id=str(origin.get('provider') or ''),
+            model=str(origin.get('model') or ''),
+            api_key=api_key,
+        )
+        events = service.retry_turn(message_text(last))
+        self._active[service.conversation_id] = service
+        return events
+
+    def steer(self, conversation_id: str, text: str) -> bool:
+        """Queue guidance for the live turn; the middleware applies it at the next model call.
+
+        ``False`` means no runner is streaming in this process — a queued command nothing would read
+        is exactly the silent failure this method used to refuse.
+        """
+        text = str(text or '').strip()
+        if not text:
+            return False
+        service = self._active.get(str(conversation_id or ''))
+        runner = getattr(service, 'runner', None) if service is not None else None
+        turn_id = str(getattr(runner, 'turn_id', '') or '')
+        if not turn_id:
+            return False
+        self._store_for_reads().add_turn_command(turn_id, 'steer', {'text': text})
+        return True
+
+    def stop(self, conversation_id) -> bool:
+        service = self._active.get(str(conversation_id or ''))
+        runner = getattr(service, 'runner', None) if service is not None else None
+        if runner is None:
+            return False
+        runner.stop()
+        return True

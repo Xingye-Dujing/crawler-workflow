@@ -1,0 +1,290 @@
+"""The switch and the facade: the routes keep calling a workspace, only three verbs change hands."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+pytest.importorskip('deepagents')
+pytest.importorskip('langgraph')
+
+pytestmark = pytest.mark.unit
+
+
+class FakeRunner:
+    def __init__(self):
+        self.stopped = False
+        self.turn_id = ''
+
+    def stop(self):
+        self.stopped = True
+
+
+class FakeService:
+    def __init__(self, conversation_id='conv_1'):
+        self.conversation_id = conversation_id
+        self.runner = FakeRunner()
+        self.turns = []
+        self.answers = []
+
+    def turn(self, text, attachments=None, pinned=None, tool_context=None):
+        self.turns.append((text, attachments, pinned, tool_context))
+        return iter([{'type': 'text', 'text': 'ok'}])
+
+    def answer(self, call_id, value):
+        self.answers.append((call_id, value))
+        return iter([{'type': 'done'}])
+
+
+class Legacy:
+    def __init__(self):
+        self.store = SimpleNamespace(
+            get_conversation=lambda conversation_id, account='': {'provider': 'ollama', 'model': 'm1'}
+        )
+
+    def providers(self):
+        return [{'id': 'ollama'}]
+
+
+def test_the_harness_is_the_default_and_still_delegates_reads(tmp_path, monkeypatch):
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.manager import WorkspaceManager
+
+    monkeypatch.delenv('CIXI_FLAG_AGENT_HARNESS', raising=False)
+    workspace = WorkspaceManager(str(tmp_path)).workspace('default')
+    assert isinstance(workspace, HarnessWorkspace)
+    assert workspace.providers()
+
+
+def test_the_manager_always_returns_the_harness(tmp_path):
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.manager import WorkspaceManager
+
+    workspace = WorkspaceManager(str(tmp_path)).workspace('default')
+    assert isinstance(workspace, HarnessWorkspace)
+    assert workspace.providers()
+
+
+def test_ask_passes_the_request_and_its_attachments():
+    from ai_host.harness.workspace import HarnessWorkspace
+
+    captured = {}
+    service = FakeService()
+
+    def factory(*, account, **kwargs):
+        captured.update({'account': account, **kwargs})
+        return service
+
+    facade = HarnessWorkspace(Legacy(), 'a1', service_factory=factory, store=Legacy().store)
+    request = SimpleNamespace(
+        text='你好',
+        conversation_id='',
+        provider='ollama',
+        model='qwen3.5:4b',
+        api_key='k',
+        context_payload={'attachments': [{'type': 'text', 'text': '附件'}]},
+    )
+    events = list(facade.ask(request))
+
+    assert events == [{'type': 'text', 'text': 'ok'}]
+    assert captured == {
+        'account': 'a1',
+        'conversation_id': '',
+        'provider_id': 'ollama',
+        'model': 'qwen3.5:4b',
+        'api_key': 'k',
+    }
+    assert service.turns == [
+        (
+            '你好',
+            [{'type': 'text', 'text': '附件'}],
+            [],
+            {'account': 'a1', 'provider': 'ollama', 'model': 'qwen3.5:4b', 'api_key': 'k'},
+        )
+    ]
+
+
+def test_references_are_expanded_and_tool_context_carries_the_composer_choice():
+    from ai_host.harness.workspace import HarnessWorkspace
+
+    class Host(Legacy):
+        @staticmethod
+        def resolve_reference(kind, identifier):
+            return '' if identifier == 'missing' else f'{kind}:{identifier} 的内容'
+
+    service = FakeService()
+    facade = HarnessWorkspace(Host(), 'a1', service_factory=lambda **kwargs: service, store=Host().store)
+    request = SimpleNamespace(
+        text='总结',
+        conversation_id='',
+        provider='ollama',
+        model='m1',
+        api_key='k',
+        skills=[],
+        context_payload={
+            'references': [{'kind': 'dataset', 'id': 'd1'}, {'kind': 'run', 'id': 'missing'}],
+            'dataset_id': 'd1',
+            'run_id': 'r1',
+        },
+    )
+    list(facade.ask(request))
+
+    text, _attachments, _pinned, context = service.turns[0]
+    assert 'dataset:d1 的内容' in text
+    assert 'run:missing 已不可读' in text
+    assert text.endswith('总结')
+    assert context == {
+        'account': 'a1',
+        'provider': 'ollama',
+        'model': 'm1',
+        'api_key': 'k',
+        'dataset_id': 'd1',
+        'run_id': 'r1',
+    }
+
+
+def test_the_runner_binds_and_resets_the_tool_context():
+    from ai_host.harness.runner import HarnessRunner
+    from ai_host.harness.tools import context
+
+    seen = {}
+
+    class Graph:
+        def stream(self, payload, config, stream_mode):
+            seen['inside'] = dict(context())
+            yield 'updates', {}
+
+    runner = HarnessRunner(Graph(), 'a1:c1', tool_context={'dataset_id': 'd1'})
+    assert [event['type'] for event in runner.ask('x')] == ['done']
+    assert seen['inside'] == {'dataset_id': 'd1'}
+    assert context() == {}
+
+
+def test_answer_maps_the_card_value_and_stop_reaches_the_runner():
+    from ai_host.harness.workspace import HarnessWorkspace
+
+    service = FakeService()
+    facade = HarnessWorkspace(Legacy(), 'a1', service_factory=lambda **kwargs: service, store=Legacy().store)
+
+    list(facade.answer('conv_1', 'q1', {'q1': 'ds1'}, api_key='k'))
+    assert service.answers == [('q1', 'ds1')]
+
+    list(facade.answer('conv_1', 'q2', {'approved': True}, api_key='k'))
+    assert service.answers[-1] == ('q2', 'approve')
+
+    assert facade.stop('conv_1') is True
+    assert service.runner.stopped is True
+    assert facade.stop('unknown') is False
+
+
+class StrictLegacy:
+    """Any delegation is a failure: these methods must be answered by the product's own store."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f'delegated to the legacy facade: {name}')
+
+
+def test_the_store_reads_never_touch_the_legacy_facade(tmp_path):
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
+
+    conversation = facade.create_conversation('a1', '标题')
+    assert [row['id'] for row in facade.conversations('a1')] == [conversation['id']]
+    facade.store.append_message(conversation['id'], 't1', 'user', [{'type': 'text', 'text': '你好'}])
+    assert [row['role'] for row in facade.messages(conversation['id'])] == ['user']
+    facade.add_file('a1', 'a.txt', '/tmp/a.txt', 3)
+    assert [row['name'] for row in facade.files('a1')] == ['a.txt']
+    facade.add_memory('a1', '记住这件事')
+    assert facade.artifacts('a1') == []
+
+
+def test_subscribe_replays_from_the_cursor_and_ends(tmp_path):
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
+    conversation = facade.create_conversation('a1', '重连')
+    store.create_turn('t1', conversation['id'], 'a1')
+    store.append_turn_event('t1', {'type': 'text', 'text': 'a'})
+    store.append_turn_event('t1', {'type': 'text', 'text': 'b'})
+    store.set_turn_state('t1', 'settled')
+
+    assert [row['text'] for row in facade.subscribe('t1')] == ['a', 'b']
+    assert [row['text'] for row in facade.subscribe('t1', after=1)] == ['b']
+
+
+def test_retry_reuses_the_last_turns_provider_and_text(tmp_path):
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    conversation = store.create_conversation('a1', '重跑')
+    store.append_message(conversation['id'], 't1', 'user', [{'type': 'text', 'text': '重跑我'}])
+    store.create_turn('t1', conversation['id'], 'a1', provider='deepseek', model='deepseek-chat')
+
+    seen = {}
+
+    class RetryService(FakeService):
+        def retry_turn(self, text):
+            seen['text'] = text
+            return iter([{'type': 'done'}])
+
+    facade = HarnessWorkspace(
+        StrictLegacy(),
+        'a1',
+        service_factory=lambda **kwargs: seen.update(kwargs) or RetryService(),
+        store=store,
+    )
+    list(facade.retry(conversation['id'], 'a1', 'k'))
+
+    assert seen['provider_id'] == 'deepseek'
+    assert seen['model'] == 'deepseek-chat'
+    assert seen['text'] == '重跑我'
+
+
+def test_steer_refuses_instead_of_queueing_a_command_nothing_reads(tmp_path):
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
+    conversation = facade.create_conversation('a1', '插话')
+    store.create_turn('t2', conversation['id'], 'a1')
+    store.set_turn_state('t2', 'streaming')
+
+    assert facade.steer(conversation['id'], '改一下') is False
+    assert store.take_turn_commands('t2') == [], 'a refused steer must not leave a command behind'
+
+
+def test_create_conversation_binds_a_folder_under_the_workspace_tree(tmp_path):
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store, workspace_base=tmp_path / 'workspaces')
+    conversation = facade.create_conversation('a1', '文件夹')
+
+    state = facade.workspace('a1', conversation['id']).describe()
+    assert state['configured'] is True and state['exists'] is True
+    assert state['folder'].endswith(conversation['id'])
+    assert facade.workspace('a1', conversation['id']).clear_root()['configured'] is False
+
+
+def test_steer_is_accepted_only_while_a_runner_is_live(tmp_path):
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
+    service = FakeService()
+    service.runner.turn_id = 't1'
+    facade._active['conv_1'] = service
+
+    assert facade.steer('conv_1', '改用 ds2') is True
+    assert store.take_turn_commands('t1') == [('steer', {'text': '改用 ds2'})]
+    assert facade.steer('unknown', 'x') is False

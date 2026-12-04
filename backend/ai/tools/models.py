@@ -151,7 +151,8 @@ TOOLS = (
     ToolSpec(
         'models_catalog',
         'Read the registered local models: task, labels, output columns, measured quality and '
-        'speed, licence, and whether THIS machine can run each one. Call this before choosing a model.',
+        'speed, licence, and whether THIS machine can run each one. Call this before choosing a model. '
+        'Never use it to run inference; call model_infer once a model is chosen.',
         {
             'type': 'object',
             'properties': {

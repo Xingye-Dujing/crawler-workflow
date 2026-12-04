@@ -11,11 +11,9 @@ from __future__ import annotations
 import base64
 import json
 
-from agent_workspace import AIError as AgentError
-from agent_workspace import ChatRequest
-from agent_workspace import config as workspace_config
-from agent_workspace.errors import WorkspaceError
-from ai_host.conversation_view import public_conversation, repair_conversation_title
+from ai_host.conversation_view import pending_questions, public_conversation, repair_conversation_title
+from ai_host.harness.errors import HarnessError, register_errors
+from ai_host.harness.request import ChatRequest
 from ai_host.providers import resolve_model
 from ai_host.wire import attachments as _attachments
 from ai_host.wire import legacy_events as _legacy_events
@@ -30,7 +28,7 @@ def _sse(events):
         yield f'data: {json.dumps(item, ensure_ascii=False, default=str)}\n\n'
 
 
-def _error(exc: WorkspaceError):
+def _error(exc: HarnessError):
     payload = exc.to_dict()
     payload['ok'] = False
     return jsonify(payload), 400
@@ -66,6 +64,7 @@ def _int_arg(value, default: int, low: int, high: int) -> int:
 
 def create_blueprint(manager):
     blueprint = Blueprint('ai_workspace', __name__, url_prefix='/api/ai/ws')
+    register_errors(blueprint, _error)
 
     def account() -> str:
         current = account_context.current()
@@ -104,26 +103,18 @@ def create_blueprint(manager):
     def chat():
         payload = body()
         context = context_payload(payload.get('context'))
-        for key in ('attachments', 'references', 'agent_mode', 'locale'):
+        for key in ('attachments', 'references'):
             if key in payload:
                 context[key] = payload[key]
         req = ChatRequest(
             text=str(payload.get('text') or ''),
             conversation_id=str(payload.get('conversation_id') or ''),
-            account=account(),
-            host=request.host_url.rstrip('/'),
-            lang=get_lang(),
-            # An empty list is the framework's own automatic routing request.
+            # An empty list means "let the model choose from the skill index".
             skills=[str(item) for item in (payload.get('skills') or []) if str(item).strip()],
             provider=str(payload.get('provider') or ''),
             model=resolve_model(str(payload.get('provider') or ''), str(payload.get('model') or '')),
             api_key=provider_key(),
             context_payload=context,
-            thinking=payload.get('thinking'),
-            web_search=payload.get('web_search'),
-            max_tokens=int(payload.get('max_tokens') or 0),
-            timeout=int(payload.get('timeout') or 120),
-            recipe_id=str(payload.get('recipe_id') or ''),
         )
         workspace = manager.workspace(account())
         try:
@@ -136,7 +127,7 @@ def create_blueprint(manager):
                 text = ''.join(str(item.get('text') or '') for item in events if item.get('type') == 'text')
                 return jsonify({'ok': True, 'events': events, 'text': text})
             return Response(_sse(_legacy_events(workspace.ask(req))), mimetype='text/event-stream')
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.get('/turns/<turn_id>')
@@ -161,7 +152,7 @@ def create_blueprint(manager):
         def replay():
             try:
                 yield from workspace.subscribe(turn_id, after)
-            except WorkspaceError:
+            except HarnessError:
                 return
 
         return Response(_sse(replay()), mimetype='text/event-stream')
@@ -200,21 +191,21 @@ def create_blueprint(manager):
 
     @blueprint.get('/providers')
     def providers():
-        return jsonify({'ok': True, 'providers': manager.workspace(account()).providers(account())})
+        return jsonify({'ok': True, 'providers': manager.workspace(account()).providers()})
 
     @blueprint.get('/providers/<provider_id>/models')
     def provider_models(provider_id):
         try:
-            models = manager.workspace(account()).models(provider_id, provider_key(), account())
+            models = manager.workspace(account()).models(provider_id, provider_key())
             return jsonify({'ok': True, 'models': models, 'provider': provider_id})
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.get('/providers/<provider_id>/balance')
     def provider_balance(provider_id):
         try:
-            return jsonify(manager.workspace(account()).balance(provider_id, provider_key(), account()))
-        except WorkspaceError as exc:
+            return jsonify(manager.workspace(account()).balance(provider_id, provider_key()))
+        except HarnessError as exc:
             if exc.key == 'provider.noBalance':
                 # The panel hides the block instead of showing a zero balance.
                 return jsonify({'ok': True, 'supported': False, 'provider': provider_id})
@@ -226,10 +217,10 @@ def create_blueprint(manager):
         try:
             return jsonify(
                 manager.workspace(account()).test_provider(
-                    provider_id, resolve_model(provider_id, str(payload.get('model') or '')), provider_key(), account()
+                    provider_id, resolve_model(provider_id, str(payload.get('model') or '')), provider_key()
                 )
             )
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return jsonify({'ok': False, 'error': exc.message, 'kind': exc.kind, 'key': exc.key}), 200
 
     @blueprint.get('/conversations')
@@ -271,6 +262,7 @@ def create_blueprint(manager):
                 'ok': True,
                 'conversation': public_conversation(row),
                 'messages': messages,
+                'pending_questions': pending_questions(workspace, conversation_id, account()),
                 'turns': list(reversed(workspace.store.list_turns(conversation_id, account(), limit=200))),
                 'active_turn': workspace.store.active_turn(conversation_id, account()),
                 'dataset_grants': dataset_access.active(conversation_id),
@@ -314,7 +306,7 @@ def create_blueprint(manager):
                 problems = workspace.catalog.history_problems(
                     provider, model, workspace.store.list_messages(conversation_id)
                 )
-            except AgentError as exc:
+            except HarnessError as exc:
                 return _error(exc)
             if problems:
                 return jsonify(
@@ -333,11 +325,7 @@ def create_blueprint(manager):
         payload = body()
         if not manager.workspace(account()).store.get_conversation(conversation_id, account()):
             return _not_found('conversation.unknown', conversation_id)
-        return jsonify(
-            manager.workspace(account()).context_preview(
-                str(payload.get('query') or ''), account(), context_payload(payload.get('context'))
-            )
-        )
+        return jsonify(manager.workspace(account()).context_preview(str(payload.get('query') or '')))
 
     @blueprint.post('/conversations')
     def create_conversation():
@@ -368,7 +356,7 @@ def create_blueprint(manager):
         try:
             memory = manager.workspace(account()).add_memory(account(), str(body().get('text') or ''))
             return jsonify({'ok': True, 'memory': memory})
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.delete('/memories/<memory_id>')
@@ -384,13 +372,13 @@ def create_blueprint(manager):
     def apply_artifact(artifact_id):
         try:
             return jsonify(manager.workspace(account()).apply_artifact(account(), artifact_id))
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.get('/settings')
     def settings():
         workspace = manager.workspace(account())
-        return jsonify({'ok': True, 'settings': workspace.settings.all(), 'schema': workspace_config.schema()})
+        return jsonify({'ok': True, 'settings': workspace.settings.all(), 'schema': workspace.settings_schema()})
 
     @blueprint.post('/settings')
     def set_setting():
@@ -399,7 +387,7 @@ def create_blueprint(manager):
             return jsonify(
                 manager.workspace(account()).set_setting(str(payload.get('key') or ''), payload.get('value'))
             )
-        except (KeyError, WorkspaceError) as exc:
+        except (KeyError, HarnessError) as exc:
             return jsonify({'ok': False, 'error': str(exc), 'key': 'settings.unknown'}), 400
 
     @blueprint.get('/usage')
@@ -419,7 +407,7 @@ def create_blueprint(manager):
             if payload.get('stream') is False:
                 return jsonify({'ok': True, 'events': list(_legacy_events(events))})
             return Response(_sse(_legacy_events(events)), mimetype='text/event-stream')
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.get('/conversations/<conversation_id>/export')
@@ -433,11 +421,7 @@ def create_blueprint(manager):
     @blueprint.post('/context')
     def context():
         payload = body()
-        return jsonify(
-            manager.workspace(account()).context_preview(
-                str(payload.get('query') or ''), account(), context_payload(payload.get('context'))
-            )
-        )
+        return jsonify(manager.workspace(account()).context_preview(str(payload.get('query') or '')))
 
     @blueprint.get('/references')
     def references():
@@ -474,7 +458,7 @@ def create_blueprint(manager):
                 account(),
             )
             return jsonify({'ok': True, 'recipe': state})
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.post('/recipes/skip')
@@ -487,12 +471,12 @@ def create_blueprint(manager):
                 account(),
             )
             return jsonify({'ok': True, 'recipe': state})
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.get('/health')
     def health():
-        return jsonify({'ok': True, 'service': 'agent-workspace'})
+        return jsonify({'ok': True, 'service': 'harness'})
 
     # ── skills / plugins / monitors / files / python ─────────────────────────
 
@@ -502,7 +486,7 @@ def create_blueprint(manager):
         if request.method == 'POST':
             try:
                 return jsonify({'ok': True, 'skill': workspace.save_skill(account(), body())})
-            except WorkspaceError as exc:
+            except HarnessError as exc:
                 return _error(exc)
         return jsonify({'ok': True, 'skills': workspace.skills.list(account())})
 
@@ -521,7 +505,7 @@ def create_blueprint(manager):
     def fork_skill(skill_id):
         try:
             return jsonify({'ok': True, 'skill': manager.workspace(account()).fork_skill(account(), skill_id)})
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.route('/plugins', methods=['GET', 'POST'])
@@ -529,9 +513,9 @@ def create_blueprint(manager):
         workspace = manager.workspace(account())
         if request.method == 'POST':
             try:
-                result = workspace.install_plugin(body(), account(), admin=bool(body().get('admin')))
+                result = workspace.install_plugin(body(), account())
                 return jsonify({'ok': True, **result})
-            except WorkspaceError as exc:
+            except HarnessError as exc:
                 return _error(exc)
         return jsonify({'ok': True, 'plugins': workspace.plugins_list()})
 
@@ -540,14 +524,14 @@ def create_blueprint(manager):
         try:
             result = manager.workspace(account()).toggle_plugin(plugin_id, account(), bool(body().get('enabled')))
             return jsonify({'ok': True, **result})
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.delete('/plugins/<plugin_id>')
     def uninstall_plugin(plugin_id):
         try:
             return jsonify({'ok': manager.workspace(account()).uninstall_plugin(plugin_id, account())})
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.route('/monitors', methods=['GET', 'POST'])
@@ -563,7 +547,7 @@ def create_blueprint(manager):
                 )
                 row = workspace.arm_monitor(account(), str(payload.get('conversation_id') or ''), conditions)
                 return jsonify({'ok': True, 'monitor': host_monitors.public_monitor(row)})
-            except WorkspaceError as exc:
+            except HarnessError as exc:
                 return _error(exc)
         return jsonify(
             {'ok': True, 'monitors': [host_monitors.public_monitor(row) for row in workspace.monitors_list(account())]}
@@ -787,7 +771,7 @@ def create_blueprint(manager):
         try:
             path = str(body().get('path') or '').strip()
             state = space.clear_root() if not path else space.set_root(path)
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
         return jsonify({'ok': True, 'workspace': state})
 
@@ -814,7 +798,7 @@ def create_blueprint(manager):
             else:
                 path = str(payload.get('path') or '').strip()
                 state = space.clear_root() if not path else space.set_root(path)
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
         return jsonify({'ok': True, 'workspace': state})
 
@@ -1055,8 +1039,8 @@ def create_blueprint(manager):
         if str(data.get('kind') or '') != 'skill-pack' and not policy.may_administer_machine():
             return jsonify({'ok': False, 'error': policy.machine_refusal_key(), 'key': 'machine.refused'}), 403
         try:
-            result = manager.workspace(account()).install_plugin(data, account(), admin=bool(data.get('admin')))
-        except WorkspaceError as exc:
+            result = manager.workspace(account()).install_plugin(data, account())
+        except HarnessError as exc:
             return _error(exc)
         except ValueError as exc:
             return jsonify({'ok': False, 'error': str(exc), 'key': 'plugin.badManifest'}), 400
@@ -1149,9 +1133,9 @@ def create_blueprint(manager):
         try:
             events = manager.workspace(account()).answer(
                 str(payload.get('conversation_id') or ''),
-                str(payload.get('call_id') or ''),
+                # The card names its pending call ``question_id``; the engine calls it ``call_id``.
+                str(payload.get('call_id') or payload.get('question_id') or ''),
                 payload.get('answers') or {},
-                account=account(),
                 custom=str(payload.get('custom') or ''),
                 api_key=provider_key(),
                 references=list(payload.get('references') or []),
@@ -1159,7 +1143,7 @@ def create_blueprint(manager):
             if payload.get('stream') is False:
                 return jsonify({'ok': True, 'events': list(_legacy_events(events))})
             return Response(_sse(_legacy_events(events)), mimetype='text/event-stream')
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     @blueprint.post('/stop')
@@ -1191,10 +1175,9 @@ def create_blueprint(manager):
                     str(payload.get('name') or ''),
                     account=account(),
                     conversation_id=str(payload.get('conversation_id') or ''),
-                    args=list(payload.get('args') or []),
                 )
             )
-        except WorkspaceError as exc:
+        except HarnessError as exc:
             return _error(exc)
 
     return blueprint

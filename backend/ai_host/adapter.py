@@ -1,4 +1,4 @@
-"""采析绘 as an agent-workspace host: the ONE place domain knowledge enters the framework.
+"""采析绘 as the harness host: the ONE place domain knowledge enters the engine.
 
 Nothing here re-implements the engine. Facts come from the product's generated project map, tools
 and skills are the existing registries converted to the framework's declarations. A tool keeps its
@@ -8,196 +8,60 @@ handler signature ``(args, ctx)``, so migration is a declaration change, not a r
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_workspace import DefaultHostAdapter
-from agent_workspace.config import BY_KEY, LEGACY_KEYS
-from agent_workspace.host import EventBus, HostEnvironment
-from agent_workspace.settings import FileSettings
-from agent_workspace.tools import CONTROL_TOOLS, generic_specs
-from agent_workspace.types import ArtifactGroup, SkillSpec, ToolSpec
 from ai import environment as product_environment
 from ai import files as product_files
-from ai import skills as legacy_skills
-from ai import tools as legacy_tools
 from ai import validators as legacy_validators
 from ai.context import project_facts
 from core.config import Config
-from runtime import account_context, run_events
-from runtime.settings import get_setting
-
-from ai_host.python_bridge import ProductPythonRuntime, ProductScriptLibrary
-
-#: framework key → the product setting that already owns it (``LEGACY_KEYS`` is the other direction).
-_PRODUCT_KEY = {framework: product for product, framework in LEGACY_KEYS.items()}
+from runtime import account_context
 
 
-class ProductSettings(FileSettings):
-    """The product's settings win for the keys it already owns; the framework file holds the rest.
-
-    This is the whole "settings migration": a user who set ``ai_max_tool_rounds`` in 采析绘 keeps that
-    value in the workspace, and a key the product has never heard of lives in the workspace's own
-    JSON. Nothing is copied at boot, so a later change in the product is seen on the next read.
-    """
-
-    def get(self, key: str, default=None):
-        product = _PRODUCT_KEY.get(key)
-        if product:
-            value = get_setting(product)
-            if value is not None:
-                setting = BY_KEY.get(key)
-                return setting.validate(value) if setting else value
-        return super().get(key, default)
-
-    def all(self) -> dict:
-        values = super().all()
-        for framework, product in _PRODUCT_KEY.items():
-            value = get_setting(product)
-            if value is not None:
-                setting = BY_KEY.get(framework)
-                values[framework] = setting.validate(value) if setting else value
-        return values
+@dataclass(frozen=True)
+class ArtifactGroup:
+    id: str
+    label: str = ''
+    root: str = ''
+    kind: str = ''
+    metadata: dict = field(default_factory=dict)
+    created_at: str = ''
 
 
-#: Names the framework already serves itself (its own generic tools and control tools). The
-#: product's tool of the same name is not re-declared: the framework's copy reads the same host facts
-#: (``project_facts``) or performs the same generic read, and a duplicate declaration is refused.
-FRAMEWORK_TOOLS = frozenset({spec.name for spec in generic_specs()} | set(CONTROL_TOOLS))
+@dataclass(frozen=True)
+class HostEnvironment:
+    kind: str
+    source_root: str = ''
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def local(self) -> bool:
+        return self.kind in ('local', 'desktop')
+
+    @property
+    def cloud(self) -> bool:
+        return self.kind == 'cloud'
+
+    def capabilities(self) -> dict:
+        return {'kind': self.kind, 'label_key': f'host.{self.kind}', **self.extra}
 
 
-def _convert_tool(spec) -> ToolSpec:
-    """One legacy tool as a framework declaration; the handler keeps its ``(args, ctx)`` shape."""
-    return ToolSpec(
-        spec.name,
-        spec.description,
-        spec.parameters,
-        permission=str(getattr(spec, 'permission', 'read:project')),
-        handler=_gated(spec),
-        control=bool(getattr(spec, 'control', False)),
-    )
-
-
-def _convert_skill(spec) -> SkillSpec:
-    return SkillSpec(
-        id=spec.id,
-        name_key=spec.name_key,
-        description_key=spec.description_key,
-        prompt=spec.prompt,
-        context=tuple(spec.context),
-        tools=tuple(spec.tools),
-        requires=frozenset(spec.requires),
-        suggested=tuple(spec.suggested),
-        keywords=tuple(getattr(spec, 'keywords', ())),
-        ask_policy=str(spec.ask_policy),
-        builtin=bool(spec.builtin),
-        local_only=bool(spec.local_only),
-        version=int(spec.version),
-        icon=str(getattr(spec, 'icon', 'spark')),
-        name=str(getattr(spec, 'name', '')),
-        description=str(getattr(spec, 'description', '')),
-    )
-
-
-class CaiXiHuiHost(DefaultHostAdapter):
+class CaiXiHuiHost:
     """The product's HostAdapter. Domain facts/tools/skills live here, never in the framework."""
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self._settings = None
-        self._bus = None
+    def __init__(self, *, data_dir=None, lang: str = 'zh', **_kwargs):
+        self._data_dir = Path(data_dir or '.')
+        self.lang = str(lang or 'zh')
 
-    def settings(self):
-        if self._settings is None:
-            self._settings = ProductSettings(self.data_dir() / 'settings.json')
-        return self._settings
+    def data_dir(self) -> Path:
+        return Path(self._data_dir)
+
+    def artifact_group(self, _account: str, group_id: str):
+        return next((group for group in self.artifact_groups() if group.id == group_id), None)
 
     def facts(self) -> dict:
         return {'project': project_facts()}
-
-    def tools(self) -> list[ToolSpec]:
-        return [_convert_tool(spec) for spec in legacy_tools.TOOLS.values() if spec.name not in FRAMEWORK_TOOLS]
-
-    def skills(self) -> list[SkillSpec]:
-        return [_convert_skill(spec) for spec in legacy_skills.BUILTIN.values()]
-
-    def context_sources(self):
-        """The product's live sections, declared once for the context builder AND skill gating.
-
-        The framework asks this list twice: to build a turn's context and to decide which skills
-        can run. A skill declaring `dataset`/`canvas`/`run`/`code` was refused by name as
-        `skill.contextUnknown:*` because this host never answered the seam — every such skill was
-        grey in the picker even though its tools and data exist. The builders read the ids the
-        browser sends and reuse the bounded `@` reference renderers, so a section is never the
-        whole table or the whole console.
-        """
-        from agent_workspace.host import CallableContextSource
-        from ai import reference_text
-
-        def canvas(_query, payload):
-            from services import active_workflow
-
-            draft = payload.get('canvas') if isinstance(payload, dict) else None
-            identity = payload.get('workflow') if isinstance(payload, dict) else None
-            if not isinstance(identity, dict):
-                # A message sent without the canvas still belongs to the file the page has open.
-                identity = active_workflow.read()
-            lines = []
-            file_name = str((identity or {}).get('file') or '')
-            run_name = str((identity or {}).get('name') or '')
-            if file_name or run_name:
-                lines.append(
-                    '当前打开的工作流：'
-                    + (f'文件“{file_name}”' if file_name else '未保存的新画布')
-                    + (f'，运行名“{run_name}”' if run_name and run_name != file_name else '')
-                    + ('，有未保存修改' if (identity or {}).get('dirty') else '')
-                )
-            if isinstance(draft, dict):
-                nodes = draft.get('nodes') or []
-                if isinstance(nodes, dict):
-                    nodes = list(nodes.values())
-                selected = str(draft.get('selectedNode') or '')
-                lines.append(f'当前画布草稿（{len(nodes)} 个节点）')
-                for node in nodes[:24]:
-                    if isinstance(node, dict):
-                        mark = ' ← 选中' if selected and str(node.get('id') or '') == selected else ''
-                        lines.append(f'- {node.get("title") or node.get("id") or ""} [{node.get("type") or ""}]{mark}')
-                if selected and not any(
-                    str((node or {}).get('id') or '') == selected for node in nodes[:24] if isinstance(node, dict)
-                ):
-                    lines.append(f'- 选中的节点 {selected} 不在前 24 个节点中；用 workflow_node 读取它')
-                return '\n'.join(lines)
-            name = str(draft or '') or file_name
-            return reference_text.workflow(name) if name else '\n'.join(lines)
-
-        def dataset(_query, payload):
-            return reference_text.dataset(str((payload or {}).get('dataset_id') or ''))
-
-        def run(_query, payload):
-            return reference_text.run(str((payload or {}).get('run_id') or ''))
-
-        sources = [
-            CallableContextSource('canvas', canvas),
-            CallableContextSource('dataset', dataset),
-            CallableContextSource('run', run),
-        ]
-        # The source snapshot is read by the code tools, not by pasting files into the prompt. Keep
-        # the gate: when code context is off, the name is undeclared and the skill is refused.
-        if product_environment.capabilities()['local_source'] and get_setting('ai_allow_code_context'):
-            sources.append(CallableContextSource('code', lambda _q, _p: ''))
-        return sources
-
-    def commands(self) -> dict:
-        """`/init` belongs to the product: it reports the project map this host actually serves."""
-        return {'init': self._command_init}
-
-    @staticmethod
-    def _command_init(_payload: dict) -> dict:
-        facts = project_facts()
-        return {
-            'facts_chars': len(facts),
-            'tools': len(legacy_tools.TOOLS),
-            'skills': len(legacy_skills.BUILTIN),
-        }
 
     def artifact_validators(self) -> dict:
         """The product's strict artifact validators, by kind.
@@ -283,7 +147,7 @@ class CaiXiHuiHost(DefaultHostAdapter):
 
     # ── artifact groups and skill resources ───────────────────────────────────
 
-    def artifact_groups(self, account: str) -> list[ArtifactGroup]:
+    def artifact_groups(self) -> list[ArtifactGroup]:
         """One run → one export folder; the ledger owns the grouping."""
         from runtime import paths, stores
 
@@ -359,15 +223,9 @@ class CaiXiHuiHost(DefaultHostAdapter):
                 return ''
         return ''
 
-    def file_roots(self, account: str) -> list[str]:
-        from runtime import paths
-
-        active = paths.active()
-        return [active.export_dir, str(Path(active.ai_db).parent)]
-
     # ── @ references ─────────────────────────────────────────────────────────
 
-    def reference_candidates(self, account: str, query: str = '') -> list[dict]:
+    def reference_candidates(self, _account: str, _query: str = '') -> list[dict]:
         """The product's own picker rows: skills, saved workflows, exports, datasets and runs.
 
         The framework merges these with its store-owned files/artifacts/conversations and applies
@@ -419,13 +277,13 @@ class CaiXiHuiHost(DefaultHostAdapter):
                     'detail': f'{int(export.get("size") or 0) // 1024} KB',
                 }
             )
-        for group in self.artifact_groups(account):
+        for group in self.artifact_groups():
             rows.append(
                 {
                     'kind': 'group',
                     'id': group.id,
                     'label': group.label,
-                    'detail': f'{len(self.artifact_group_entries(account, group.id))} 个文件',
+                    'detail': f'{len(self.artifact_group_entries("", group.id))} 个文件',
                 }
             )
         return rows
@@ -469,80 +327,6 @@ class CaiXiHuiHost(DefaultHostAdapter):
         with no typed endpoint is refused by name, and the card's button is what actually applies.
         """
         raise NotImplementedError(f'artifacts of kind {kind} are applied through their own endpoint')
-
-    def script_library(self, store):
-        return ProductScriptLibrary()
-
-    def python_runtime(self):
-        return ProductPythonRuntime()
-
-    # ── universally offered domain tools ─────────────────────────────────────
-
-    def universal_tools(self) -> tuple[str, ...]:
-        """The product's always-allowed verbs (the old agent's UNIVERSAL_TOOLS).
-
-        A skill names what is special to it; reading the project, the workflow file and the working
-        folder, asking for dataset rows and applying mutations (subject to approval) are every
-        turn's vocabulary. `core_tools()` separately decides guaranteed advertising slots.
-        """
-        return legacy_tools.UNIVERSAL_TOOLS
-
-    def core_tools(self) -> tuple[str, ...]:
-        """Strict mode's priority group: the verbs a turn cannot get unstuck without.
-
-        Deliberately NOT all of ``UNIVERSAL_TOOLS``. Declaring twenty-one names here made the
-        12-tool budget meaningless: the framework kept them all and checked the count afterwards, so
-        a local model was offered 27 tools — none of them the active skill's own. "Offered to every
-        turn" (``universal_tools``) is eligibility, not immunity; only the verb that unblocks a
-        refused read and the skill-catalog/body verbs earn a guaranteed slot. Three names are kept.
-        """
-        return ('request_dataset_access', 'skill_catalog', 'skill_load')
-
-    # ── run monitors ────────────────────────────────────────────────────────
-
-    def event_bus(self):
-        if self._bus is None:
-            self._bus = EventBus()
-            run_events.subscribe(self._on_run_event)
-        return self._bus
-
-    def _on_run_event(self, payload: dict) -> None:
-        """One run fact, mapped once into the framework's monitor vocabulary.
-
-        The bus is the product's; the monitor engine is the framework's. The mapping keeps the
-        product's event names (its catalogue is what the panel offers) and gives the framework the
-        keys it matches on — subject/status/console/row_count — never crawled text.
-        """
-        event = str(payload.get('event') or '')
-        if event not in MONITOR_EVENTS:
-            return
-        owner = account_context.current()
-        bus = getattr(self, '_bus', None)
-        if bus is None:
-            return
-        bus.publish(
-            event,
-            {
-                'account': owner.user_id if owner is not None else 'default',
-                'subject': str(payload.get('run_id') or ''),
-                'run_id': str(payload.get('run_id') or ''),
-                'workflow': str(payload.get('workflow') or ''),
-                'node_id': str(payload.get('node_id') or ''),
-                'node_type': str(payload.get('node_type') or ''),
-                'label': str(payload.get('label') or ''),
-                'status': str(payload.get('status') or ''),
-                'outcome': str(payload.get('outcome') or ''),
-                'row_count': int(payload.get('rows') or 0),
-                'console': str(payload.get('line') or ''),
-                'done': int(payload.get('done') or 0),
-                'total': int(payload.get('total') or 0),
-                'failed': int(payload.get('failed') or 0),
-                'skipped': int(payload.get('skipped') or 0),
-            },
-        )
-
-
-MONITOR_EVENTS = ('run.started', 'node.finished', 'run.finished', 'run.log')
 
 
 def _gated(spec):

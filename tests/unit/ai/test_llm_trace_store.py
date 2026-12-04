@@ -1,4 +1,4 @@
-"""Node traces live in the agent-workspace store: same conversation the run console reads.
+"""Node traces live in the harness store: same conversation the run console reads.
 
 The legacy sweep is gone with the legacy store; the framework's boot recovery settles a row a killed
 worker left behind, and a live worker keeps writing because nothing sweeps during a run.

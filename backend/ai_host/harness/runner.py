@@ -1,0 +1,260 @@
+"""One turn: LangGraph's stream turned into the events the panel already reads.
+
+The runner owns exactly three things — the input it gives the graph, the events it projects, and the
+pending call it remembers between an interrupt and an answer. It does not own conversation storage,
+tool execution or the model; those belong to the graph and the domain.
+
+Event names are the panel's, not LangGraph's: ``text``, ``thinking``, ``tool_start``, ``tool_result``,
+``question``, ``paused``, ``done``, ``error``. Keeping the projection here means a second transport
+(AG-UI, later) maps the same internal events instead of re-reading LangGraph.
+"""
+
+from __future__ import annotations
+
+import json
+
+from langchain_core.messages import ToolMessage
+from langgraph.types import Command
+
+from ai_host.harness.guidance import bind as bind_guidance
+from ai_host.harness.guidance import reset as reset_guidance
+from ai_host.harness.tools import bind_context, reset_context
+
+
+def _blocks(content):
+    """Text and reasoning out of a message chunk whose content may be a string or a block list."""
+    if isinstance(content, str):
+        if content:
+            yield 'text', content
+        return
+    if not isinstance(content, list):
+        return
+    for block in content:
+        if not isinstance(block, dict):
+            continue
+        kind = str(block.get('type') or '')
+        if kind in ('text', 'output_text'):
+            text = block.get('text')
+            if text:
+                yield 'text', str(text)
+        elif kind in ('reasoning', 'thinking'):
+            text = block.get('reasoning') or block.get('thinking') or block.get('text')
+            if text:
+                yield 'thinking', str(text)
+
+
+class HarnessRunner:
+    """A projection of one thread's graph; safe to build per request, cheap to discard."""
+
+    def __init__(
+        self,
+        graph,
+        thread_id: str,
+        *,
+        max_tool_result_chars: int = 0,
+        guidance=None,
+        turn_id: str = '',
+        tool_context: dict | None = None,
+    ):
+        self.graph = graph
+        self.guidance = guidance
+        self.turn_id = str(turn_id or '')
+        self.max_tool_result_chars = int(max_tool_result_chars or 0)
+        self.thread_id = str(thread_id)
+        self.tool_context = dict(tool_context or {})
+        self._pending: dict[str, dict] = {}
+        self._stopped = False
+
+    @property
+    def config(self) -> dict:
+        return {'configurable': {'thread_id': self.thread_id}}
+
+    def stop(self) -> None:
+        """Ask the current stream to end at the next chunk. LangGraph has no hard cancel."""
+        self._stopped = True
+
+    def ask(self, text: str, attachments: list | None = None, pinned: list[tuple[str, str]] | None = None):
+        content = str(text or '')
+        if pinned:
+            body = '\n\n'.join(f'## {skill_id}\n{prompt}' for skill_id, prompt in pinned if prompt)
+            if body:
+                content = f'本轮已锁定技能（必须遵守）：\n\n{body}\n\n---\n\n{content}'
+        if attachments:
+            content = [{'type': 'text', 'text': content}] + list(attachments)
+        return self._run({'messages': [{'role': 'user', 'content': content}]})
+
+    def resume(self, payload):
+        return self._run(Command(resume=payload))
+
+    def answer(self, call_id: str, value) -> object:
+        """One card's answer, as the resume payload that card expects.
+
+        Only single-action interrupts are accepted: the harness batches parallel approvals into one
+        interrupt whose decisions are positional, and answering one of several without the others
+        would apply a list of the wrong length. The panel shows one card per interrupt today.
+        """
+        pending = self._pending.pop(str(call_id), None)
+        if pending is None:
+            # A new process has an empty memory but the checkpoint still holds the interrupt.
+            self._restore_pending()
+            pending = self._pending.pop(str(call_id), None)
+        if pending is None:
+            raise KeyError(f'no pending call {call_id!r} on this thread')
+        if pending['kind'] == 'approval':
+            if pending['count'] != 1:
+                raise ValueError('this interrupt carries several actions; answer them together')
+            approved = str(value).strip().lower() in {'approve', 'approved', 'yes', 'true', '1', '批准', '允许'}
+            return self.resume({'decisions': [{'type': 'approve' if approved else 'reject'}]})
+        return self.resume(value)
+
+    def pending(self) -> list[dict]:
+        return [{'call_id': key, **value} for key, value in self._pending.items()]
+
+    def _run(self, payload):
+        guidance_token = bind_guidance(*self.guidance) if self.guidance and self.turn_id else None
+        context_token = bind_context(self.tool_context)
+        try:
+            yield from self._stream(payload)
+        finally:
+            reset_context(context_token)
+            if guidance_token is not None:
+                reset_guidance(guidance_token)
+
+    def _stream(self, payload):
+        self._stopped = False
+        paused = False
+        seen_calls: set[str] = set()
+        for mode, chunk in self.graph.stream(payload, config=self.config, stream_mode=['messages', 'updates']):
+            if self._stopped:
+                yield {'type': 'paused', 'reason': 'stopped'}
+                return
+            if mode == 'messages':
+                token, _meta = chunk
+                for kind, text in _blocks(getattr(token, 'content', '')):
+                    yield {'type': kind, 'text': text}
+                continue
+            if mode != 'updates' or not isinstance(chunk, dict):
+                continue
+            for event in self._updates(chunk, seen_calls):
+                if event.get('type') == 'paused':
+                    paused = True
+                yield event
+        if not paused:
+            yield {'type': 'done'}
+
+    def _updates(self, chunk: dict, seen_calls: set[str]):
+        interrupts = chunk.get('__interrupt__')
+        if interrupts:
+            yield from self._interrupts(interrupts)
+        for node, update in chunk.items():
+            if node == '__interrupt__' or not isinstance(update, dict):
+                continue
+            for message in update.get('messages') or []:
+                for call in getattr(message, 'tool_calls', None) or []:
+                    call_id = str(call.get('id') or '')
+                    if not call_id or call_id in seen_calls:
+                        continue
+                    seen_calls.add(call_id)
+                    yield {
+                        'type': 'tool_start',
+                        'call_id': call_id,
+                        'tool': str(call.get('name') or ''),
+                        'arguments': call.get('args') or {},
+                    }
+                if isinstance(message, ToolMessage):
+                    control = self._control_event(message)
+                    if control is not None:
+                        yield control
+                        continue
+                    ok = str(getattr(message, 'status', 'success')) != 'error'
+                    content = getattr(message, 'content', '')
+                    if (
+                        self.max_tool_result_chars
+                        and isinstance(content, str)
+                        and len(content) > self.max_tool_result_chars
+                    ):
+                        content = content[: self.max_tool_result_chars] + '\n…（结果已截断）'
+                    yield {
+                        'type': 'tool_result',
+                        'call_id': str(getattr(message, 'tool_call_id', '') or ''),
+                        'tool': str(getattr(message, 'name', '') or ''),
+                        'ok': ok,
+                        'content': content,
+                    }
+
+    @staticmethod
+    def _control_event(message):
+        """A plan or an artifact is a card, not a tool result: the panel renders it differently."""
+        name = str(getattr(message, 'name', '') or '')
+        if name not in ('update_plan', 'present_artifact'):
+            return None
+        content = getattr(message, 'content', '')
+        if isinstance(content, list):
+            content = ''.join(str(block.get('text') or '') for block in content if isinstance(block, dict))
+        try:
+            payload = json.loads(str(content))
+        except (TypeError, ValueError):
+            return None
+        if not isinstance(payload, dict):
+            return None
+        if name == 'update_plan' and isinstance(payload.get('steps'), list):
+            return {'type': 'plan', 'steps': payload['steps']}
+        if name == 'present_artifact' and isinstance(payload.get('artifact'), dict):
+            return {'type': 'artifact', 'artifact': payload['artifact']}
+        return None
+
+    def _restore_pending(self) -> None:
+        """Rebuild the pending map from the checkpoint (a new process, or a reloaded runner)."""
+        state = self.graph.get_state(self.config)
+        for item in getattr(state, 'interrupts', ()) or ():
+            self._register(getattr(item, 'value', None))
+
+    def _register(self, value) -> list[dict]:
+        """Register one interrupt's calls and return the events that describe it."""
+        if not isinstance(value, dict):
+            value = {'question': str(value)}
+        actions = value.get('action_requests') if isinstance(value.get('action_requests'), list) else []
+        if actions:
+            questions = []
+            for index, action in enumerate(actions):
+                call_id = str(action.get('id') or f'{self.thread_id}-{index}')
+                self._pending[call_id] = {'kind': 'approval', 'count': len(actions)}
+                questions.append(
+                    {
+                        'id': call_id,
+                        'header': str(action.get('name') or ''),
+                        'question': f'是否执行 {action.get("name") or "这个操作"}？',
+                        'options': [
+                            {'label': '批准', 'value': 'approve'},
+                            {'label': '拒绝', 'value': 'reject'},
+                        ],
+                        'allow_custom': False,
+                        'detail': json.dumps(action.get('args') or {}, ensure_ascii=False),
+                    }
+                )
+            return [
+                {'type': 'question', 'call_id': questions[0]['id'], 'questions': questions},
+                {'type': 'paused', 'reason': 'approval'},
+            ]
+        call_id = str(value.get('call_id') or '')
+        self._pending[call_id] = {'kind': 'question', 'count': 1}
+        questions = value.get('questions')
+        if not isinstance(questions, list):
+            questions = [
+                {
+                    'id': call_id,
+                    'header': str(value.get('header') or ''),
+                    'question': str(value.get('question') or ''),
+                    'options': list(value.get('options') or []),
+                    'allow_custom': bool(value.get('allow_custom', True)),
+                    'detail': str(value.get('detail') or ''),
+                }
+            ]
+        return [
+            {'type': 'question', 'call_id': call_id, 'questions': questions},
+            {'type': 'paused', 'reason': 'question'},
+        ]
+
+    def _interrupts(self, interrupts):
+        for item in interrupts:
+            yield from self._register(getattr(item, 'value', None))

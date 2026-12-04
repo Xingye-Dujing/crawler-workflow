@@ -1,8 +1,7 @@
-# Pinned to the set this checkout was measured against (2026-10-30, fast tier 8,276 passed /
-# ruff + pylint clean). Unpinned direct dependencies made "works on my machine" a matter of the
-# day: pytest moved 9.1.1 -> 9.2.0 mid-run on 2026-10-28 and broke class-scoped fixtures, and CI
-# installs whatever today's index serves. Keep every line pinned, and bump deliberately
-# (`tests/unit/gates/test_requirements_pinned.py` refuses an unpinned line).
+# Every line is pinned and every directly-imported package is declared here (the one exception is
+# the optional stack in requirements-optional.txt). An unpinned line fails
+# `tests/unit/gates/test_requirements_pinned.py`; a declaration nothing imports fails
+# `tools/check_cleanliness.py`. Bump deliberately, never by floating.
 flask==3.1.0
 # Directly imported by backend/services/accounts/security.py for password hashing (scrypt) and
 # hash verification. It arrives transitively with Flask, but a resolver change must not be able to
@@ -10,23 +9,8 @@ flask==3.1.0
 werkzeug==3.1.8
 flask-cors==6.0.5
 requests==2.34.2
-# The agent-workspace framework (provider catalog, agent loop, tools, skills, plugins, approvals,
-# monitors) the AI workspace is being migrated onto. It has no index release, so the committed
-# wheel under vendor/ IS the pin: built from the framework checkout with
-#   python -m pip wheel --no-deps -w dist .
-# and committed byte-for-byte. A local checkout may be used instead with
-#   pip install -e <framework checkout>
-# which shadows the wheel in that venv. Install from the REPOSITORY ROOT: a relative path in a
-# requirements file resolves against the working directory, and
-# tests/unit/gates/test_requirements_pinned.py refuses a wheel whose file, name or metadata drifts.
-vendor/agent_workspace-0.2.1-py3-none-any.whl
 # Directly imported by tools/record_demo.py to close ONLY the browser processes the recorder opened.
 psutil==7.2.2
-websocket-client==1.9.0
-# Directly imported by backend/test_dead_driver.py (Retry). Declared rather than leaned on:
-# urllib3 arrives today only as requests' own dependency, and a transitive package is not an
-# API another module may import through -- a resolver change would break the probe silently.
-urllib3==2.7.0
 selenium==4.45.0
 pandas==3.0.3
 numpy==2.4.6
@@ -35,9 +19,10 @@ openpyxl==3.1.5
 # Directly imported by ai/file_text.py to read a PDF attachment's words for providers that have no
 # server-side document parser. Pure Python, no native build, so it ships on every OS.
 pypdf==6.1.1
+# pandas selects this engine BY NAME for `DataFrame.to_markdown` (the Markdown export); nothing
+# imports it directly, so it is declared here and named in tools/check_cleanliness.py.
 tabulate==0.10.0
 ollama==0.6.2
-webdriver-manager==4.1.2
 joblib==1.5.3
 ruff==0.15.20
 pylint==4.0.6
@@ -71,6 +56,18 @@ xlrd==2.0.2
 # for a vision model that has no Files API. Already present transitively through matplotlib,
 # declared here because both modules import PIL directly.
 Pillow==12.3.0
+# --- Agent harness -----------------------------------------------------------------------------
+# The AI workspace's ONLY agent runtime (declared in ADR-006). These are not optional: the panel
+# answers every turn through `backend/ai_host/harness/`, so a machine without them cannot answer at
+# all. `deepagents` is Beta (0.7.x) and pinned exactly; an upgrade is a deliberate change that runs
+# the harness suite.
+deepagents==0.7.44
+langgraph==1.2.25
+langgraph-checkpoint-sqlite==3.1.3
+langchain==1.5.2
+langchain-core==1.9.0
+langchain-ollama==1.2.0
+langchain-openai==1.8.6
 # The IANA zone database, which ``zoneinfo.ZoneInfo`` needs a PROVIDER for. Windows has no system
 # zoneinfo directory at all, and a slim Linux container image usually does not either, so without this
 # line a scheduled task saved with a Chinese zone name dies with ZoneInfoNotFoundError on the server --

@@ -230,7 +230,10 @@ Object.assign(AIWorkspace, {
            Drop those rows first so the replay is the only copy. */
         this._messages = (this._messages || []).filter((message) => {
             const meta = message.meta || {};
-            return String(meta.turn_id || '') !== String(turnId) || message.role === 'user';
+            return (
+                String(message.turn_id || meta.turn_id || '') !== String(turnId) ||
+                message.role === 'user'
+            );
         });
         this._renderMessages(this._messages);
         this._showChat();

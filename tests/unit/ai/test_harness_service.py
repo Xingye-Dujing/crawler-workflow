@@ -1,0 +1,104 @@
+"""The service that turns one message into a persisted turn, and one answer into its continuation."""
+
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+
+pytest.importorskip('deepagents')
+pytest.importorskip('langgraph')
+
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langgraph.checkpoint.sqlite import SqliteSaver
+
+pytestmark = pytest.mark.unit
+
+
+class ScriptedChat(BaseChatModel):
+    replies: list
+    index: int = 0
+
+    @property
+    def _llm_type(self) -> str:
+        return 'scripted'
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        reply = self.replies[min(self.index, len(self.replies) - 1)]
+        self.index += 1
+        return ChatResult(generations=[ChatGeneration(message=reply)])
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+def _stack(tmp_path, replies, tools, index=0):
+    from ai_host.harness.graph import build
+    from ai_host.harness.service import HarnessService
+    from ai_host.manager import WorkspaceManager
+
+    store = WorkspaceManager(str(tmp_path)).workspace('default').store
+    graph = build(
+        model=ScriptedChat(replies=replies, index=index),
+        tools=tools,
+        system_prompt='You are a test agent.',
+        workspace_dir=tmp_path,
+        checkpointer=SqliteSaver(sqlite3.connect(tmp_path / f'svc-{index}.sqlite', check_same_thread=False)),
+        interrupt_on={},
+        use_skills=False,
+    )
+    return HarnessService(store, graph, account='default', provider='ollama', model='qwen3.5:4b'), store
+
+
+def test_a_question_turn_and_its_answer_are_one_persisted_conversation(tmp_path):
+    from ai_host.harness.control import ask_user_question
+
+    replies = [
+        AIMessage(
+            content='',
+            tool_calls=[
+                {'name': 'ask_user_question', 'args': {'question': '用哪个数据集？', 'options': ['ds1']}, 'id': 'ask-1'}
+            ],
+        ),
+        AIMessage(content='用 ds1'),
+    ]
+    service, store = _stack(tmp_path, replies, [ask_user_question])
+    events = list(service.turn('帮我选一个数据集'))
+    question = next(event for event in events if event['type'] == 'question')
+    assert events[-1]['type'] == 'paused'
+    conversation_id = service.conversation_id
+    assert conversation_id.startswith('conv_')
+    paused = store.list_turns(conversation_id, 'default')[0]
+    assert paused['state'] == 'awaiting_user'
+
+    resumed = list(service.answer(question['call_id'], 'ds1'))
+    assert any(event['type'] == 'text' and event['text'] == '用 ds1' for event in resumed)
+    turns = store.list_turns(conversation_id, 'default')
+    assert len(turns) == 1 and turns[0]['state'] == 'settled'
+    messages = store.list_messages(conversation_id)
+    assert [row['role'] for row in messages] == ['user', 'assistant', 'assistant']
+
+
+def test_an_artifact_event_is_stamped_with_the_persisted_id(tmp_path):
+    from ai_host.harness.control import present_artifact
+
+    replies = [
+        AIMessage(
+            content='',
+            tool_calls=[
+                {
+                    'name': 'present_artifact',
+                    'args': {'kind': 'workflow', 'payload': {'nodes': [], 'connections': []}, 'summary': '空图'},
+                    'id': 'art-1',
+                }
+            ],
+        ),
+        AIMessage(content='请应用'),
+    ]
+    service, store = _stack(tmp_path, replies, [present_artifact])
+    events = list(service.turn('给我一个工作流'))
+    artifact = next(event for event in events if event['type'] == 'artifact')['artifact']
+    assert artifact['id'].startswith('art_')
+    assert store.get_artifact(artifact['id'])['kind'] == 'workflow'

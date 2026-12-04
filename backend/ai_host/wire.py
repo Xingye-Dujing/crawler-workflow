@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 
-from agent_workspace import AIError as AgentError
+from ai_host.harness.errors import HarnessError as AgentError
 
 
 def attachments(raw, workspace=None, account: str = '') -> list[dict]:
@@ -111,5 +111,30 @@ def legacy_events(events):
             yield {**event, 'type': 'citation', 'citation': event.get('payload') or {}}
         elif kind == 'server_tool':
             yield {**event, 'type': 'server_tool', 'block': event.get('payload') or {}}
+        elif kind == 'question':
+            yield _question_event(event)
         else:
             yield event
+
+
+def _question_event(event: dict) -> dict:
+    """One question event in the card's shape.
+
+    The engine emits a single question as its fields and several as ``questions``; the panel reads
+    one list and one id. The call id is the card's identity either way, so the answer request names
+    the pending call the engine can claim.
+    """
+    call_id = str(event.get('call_id') or event.get('question_id') or '')
+    questions = event.get('questions')
+    if not isinstance(questions, list):
+        questions = [
+            {
+                'id': call_id,
+                'header': str(event.get('header') or ''),
+                'question': str(event.get('question') or ''),
+                'options': list(event.get('options') or []),
+                'allow_custom': event.get('allow_custom', True),
+                'detail': str(event.get('detail') or ''),
+            }
+        ]
+    return {**event, 'question_id': call_id, 'call_id': call_id, 'questions': questions}

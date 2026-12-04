@@ -1,15 +1,19 @@
 # ADR-004：AI 上下文、产物分组与会话执行
 
+> 引擎备注：Agent 引擎已按 [ADR-006](ADR-006-agent-engine-adoption.md) 换成
+> LangGraph + Deep Agents。本 ADR 关于上下文、产物分组与会话持久化的结论不变，实现位置在
+> `backend/ai_host/harness/`。
+
 - 状态：已接受（2026-11-25）
 - 相关：[ADR-001](ADR-001-kernel-replacement.md)、[ADR-002](ADR-002-capability-manifest.md)、
-  [ADR-003](ADR-003-durable-state.md)、[四模块实施规划](ai-workspace-modules-plan.md)
-- 影响：AI 框架 `agent-workspace`（0.2.0）、采析绘 `backend/ai_host/`、`api/ai_workspace.py`、
-  `services/exports/`、`services/runs/store/`、`backend/static/js/ai/`、`backend/static/js/panels/exports.js`
+  [ADR-003](ADR-003-durable-state.md)、[ADR-006](ADR-006-agent-engine-adoption.md)
+- 影响：`backend/ai_host/`、`api/ai_workspace.py`、`services/exports/`、`services/runs/store/`、
+  `backend/static/js/ai/`、`backend/static/js/panels/exports.js`
 
 ## 背景
 
 今天的 AI 工作区已经有可靠的地基：回合在后台线程运行，事件写入持久日志，断线后可以按 `seq`
-续传（ADR-003，框架 0.1.30）。但四个用户可见的能力仍停在“单值、平铺、会话级之外”：
+续传（ADR-003）。但四个用户可见的能力仍停在“单值、平铺、会话级之外”：
 
 1. **技能是一轮一个字符串。** `ChatRequest.skill` 是一个 id，回合只把该技能的 `prompt` 放进系统提示；
    技能的 `context` 声明没有被 `ContextBuilder` 消费。`@skill:id` 目前走的是“能力技能正文”的文本展开，
@@ -69,9 +73,9 @@
   读取，统一 12k 字符上限。没有资源的技能只返回空索引。能力（节点/算子/图表/平台）文档改用
   `capability_catalog` / `capability_load`，与专家技能的 `skill_*` 词汇分开。
 
-`ContextBuilder` 在这一层同时补上一个既有缺口：只组装**活动技能声明的 context 来源**（并集），而不是
-把所有来源无条件塞进每一轮。`turns.skills` 与 `meta.context.skills` 记录本轮实际生效的集合及来源
-（`explicit` / `auto` / `tool`），刷新后仍可追溯。
+`HarnessPolicy` 只把项目事实与安全约束拼进系统提示；活动技能的正文由显式选择或 Deep Agents 的技能
+加载决定，实时数据由工具按需读取。`turns.skills` 记录本轮实际生效的技能集合及来源（`explicit` / `auto` /
+`tool`），刷新后仍可追溯。
 
 ### D4. 产物分组是运行记录拥有的物理文件夹
 
@@ -139,28 +143,21 @@ HostAdapter.artifact_group_guidance(group) -> str
 
 | 目的 | 框架侧 | 采析绘侧 |
 |---|---|---|
-| 技能集合 | `ChatRequest.skills`、`turns.skills`、`meta.context.skills` | `api/ai_workspace.py` 映射请求；`ai_host/adapter.py` 把 `ai.skills.BUILTIN` 转成 `SkillSpec` |
-| 技能路由 | `Skills.route_many(text, account, limit)` | 每个技能声明中英 `keywords`；评测表给多标签期望 |
-| 渐进披露 | `ContextBuilder` 的 L0 索引、`skill_catalog`/`skill_load`（含 `resource=`） | `HostAdapter.skill_resources()/skill_resource()` 读文档、脚本、源码；能力文档走 `capability_*` |
-| 提及 | `References` 的 `MentionKind(mode='content'|'directive')` | `reference_candidates()` / `resolve_reference()`；`@capability:id` 取代旧 `@skill:id` |
-| 产物分组 | `ArtifactGroup`、`HostAdapter.artifact_groups()` / `artifact_group_entries()` | `runs.export_group` + `run_files.group` + `services/exports/groups.py` |
-| 工作目录 | `Workspace(conversation_id)`、`mount_group()`、`ContextBuilder` 的工作目录段 | 默认目录、分组根、`artifact_group_guidance()` |
+| 技能集合 | `ChatRequest.skills`、`turns.skills`、`meta.context.skills` | `api/ai_workspace.py` 映射请求；`ai_host/harness/workspace.py` 把显式技能正文钉进本轮 |
+| 渐进披露 | `skill_catalog`/`skill_load`（含 `resource=`） | `skill_resources()/skill_resource()` 读文档、脚本、源码；能力文档走 `capability_*` |
+| 提及 | `references` 结构化列表 | `reference_candidates()` / `resolve_reference()`；`@capability:id` 取代旧 `@skill:id` |
+| 产物分组 | `ArtifactGroup`、`artifact_groups()` / `artifact_group_entries()` | `runs.export_group` + `run_files.group` + `services/exports/groups.py` |
+| 工作目录 | 会话级 `workspace_dir` / `workspace_group` | 默认目录、分组根、`artifact_group_guidance()` |
 | 模型 | `conversations.provider/model`、`catalog.history_problems()` | 设置页/输入框 PATCH；会话详情 `turns` |
-| 执行 | `TurnScheduler`、`subscribe(after)`、`GET /turns/<id>/events` | 前端 `selectConversation()` 重连；关闭 dock 不取消 |
+| 执行 | `subscribe(after)`、`GET /turns/<id>/events` | 前端 `selectConversation()` 重连；关闭 dock 不取消 |
 
 ## 后果
 
-- 框架公开 API 变化（`skill` → `skills`，新增会话字段、ArtifactGroup、Workspace 会话根、调度设置），
-  版本从 `0.1.30` 升到 `0.2.0`，重建 wheel 并替换 `vendor/agent_workspace-0.1.30-py3-none-any.whl`。
-- `ai.db` 需要一次 schema 迁移：`turns.skills` / `pending_calls.skills` 取代单值 `skill`；
-  `conversations` 增加 `provider/model/skills/workspace_*`。迁移前复制 `ai.db.pre-0.2.0`，运行时不保留
-  旧字段的双读路径。
-- 导出目录需要一次布局迁移；新写入只有一个目录来源（运行上下文的 `export_dir`），旧平铺布局在迁移后
-  不再被读取。
-- 前端新增多选技能、`@skill` 指令、分组树、工作目录 chip、逐轮模型标注和重连；`panels/exports.js`
-  预计超过 600 行，按既有规则拆出 `panels/exports-tree.js` 并登记 `index.html`/`splits.json`。
-- 所有新增用户文案进 `i18n_catalog/ai.py` 与浏览器 `static/js/i18n/ai.js` 的同一域，中英齐全；
-  框架侧文案进框架自己的 `i18n.py`。
+- 轮次与待答调用存技能 JSON 列表；会话带 `provider/model/skills/workspace_*`，没有旧单值字段的
+  双读路径。
+- 导出目录只有一个来源（运行上下文的 `export_dir`）；旧平铺布局不再被读取。
+- 前端新增多选技能、`@skill` 指令、分组树、工作目录 chip、逐轮模型标注和重连。
+- 所有新增用户文案进 `i18n_catalog/ai.py` 与浏览器 `static/js/i18n/ai.js` 的同一域，中英齐全。
 
 ## 被否决的替代方案
 

@@ -93,7 +93,7 @@ def test_rerank_tool_is_bounded_and_uses_the_small_cross_encoder(monkeypatch):
 
 
 def test_new_skills_are_builtin_local_and_name_registered_tools():
-    from ai_host.adapter import FRAMEWORK_TOOLS
+    from ai.tools.policy import HOST_GENERIC_TOOLS as FRAMEWORK_TOOLS
 
     known = set(tools.TOOLS) | set(FRAMEWORK_TOOLS)
     for skill_id in ('models', 'model_tuning'):

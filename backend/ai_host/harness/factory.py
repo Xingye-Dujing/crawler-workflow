@@ -1,0 +1,161 @@
+"""Assemble a harness for one account: directory, provider, skills, checkpointer, graph.
+
+Everything that depends on *where* and *which* lives here, so ``service.py`` can stay a pure
+orchestrator. Two caches are deliberate:
+
+* the graph is compiled once per (account, provider, model, key presence). Compiling is cheap but a
+  checkpointer opens a SQLite file, and one connection per request would leak handles under a chatty
+  panel;
+* skills are synced on every call but only rewritten when their bytes change, so the cache is a
+  no-op after the first turn.
+
+The factory takes the legacy workspace rather than building one: the store is still the old
+engine's, and the caller already holds the account-scoped instance.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import threading
+from pathlib import Path
+
+from ai import skills as product_skills
+from ai.providers import registry
+from ai.tools import TOOLS
+from langgraph.checkpoint.sqlite import SqliteSaver
+from runtime import paths
+
+from ai_host.harness import control, plugins
+from ai_host.harness import skills as skill_files
+from ai_host.harness.graph import build as build_graph
+from ai_host.harness.guidance import GuidanceMiddleware
+from ai_host.harness.models import build as build_model
+from ai_host.harness.policy import HarnessPolicy
+from ai_host.harness.service import HarnessService
+from ai_host.harness.tools import build_all
+from ai_host.store import Store
+
+_LOCK = threading.Lock()
+_GRAPHS: dict[tuple, object] = {}
+_CHECKPOINTERS: dict[str, object] = {}
+_STORES: dict[str, object] = {}
+
+
+def _data_dir(account: str) -> Path:
+    active = paths.system() if (not account or account == 'default') else paths.for_user(account)
+    return Path(active.ai_db).parent
+
+
+def data_dir_for(account: str) -> Path:
+    return _data_dir(account)
+
+
+def _root(account: str) -> Path:
+    """The account's harness directory (skills, checkpoints). ``default`` is the local owner."""
+    return _data_dir(account) / 'harness'
+
+
+def store_for(account: str) -> Store:
+    """The account's ``ai.db``, opened once. The path is the one the previous engine used, so an
+    existing conversation is read by the new engine without a migration."""
+    key = str(account or 'default')
+    with _LOCK:
+        store = _STORES.get(key)
+        if store is None:
+            path = _data_dir(key) / 'ai_workspace' / 'ai.db'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            store = Store(str(path))
+            _STORES[key] = store
+        return store
+
+
+def _checkpointer(account: str):
+    """One SQLite saver per account, shared by every turn of that account."""
+    with _LOCK:
+        saver = _CHECKPOINTERS.get(account)
+        if saver is None:
+            root = _root(account)
+            root.mkdir(parents=True, exist_ok=True)
+            connection = sqlite3.connect(str(root / 'checkpoints.sqlite'), check_same_thread=False)
+            saver = SqliteSaver(connection)
+            _CHECKPOINTERS[account] = saver
+        return saver
+
+
+def _graph(account: str, provider_id: str, model: str, model_factory, policy: HarnessPolicy):
+    key = (
+        account,
+        provider_id,
+        model,
+        policy.temperature,
+        policy.safety,
+        policy.context_scope,
+        policy.max_context_chars,
+        policy.reasoning_effort,
+    )
+    with _LOCK:
+        graph = _GRAPHS.get(key)
+        if graph is not None:
+            return graph
+    provider = registry.get_provider(provider_id)
+    root = _root(account)
+    declared = dict(product_skills.all_skills())
+    declared.update(plugins.skill_overlay(store_for(account), account))
+    skill_files.sync(root, declared)
+    tools = build_all(TOOLS) + control.control_tools()
+    graph = build_graph(
+        model=model_factory(provider, model),
+        tools=tools,
+        system_prompt=policy.system_prompt(product_skills.GLOBAL_POLICY),
+        workspace_dir=root,
+        checkpointer=_checkpointer(account),
+        interrupt_on={},
+        use_skills=True,
+        middleware=[GuidanceMiddleware()],
+    )
+    with _LOCK:
+        _GRAPHS[key] = graph
+    return graph
+
+
+def service(
+    *,
+    account: str,
+    conversation_id: str = '',
+    provider_id: str = '',
+    model: str = '',
+    api_key: str = '',
+    title: str = '',
+    model_factory=None,
+) -> HarnessService:
+    """One account's harness service, ready for a turn or an answer."""
+    policy = HarnessPolicy.load()
+    factory = model_factory or (
+        lambda provider, name: build_model(
+            provider,
+            name,
+            api_key,
+            temperature=policy.temperature,
+            timeout=policy.timeout,
+            reasoning_effort=policy.reasoning_effort,
+        )
+    )
+    graph = _graph(str(account or 'default'), str(provider_id or ''), str(model or ''), factory, policy)
+    return HarnessService(
+        store_for(str(account or 'default')),
+        graph,
+        account=account,
+        conversation_id=conversation_id,
+        provider=provider_id,
+        model=model,
+        title=title,
+        max_tool_result_chars=policy.max_tool_result_chars,
+    )
+
+
+def reset() -> None:
+    """Drop the compiled graphs and savers (tests, and an account switching provider mid-session)."""
+    with _LOCK:
+        _GRAPHS.clear()
+        _CHECKPOINTERS.clear()
+        _STORES.clear()

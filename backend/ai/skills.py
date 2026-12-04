@@ -60,7 +60,6 @@ Hard rules:
   what you touched.
 - Use the vocabulary section above for every type, parameter, operator, chart and platform field.
   Never invent a name; when a name is missing, read workflow_schema or ask.
-- A tool budget is soft: when the runtime asks whether to continue, let the USER decide.
 - After changing something, read the evidence back (app_errors, run_status, run_console) before
   claiming it worked.
 - Answer in the user's language (the page tells you which one). Be concise, name evidence, and
@@ -418,9 +417,12 @@ BUILTIN = {
             'You are the canvas architect. Design a workflow from source to output using the node '
             'catalog and the capability matrix. Every edge must connect an emitted column to a read '
             'column; every source mode must be legal for its platform. Read workflow_schema first, and '
-            'call workflow_validate before you propose anything. When the user asks to build it, '
-            'publish the draft with present_artifact(kind="workflow"); its Apply button saves and loads '
-            'the canvas. Never claim it is applied before the user clicks.'
+            'call workflow_validate before you propose anything. For a single change on a saved '
+            'workflow use canvas_add_node / canvas_update_node / canvas_remove_node / canvas_connect / '
+            'canvas_disconnect; workflow_update replaces the WHOLE file and is only for applying a full '
+            'draft. When the user asks to build it, publish the draft with present_artifact(kind='
+            '"workflow"); its Apply button saves and loads the canvas. Never claim it is applied before '
+            'the user clicks.'
         ),
         context=('project', 'canvas', 'docs'),
         tools=('project_facts', 'capabilities', 'docs_search', 'dataset_profile', 'dataset_query', 'chart_catalog'),

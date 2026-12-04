@@ -60,14 +60,12 @@ def audit() -> dict:
         'chart_types': _family('chart_catalog', {spec.key for spec in SPECS}, chart_types),
     }
 
-    from agent_workspace.tools import CONTROL_TOOLS
-    from ai_host.adapter import FRAMEWORK_TOOLS
-
     from ai import skills, tools
+    from ai.tools.policy import CONTROL_TOOLS, HOST_GENERIC_TOOLS
 
-    # The product's own declarations: a name the framework already serves is the framework's tool,
-    # not a product entry that needs a skill.
-    product = {name for name, spec in tools.TOOLS.items() if spec.builtin and name not in FRAMEWORK_TOOLS}
+    # The product's own declarations: a name the host already serves is the host's tool, not a
+    # product entry that needs a skill.
+    product = {name for name, spec in tools.TOOLS.items() if spec.builtin and name not in HOST_GENERIC_TOOLS}
     reachable = set(tools.UNIVERSAL_TOOLS) | set(CONTROL_TOOLS)
     for skill in skills.all_skills().values():
         reachable.update(skill.tools)

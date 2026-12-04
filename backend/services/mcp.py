@@ -1,10 +1,14 @@
 """采析绘 over the Model Context Protocol — every tool the assistant can call, one registry.
 
 An MCP client (an editor, ChatGPT's connector layer, another agent) must see exactly what this
-product offers the in-app assistant. The list is not written here: it is ``AgentWorkspace.tools``,
-the same registry the turn loop dispatches through, so a new tool reaches MCP in the same commit
-that registers it. Names are the assistant's names (``workflow_current``, ``dataset_query``, …),
-schemas are the same JSON Schemas, and execution is the host's own gated handler — never a copy.
+product offers the in-app assistant. The list is not written here: it is ``ai.tools.TOOLS``, the
+product's own declaration table, so a new tool reaches MCP in the same commit that registers it.
+Names are the assistant's names (``workflow_current``, ``dataset_query``, ``canvas_add_node``, …),
+schemas are the same JSON Schemas, and execution is the host's own handler — never a copy.
+
+The surface deliberately depends on the DOMAIN registry, not on any agent runtime: the assistant's
+engine is replaceable, the verbs are not. A framework that disappears must not take the MCP server
+with it.
 
 The module is transport-free: :func:`handle` answers one JSON-RPC request, :func:`serve` reads
 line-delimited JSON from a stream pair (``tools/mcp_server.py``), and ``api/mcp.py`` exposes the
@@ -15,40 +19,31 @@ from __future__ import annotations
 
 import json
 
+from ai.tools.policy import CONTROL_TOOLS
+
 PROTOCOL_VERSION = '2025-06-18'
 SERVER_INFO = {'name': 'caixihui', 'version': '2.0.0'}
 
-#: Control tools pause a turn for a human answer; an MCP caller has no turn to pause. They are not
-#: tools in this surface (the assistant still has them).
-CONTROL_TOOLS = frozenset(
-    {'ask_user_question', 'update_plan', 'present_artifact', 'request_approval', 'recipe_start', 'recipe_skip'}
-)
 
-_BRIDGE = None
+def _registry():
+    """The product's own tool table — the one declaration every surface reads.
 
-
-def _workspace():
-    """The default account's workspace, built once per process.
-
-    The same object the web app uses: its ``tools`` registry was filled by the host adapter at
-    construction, so this surface cannot drift from the assistant's tool list.
+    Imported lazily: ``ai.tools`` pulls the domain modules, and the MCP server is also started from
+    a bare CLI where the rest of the app has not been imported yet.
     """
-    global _BRIDGE
-    if _BRIDGE is None:
-        from ai_host.manager import WorkspaceManager
+    from ai.tools import TOOLS
 
-        _BRIDGE = WorkspaceManager()
-    return _BRIDGE.workspace('default')
+    return TOOLS
 
 
 def tools() -> list[dict]:
     """Every executable tool, as MCP declares it."""
-    workspace = _workspace()
+    registry = _registry()
     rows = []
-    for name in sorted(workspace.tools.names()):
+    for name in sorted(registry):
         if name in CONTROL_TOOLS:
             continue
-        spec = workspace.tools.get(name)
+        spec = registry[name]
         if spec is None or bool(getattr(spec, 'control', False)):
             continue
         rows.append(
@@ -63,14 +58,13 @@ def tools() -> list[dict]:
 
 def call_tool(name: str, arguments: dict | None) -> dict:
     """Run one tool through the product's own registry; a refusal is data, not a transport error."""
-    workspace = _workspace()
-    spec = workspace.tools.get(name)
+    registry = _registry()
+    spec = registry.get(name)
     if spec is None or bool(getattr(spec, 'control', False)):
         raise KeyError(f'unknown tool {name!r}; call tools/list for the current surface')
     args = arguments if isinstance(arguments, dict) else {}
     try:
-        content = workspace.tools.execute(
-            name,
+        content = spec.handler(
             args,
             {
                 'account': 'default',
@@ -115,7 +109,9 @@ def handle(request) -> dict | None:
             'instructions': (
                 '采析绘 workflow engine. Start with workflow_current to see the open canvas, '
                 'workflow_node for one node, workflow_schema for the legal vocabulary, then '
-                'dataset_*/run_*/workflow_* to inspect and change real work. Writes are real.'
+                'dataset_*/run_*/workflow_* to inspect and change real work. For a single edit use '
+                'canvas_add_node / canvas_update_node / canvas_connect / canvas_disconnect instead '
+                'of rewriting the whole file with workflow_update. Writes are real.'
             ),
         }
     elif method == 'ping':

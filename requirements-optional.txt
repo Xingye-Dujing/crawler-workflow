@@ -36,9 +36,6 @@ transformers==5.13.0
 # It arrives with transformers today, but a resolver change must not silently move the cache root
 # decision to a transitive dependency -- this is the module that reads HF_HOME at import time.
 huggingface_hub==1.22.0
-# Directly imported by the offline benchmark's dataset loader. Pinned and optional like the rest of
-# the deep-learning stack; the running application never imports it.
-datasets==5.0.0
 
 # -- Parquet export: the columnar engine behind the Output node's `parquet` format ----------
 # `df.to_parquet` needs an engine; `pyarrow` is the one this project names. pandas resolves it
@@ -70,28 +67,11 @@ bertopic==0.17.4
 umap-learn==0.5.12
 hdbscan==0.8.44
 
-# -- Hongguo short-drama comment harvest: the desktop player's proxy signer needs both ------
-# The Hongguo comment endpoint is signature-guarded (x-medusa/x-helios; a byte-identical
-# replay answers 110001 -- docs/crawler_notes.md, the Hongguo section), so this crawl does not speak the
-# protocol: it runs the third-party desktop player behind `mitmdump` and reads what the
-# player legitimately fetched. `mitmproxy` supplies the mitmdump executable AND the
-# presence probe the harness refuses by name without; `uiautomation` (Windows-only,
-# comtypes-based) drives the player's window. Both are imported/probed only inside
-# crawlers/hongguo_harvest.py -- an absent stack is a NAMED refusal on that one node, every
-# other platform keeps working, and CI never installs them (Windows desktop feature, like
-# the player itself). mitmproxy pulls a large twisted/cryptography tree, hence this file.
-#
-# Used by: the Data Source node, platform hongguo, mode comments.
-#
-# Both lines carry a Windows marker, and the marker is the POINT rather than decoration:
-# `uiautomation` is a comtypes-based Windows package whose install fails outright on Linux and macOS, so
-# an unmarked file made `pip install -r requirements-optional.txt` a Windows-only command -- on a server
-# the optional stack could not be installed at all, over one node that could never run there. The mode
-# itself is gated by `crawl_capabilities.requirement_met('windows_desktop')`, which refuses it on any
-# non-Windows host or in cloud mode, and the panel greys the option out from the same answer.
-
-mitmproxy==11.0.2; sys_platform == "win32"
-uiautomation==2.0.29; sys_platform == "win32"
+# -- Hongguo short-drama comment harvest is installed SEPARATELY ------------------------------
+# mitmproxy 11 pins `h11<=0.14`, while the agent harness needs `h11>=0.16`; one environment cannot
+# satisfy both. The harvest probes for the `mitmdump` executable by name and refuses that one node
+# by name when it is absent, so its two packages live in `desktop/requirements-hongguo.txt` and are
+# installed into a separate tool environment. Nothing else needs them.
 
 # -- ONNX export of the fine-tuned BERTs: dev-only tools, NOT the runtime that answers --
 # `onnx` is imported by exactly one thing: `ml_train/scripts/export_onnx_bert.py`, which turns a
@@ -106,3 +86,6 @@ uiautomation==2.0.29; sys_platform == "win32"
 # Used by: ml_train/scripts/export_onnx_bert.py, ml_train/scripts/eval_onnx_parity.py (offline).
 
 onnx==1.23.2
+
+# The agent harness is NOT optional any more: it is the AI workspace's only runtime, so those pins
+# live in requirements.txt and desktop/requirements-runtime.txt. See ADR-006.

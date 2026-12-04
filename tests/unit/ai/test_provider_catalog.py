@@ -100,6 +100,20 @@ def test_go_catalogue_is_the_chat_completions_subset():
     assert OpenCodeGoProvider._accept_model({'api': {'messages': {}}}) is False
 
 
+def test_go_requests_always_carry_a_session_header():
+    """Go refuses a chat request without ``x-opencode-session``; a conversation names it, and a
+    one-shot analyzer has no conversation, so the transport keeps one stable id per process."""
+    from ai.providers.opencode_go import OpenCodeGoProvider
+
+    provider = OpenCodeGoProvider()
+    headers = provider._headers({'api_key': 'k', 'session_id': 'conv_1'})
+    assert headers['x-opencode-session'] == 'conv_1'
+    assert headers['User-Agent'] == 'CaiXiHui-AI/1.0'
+    fallback = provider._headers({'api_key': 'k'})
+    assert fallback['x-opencode-session'] == provider._session
+    assert fallback['x-opencode-session']
+
+
 def test_openrouter_static_list_is_every_currently_free_model():
     from ai.providers.openrouter import OR_CAPABILITIES, OR_PLAIN_CAPABILITIES, OR_VISION_CAPABILITIES, SPEC
 

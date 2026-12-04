@@ -23,13 +23,8 @@ Object.assign(AIWorkspace, {
 
     /* The element for one standalone stored row, or null when it has no rendering of its own. */
     _storedRowNode(message) {
-        let payload = message.content || '';
-        try {
-            payload = JSON.parse(payload);
-        } catch (e) {
-            /* plain text tool output is shown verbatim */
-        }
-        const meta = message.meta || {};
+        const result = AIRender.toolResult(message);
+        const payload = result.payload;
         /* An answered (or abandoned) question is its own row: what was ASKED and what was
            ANSWERED are both part of the transcript, so a reload must not reduce it to a bare
            “answered” line — the question text used to vanish with the live card. */
@@ -76,9 +71,9 @@ Object.assign(AIWorkspace, {
             holder.innerHTML = AIRender.artifactCard(artifact);
             return holder.firstElementChild;
         }
-        if (meta.name && meta.name !== 'update_plan') {
+        if (result.name && result.name !== 'update_plan') {
             const holder = document.createElement('div');
-            holder.innerHTML = AIRender.toolCard(meta.name, {}, meta.is_error ? 'failed' : 'done', payload);
+            holder.innerHTML = AIRender.toolCard(result.name, {}, result.isError ? 'failed' : 'done', payload);
             return holder.firstElementChild;
         }
         return null;

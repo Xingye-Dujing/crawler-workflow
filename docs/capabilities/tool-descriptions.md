@@ -1,6 +1,6 @@
 # AI 工具描述规范与目录
 
-> 工具是模型能做的**动词**，也是它的全部权限面。本页是 `backend/ai/tools/` 这八个模块的人工页；
+> 工具是模型能做的**动词**，也是它的全部权限面。本页是 `backend/ai/tools/` 各模块的人工页；
 > 机器可读的唯一真源是各贡献模块末尾的 `TOOLS` 元组，`ai.tools.TOOLS` 只是它们的合并字典
 > （`policy.py`/`shared.py` 不贡献 `TOOLS`；框架通用工具与控制工具见 `ai_host.adapter.FRAMEWORK_TOOLS`）。
 > 门禁 `tests/unit/gates/test_tool_descriptions.py` 拒绝：名字里没有域前缀、描述短于 40 字、
@@ -43,7 +43,7 @@
 
 | 工具 | 权限 | 读什么 / 什么时候不该用 |
 |---|---|---|
-| `list_datasets` | read:project | 本账号数据集列表 |
+| `list_datasets` | read:project | 本账号数据集列表；只用来找 id，**不要用它回答行数/均值**（那是 `dataset_query`） |
 | `dataset_profile` | read:project | 列、类型、缺失、样本；永不返回整表 |
 | `dataset_peek` | read:project | **先看这个**：5 行、120 字截断；足够就停 |
 | `dataset_page` | read:project | 需要某一页时才用；行预算来自账号设置与本次授权 |
@@ -55,13 +55,28 @@
 
 | 工具 | 权限 | 读什么 / 什么时候不该用 |
 |---|---|---|
-| `list_runs` | read:project | 最近的运行记录 |
+| `list_runs` | read:project | 最近的运行记录；找 run id 用，**不要用它解释失败或重跑**（`app_errors`/`run_status`/`rerun_node`） |
 | `run_status` | read:project | 一次运行 + 每节点状态；诊断前先读它 |
 | `run_console` | read:project | 持久控制台的尾部 |
 | `app_errors` | read:project | 后端日志尾部 + 最近失败/部分运行；先看它，再提修改 |
 | `apply_node_result` | write:project | 确认用户编辑过的节点结果，供 `rerun_node` 重放 |
 | `apply_codebook` | write:project | 保存用户编辑过的码本为新版本，再重跑编码节点 |
 | `rerun_node` | write:project | 从**保存的文件**重跑失败子树；不会把画布加载回来，画布变了按名拒绝 |
+
+### `canvas.py` — 画布的单点修改
+
+改一个节点、加一条线，不要去重写整份文件。这些动词只改它命名的那一处，保存前过
+`workflow_draft.problems`（类型、params 形状、连线端点），**不做**运行期完整性校验——画布允许有还没填参数的节点。
+它们写的是**已保存文件**，不是浏览器里的未保存草稿；`reload_required` 说页面是否需要重新打开，
+`warning=canvasDirty` 说页面里还有未保存改动。
+
+| 工具 | 权限 | 读什么 / 什么时候不该用 |
+|---|---|---|
+| `canvas_add_node` | write:project | 加一个节点，返回新 id；种子参数来自节点类型。类型不确定先 `workflow_schema`；不是用来替代整图生成的 |
+| `canvas_update_node` | write:project | 改一个节点的标题/参数（合并，不替换）/坐标；**类型不可改**，要换类型就加新节点再连线 |
+| `canvas_remove_node` | write:project | 删一个节点并连带删掉所有碰到它的线；最后一个节点拒绝删除 |
+| `canvas_connect` | write:project | 连一条线；重复连线返回 `created=false`，不自环。不要用它猜端口，本产品的连线只有 from/to |
+| `canvas_disconnect` | write:project | 删一条线；线本来就不存在时返回 0，不报错 |
 
 ### `workflows.py` — 保存的工作流与导出
 
@@ -70,7 +85,7 @@
 | `workflow_schema` | read:project | 全部合法词汇（节点类型、种子参数、文件形状、规则）；写草稿前读 |
 | `workflow_validate` | read:project | 草稿校验；**提给用户之前必须过** |
 | `workflow_list` | read:project | 本账号保存的工作流 |
-| `workflow_current` | read:project | 用户此刻打开的画布：文件名、运行名、未保存状态、选中节点、全部节点与连线；用户说“当前/我打开的这个”先调它 |
+| `workflow_current` | read:project | 用户此刻打开的画布：文件名、运行名、未保存状态、选中节点、全部节点与连线；用户说“当前/我打开的这个”先调它；**不要拿它校验或改节点**（`workflow_validate` / `canvas_*`） |
 | `workflow_node` | read:project | 一个节点的全部内容：params、上下游、该类型的参数表，以及最近一次运行的状态/行数/5 行样本 |
 | `workflow_read` | read:project | 读一个文件全文；编辑前读 |
 | `workflow_update` | write:project | 校验后**同名**替换；名字不存在就不写 |
@@ -86,7 +101,7 @@
 
 | 工具 | 权限 | 读什么 / 什么时候不该用 |
 |---|---|---|
-| `models_catalog` | read:project | 注册模型、量测质量、本机能不能跑；**选模型前读** |
+| `models_catalog` | read:project | 注册模型、量测质量、本机能不能跑；**选模型前读**，不要拿它跑推理（`model_infer`） |
 | `model_infer` | exec:model | 一次最多 200 行的小任务；整表属于工作流节点 |
 | `model_rerank` | exec:model | 最多 50 个候选的重排；不要对整表用 |
 

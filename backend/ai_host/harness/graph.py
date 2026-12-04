@@ -1,0 +1,53 @@
+"""The one place a Deep Agents graph is assembled.
+
+Everything that decides *how* the agent works lives here: which backend the filesystem tools see,
+which permission paths are closed, which tool calls pause for a human, and which checkpointer keeps
+the turn resumable. A caller passes facts; it never passes a partially built graph, so there is one
+definition to read when behaviour changes.
+
+The account's directory is the backend root, not the export folder: skills, artifacts and any file
+the agent is allowed to touch are all under one root, and the permission list is what closes the
+parts it must not write.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from deepagents import FilesystemPermission, create_deep_agent
+from deepagents.backends.filesystem import FilesystemBackend
+
+
+def build(
+    *,
+    model,
+    tools,
+    system_prompt: str,
+    workspace_dir: str | Path,
+    checkpointer,
+    interrupt_on: dict | None = None,
+    use_skills: bool = True,
+    permissions: list | None = None,
+    middleware: list | None = None,
+):
+    """Compile the harness for one account."""
+    root = Path(workspace_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / 'skills').mkdir(parents=True, exist_ok=True)
+
+    rules = list(permissions or [])
+    rules.append(FilesystemPermission(operations=['write'], paths=['/skills/**'], mode='deny'))
+
+    kwargs = {
+        'model': model,
+        'tools': list(tools),
+        'system_prompt': str(system_prompt or ''),
+        'backend': FilesystemBackend(root_dir=str(root), virtual_mode=True),
+        'checkpointer': checkpointer,
+        'interrupt_on': dict(interrupt_on or {}),
+        'permissions': rules,
+        'middleware': list(middleware or []),
+    }
+    if use_skills:
+        kwargs['skills'] = ['./skills/']
+    return create_deep_agent(**kwargs)

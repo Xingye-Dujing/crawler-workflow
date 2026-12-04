@@ -142,7 +142,7 @@ Object.assign(AIWorkspace, {
             el.setAttribute('data-ai-message', String(messageId));
         }
         const files = (attachments || []).map((row) =>
-            '<span class="ai-attachment">' + AIRender.escape(row.name || 'file') + '</span>'
+            '<span class="ai-attachment">' + AIRender.escape((row && row.name) || row || 'file') + '</span>'
         ).join('');
         const monitor = extra?.monitor_event
             ? '<span class="ai-monitor-tag">' + AIRender.escape(I18n.t('ai.monitor.notice')) + '</span>'
@@ -274,7 +274,7 @@ Object.assign(AIWorkspace, {
         const toolPayloads = new Map();
         const turnFor = (message) => {
             const meta = message.meta || {};
-            const turnId = String(meta.turn_id || message.id || '');
+            const turnId = String(message.turn_id || meta.turn_id || message.id || '');
             let turn = turns.get(turnId);
             if (!turn) {
                 const origin = (this._turnsById || new Map()).get(String(turnId)) || {};
@@ -316,20 +316,15 @@ Object.assign(AIWorkspace, {
                 continue;
             }
             if (message.role !== 'tool') continue;
+            const result = AIRender.toolResult(message);
             const meta = message.meta || {};
-            const callId = String(meta.tool_call_id || '');
+            const callId = result.callId;
             const inline = !!(callId && this._inlineToolCalls.has(callId));
             if (callId && inline) {
-                let payload = message.content || null;
-                try {
-                    payload = JSON.parse(payload);
-                } catch (e) {
-                    /* a plain-text tool output stays a string; the card shows it verbatim */
-                }
-                toolPayloads.set(callId, { payload: payload, isError: !!meta.is_error });
+                toolPayloads.set(callId, { payload: result.payload, isError: result.isError });
             }
             if (!this._isStandaloneToolRow(message, inline)) continue;
-            const turnId = String(meta.turn_id || '');
+            const turnId = String(message.turn_id || meta.turn_id || '');
             const turn = turnId ? turns.get(turnId) : null;
             if (turn) turn.extras.push(message);
             else order.push({ kind: 'tool', message: message });
@@ -383,7 +378,7 @@ Object.assign(AIWorkspace, {
                 if (item.kind === 'turn') this._refreshTurnEl(el, item);
             } else if (item.kind === 'user') {
                 el = this._appendUser(
-                    item.message.content,
+                    AIRender.messageText(item.message),
                     item.message.meta?.context,
                     item.message.meta?.attachments,
                     null,
@@ -463,16 +458,11 @@ Object.assign(AIWorkspace, {
        part of the transcript), an artifact (its card exists nowhere else), or a tool call whose
        assistant block is missing. Everything else was already drawn inline. */
     _isStandaloneToolRow(message, inline) {
-        let payload = message.content || '';
-        try {
-            payload = JSON.parse(payload);
-        } catch (e) {
-            payload = null;
-        }
+        const result = AIRender.toolResult(message);
+        const payload = result.payload;
         if (payload && payload.tool === 'ask_user_question' && (payload.cancelled || Array.isArray(payload.answers))) return true;
         if (payload && payload.artifact) return true;
-        const meta = message.meta || {};
-        return !inline && !!meta.name && meta.name !== 'update_plan';
+        return !inline && !!result.name && result.name !== 'update_plan';
     },
 
     /* The inside of one turn bubble. Shared by a first paint and a repaint of an element that was

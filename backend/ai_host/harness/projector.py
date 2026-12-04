@@ -1,0 +1,175 @@
+"""Project a harness turn into the store the panel already reads.
+
+The new engine streams events; the panel reads conversations, messages and a numbered event log.
+This module is the join between them, and it deliberately uses the EXISTING store API: the store is
+the last piece of the old engine still in use, and re-implementing its tables before the UI can render
+one new-engine turn would put the cart before the horse. P5 replaces the store behind the same calls.
+
+A turn is written twice on purpose:
+
+* every event is appended as it arrives, with the store's own ``seq``, so a reload can replay from
+  ``after=seq`` exactly like the old engine;
+* the assistant message is written once, when the turn settles or pauses, so the transcript has one
+  bubble per turn instead of one per token.
+
+The projector never invents a state: ``streaming``, ``awaiting_user``, ``settled`` and ``interrupted``
+are the four the panel already understands.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+#: Block kinds the transcript renderer knows. A plan is a block; a tool call is a block; raw events
+#: are not, and putting one in a message would render as an unknown card.
+_TEXT = 'text'
+_THINKING = 'thinking'
+_TOOL_USE = 'tool_use'
+_TOOL_RESULT = 'tool_result'
+_PLAN = 'plan'
+
+
+def _new(prefix: str) -> str:
+    return f'{prefix}_{uuid.uuid4().hex[:20]}'
+
+
+class Projector:
+    """One turn's writer. Build a new one per turn; it carries no state between turns."""
+
+    def __init__(
+        self, store, *, account: str, conversation_id: str = '', title: str = '', provider: str = '', model: str = ''
+    ):
+        self.store = store
+        self.account = str(account or 'default')
+        self.conversation_id = str(conversation_id or '')
+        self.title = str(title or '')
+        self.provider = str(provider or '')
+        self.model = str(model or '')
+        self.turn_id = ''
+        self._blocks: list[dict] = []
+        self._message_written = False
+
+    def ensure_conversation(self) -> str:
+        if self.conversation_id:
+            return self.conversation_id
+        row = self.store.create_conversation(self.account, title=self.title)
+        self.conversation_id = str(row.get('id') or '')
+        return self.conversation_id
+
+    def resume_turn(self, turn_id: str) -> None:
+        """Continue a turn that paused: same turn row, a fresh assistant message for the continuation."""
+        self.turn_id = str(turn_id or '')
+        self._blocks = []
+        self._message_written = False
+
+    def start_turn(self, text: str, attachments: list | None = None, *, record_user: bool = True) -> str:
+        """Open the turn, record the user's message, and mark the turn streaming."""
+        conversation = self.ensure_conversation()
+        self.turn_id = _new('turn')
+        self.store.create_turn(
+            self.turn_id,
+            conversation,
+            self.account,
+            provider=self.provider,
+            model=self.model,
+        )
+        if record_user:
+            blocks = [{'type': 'text', 'text': str(text or '')}]
+            blocks.extend(block for block in (attachments or []) if isinstance(block, dict))
+            self.store.append_message(conversation, self.turn_id, 'user', blocks)
+        self.store.set_turn_state(self.turn_id, 'streaming')
+        return self.turn_id
+
+    def record(self, event: dict) -> None:
+        """Append one event and fold it into the assistant message being built."""
+        if not self.turn_id or not isinstance(event, dict):
+            return
+        self.store.append_turn_event(self.turn_id, event)
+        kind = str(event.get('type') or '')
+        if kind == 'text' and event.get('text'):
+            self._text(str(event['text']))
+        elif kind == 'thinking' and event.get('text'):
+            self._blocks.append({'type': _THINKING, 'text': str(event['text'])})
+        elif kind == 'tool_start':
+            self._blocks.append(
+                {
+                    'type': _TOOL_USE,
+                    'id': str(event.get('call_id') or ''),
+                    'name': str(event.get('tool') or ''),
+                    'input': event.get('arguments') or {},
+                }
+            )
+        elif kind == 'tool_result':
+            self._blocks.append(
+                {
+                    'type': _TOOL_RESULT,
+                    'tool_use_id': str(event.get('call_id') or ''),
+                    'content': event.get('content'),
+                    'is_error': not bool(event.get('ok', True)),
+                }
+            )
+        elif kind == 'plan':
+            self._blocks.append({'type': _PLAN, 'steps': list(event.get('steps') or [])})
+        elif kind == 'question':
+            self._blocks.append(
+                {
+                    'type': _TOOL_USE,
+                    'id': str(event.get('call_id') or ''),
+                    'name': 'ask_user_question',
+                    'input': {'questions': list(event.get('questions') or [])},
+                }
+            )
+        elif kind == 'paused':
+            self._write_message()
+            self.store.set_turn_state(self.turn_id, 'awaiting_user')
+        elif kind == 'done':
+            self._write_message()
+            self.store.set_turn_state(self.turn_id, 'settled', stop_reason=str(event.get('stop_reason') or 'stop'))
+        elif kind == 'error':
+            self._write_message()
+            self.store.set_turn_state(
+                self.turn_id,
+                'interrupted',
+                error=str(event.get('message') or event.get('error') or '')[:500],
+            )
+
+    def pending(
+        self, call_id: str, questions: list, *, tool: str = 'ask_user_question', kind: str = 'question'
+    ) -> None:
+        """Persist the call a reload needs in order to show the same card again."""
+        if not self.turn_id:
+            return
+        self.store.save_pending_call(
+            call_id=str(call_id),
+            conversation_id=self.conversation_id,
+            account=self.account,
+            turn_id=self.turn_id,
+            kind=kind,
+            tool=tool,
+            args={'questions': list(questions or [])},
+            provider=self.provider,
+            model=self.model,
+        )
+
+    def artifact(self, kind: str, payload: dict) -> dict:
+        """Persist an artifact so the card's Apply button has something to apply."""
+        return self.store.save_artifact(self.account, self.conversation_id, str(kind), dict(payload or {}))
+
+    def _text(self, text: str) -> None:
+        if self._blocks and self._blocks[-1].get('type') == _TEXT:
+            block = self._blocks[-1]
+            block['text'] = str(block.get('text') or '') + text
+            return
+        self._blocks.append({'type': _TEXT, 'text': text})
+
+    def _write_message(self) -> None:
+        if self._message_written or not self._blocks:
+            return
+        self.store.append_message(
+            self.conversation_id,
+            self.turn_id,
+            'assistant',
+            self._blocks,
+            status='done',
+        )
+        self._message_written = True

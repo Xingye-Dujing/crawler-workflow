@@ -15,6 +15,9 @@ from runtime import paths, stores
 #: Enough shape for the model to decide the next call; a deeper read is the matching tool.
 PREVIEW_ROWS = 3
 HEAD_CHARS = 4000
+#: One turn's total reference text. Each reader is bounded; a message may name many objects, so the
+#: sum needs its own cap. Beyond it the block says what was omitted instead of growing the prompt.
+TURN_CHARS = 12000
 
 
 def dataset(dataset_id: str) -> str:

@@ -15,6 +15,38 @@ def public_conversation(row: dict) -> dict:
     return clean
 
 
+def pending_questions(workspace, conversation_id: str, account: str) -> list[dict]:
+    """Unanswered question cards as the panel restores them.
+
+    The framework persists the interrupt (``pending_calls``), but the browser's card shape is
+    ``{id, message_id, questions}``. The assistant row that asked is found from its ``tool_use``
+    block, so a reload attaches the card to the same bubble instead of appending a new one.
+    """
+    owner: dict[str, str] = {}
+    for message in workspace.store.list_messages(conversation_id):
+        for block in message.get('blocks') or ():
+            if isinstance(block, dict) and block.get('type') == 'tool_use' and block.get('id'):
+                owner[str(block['id'])] = str(message.get('id') or '')
+    rows = []
+    for call in workspace.store.pending_calls(conversation_id, account):
+        if str(call.get('kind') or '') != 'question':
+            continue
+        questions = (call.get('args') or {}).get('questions') or []
+        if not questions:
+            continue
+        call_id = str(call.get('call_id') or '')
+        rows.append(
+            {
+                'id': call_id,
+                'call_id': call_id,
+                'turn_id': str(call.get('turn_id') or ''),
+                'message_id': owner.get(call_id, ''),
+                'questions': questions,
+            }
+        )
+    return rows
+
+
 def repair_conversation_title(workspace, row: dict, account: str) -> dict:
     """Old chats were saved with only an id as their title. Give them the first user turn as an
     alias the next time the panel reads them; a title the user chose is never touched."""

@@ -167,7 +167,7 @@ def catalog(kind: str = '', query: str = '', limit: int = 0) -> list[dict]:
 
 #: The kinds whose L1 lines ride in EVERY system prompt. Operator skills are reached through the
 #: analysis node's step vocabulary (already in ``ai.vocabulary``) and through ``capability_catalog``, so
-#: repeating 39 step summaries in the prefix would spend the tokens the strict-mode budget saves.
+#: repeating 39 step summaries in the prefix would spend prompt tokens for nothing.
 PROMPT_KINDS = ('node',)
 
 

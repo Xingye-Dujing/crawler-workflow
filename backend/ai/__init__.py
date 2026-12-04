@@ -1,4 +1,4 @@
-"""The product's AI domain facts, served through the agent-workspace framework.
+"""The product's AI domain facts, served through the harness.
 
 The package is split by what it knows rather than by route:
 

@@ -397,7 +397,9 @@ TOOLS = (
     ToolSpec(
         'list_datasets',
         'List the saved datasets in this account, newest first with id and name. Read this to find an '
-        'id; do not guess one, and never use it instead of dataset_profile when the question is about columns.',
+        'id; do not guess one, and never use it instead of dataset_profile when the question is about '
+        'columns. Never use it to answer a count, sum, mean or any other number about the rows: that is '
+        'dataset_query.',
         {'type': 'object', 'properties': {}},
         handler=tool_list_datasets,
     ),

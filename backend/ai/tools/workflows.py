@@ -453,7 +453,8 @@ TOOLS = (
         'workflow_current',
         'Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, '
         'selected node, every node id/type/title and the wires). Call this first when the user says '
-        '“当前工作流 / 我打开的这个 / 这个画布”.',
+        '“当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to change a node: '
+        'that is workflow_validate, or canvas_add_node / canvas_update_node / canvas_connect.',
         {'type': 'object', 'properties': {'name': {'type': 'string'}, 'node_id': {'type': 'string'}}},
         handler=tool_workflow_current,
         permission='read:project',
@@ -485,7 +486,7 @@ TOOLS = (
     ToolSpec(
         'workflow_update',
         'Replace a saved workflow with a validated draft under the SAME name. Refused if the name '
-        'does not exist or the draft is not loadable; asks for approval when auto-approve is off.',
+        'does not exist or the draft is not loadable; prefer a workflow artifact card when the user should apply it.',
         {
             'type': 'object',
             'properties': {

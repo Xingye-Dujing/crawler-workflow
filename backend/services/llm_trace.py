@@ -5,7 +5,7 @@ API-backed step -- cleaning, stance labels, topic labels, NER, aggression, quali
 anything added later -- automatically gets a temporary AI-workspace conversation showing the exact
 prompt and answer. New nodes need no new branch here; they only have to use the shared run context.
 
-The trace lives in the agent-workspace store (``ai_host.manager``), not the legacy ``ai.db``: the
+The trace lives in the harness store (``ai_host.manager``), not the legacy ``ai.db``: the
 run console and the new workspace read the same conversation, and deleting the old engine does not
 take the evidence with it. The key stays in the run's client and is never written anywhere.
 """
@@ -14,7 +14,6 @@ import logging
 import threading
 import time
 
-from agent_workspace.types import text_block
 from ai_host.manager import WorkspaceManager
 from runtime import account_context
 from runtime.state import add_log
@@ -22,6 +21,12 @@ from runtime.state import add_log
 from i18n import t
 
 logger = logging.getLogger(__name__)
+
+
+def _text_block(text: str) -> dict:
+    """The stored transcript's text block. A dict, not a framework type: the trace outlives the engine."""
+    return {'type': 'text', 'text': str(text)}
+
 
 _MANAGER = WorkspaceManager()
 _COUNTER = threading.Lock()
@@ -44,7 +49,7 @@ def _workspace():
 def _append(conversation_id: str, role: str, body: str, meta: dict, status: str = 'done') -> dict:
     """One durable trace row in the framework store; the turn id is the trace itself."""
     return _workspace().store.append_message(
-        conversation_id, f'trace:{conversation_id}', role, [text_block(body)], meta, status=status
+        conversation_id, f'trace:{conversation_id}', role, [_text_block(body)], meta, status=status
     )
 
 
@@ -120,7 +125,7 @@ class TraceClient:
 
     def _write(self, message_id: str, body: str, status: str | None = None, meta: dict | None = None) -> None:
         """One durable update; a store failure is logged and ignored, never raised into a model call."""
-        fields = {'blocks': [text_block(body)]}
+        fields = {'blocks': [_text_block(body)]}
         if status is not None:
             fields['status'] = status
         if meta is not None:

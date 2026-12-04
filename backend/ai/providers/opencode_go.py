@@ -16,6 +16,8 @@ retires on the gateway therefore needs no release here — which is exactly what
 key; :meth:`OpenCodeGoProvider.usage` reads it for the panel's Go-usage block.
 """
 
+import uuid
+
 from ai.providers.openai_compat import OpenAICompatibleProvider
 from ai.types import ModelSpec, ProviderSpec
 
@@ -57,6 +59,14 @@ SPEC = ProviderSpec(
 class OpenCodeGoProvider(OpenAICompatibleProvider):
     def __init__(self):
         super().__init__(SPEC, user_agent='CaiXiHui-AI/1.0')
+        #: A row analyzer has no conversation to name; Go still requires a stable session id. One
+        #: per process keeps that traffic routable instead of failing the first row with a 400.
+        self._session = uuid.uuid4().hex
+
+    def _headers(self, request: dict) -> dict:
+        headers = super()._headers(request)
+        headers.setdefault('x-opencode-session', str(request.get('session_id') or '') or self._session)
+        return headers
 
     @staticmethod
     def _accept_model(row: dict) -> bool:

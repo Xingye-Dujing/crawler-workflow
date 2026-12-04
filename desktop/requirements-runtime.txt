@@ -63,6 +63,16 @@ xlrd==2.0.2
 # jieba imports pkg_resources when it is present; keeping it explicit avoids a
 # warning-only dependency on whatever a bare venv happens to include.
 setuptools==78.1.0
+# The AI workspace's agent harness (ADR-006). Required, not optional: every AI turn runs through
+# `backend/ai_host/harness/`, so a package without these starts but cannot answer. Pinned to the
+# same versions as requirements.txt (`test_requirements_pinned.py` compares the two files).
+deepagents==0.7.44
+langgraph==1.2.25
+langgraph-checkpoint-sqlite==3.1.3
+langchain==1.5.2
+langchain-core==1.9.0
+langchain-ollama==1.2.0
+langchain-openai==1.8.6
 # The IANA zone database: Windows has no system zoneinfo directory, and a slim Linux image usually
 # does not either. Declared explicitly on both packaged platforms so a resolver change cannot make
 # a schedule or a timestamp silently depend on the host.
@@ -81,4 +91,3 @@ pythonnet==3.0.5; sys_platform == "win32"
 # is the affordance). pystray talks to Shell_NotifyIcon through ctypes and needs Pillow, which the
 # build already carries for matplotlib.
 pystray==0.19.5; sys_platform == "win32"
-vendor/agent_workspace-0.2.1-py3-none-any.whl

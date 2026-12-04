@@ -17,6 +17,38 @@ Object.assign(AIRender, {
             .replace(/'/g, '&#39;');
     },
 
+    /* One stored message as the panel displays it. The engine stores BLOCKS (the same shape the
+       live stream paints); the first text block is the user's own words — attachment text and the
+       resolved-reference block are also text, but they are context, not what the user typed. */
+    messageText(message) {
+        for (const block of (message && message.blocks) || []) {
+            if (block && block.type === 'text' && block.text) return String(block.text);
+        }
+        return String((message && message.content) || '');
+    },
+
+    /* A stored tool row keeps its payload in a ``tool_result`` block, and the engine's own name/ids
+       live on the row's meta and the block. One reader for the two renderers, so a reloaded card
+       shows the same result the live one did. */
+    toolResult(message) {
+        const meta = (message && message.meta) || {};
+        const block = ((message && message.blocks) || []).find((row) => row && row.type === 'tool_result') || null;
+        let payload = block ? block.content : (message && message.content);
+        if (typeof payload === 'string') {
+            try {
+                payload = JSON.parse(payload);
+            } catch (e) {
+                /* plain-text tool output stays verbatim */
+            }
+        }
+        return {
+            payload: payload == null ? '' : payload,
+            name: String(meta.tool || meta.name || (block && block.name) || ''),
+            callId: String(meta.call_id || meta.tool_call_id || (block && block.tool_use_id) || ''),
+            isError: !!(meta.is_error || (block && block.is_error)),
+        };
+    },
+
     safeUrl(value) {
         const raw = String(value || '').trim();
         return /^https?:\/\//i.test(raw) ? raw : '';

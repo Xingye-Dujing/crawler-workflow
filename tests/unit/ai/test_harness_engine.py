@@ -1,0 +1,241 @@
+"""The new harness: one tool call, one approval, one resume across a fresh graph.
+
+No model is called over the network. A scripted chat model returns exactly the messages a real turn
+would produce, so the cases measure the wiring — tool conversion, the interrupt, the event projection
+and the checkpoint — rather than a provider.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+
+pytest.importorskip('deepagents')
+pytest.importorskip('langgraph')
+
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langgraph.checkpoint.sqlite import SqliteSaver
+
+pytestmark = pytest.mark.unit
+
+
+class ScriptedChat(BaseChatModel):
+    """A model whose replies are a list; `index` lets a second graph continue the same script."""
+
+    replies: list
+    index: int = 0
+
+    @property
+    def _llm_type(self) -> str:
+        return 'scripted'
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        reply = self.replies[min(self.index, len(self.replies) - 1)]
+        self.index += 1
+        return ChatResult(generations=[ChatGeneration(message=reply)])
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+def _spec(handler, name='demo_write'):
+    from ai.types import ToolSpec
+
+    return ToolSpec(
+        name,
+        'Write one demo row so the harness has a real tool to call and to approve.',
+        {
+            'type': 'object',
+            'properties': {'x': {'type': 'string'}},
+            'required': ['x'],
+        },
+        handler=handler,
+        permission='write:project',
+    )
+
+
+def _script():
+    return [
+        AIMessage(content='', tool_calls=[{'name': 'demo_write', 'args': {'x': '1'}, 'id': 'call-1'}]),
+        AIMessage(content='写好了'),
+    ]
+
+
+def _graph(tmp_path, handler, checkpointer, index=0):
+    from ai_host.harness.graph import build
+    from ai_host.harness.tools import build_all
+
+    tools = build_all({'demo_write': _spec(handler)})
+    return build(
+        model=ScriptedChat(replies=_script(), index=index),
+        tools=tools,
+        system_prompt='You are a test agent.',
+        workspace_dir=tmp_path,
+        checkpointer=checkpointer,
+        interrupt_on={'demo_write': True},
+        use_skills=False,
+    )
+
+
+def test_a_product_tool_keeps_the_handler_contract():
+    from ai_host.harness.tools import bind_context, build_all, reset_context
+
+    seen = {}
+
+    def handler(args, ctx):
+        seen.update({'args': args, 'ctx': ctx})
+        return {'ok': True}
+
+    tools = {tool.name: tool for tool in build_all({'demo_write': _spec(handler)})}
+    token = bind_context({'account': 'a1'})
+    try:
+        assert tools['demo_write'].invoke({'x': '1'}) == {'ok': True}
+    finally:
+        reset_context(token)
+    assert seen == {'args': {'x': '1'}, 'ctx': {'account': 'a1'}}
+
+
+def test_skill_md_is_rendered_once_and_is_idempotent(tmp_path):
+    from ai import skills as product_skills
+    from ai_host.harness import skills as markdown
+
+    changed = markdown.sync(tmp_path, product_skills.BUILTIN)
+    assert 'workflow' in changed
+    text = (tmp_path / 'skills' / 'workflow' / 'SKILL.md').read_text(encoding='utf-8')
+    assert text.startswith('---\nname: "workflow"')
+    assert 'include_tools:' in text and 'dataset_query' in text
+    assert markdown.sync(tmp_path, product_skills.BUILTIN) == []
+
+
+def test_one_turn_calls_a_tool_only_after_approval(tmp_path):
+    from ai_host.harness.runner import HarnessRunner
+
+    calls = []
+
+    def handler(args, ctx):
+        calls.append(args)
+        return {'ok': True}
+
+    graph = _graph(tmp_path, handler, SqliteSaver(sqlite3.connect(tmp_path / 'cp.sqlite', check_same_thread=False)))
+    runner = HarnessRunner(graph, 'thread-1')
+    events = list(runner.ask('写一条'))
+
+    kinds = [event['type'] for event in events]
+    assert 'tool_start' in kinds
+    assert 'question' in kinds and 'paused' in kinds
+    assert calls == [], 'the tool must not run before the approval'
+    call_id = next(event['call_id'] for event in events if event['type'] == 'question')
+
+    resumed = list(runner.answer(call_id, 'approve'))
+    assert calls == [{'x': '1'}]
+    assert any(event['type'] == 'text' and event['text'] == '写好了' for event in resumed)
+    assert resumed[-1]['type'] == 'done'
+
+
+def test_a_new_graph_can_resume_the_pending_approval(tmp_path):
+    from ai_host.harness.runner import HarnessRunner
+
+    calls = []
+
+    def handler(args, ctx):
+        calls.append(args)
+        return {'ok': True}
+
+    db = tmp_path / 'cp.sqlite'
+    first = _graph(tmp_path, handler, SqliteSaver(sqlite3.connect(db, check_same_thread=False)))
+    events = list(HarnessRunner(first, 'thread-2').ask('写一条'))
+    call_id = next(event['call_id'] for event in events if event['type'] == 'question')
+    assert calls == []
+
+    second = _graph(tmp_path, handler, SqliteSaver(sqlite3.connect(db, check_same_thread=False)), index=1)
+    resumed = list(HarnessRunner(second, 'thread-2').answer(call_id, 'approve'))
+    assert calls == [{'x': '1'}], 'a brand-new graph must still find and execute the approved call'
+    assert any(event['type'] == 'text' and event['text'] == '写好了' for event in resumed)
+
+
+def _control_graph(tmp_path, replies, tools, index=0):
+    from ai_host.harness.graph import build
+
+    return build(
+        model=ScriptedChat(replies=replies, index=index),
+        tools=tools,
+        system_prompt='You are a test agent.',
+        workspace_dir=tmp_path,
+        checkpointer=SqliteSaver(sqlite3.connect(tmp_path / f'cp-{index}.sqlite', check_same_thread=False)),
+        interrupt_on={},
+        use_skills=False,
+    )
+
+
+def test_asking_the_user_pauses_and_the_answer_returns(tmp_path):
+    from ai_host.harness.control import ask_user_question
+    from ai_host.harness.runner import HarnessRunner
+
+    replies = [
+        AIMessage(
+            content='',
+            tool_calls=[
+                {
+                    'name': 'ask_user_question',
+                    'args': {'question': '用哪个数据集？', 'options': ['ds1', 'ds2']},
+                    'id': 'ask-1',
+                }
+            ],
+        ),
+        AIMessage(content='用 ds1'),
+    ]
+    runner = HarnessRunner(_control_graph(tmp_path, replies, [ask_user_question]), 'thread-ask')
+    events = list(runner.ask('帮我选一个数据集'))
+    question = next(event for event in events if event['type'] == 'question')
+    assert question['questions'][0]['question'] == '用哪个数据集？'
+    assert question['questions'][0]['options'] == ['ds1', 'ds2']
+    assert events[-1]['type'] == 'paused'
+
+    resumed = list(runner.answer(question['call_id'], 'ds1'))
+    assert any(event['type'] == 'text' and event['text'] == '用 ds1' for event in resumed)
+
+
+def test_a_plan_is_a_card_not_a_tool_result(tmp_path):
+    from ai_host.harness.control import update_plan
+    from ai_host.harness.runner import HarnessRunner
+
+    replies = [
+        AIMessage(
+            content='',
+            tool_calls=[{'name': 'update_plan', 'args': {'steps': ['读数据', '出图']}, 'id': 'plan-1'}],
+        ),
+        AIMessage(content='计划如上'),
+    ]
+    events = list(HarnessRunner(_control_graph(tmp_path, replies, [update_plan]), 'thread-plan').ask('做个图'))
+    plan = next(event for event in events if event['type'] == 'plan')
+    assert plan['steps'] == ['读数据', '出图']
+    assert not any(event['type'] == 'tool_result' for event in events)
+
+
+def test_an_artifact_is_a_card_not_a_tool_result(tmp_path):
+    from ai_host.harness.control import present_artifact
+    from ai_host.harness.runner import HarnessRunner
+
+    replies = [
+        AIMessage(
+            content='',
+            tool_calls=[
+                {
+                    'name': 'present_artifact',
+                    'args': {'kind': 'workflow', 'payload': {'nodes': [], 'connections': []}, 'summary': '空图'},
+                    'id': 'art-1',
+                }
+            ],
+        ),
+        AIMessage(content='请应用'),
+    ]
+    events = list(
+        HarnessRunner(_control_graph(tmp_path, replies, [present_artifact]), 'thread-art').ask('给我一个工作流')
+    )
+    artifact = next(event for event in events if event['type'] == 'artifact')
+    assert artifact['artifact']['kind'] == 'workflow'
+    assert artifact['artifact']['summary'] == '空图'
+    assert not any(event['type'] == 'tool_result' for event in events)

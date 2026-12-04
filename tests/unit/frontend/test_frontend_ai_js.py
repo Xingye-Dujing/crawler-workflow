@@ -210,6 +210,18 @@ class TestWorkspaceRepaintAndDelegation:
         assert out['detached'] == 0, 'a standalone tool row appeared beside the bubble'
         assert out['details'] == 1, 'the stored card lost its result, so it could not be opened'
 
+    def test_a_stored_framework_row_keeps_the_question_and_the_rounds(self):
+        """The engine stores blocks + a turn_id column, not the old string/meta shape. A reopen must
+        still show the user's own words (not the extracted attachment body), one bubble for the two
+        rounds, and the tool result the card needs to open."""
+        out = _run_workspace()['storedFrameworkRows']
+        assert out['userText'] == '第一问', out
+        assert out['attachment'] == 'note.txt', out
+        assert 'attachment body' not in out['userText'], 'the attachment body was drawn as the question'
+        assert out['bubbles'] == 1, out
+        assert out['tools'] == 1, out
+        assert out['details'] == 1, 'the stored framework tool row lost its result'
+
     def test_settings_paint_beside_the_transcript_and_give_it_back(self):
         """The settings page used to be painted INTO `#ai-chat`, destroying the answer: closing it
         rebuilt the list, and a live turn kept streaming into a detached bubble."""

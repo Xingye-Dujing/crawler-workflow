@@ -219,13 +219,15 @@ TOOLS = (
     ToolSpec(
         'list_runs',
         'List the most recent runs in this account with their status and row counts. Use it to find a '
-        'run id; for what happened inside one run, read run_status or app_errors instead.',
+        'run id; for what happened inside one run, read run_status or app_errors instead. Never use it '
+        'to explain a failure or to re-run one; that is app_errors, run_status or rerun_node.',
         {'type': 'object', 'properties': {}},
         handler=tool_list_runs,
     ),
     ToolSpec(
         'run_status',
-        'Read one run and its per-node status; use this before diagnosing a failure.',
+        'Read one run and its per-node status; use this before diagnosing a failure. Never use it to '
+        're-run a failed node or its downstream: that is rerun_node.',
         {'type': 'object', 'properties': {'run_id': {'type': 'string'}}},
         handler=tool_run_status,
     ),
