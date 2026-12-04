@@ -165,7 +165,7 @@ def test_the_catbus_skill_asks_before_it_acts():
 
     skill = skills.BUILTIN['catbus']
     assert skill.local_only is True
-    assert 'catbus_status' in skill.tools and 'capabilities' in skill.tools
+    assert 'catbus_status' in skill.tools and 'capability_catalog' in skill.tools
     assert 'run_cmd' in skill.tools and 'workspace_import' in skill.tools
     assert 'ask_user_question' not in skill.tools, 'control tools are always available, never allowlisted'
     assert 'ask_user_question' in skill.prompt

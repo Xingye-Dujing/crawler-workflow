@@ -117,6 +117,17 @@ def tool_process_catalog(_args: dict, _ctx: dict) -> dict:
 
 
 #: ``(spec, …)`` in the order the model reads them; ``ai.tools.TOOLS`` merges every domain's tuple.
+def tool_docs_search(args: dict, _ctx: dict) -> dict:
+    """Keyword search over this repository's own docs (no embedding model required)."""
+    from ai import context
+
+    query = str(args.get('query') or '').strip()
+    if not query:
+        raise AIError('ai.toolRefused', kind='bad_request', tool='docs_search', reason='query is missing')
+    rows = context.docs_search(query, _int_arg(args.get('limit'), 3, 1, 8))
+    return {'ok': True, 'query': query, 'results': rows, 'count': len(rows)}
+
+
 TOOLS = (
     ToolSpec(
         'ai_coverage',
@@ -124,6 +135,21 @@ TOOLS = (
         'operators, chart types and tools, each with the entry that reaches it and any gap.',
         {'type': 'object', 'properties': {}},
         handler=tool_ai_coverage,
+    ),
+    ToolSpec(
+        'docs_search',
+        'Search this product’s own documentation by keyword (docs/ and the capability pages) and return the '
+        'first matching sections. Use it for "how does X work here"; load one capability body with '
+        'capability_load when you already know its id, and never paste a whole page into the answer.',
+        {
+            'type': 'object',
+            'properties': {
+                'query': {'type': 'string', 'description': 'Words or a Chinese phrase to look for.'},
+                'limit': {'type': 'integer', 'minimum': 1, 'maximum': 8, 'default': 3},
+            },
+            'required': ['query'],
+        },
+        handler=tool_docs_search,
     ),
     ToolSpec(
         'capability_catalog',

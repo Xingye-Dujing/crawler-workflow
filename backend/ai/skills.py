@@ -77,7 +77,7 @@ BUILTIN = {
             'Point to the exact node or document; do not guess a capability.'
         ),
         context=('project', 'docs'),
-        tools=('project_facts', 'capabilities', 'docs_search'),
+        tools=('capability_catalog', 'docs_search'),
         keywords=('项目', '怎么开始', '功能介绍', '使用说明', '采析绘', '批量下载', '批量删除'),
         suggested=('这个项目怎么开始？', '数据源节点支持哪些采集方式？', '有哪些分析算子？'),
     ),
@@ -97,7 +97,7 @@ BUILTIN = {
             'install instead of deciding yourself.'
         ),
         context=('project', 'canvas', 'docs'),
-        tools=('catbus_status', 'capabilities', 'docs_search', 'project_facts'),
+        tools=('catbus_status', 'capability_catalog', 'docs_search'),
         keywords=('采集', '爬虫', '爬取', '抓取', '帖子', '评论采集'),
         suggested=('知乎评论采集需要什么？', '抖音和 B 站的采集方式有什么不同？', '云端能跑哪些平台？'),
     ),
@@ -139,7 +139,7 @@ BUILTIN = {
             'not supported — say so by name instead of substituting another platform.'
         ),
         context=('project', 'docs'),
-        tools=('catbus_status', 'capabilities', 'docs_search', 'project_facts', 'run_cmd', 'workspace_import'),
+        tools=('catbus_status', 'capability_catalog', 'docs_search', 'run_cmd', 'workspace_import'),
         local_only=True,
         keywords=('catbus', '猫巴士'),
         suggested=('帮我用 catbus 采集小红书笔记', '本机装了 catbus 吗？', '用 catbus 指令直接抓一批微博数据'),
@@ -155,7 +155,7 @@ BUILTIN = {
             'succeeded when its node status says partial or failed.'
         ),
         context=('project', 'run', 'canvas'),
-        tools=('run_status', 'run_console', 'list_runs', 'capabilities', 'docs_search'),
+        tools=('run_status', 'run_console', 'list_runs', 'capability_catalog', 'docs_search'),
         keywords=('失败', '报错', '诊断', '为什么', '没完成', '错误'),
         suggested=('这个运行为什么失败？', '哪些节点没有完成？', '继续跑会从哪一步开始？'),
     ),
@@ -177,7 +177,7 @@ BUILTIN = {
             'no saved or unchanged workflow file.'
         ),
         context=('project', 'run', 'canvas'),
-        tools=('list_runs', 'run_status', 'run_console', 'project_facts'),
+        tools=('list_runs', 'run_status', 'run_console'),
         keywords=('通知', '监控', '盯', '跑完', '提醒'),
         suggested=('盯着这次运行，失败就告诉我。', '这个节点出结果后通知我。', '运行结束后让 AI 自动分析。'),
     ),
@@ -196,7 +196,6 @@ BUILTIN = {
         ),
         context=('project', 'dataset', 'run'),
         tools=(
-            'project_facts',
             'dataset_profile',
             'dataset_peek',
             'dataset_page',
@@ -232,8 +231,7 @@ BUILTIN = {
         ),
         context=('project', 'canvas', 'dataset', 'run', 'docs'),
         tools=(
-            'project_facts',
-            'capabilities',
+            'capability_catalog',
             'docs_search',
             'list_datasets',
             'dataset_profile',
@@ -425,7 +423,7 @@ BUILTIN = {
             'the user clicks.'
         ),
         context=('project', 'canvas', 'docs'),
-        tools=('project_facts', 'capabilities', 'docs_search', 'dataset_profile', 'dataset_query', 'chart_catalog'),
+        tools=('capability_catalog', 'docs_search', 'dataset_profile', 'dataset_query', 'chart_catalog'),
         keywords=('工作流', '画布', '连线', '搭一个', '节点', '表格分割', '分片'),
         suggested=('帮我搭一个知乎评论分析工作流。', '这个画布缺了什么？', '从采集到图表最短的路径是什么？'),
     ),
@@ -495,7 +493,7 @@ BUILTIN = {
             'registered tools; it may not contain code or write actions.'
         ),
         context=('project', 'docs'),
-        tools=('project_facts', 'docs_search'),
+        tools=('docs_search',),
         keywords=('技能', '技能包', '创建技能', '保存成技能'),
         suggested=('帮我创建一个“评论情绪速读”技能。', '把这次诊断流程保存成技能。'),
     ),
@@ -509,7 +507,7 @@ BUILTIN = {
             'you must not claim it was applied. Cloud mode has no source access.'
         ),
         context=('project', 'docs', 'code'),
-        tools=('project_facts', 'docs_search', 'code_search', 'code_read'),
+        tools=('docs_search', 'code_search', 'code_read'),
         requires=frozenset({'tools'}),
         keywords=('源码', '仓库', '代码', '注册', '模块', '补丁', '架构'),
         suggested=('AI 工作区的 provider 在哪里注册？', '运行恢复的入口在哪个模块？'),

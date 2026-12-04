@@ -23,12 +23,12 @@ CONTROL_TOOLS = frozenset(
 #: as product tools. The host adapter does not re-declare them, and the coverage matrix must not
 #: count them as product entries. Frozen here so ``ai/coverage.py`` does not import the adapter — and
 #: through it, the engine that is being replaced. (``web_search``/``fetch_url`` are NOT here: the
-#: product's own ``ai/tools/web.py`` serves them, so they are product entries.)
+#: product's own ``ai/tools/web.py`` serves them, so they are product entries; ``docs_search`` is a
+#: product tool in ``catalog.py`` for the same reason.)
 HOST_GENERIC_TOOLS = frozenset(
     {
         'ask_user_question',
         'capabilities',
-        'docs_search',
         'history_search',
         'present_artifact',
         'project_facts',
