@@ -75,6 +75,12 @@ ZH = {
     'ai.workflowDraftInvalid': '工作流草稿无法载入：{detail}',
     'ai.workflowSaveFailed': '工作流无法保存到本账号的 workflows 目录：{detail}',
     'ai.auditLog': 'AI 操作审计：{action} {name}（账号 {account}，会话 {conversation}）',
+    # The operation ledger line is a record, not a sentence: the same greppable key=value shape in
+    # either language, so an operator can search it and a test can assert on the fields.
+    'ai.operationAudit': (
+        'operation={operation} caller={caller} account={account} dry_run={dry_run} result={result} args=[{args}]'
+    ),
+    'ai.auditLedgerFailed': '审计账本写入失败，本次操作本身已经执行。',
     'ai.workflowNotFound': '找不到工作流“{name}”。',
     'ai.workflowNodeNotFound': '工作流“{name}”里没有节点“{node}”。',
     'ai.workflowNameTaken': '已有同名工作流“{name}”；没有覆盖。',
@@ -255,6 +261,11 @@ EN = {
     'ai.workflowDraftInvalid': 'The workflow draft cannot be loaded: {detail}',
     'ai.workflowSaveFailed': 'The workflow could not be written to this account’s workflows folder: {detail}',
     'ai.auditLog': 'AI audit: {action} {name} (account {account}, conversation {conversation})',
+    # A record, not prose: identical in both languages so `grep operation=` keeps working.
+    'ai.operationAudit': (
+        'operation={operation} caller={caller} account={account} dry_run={dry_run} result={result} args=[{args}]'
+    ),
+    'ai.auditLedgerFailed': 'The audit ledger could not be written; the operation itself already ran.',
     'ai.workflowNotFound': 'No saved workflow named “{name}”.',
     'ai.workflowNodeNotFound': 'Workflow “{name}” has no node “{node}”.',
     'ai.workflowNameTaken': 'A workflow named “{name}” already exists; nothing was overwritten.',

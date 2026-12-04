@@ -101,6 +101,13 @@ a defect, not a shortcut.
   edits neither the panel nor validation.
 - **Bibliographic sources/formats**: `services/biblio/sources.py` + `services/biblio/formats/`; a format's readable
   columns are its own module's answer.
+- **Operations are the external surface.** A capability an outside agent may call is declared once as an
+  `Operation` (`capabilities_kernel/operations.py`) and registered through `surfaces/`; MCP, the `cixi` CLI,
+  HTTP and the host bundles are PROJECTIONS of that declaration, never a second description. An operation that
+  **spends or destroys** sets `approval=True`: `operations.run` gates it, `cixi … --yes` is the owner's inline
+  consent, a host instead gets `approval.required` and the owner grants that one exact call with
+  `cixi approval grant <digest>` (single use, argument-bound); every write also files one row through
+  `services/audit.py` (redacted, bounded) that `operation.audit` reads.
 - **AI extensions**: typed contributions through `extensions/` (`ExtensionRegistry`), providers in
   `ai/providers/registry.py`, skills in `ai/skills.py` and tools in `ai/tools/<domain>.py` (one file per domain, each
   ending in a `TOOLS` tuple that `ai/tools/__init__.py` merges); manifests are data, local code plugins are

@@ -42,6 +42,9 @@ description: >-
 ## 规则
 
 - 只读工具（`readOnlyHint`）可以直接调用；写入/运行/采集会真正执行，先确认目标。
+- 花钱或销毁数据的操作（运行、重跑节点、删除、套用结果/编码）需要用户本机授权：第一次调用会返回
+  `approval.required` 和一条 `cixi approval grant <digest>` 命令。把这条命令原样交给用户，用户执行后
+  原样重试一次即可；授权只对这次调用、这组参数有效，且只能用一次。
 - 数据集较大时先 `dataset preview` 或 `dataset query`，不要把整张表塞进上下文。
 - 节点、算子、图表的参数以 `capability list` 与清单为准；未知 id 按名拒绝，不要猜。
 - 采集需要本机已保存的登录会话；缺失时按名拒绝，不要尝试代替用户登录。
@@ -63,6 +66,8 @@ AGENTS = """# 采析绘（CaiXiHui）
 - 先读最小证据：`cixi dataset preview <id>`，再决定是否分页/查询。
 - 运行前必须 `cixi workflow validate --workflow @file`。
 - 写入、运行、采集会真正执行；目标不确定时先问。
+- 花钱或销毁数据的操作会返回 `approval.required` 与 `cixi approval grant <digest>`：把命令交给用户，
+  由用户在本机执行，再原样重试一次；不要绕过，也不要自己编授权值。
 - 不要在提示词里复制节点/算子/图表参数表；用 `cixi capability list` 或 `capabilities` 资源。
 - 失败时读 `cixi run log <run_id>`，按错误码处理，不要静默重试。
 """
@@ -79,8 +84,10 @@ ChatGPT 网页只接受公网 HTTPS 的远程 MCP，不能直接连 `127.0.0.1`�
    选择认证方式，确认风险提示，Create as a plugin。
 4. 在对话里用 `@` 选择采析绘插件，或直接说“用采析绘预览数据集 …”。
 
-只读操作可以直接用；写入/运行/采集工具带 `destructiveHint`，ChatGPT 会要求确认。若你的套餐不支持
-自定义 MCP（Free/Go/Plus 的部分地区），改用 Codex 桌面/CLI 连本机 stdio。
+只读操作可以直接用。写入/运行/采集工具带 `destructiveHint`；其中花钱或销毁数据的操作由本机把关：
+调用会返回 `approval.required` 与一条 `cixi approval grant <digest>` 命令，你在自己电脑上执行它，
+再让 ChatGPT 原样重试一次（授权只对那次调用有效、只能用一次）。若你的套餐不支持自定义 MCP
+（Free/Go/Plus 的部分地区），改用 Codex 桌面/CLI 连本机 stdio。
 """
 
 

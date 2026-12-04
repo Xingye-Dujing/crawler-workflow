@@ -50,6 +50,22 @@ MUTATING = frozenset(
 )
 
 
+#: Tools the owner must consent to, one call at a time: they spend a real account/credits or destroy
+#: recorded work. Canvas edits and renames are reversible and stay free, so a host can still draw —
+#: gating those would make the canvas unusable from Codex and protect nothing.
+APPROVAL = frozenset(
+    {
+        'apply_codebook',  # rewrites coding columns the user may have edited
+        'apply_node_result',  # adopts a stored run's rows over the current canvas
+        'export_delete',  # deletes deliverables
+        'request_dataset_access',  # hands a dataset's rows to the caller
+        'rerun_node',  # drops a node's rows and its dedupe claims, then re-runs
+        'workflow_delete',  # deletes a canvas file
+        'workflow_run',  # starts a real crawl/analysis run: accounts, sites, money
+    }
+)
+
+
 def _operation_id(tool_name: str) -> str:
     if tool_name in GROUPS:
         group, verb = GROUPS[tool_name]
@@ -109,5 +125,6 @@ def register_tool_operations() -> None:
                 output_schema={'type': 'object'},
                 annotations=_annotations(tool_name, getattr(spec, 'permission', 'read:project')),
                 permissions=(str(getattr(spec, 'permission', 'read:project')),),
+                approval=tool_name in APPROVAL,
             )
         )

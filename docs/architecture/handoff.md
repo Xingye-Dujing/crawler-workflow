@@ -47,7 +47,12 @@
   Claude、ChatGPT 五份；包内使用本机 Python + `tools/mcp_server.py` 绝对路径。
 - **项目**：`cixi project init/open/close/status`、`project workflow_list/read/write`；画布文件面板有
   “打开项目文件夹 / 关闭项目”。写工作流需要 revision，盲覆盖/过期冲突按名拒绝；`--dry-run` 不落盘。
-- **审计**：非只读操作写 `ai.auditLog`（调用方、账号、参数摘要、dry_run；key/token/password 脱敏）。
+- **审计**：非只读操作写一行到 `<账号>/audit.jsonl`（调用方、账号、操作、参数摘要、结果码、run_id、
+  dry_run；key/token/password 脱敏、按大小裁剪），同一行照旧进 `ai.auditLog`；查询是 `operation.audit`。
+- **审批**：7 个“花钱/销毁”操作（`workflow.run`、`run.rerun_node`、`workflow.delete`、`export.delete`、
+  `node_result.apply`、`codebook.apply`、`dataset.request_access`）声明 `approval=True`，由 `run()` 统一把关：
+  CLI 用 `--yes`，内置助手用 `request_approval`，外部宿主拿到 `approval.required` 后由主人本机执行
+  `cixi approval grant <digest>`（摘要绑定操作+参数，单次、10 分钟）。`cixi approval list` 看未用授权。
 
 ## 3. 已知接缝与缺口
 
@@ -61,8 +66,8 @@
   CLI/MCP 一个账号身份（登录令牌或 `--user`），这是宿主实测阶段要一起定的。
 - **宿主实测**：五种包已生成，但没有在真实 Codex/WorkBuddy/Kimi 里安装验收；ChatGPT 网页的
   Secure MCP Tunnel 只写了步骤，未做过端到端。
-- **通用审批**：只有 annotations 与项目写 dry-run；`run/crawl/artifact` 的 `approval_required` 与审计
-  查询未做。
+- **项目边界**：`project.json` 还没有声明“允许的操作组/目录边界”，所以审批只区分“花钱/销毁”，不区分
+  “这个项目允许哪些操作”。多人和远程场景需要它，属于 P12.4 剩余部分。
 - **请求字段**：`references` 已进 harness；`thinking`、`web_search`、`agent_mode` 仍未逐项消费，
   换前端前必须实现或按名拒绝。
 - **并发回合**：`turn_inbox` 存储存在但 `HarnessService.turn` 未接线；第二条消息会直接开新一轮。
@@ -77,11 +82,11 @@
 
 ## 5. 下一批（按顺序）
 
-1. **P12.4 收口**：`run/crawl/artifact` 等写操作的 `approval_required`/`request_approval` 与审计查询；
-   项目写操作已有 dry-run 与 `project.busy` 拒绝，可作模板。
-2. **项目的 datasets**：把内容寻址库落进 `.cixi/datasets/`（工作流按 id 引用，需一起解决引用边界）。
-3. **宿主实测**：本机 Codex + WorkBuddy 各安装一次，跑
-   `cixi project init` → `dataset preview` → `workflow validate` → `workflow_write`；记录缺口。
+1. **宿主实测**：本机 Codex + WorkBuddy 各安装一次，跑
+   `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
+   `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
+2. **项目边界**：`project.json` 声明允许的操作组与目录边界，越界按名拒绝（P12.4 剩余部分）。
+3. **项目的 datasets**：把内容寻址库落进 `.cixi/datasets/`（工作流按 id 引用，需一起解决引用边界）。
 4. **P11 请求字段**：`thinking` / `web_search` / `agent_mode` 实现或按名拒绝。
 5. **10 题任务评测**、**assistant-ui 面板切换**、**桌面打包实测**（各自独立批次）。
 
@@ -101,6 +106,12 @@ python tools/cixi.py dataset preview <id> --rows 5 --json
 python tools/cixi.py workflow validate --workflow @wf.json --json
 python tools/cixi.py run status <run_id> --json
 python tools/cixi.py run log <run_id> --limit 100 --json
+
+# 审批 / 审计（花钱或销毁的操作）
+python tools/cixi.py workflow run demo --yes --json          # 本机主人直接确认
+python tools/cixi.py approval grant <digest> --json          # 宿主被拒后，主人在这里放行一次
+python tools/cixi.py approval list --json
+python tools/cixi.py operation audit --limit 20 --caller mcp --json
 
 # MCP / 宿主包
 python tools/mcp_server.py

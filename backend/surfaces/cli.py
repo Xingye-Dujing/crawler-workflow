@@ -80,6 +80,12 @@ def build_parser() -> argparse.ArgumentParser:
         command_parser.add_argument('--json', action='store_true', help='machine-readable JSON output')
         if operation.dry_run:
             command_parser.add_argument('--dry-run', action='store_true', help='preview without writing')
+        if operation.approval:
+            command_parser.add_argument(
+                '--yes',
+                action='store_true',
+                help='confirm this change or spend (it is the owner’s consent for this one call)',
+            )
         command_parser.set_defaults(operation=operation.id)
         required = set(operation.input_schema.get('required') or ())
         for name, schema in (operation.input_schema.get('properties') or {}).items():
@@ -87,12 +93,46 @@ def build_parser() -> argparse.ArgumentParser:
     catalog = sub.add_parser('ops', help='list every operation')
     catalog.add_argument('--json', action='store_true', help='machine-readable JSON output')
     catalog.set_defaults(operation=CATALOG)
+    # Consent is the owner's own act and is NOT an operation: a host that speaks MCP must not be able
+    # to mint it for itself. `grant` is typed on the machine, after the refusal named the digest.
+    approval = sub.add_parser('approval', help='grant one operation call (local human consent)')
+    approval_verbs = approval.add_subparsers(dest='approval_command', required=True)
+    grant = approval_verbs.add_parser('grant', help='allow the next call with this digest')
+    grant.add_argument('digest', metavar='digest')
+    grant.add_argument('--json', action='store_true', help='machine-readable JSON output')
+    pending = approval_verbs.add_parser('list', help='pending grants')
+    pending.add_argument('--json', action='store_true', help='machine-readable JSON output')
     return parser
 
 
 def _arguments(namespace: argparse.Namespace) -> dict:
-    skip = {'group', 'verb', 'json', 'operation'}
+    skip = {'group', 'verb', 'json', 'operation', 'yes', 'approval_command'}
     return {key: value for key, value in vars(namespace).items() if key not in skip and value is not None}
+
+
+def _approval(namespace: argparse.Namespace) -> int:
+    """``cixi approval grant|list`` — the owner's consent, typed on this machine."""
+    from services import approvals
+
+    if namespace.approval_command == 'grant':
+        try:
+            entry = approvals.grant(namespace.digest)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return EXIT_REFUSED
+        if namespace.json:
+            print(json.dumps({'ok': True, **entry}, ensure_ascii=False, indent=2))
+        else:
+            print(f'granted {entry["digest"]} until {entry["expires"]}')
+        return EXIT_OK
+    rows = approvals.pending()
+    if namespace.json:
+        print(json.dumps({'ok': True, 'grants': rows}, ensure_ascii=False, indent=2))
+    else:
+        print(f'{len(rows)} pending grant(s)')
+        for row in rows:
+            print(f'  {row["digest"]}  granted {row["granted_at"]}')
+    return EXIT_OK
 
 
 def _print_catalog(as_json: bool) -> None:
@@ -111,15 +151,21 @@ def main(argv: list[str] | None = None) -> int:
     product_operations.register_product_operations()
     parser = build_parser()
     namespace = parser.parse_args(argv)
-    if namespace.operation == CATALOG:
+    if getattr(namespace, 'operation', None) == CATALOG:
         _print_catalog(namespace.json)
         return EXIT_OK
-    operation = operations.get(namespace.operation)
+    if namespace.group == 'approval':
+        return _approval(namespace)
+    operation = operations.get(str(getattr(namespace, 'operation', '') or ''))
     if operation is None:
-        print(f'{namespace.operation}: unknown operation', file=sys.stderr)
+        print(f'{getattr(namespace, "operation", "")}: unknown operation', file=sys.stderr)
         return EXIT_REFUSED
     try:
-        result = operations.run(operation, _arguments(namespace), {'caller': 'cli'})
+        result = operations.run(
+            operation,
+            _arguments(namespace),
+            {'caller': 'cli', 'approved': bool(getattr(namespace, 'yes', False))},
+        )
     except OperationError as exc:
         print(f'{exc.code}: {exc.message}', file=sys.stderr)
         return EXIT_REFUSED

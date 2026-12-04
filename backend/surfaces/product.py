@@ -66,6 +66,18 @@ def _run_log(args: dict, _ctx: dict) -> dict:
     }
 
 
+def _operation_audit(args: dict, _ctx: dict) -> dict:
+    from services import audit
+
+    limit = max(1, min(200, int(args.get('limit') or 50)))
+    rows = audit.tail(
+        limit,
+        operation=str(args.get('operation') or '').strip(),
+        caller=str(args.get('caller') or '').strip(),
+    )
+    return {'ok': True, 'entries': rows, 'count': len(rows)}
+
+
 def _declared() -> tuple[Operation, ...]:
     return (
         Operation(
@@ -114,6 +126,25 @@ def _declared() -> tuple[Operation, ...]:
             output_schema={'type': 'object'},
             annotations={'readOnlyHint': True, 'idempotentHint': True, 'openWorldHint': False},
             errors=('run.unknown',),
+        ),
+        Operation(
+            id='operation.audit',
+            title='Read the operation audit ledger',
+            description=(
+                'Newest first: what a host or the CLI changed, when, for which account and with which '
+                'arguments (secrets redacted). Use it to answer "what did that agent do?" after the fact.'
+            ),
+            input_schema={
+                'type': 'object',
+                'properties': {
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 200, 'default': 50},
+                    'operation': {'type': 'string'},
+                    'caller': {'type': 'string'},
+                },
+            },
+            handler=_operation_audit,
+            output_schema={'type': 'object'},
+            annotations={'readOnlyHint': True, 'idempotentHint': True, 'openWorldHint': False},
         ),
     )
 

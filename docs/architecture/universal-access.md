@@ -65,7 +65,8 @@ Agent 使用。目标不是“再做一个 Agent”，而是让采析绘的学�
 | 宿主包 | `tools/gen_host_bundles.py` 生成五种 | 真实宿主安装跑通 |
 | CLI | `python tools/cixi.py`（操作生成） | 打包后的 `cixi` 可执行 |
 | 项目状态 | 数据库 + 画布 | `.cixi/` 文件 + revision，画布是编辑器 |
-| 审批 | annotations + 项目写操作 dry_run | 通用 dry-run、`request_approval`、审计查询 |
+| 审批 | 7 个花钱/销毁操作带 `approval`：CLI `--yes`、宿主拿本机授权码、`request_approval` | 项目级操作组/目录边界（`project.json`） |
+| 审计 | `<账号>/audit.jsonl` + `operation.audit` 查询（脱敏、裁剪） | 保留期设置与导出 |
 
 
 ## 3. 总体架构
@@ -215,9 +216,11 @@ cixi doctor
 
 统一约定：
 
-- 所有命令 `--json` 输出机器可读结果；`--project` 指定根；`--yes` 跳过交互式确认；写入类 `--dry-run`。
-- 退出码：`0` 成功、`2` 参数错误、`3` 拒绝（权限/会话/校验）、`4` 运行失败、`5` 环境缺失。
+- 所有命令 `--json` 输出机器可读结果；`--project` 指定根；`--yes` 是本机主人对“花钱/销毁”操作的确认；
+  写入类 `--dry-run`。宿主没有 `--yes`，只能拿本机授权：`cixi approval grant <digest>`（见 §8）。
+- 退出码：`0` 成功、`2` 参数错误、`3` 拒绝（权限/会话/校验/待授权）、`4` 运行失败、`5` 环境缺失。
 - 命令是操作的投影，不另写业务逻辑；`cixi` 可以被 WorkBuddy 的 `cli.json` 直接包成连接器。
+- `cixi approval list` 看还没用掉的授权；授权单次、10 分钟有效。
 - 长任务默认后台运行并返回 `run_id`；`--wait` 才阻塞。
 
 ## 7. 项目目录与画布
@@ -249,11 +252,19 @@ my-paper/
 
 ## 8. 权限、审批与审计
 
-- **调用方身份**：`cli`（本机用户）、`mcp:<host>`（宿主）、`http:<token>`、`builtin-agent`。
-- **能力范围**：项目级 `project.json` 声明允许的操作组与目录边界；越界按名拒绝。
-- **审批**：MCP 写工具带 `destructiveHint`；宿主不支持审批时，工具返回 `approval_required` 与
-  `request_approval` 的调用方式。CLI 用 `--yes`；内置 Agent 走 LangGraph `interrupt`。
-- **审计**：每次调用写一行（时间、调用方、操作、参数摘要、结果码、run_id）；不写密钥与正文。
+- **调用方身份**：`cli`（本机用户）、`mcp`（stdio 或 HTTP 宿主）、`internal`（内置助手）。审计行记录
+  调用方、账号、操作与参数摘要。
+- **能力范围**：项目级 `project.json` 声明允许的操作组与目录边界；越界按名拒绝（未实现，见 §11 进度）。
+- **审批**：花钱或销毁数据的操作在声明上带 `approval = True`（运行、重跑节点、删除、套用结果/编码、
+  取整表数据）。同意必须来自**人**，三条通道各自成立：
+  - CLI：`cixi … --yes`，就是本机主人自己的确认；
+  - 内置助手：`request_approval` 卡片（交互中断，答案以工具结果回来）；
+  - 外部宿主：第一次调用返回 `approval.required`，消息里带 `cixi approval grant <digest>`。摘要是
+    “操作 + 这组参数”的哈希，主人在本机执行该命令后，原样重试一次即通过；授权**单次、10 分钟有效、
+    只对那次调用**，不能被重放到别的操作或别的数据上。宿主只讲 MCP，因此它没有铸造授权的通道。
+- **审计**：每次写操作写一行到 `<账号>/audit.jsonl`（时间、调用方、账号、操作、参数摘要、结果码、
+  run_id、dry_run），同一行也照旧进 `ai.auditLog` 的 `logs/app.log`。摘要脱敏 key/token/password 并截断；
+  查询用 `operation.audit`（最新在前，可按操作/调用方过滤）。账本按大小裁剪，不无限增长。
 - **密钥**：模型 Key 只在调用期持有；MCP/CLI 从环境或本机配置读取，不写项目文件。
 - **会话**：浏览器登录会话按平台/账号存在应用数据目录；远程调用只能使用已有会话，不能新建登录。
 
@@ -291,7 +302,7 @@ ChatGPT Plugins 的 URL 与认证说明。它不代替用户开隧道，也不�
 | P0 契约 | `Operation` 数据类、注册表、投影器骨架；把 5 个只读操作（capability/dataset/workflow/run）接上（**进度：注册表 + 5 个只读操作 + `cixi` CLI 已落地；MCP 投影待接**） | 同一操作在 CLI 与 MCP 的名称/参数/错误一致 || P1 CLI + MCP | `cixi` 命令树、stdio MCP、`--json`、错误码；WorkBuddy/Codex 本地连接跑通（**进度：stdio MCP 已改为操作投影，宿主包生成器已落地；真实宿主安装待做**） | Codex 与 WorkBuddy 各完成一次“导入→预览” |
 | P2 项目目录 | `.cixi/` 布局、revision、运行/产物记录；画布改为读写文件（**进度：`.cixi/` + project 操作 + revision + 画布/运行/产物绑定已落地；datasets 与 agent 会话仍在账号目录**） | CLI 改工作流后画布能打开，冲突按名拒绝 |
 | P3 能力覆盖 | 节点/算子/图表/文献/成稿全部操作化；生成 OpenAPI、SDK 类型、技能 | 能力矩阵无空格；OpenAPI 通过校验 |
-| P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计（**进度：操作层审计 + 项目写操作 dry-run 已落地；通用审批待做**） | 未审批的写调用按名拒绝；审计行可查 |
+| P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计（**进度：审批三条通道 + 审计账本/查询 + 项目写 dry-run 已落地；项目级操作组/目录边界待做**） | 未审批的写调用按名拒绝；审计行可查 |
 | P5 宿主 bundle | Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道文档 | 四个宿主各完成一次真实任务 |
 | P6 前端切换 | assistant-ui + AG-UI 面板；画布作为客户端；删除旧 AI 模块 | 功能/视觉 parity；旧模块删除 |
 | P7 插件生态 | 能力包（manifest + 可选 entrypoint）、远程 MCP 提供者、注册表 | 第三方包可安装/禁用/卸载，不越权 |

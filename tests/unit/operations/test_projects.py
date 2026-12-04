@@ -119,7 +119,7 @@ def test_the_run_store_moves_with_the_open_project(tmp_path):
 def test_switching_projects_is_refused_while_a_run_is_live(tmp_path):
     from runtime.state import execution_state
 
-    from services.projects.store import ProjectError, bind, unbind
+    from services.projects.store import bind, unbind
 
     Project(tmp_path).init('paper')
     execution_state['running'] = True
@@ -138,7 +138,7 @@ def test_switching_projects_is_refused_while_a_run_is_live(tmp_path):
 def test_switching_projects_is_refused_while_a_run_is_queued(tmp_path):
     from runtime.state import _RUN_QUEUE
 
-    from services.projects.store import ProjectError, bind
+    from services.projects.store import bind
 
     Project(tmp_path).init('paper')
     _RUN_QUEUE.append({'id': 'parked', 'user_id': '', 'workflow_name': 'demo'})
@@ -253,7 +253,7 @@ def test_opening_a_project_moves_the_canvas_manager(tmp_path):
 def test_opening_something_that_is_not_a_project_is_refused(tmp_path):
     from runtime import paths, project_context
 
-    from services.projects.store import ProjectError, active_project, bind
+    from services.projects.store import active_project, bind
 
     with pytest.raises(ProjectError) as refused:
         bind(tmp_path)
