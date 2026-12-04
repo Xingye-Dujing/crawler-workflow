@@ -33,11 +33,55 @@ def _wrap(call):
         raise OperationError(exc.code, exc.message, status=exc.status) from exc
 
 
+def _known_groups() -> list[str]:
+    """Every operation group this build has, sorted — the boundary's vocabulary."""
+    return sorted({operation.group for operation in operations.all_operations()})
+
+
+def _checked_groups(value) -> list[str]:
+    """A boundary as the registry can enforce it: unknown or empty names are refused by name.
+
+    A typo would silently deny a group the owner meant to allow (or allow none at all), so the
+    write answers the legal vocabulary instead of storing a promise nothing can keep.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, list) or any(not isinstance(group, str) for group in value):
+        raise OperationError('project.invalid', 'allowed_groups must be a list of strings')
+    groups = [str(group).strip() for group in value if str(group).strip()]
+    known = _known_groups()
+    unknown = sorted(set(groups) - set(known))
+    if unknown:
+        raise OperationError(
+            'project.groupUnknown',
+            f'unknown operation group(s) {", ".join(unknown)}; this build has: {", ".join(known)}',
+        )
+    return groups
+
+
 def _init(args: dict, _ctx: dict) -> dict:
     project = _project(args)
-    groups = args.get('allowed_groups')
+    groups = _checked_groups(args.get('allowed_groups'))
     meta = _wrap(lambda: project.init(str(args.get('name') or ''), allowed_groups=groups))
     return {'ok': True, 'root': str(project.root), 'name': str(meta.get('name') or '')}
+
+
+def _policy(args: dict, _ctx: dict) -> dict:
+    project = _project(args)
+    policy = _wrap(project.policy)
+    return {
+        'ok': True,
+        'root': str(project.root),
+        'allowed_groups': list(policy['allowed_groups']),
+        'groups': _known_groups(),
+    }
+
+
+def _policy_write(args: dict, _ctx: dict) -> dict:
+    project = _project(args)
+    groups = _checked_groups(args.get('allowed_groups'))
+    policy = _wrap(lambda: project.set_policy(groups))
+    return {'ok': True, 'root': str(project.root), 'allowed_groups': list(policy['allowed_groups'])}
 
 
 def _status(args: dict, _ctx: dict) -> dict:
@@ -122,6 +166,43 @@ def _declared() -> tuple[Operation, ...]:
             output_schema={'type': 'object'},
             annotations=read,
             errors=('project.unknown', 'project.invalid'),
+        ),
+        Operation(
+            id='project.policy',
+            title='Read the project’s agent boundary',
+            description=(
+                'Which operation groups an external host may use in this project, plus this build’s full '
+                'group vocabulary. Empty means unrestricted; the owner is never limited.'
+            ),
+            input_schema=PROJECT_SCHEMA,
+            handler=_policy,
+            output_schema={'type': 'object'},
+            annotations=read,
+            errors=('project.unknown', 'project.invalid'),
+        ),
+        Operation(
+            id='project.policy_write',
+            title='Set the project’s agent boundary',
+            description=(
+                'Replace the groups a host may use. An empty list removes the boundary. The owner’s own '
+                'CLI and panel are never limited by it; a host under a boundary may not call this.'
+            ),
+            input_schema={
+                'type': 'object',
+                'properties': {
+                    'project': {'type': 'string'},
+                    'allowed_groups': {
+                        'type': 'array',
+                        'items': {'type': 'string'},
+                        'description': 'Groups from project.policy; [] removes the boundary.',
+                    },
+                },
+                'required': ['project', 'allowed_groups'],
+            },
+            handler=_policy_write,
+            output_schema={'type': 'object'},
+            annotations={'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False},
+            errors=('project.unknown', 'project.invalid', 'project.groupUnknown'),
         ),
         Operation(
             id='project.open',

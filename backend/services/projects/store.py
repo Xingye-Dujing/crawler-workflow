@@ -104,6 +104,17 @@ class Project:
         self._write_json(self.meta_path, meta)
         return meta
 
+    def set_policy(self, allowed_groups) -> dict:
+        """Replace the agent boundary. An empty list removes it (the project is unrestricted again)."""
+        meta = self.meta()
+        groups = [str(group).strip() for group in (allowed_groups or []) if str(group).strip()]
+        if groups:
+            meta['agents'] = {'allowed_groups': groups}
+        else:
+            meta.pop('agents', None)
+        self._write_json(self.meta_path, meta)
+        return self.policy()
+
     def policy(self) -> dict:
         """The agent boundary this project declares, as ``{'allowed_groups': (...)}``.
 
@@ -227,9 +238,10 @@ def active_project() -> Project | None:
 #: operations. The CLI and the panel are the owner's own hands and are never limited by a boundary.
 EXTERNAL_CALLERS = frozenset({'mcp', 'http'})
 
-#: The verbs that choose WHICH project is open. A host under a boundary may not call them: it could
-#: step into an unrestricted project and make the boundary meaningless. The owner opens and closes.
-BINDING_OPERATIONS = frozenset({'project.open', 'project.init', 'project.close'})
+#: The verbs that choose WHICH project is open or what it allows. A host under a boundary may not
+#: call them: it could step into an unrestricted project (or widen its own boundary) and make the
+#: boundary meaningless. An unrestricted project trusts its host as the owner's proxy, as before.
+SCOPE_OPERATIONS = frozenset({'project.open', 'project.init', 'project.close', 'project.policy_write'})
 
 
 def external_refusal(operation_id: str, group: str, caller: str) -> str:
@@ -250,8 +262,8 @@ def external_refusal(operation_id: str, group: str, caller: str) -> str:
         return exc.message
     if not allowed:
         return ''
-    if operation_id in BINDING_OPERATIONS:
-        return f'{operation_id} switches projects; a project with an agent boundary is opened by its owner'
+    if operation_id in SCOPE_OPERATIONS:
+        return f'{operation_id} changes the open project or what it allows; that is its owner’s act'
     if str(group) not in allowed:
         return f'{operation_id} is outside this project’s agent boundary ({", ".join(allowed)})'
     return ''

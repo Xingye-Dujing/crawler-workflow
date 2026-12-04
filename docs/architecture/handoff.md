@@ -59,8 +59,8 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
   CLI 用 `--yes`，内置助手用 `request_approval`，外部宿主拿到 `approval.required` 后由主人本机执行
   `cixi approval grant <digest>`（摘要绑定操作+参数，单次、10 分钟）。`cixi approval list` 看未用授权。
 - **项目边界**：`project.json` 的 `agents.allowed_groups` 限定外部宿主可用的操作组，越界按名拒绝
-  （`project.forbidden`）；有边界的项目不能由宿主 `project.open/init/close`，本机 `cixi` 与面板不受限。
-  边界只在 `mcp`/`http` 调用方生效。
+  （`project.forbidden`）；有边界的项目不能由宿主 `project.open/init/close/policy_write`，本机 `cixi` 与
+  面板不受限。读写边界用 `cixi project policy` / `policy_write`；**面板还没有入口**。
 
 ## 3. 已知接缝与缺口
 
@@ -96,7 +96,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 1. **宿主实测**：本机 Codex + WorkBuddy 各安装一次，跑
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
-2. **项目边界的入口**：给边界加 CLI/面板入口（现在只能手改 `project.json`），并决定是否也要约束本机主人。
+2. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
 3. **项目的 datasets**：把内容寻址库落进 `.cixi/datasets/`（工作流按 id 引用，需一起解决引用边界）。
 4. **技能名单对齐**：内置技能引用的 `docs_search`/`project_facts` 等宿主工具补成真工具或改名单（P12.6 前奏）。
 5. **10 题任务评测**、**assistant-ui 面板切换**、**桌面打包实测**（各自独立批次）。

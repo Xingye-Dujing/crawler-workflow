@@ -255,9 +255,11 @@ my-paper/
 - **调用方身份**：`cli`（本机用户）、`mcp`（stdio 或 HTTP 宿主）、`internal`（内置助手）。审计行记录
   调用方、账号、操作与参数摘要。
 - **能力范围**：项目级 `project.json` 的 `agents.allowed_groups` 声明**外部宿主**可用的操作组（如 `dataset`、
-  `run`）；不在名单里的操作按名拒绝（`project.forbidden`），有边界的项目不能由宿主切换
-  （`project.open/init/close` 仍是主人的动作），本机 `cixi` 与面板不受限。目录边界目前是结构性的：所有
-  写操作都落在 `paths.active()` 决定的项目 `workflows/`、`exports/` 里，没有接受任意路径的写操作。
+  `run`）；不在名单里的操作按名拒绝（`project.forbidden`），有边界的项目不能由宿主切换或改写边界
+  （`project.open/init/close/policy_write` 仍是主人的动作），本机 `cixi` 与面板不受限。读写边界用
+  `cixi project policy` / `cixi project policy_write`（未知组按名拒绝，`project.groupUnknown`，消息里列出
+  本构建的全部组）。目录边界目前是结构性的：所有写操作都落在 `paths.active()` 决定的项目
+  `workflows/`、`exports/` 里，没有接受任意路径的写操作。
 - **审批**：花钱或销毁数据的操作在声明上带 `approval = True`（运行、重跑节点、删除、套用结果/编码、
   取整表数据）。同意必须来自**人**，三条通道各自成立：
   - CLI：`cixi … --yes`，就是本机主人自己的确认；
