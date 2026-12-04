@@ -123,6 +123,18 @@
 | `code_search` | read:code | 有界源码搜索（20 条命中）；云端按名拒绝 |
 | `code_read` | read:code | 一个源码文件（≤400 行）；只用于引用或补丁提案 |
 
+### `python.py` — 本账号的脚本库与工作文件（仅本机，非沙箱）
+
+| 工具 | 权限 | 读什么 / 什么时候不该用 |
+|---|---|---|
+| `python_scripts` | read:python | 脚本库的元数据（id、名称、用途、列提示）；读正文用 `python_script`，别指望它列出代码 |
+| `python_script` | read:python | 一个脚本的完整正文（>40k 字符会截断并说明）；改之前先读 |
+| `python_save_script` | write:python | 存/改一个脚本（共享脚本库，需机器管理员；托管部署按名拒绝）；不是沙箱，说清代码碰什么 |
+| `python_run` | exec:python | 在 ≤5000 行内联数据上跑**已存**脚本，返回形状与 5 行样本；整表交给画布 Python 节点 |
+| `python_files` | read:python | Python 工作目录里的文件清单；不要把整个目录读进上下文 |
+| `python_read` | read:python | 一个工作文件（默认 20,000 字节）；用在 `python_files` 给出的名字上 |
+| `python_write` | write:python | 写一个工作文件（CSV/配置/中间结果）；机器级，托管部署按名拒绝 |
+
 ### `policy.py` — 三张名单
 
 `CONTROL_TOOLS`（框架拦截、没有 handler 的控制工具）、`HOST_GENERIC_TOOLS`（由宿主通用提供、不算产品条目，

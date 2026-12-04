@@ -62,9 +62,16 @@ class TestEveryToolIsSelectable:
         assert not wide, f'{wide} take more than eight parameters; split the tool instead'
 
     def test_no_tool_takes_free_form_code(self):
-        """A `code`/`script` parameter would make a read-only tool an execution surface."""
+        """A `code`/`script` parameter would make a read tool an execution surface.
+
+        ``python_*`` is the one designed execution surface — behind ``ai_allow_python``, the machine
+        administrator, and a named refusal on a hosted deployment — so it is allowed to carry a body.
+        Any other tool that grows one is the defect this test exists to catch.
+        """
         offenders = []
         for name, spec in _specs().items():
+            if str(getattr(spec, 'permission', '') or '') in ('write:python', 'exec:python'):
+                continue
             for parameter in (spec.parameters or {}).get('properties') or {}:
                 if parameter.lower() in ('code', 'script', 'python', 'command', 'shell'):
                     offenders.append(f'{name}.{parameter}')

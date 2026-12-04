@@ -26,12 +26,13 @@ for a handler here.
 | ``workflows`` | saved-workflow management and the export shelf |
 | ``models`` | which local model this machine can run, and two bounded uses |
 | ``web`` | the public web: one search, one page read (DeepSeek's standalone tool APIs) |
+| ``python`` | the saved script library, its files, and one bounded run |
 | ``code`` | the read-only source tools (local/desktop only) |
 | ``canvas`` | one-node/one-wire edits of a saved workflow |
 | ``policy`` | the product's universal coverage vocabulary |
 """
 
-from ai.tools import canvas, catalog, code, datasets, models, runs, web, workflows
+from ai.tools import canvas, catalog, code, datasets, models, python, runs, web, workflows
 from ai.tools.policy import UNIVERSAL_TOOLS
 from ai.tools.runs import RERUN_REFUSAL_KEYS, rerun_refusal_message
 
@@ -42,7 +43,7 @@ __all__ = [
     'rerun_refusal_message',
 ]
 
-_DOMAINS = (canvas, catalog, code, datasets, models, runs, web, workflows)
+_DOMAINS = (canvas, catalog, code, datasets, models, python, runs, web, workflows)
 
 
 def __getattr__(name: str):
@@ -68,6 +69,7 @@ TOOLS = {
         *datasets.TOOLS,
         *runs.TOOLS,
         *models.TOOLS,
+        *python.TOOLS,
         *web.TOOLS,
         *code.TOOLS,
         *canvas.TOOLS,

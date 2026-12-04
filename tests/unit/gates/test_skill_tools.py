@@ -21,19 +21,6 @@ pytestmark = pytest.mark.unit
 
 #: ``{skill_id: {tool_name: reason}}`` — one entry per tool the harness does not offer yet.
 DEBT: dict[str, dict[str, str]] = {
-    'python': {
-        'python_scripts': 'P12.6: the python_* host tools are not ported into the harness',
-        'python_script': 'P12.6: the python_* host tools are not ported into the harness',
-        'python_save_script': 'P12.6: the python_* host tools are not ported into the harness',
-        'python_run': 'P12.6: the python_* host tools are not ported into the harness',
-        'python_files': 'P12.6: the python_* host tools are not ported into the harness',
-        'python_read': 'P12.6: the python_* host tools are not ported into the harness',
-        'python_write': 'P12.6: the python_* host tools are not ported into the harness',
-    },
-    'conductor': {
-        'python_scripts': 'P12.6: the python_* host tools are not ported into the harness',
-        'python_run': 'P12.6: the python_* host tools are not ported into the harness',
-    },
     'catbus': {
         'run_cmd': 'P12.6: the harness offers no command tool (no shell surface by design)',
         'workspace_import': 'P12.6: workspace_import is a host tool the harness has not ported',

@@ -19,12 +19,11 @@ CONTROL_TOOLS = frozenset(
     }
 )
 
-#: Names the host serves generically (files, workspace browsing, Python scripts, skills) rather than
-#: as product tools. The host adapter does not re-declare them, and the coverage matrix must not
-#: count them as product entries. Frozen here so ``ai/coverage.py`` does not import the adapter — and
-#: through it, the engine that is being replaced. (``web_search``/``fetch_url`` are NOT here: the
-#: product's own ``ai/tools/web.py`` serves them, so they are product entries; ``docs_search`` is a
-#: product tool in ``catalog.py`` for the same reason.)
+#: Names the host serves generically (files, workspace browsing, skills) rather than as product
+#: tools. The host adapter does not re-declare them, and the coverage matrix must not count them as
+#: product entries. Frozen here so ``ai/coverage.py`` does not import the adapter — and through it,
+#: the engine that is being replaced. (``web_search``/``fetch_url`` live in ``ai/tools/web.py`` and
+#: ``docs_search``/``python_*`` in ``ai/tools/catalog.py``/``python.py``: they are product entries.)
 HOST_GENERIC_TOOLS = frozenset(
     {
         'ask_user_question',
@@ -32,16 +31,6 @@ HOST_GENERIC_TOOLS = frozenset(
         'history_search',
         'present_artifact',
         'project_facts',
-        'python_delete_script',
-        'python_files',
-        'python_fork_script',
-        'python_read',
-        'python_run',
-        'python_save_script',
-        'python_script',
-        'python_scripts',
-        'python_status',
-        'python_write',
         'recipe_skip',
         'recipe_start',
         'request_approval',
