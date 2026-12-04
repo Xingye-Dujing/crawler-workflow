@@ -18,6 +18,7 @@ from capabilities_kernel import operations
 from capabilities_kernel.operations import OperationError
 
 from surfaces import product as product_operations
+from surfaces import project as project_operations
 from surfaces import tool_operations
 
 EXIT_OK = 0
@@ -104,6 +105,7 @@ def _print_catalog(as_json: bool) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     tool_operations.register_tool_operations()
+    project_operations.register_project_operations()
     product_operations.register_product_operations()
     parser = build_parser()
     namespace = parser.parse_args(argv)

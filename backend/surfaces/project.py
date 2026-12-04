@@ -1,0 +1,144 @@
+"""Project operations: init/status plus workflow read/write with a revision.
+
+They are registered on the same operation registry as everything else, so the CLI and the MCP server
+get them without a second description.
+"""
+
+from __future__ import annotations
+
+from capabilities_kernel import operations
+from capabilities_kernel.operations import Operation, OperationError, register
+
+from services.projects.store import Project, ProjectError
+
+PROJECT_SCHEMA = {
+    'type': 'object',
+    'properties': {'project': {'type': 'string'}},
+    'required': ['project'],
+}
+
+
+def _project(args: dict) -> Project:
+    return Project(str(args.get('project') or ''))
+
+
+def _wrap(call):
+    """Translate a project refusal into the operation layer's named refusal."""
+    try:
+        return call()
+    except ProjectError as exc:
+        raise OperationError(exc.code, exc.message, status=exc.status) from exc
+
+
+def _init(args: dict, _ctx: dict) -> dict:
+    project = _project(args)
+    meta = _wrap(lambda: project.init(str(args.get('name') or '')))
+    return {'ok': True, 'root': str(project.root), 'name': str(meta.get('name') or '')}
+
+
+def _status(args: dict, _ctx: dict) -> dict:
+    return _wrap(_project(args).status)
+
+
+def _workflow_list(args: dict, _ctx: dict) -> dict:
+    return {'ok': True, 'workflows': _wrap(_project(args).workflow_list)}
+
+
+def _workflow_read(args: dict, _ctx: dict) -> dict:
+    found = _wrap(lambda: _project(args).workflow_read(str(args.get('name') or '')))
+    return {'ok': True, 'name': str(args.get('name') or ''), **found}
+
+
+def _workflow_write(args: dict, _ctx: dict) -> dict:
+    written = _wrap(
+        lambda: _project(args).workflow_write(
+            str(args.get('name') or ''),
+            args.get('workflow'),
+            str(args.get('expected_revision') or ''),
+        )
+    )
+    return {'ok': True, **written}
+
+
+def _declared() -> tuple[Operation, ...]:
+    read = {'readOnlyHint': True, 'idempotentHint': True, 'openWorldHint': False}
+    return (
+        Operation(
+            id='project.init',
+            title='Create or open a project',
+            description=(
+                'Create .cixi/ in a directory (workflows, datasets, runs, exports), or return the existing one.'
+            ),
+            input_schema={
+                'type': 'object',
+                'properties': {'project': {'type': 'string'}, 'name': {'type': 'string'}},
+                'required': ['project'],
+            },
+            handler=_init,
+            output_schema={'type': 'object'},
+            annotations={'readOnlyHint': False, 'destructiveHint': False, 'openWorldHint': False},
+            errors=('project.exists', 'project.invalid'),
+        ),
+        Operation(
+            id='project.status',
+            title='Read project status',
+            description='Project name, workflow/dataset/run/export counts under a .cixi/ directory.',
+            input_schema=PROJECT_SCHEMA,
+            handler=_status,
+            output_schema={'type': 'object'},
+            annotations=read,
+            errors=('project.unknown', 'project.invalid'),
+        ),
+        Operation(
+            id='project.workflow_list',
+            title='List project workflows',
+            description='Workflow files in the project with the revision each one currently has.',
+            input_schema=PROJECT_SCHEMA,
+            handler=_workflow_list,
+            output_schema={'type': 'object'},
+            annotations=read,
+            errors=('project.unknown',),
+        ),
+        Operation(
+            id='project.workflow_read',
+            title='Read a project workflow',
+            description='One workflow file and its revision; pass the revision back when writing.',
+            input_schema={
+                'type': 'object',
+                'properties': {'project': {'type': 'string'}, 'name': {'type': 'string'}},
+                'required': ['project', 'name'],
+            },
+            handler=_workflow_read,
+            output_schema={'type': 'object'},
+            annotations=read,
+            errors=('project.unknown', 'workflow.unknown'),
+        ),
+        Operation(
+            id='project.workflow_write',
+            title='Write a project workflow',
+            description=(
+                'Replace a workflow file only if its revision still matches; empty expected_revision creates it.'
+            ),
+            input_schema={
+                'type': 'object',
+                'properties': {
+                    'project': {'type': 'string'},
+                    'name': {'type': 'string'},
+                    'workflow': {'type': 'object'},
+                    'expected_revision': {'type': 'string', 'default': ''},
+                },
+                'required': ['project', 'name', 'workflow'],
+            },
+            handler=_workflow_write,
+            output_schema={'type': 'object'},
+            annotations={'readOnlyHint': False, 'destructiveHint': True, 'openWorldHint': False},
+            errors=('project.unknown', 'workflow.invalid', 'workflow.revision_conflict'),
+        ),
+    )
+
+
+def register_project_operations() -> None:
+    """Idempotent: an earlier registration of the same id wins."""
+    for operation in _declared():
+        if operations.get(operation.id) is None:
+            register(operation)

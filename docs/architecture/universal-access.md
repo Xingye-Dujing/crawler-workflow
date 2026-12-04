@@ -225,7 +225,7 @@ cixi doctor
 ```text
 my-paper/
 ├── .cixi/
-│   ├── project.yml          # 名称、默认模型、权限、导出目录
+│   ├── project.json         # 名称、默认模型、权限、导出目录
 │   ├── workflows/           # 画布文件（JSON，带 revision）
 │   ├── datasets/            # 原始/清洗后的表（csv/parquet）
 │   ├── runs/                # 运行记录索引（SQLite）+ 每轮日志
@@ -246,7 +246,7 @@ my-paper/
 ## 8. 权限、审批与审计
 
 - **调用方身份**：`cli`（本机用户）、`mcp:<host>`（宿主）、`http:<token>`、`builtin-agent`。
-- **能力范围**：项目级 `project.yml` 声明允许的操作组与目录边界；越界按名拒绝。
+- **能力范围**：项目级 `project.json` 声明允许的操作组与目录边界；越界按名拒绝。
 - **审批**：MCP 写工具带 `destructiveHint`；宿主不支持审批时，工具返回 `approval_required` 与
   `request_approval` 的调用方式。CLI 用 `--yes`；内置 Agent 走 LangGraph `interrupt`。
 - **审计**：每次调用写一行（时间、调用方、操作、参数摘要、结果码、run_id）；不写密钥与正文。
@@ -285,7 +285,7 @@ ChatGPT Plugins 的 URL 与认证说明。它不代替用户开隧道，也不�
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | P0 契约 | `Operation` 数据类、注册表、投影器骨架；把 5 个只读操作（capability/dataset/workflow/run）接上（**进度：注册表 + 5 个只读操作 + `cixi` CLI 已落地；MCP 投影待接**） | 同一操作在 CLI 与 MCP 的名称/参数/错误一致 || P1 CLI + MCP | `cixi` 命令树、stdio MCP、`--json`、错误码；WorkBuddy/Codex 本地连接跑通（**进度：stdio MCP 已改为操作投影，宿主包生成器已落地；真实宿主安装待做**） | Codex 与 WorkBuddy 各完成一次“导入→预览” |
-| P2 项目目录 | `.cixi/` 布局、revision、运行/产物记录；画布改为读写文件 | CLI 改工作流后画布能打开，冲突按名拒绝 |
+| P2 项目目录 | `.cixi/` 布局、revision、运行/产物记录；画布改为读写文件（**进度：`.cixi/` + project/workflow 操作 + revision 已落地；画布切换待做**） | CLI 改工作流后画布能打开，冲突按名拒绝 |
 | P3 能力覆盖 | 节点/算子/图表/文献/成稿全部操作化；生成 OpenAPI、SDK 类型、技能 | 能力矩阵无空格；OpenAPI 通过校验 |
 | P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计 | 未审批的写调用按名拒绝；审计行可查 |
 | P5 宿主 bundle | Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道文档 | 四个宿主各完成一次真实任务 |

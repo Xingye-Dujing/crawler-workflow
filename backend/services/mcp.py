@@ -32,9 +32,10 @@ def _operations():
     app has not been imported yet, and a tool handler may pull pandas/Selenium at call time.
     """
     from capabilities_kernel import operations
-    from surfaces import product, tool_operations
+    from surfaces import product, project, tool_operations
 
     tool_operations.register_tool_operations()
+    project.register_project_operations()
     product.register_product_operations()
     return operations
 

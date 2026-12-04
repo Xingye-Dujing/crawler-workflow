@@ -14,6 +14,9 @@
 | fast | `python -m pytest -q` | ≤ 12 分钟 | **12,690 passed / 7 skipped / 387 deselected in 649.52s (10:49)** |
 | device | `python -m pytest -q -m "integration or live_ollama"` | ≤ 20 分钟 | 本批未运行（需要本机 Chrome/Ollama） |
 
+> 该读数是最近一次全量 fast tier。P12.2 之后新增了 7 条项目目录用例；下次全量收口时更新读数，
+> 中间的小步只跑相关域，不为此重跑全量。
+
 跳过项都是环境事实：3 个 POSIX executable bit、1 个 macOS `ps`、1 个 POSIX 拒绝分支、1 个 macOS
 默认目录、1 个 POSIX 权限位。
 
