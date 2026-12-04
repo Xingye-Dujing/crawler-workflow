@@ -20,6 +20,7 @@ GROUPS = {
     'apply_node_result': ('node_result', 'apply'),
     'list_datasets': ('dataset', 'list'),
     'list_runs': ('run', 'list'),
+    'fetch_url': ('web', 'fetch'),
     'models_catalog': ('model', 'catalog'),
     'request_dataset_access': ('dataset', 'request_access'),
     'rerun_node': ('run', 'rerun_node'),
@@ -96,7 +97,7 @@ def _annotations(tool_name: str, permission: str) -> dict:
         'readOnlyHint': read_only,
         'destructiveHint': not read_only and tool_name in MUTATING,
         'idempotentHint': read_only,
-        'openWorldHint': str(permission) == 'read:code',
+        'openWorldHint': str(permission) in ('read:code', 'read:web'),
     }
 
 

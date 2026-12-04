@@ -21,11 +21,13 @@
   绑定（`runtime/project_context.py` 的指针文件）是账号级、调用时解析，画布、CLI、MCP 走同一个
   `services.projects.store.bind/unbind`。运行中或排队时切换按名拒绝（`project.busy`）。
 - **AI 前端**：仍是 `backend/static/js/ai/` 的 24 个手写模块、约 6,165 行；assistant-ui 切换未开始。
+- **回合开关**：`/api/ai/ws/chat` 的 `thinking`（映射思考强度，模型不支持按名拒绝）、`web_search`
+  （本轮指向 `web_search`/`fetch_url` 工具，走 DeepSeek 独立检索 API）、`agent_mode`（只接受 build，
+  plan 按名拒绝）都已消费。
 
 **验证基线（最近一次全量 fast tier）**：`12,721 passed / 7 skipped / 387 deselected`，`11:14`；
 其中 1 条失败是跑批期间改名的旧收集（`current` → `active_project`），已单独通过、未在该读数里重跑。
-P12.4 之后又加了 13 条用例，只跑了相关域（operations/capabilities/MCP/API/gates/i18n 共 2,591 条全绿，
-两个 pylint tier 10.00、ruff 与整洁门禁 0）；下一次全量收口时更新读数。
+P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工具 12），只跑了相关域；下一次全量收口时更新读数。
 
 ## 2. 已提交的 P12 进展
 
@@ -69,8 +71,11 @@ P12.4 之后又加了 13 条用例，只跑了相关域（operations/capabilitie
   Secure MCP Tunnel 只写了步骤，未做过端到端。
 - **项目边界**：`project.json` 还没有声明“允许的操作组/目录边界”，所以审批只区分“花钱/销毁”，不区分
   “这个项目允许哪些操作”。多人和远程场景需要它，属于 P12.4 剩余部分。
-- **请求字段**：`references` 已进 harness；`thinking`、`web_search`、`agent_mode` 仍未逐项消费，
-  换前端前必须实现或按名拒绝。
+- **请求字段**：`references`、`thinking`、`web_search`、`agent_mode` 都已逐项消费（前两个生效，`plan` 按名
+  拒绝）。旧面板的 Plan 开关还在，但发送会被拒；assistant-ui 切换时直接去掉这个开关。
+- **技能名单与工具表**：多个内置技能的 `tools` 仍写着 `docs_search`/`project_facts`/`run_cmd`/`workspace_*`
+  这些宿主通用名，而当前 harness 只注册产品工具 + `web_search`/`fetch_url`；技能文档会提示模型调用不存在的
+  工具。P12.6（内置 Agent 改用操作注册表）时一起对齐，或给 `docs_search`/`project_facts` 补真工具。
 - **并发回合**：`turn_inbox` 存储存在但 `HarnessService.turn` 未接线；第二条消息会直接开新一轮。
 - **AI 面板**：`ai_ui/` 只是 4 文件原型（仅文本流式），没有路由、构建产物、工具卡/审批/产物/续传、
   OMM-ZEN 主题。
@@ -88,7 +93,7 @@ P12.4 之后又加了 13 条用例，只跑了相关域（operations/capabilitie
    `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
 2. **项目边界**：`project.json` 声明允许的操作组与目录边界，越界按名拒绝（P12.4 剩余部分）。
 3. **项目的 datasets**：把内容寻址库落进 `.cixi/datasets/`（工作流按 id 引用，需一起解决引用边界）。
-4. **P11 请求字段**：`thinking` / `web_search` / `agent_mode` 实现或按名拒绝。
+4. **技能名单对齐**：内置技能引用的 `docs_search`/`project_facts` 等宿主工具补成真工具或改名单（P12.6 前奏）。
 5. **10 题任务评测**、**assistant-ui 面板切换**、**桌面打包实测**（各自独立批次）。
 
 ## 6. 关键命令

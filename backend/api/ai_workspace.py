@@ -17,6 +17,7 @@ from ai_host.harness.request import ChatRequest
 from ai_host.providers import resolve_model
 from ai_host.wire import attachments as _attachments
 from ai_host.wire import legacy_events as _legacy_events
+from core.refs import as_bool
 from flask import Blueprint, Response, abort, jsonify, request
 from runtime import account_context
 
@@ -115,6 +116,11 @@ def create_blueprint(manager):
             model=resolve_model(str(payload.get('provider') or ''), str(payload.get('model') or '')),
             api_key=provider_key(),
             context_payload=context,
+            # Read the switches, never compare them: the panel sends real booleans, an older client
+            # may send 1/0, and "absent" keeps the declared default (off) either way.
+            thinking=as_bool(payload.get('thinking')),
+            web_search=as_bool(payload.get('web_search')),
+            agent_mode=str(payload.get('agent_mode') or 'build').strip() or 'build',
         )
         workspace = manager.workspace(account())
         try:

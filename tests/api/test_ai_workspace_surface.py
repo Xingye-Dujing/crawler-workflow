@@ -33,3 +33,44 @@ def test_the_recipe_catalogue_is_served_with_the_declared_steps(client):
     recipes = {row['id']: row for row in data['recipes']}
     assert set(recipes) == {'workflow_build', 'dataset_answer'}
     assert [step['tool'] for step in recipes['workflow_build']['steps']][:2] == ['workflow_schema', 'present_artifact']
+
+
+def test_the_chat_body_maps_the_composer_switches(client, monkeypatch):
+    """The panel's 深度思考 / 联网搜索 / 模式 switches are read into the request, not dropped."""
+    from ai_host.manager import WorkspaceManager
+
+    captured = {}
+
+    class FakeWorkspace:
+        def ask(self, request):
+            captured['request'] = request
+            return iter([{'type': 'done'}])
+
+    monkeypatch.setattr(WorkspaceManager, 'workspace', lambda self, account: FakeWorkspace())
+    response = client.post(
+        '/api/ai/ws/chat',
+        json={'text': '你好', 'stream': False, 'thinking': True, 'web_search': 1, 'agent_mode': 'plan'},
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    request = captured['request']
+    assert request.thinking is True
+    assert request.web_search is True, 'a client that sent 1 means on'
+    assert request.agent_mode == 'plan'
+
+
+def test_absent_switches_keep_the_declared_default(client, monkeypatch):
+    from ai_host.manager import WorkspaceManager
+
+    captured = {}
+
+    class FakeWorkspace:
+        def ask(self, request):
+            captured['request'] = request
+            return iter([{'type': 'done'}])
+
+    monkeypatch.setattr(WorkspaceManager, 'workspace', lambda self, account: FakeWorkspace())
+    response = client.post('/api/ai/ws/chat', json={'text': '你好', 'stream': False})
+    assert response.status_code == 200
+    request = captured['request']
+    assert request.thinking is False and request.web_search is False
+    assert request.agent_mode == 'build'

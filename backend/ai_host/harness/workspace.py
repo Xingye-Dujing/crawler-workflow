@@ -14,6 +14,13 @@ from __future__ import annotations
 from ai_host.harness.errors import HarnessError
 from ai_host.harness.reads import WorkspaceReads
 
+#: What ``web_search: true`` adds to the turn: the harness has one web capability (the two tools),
+#: so the switch steers THIS turn to use it instead of being a provider field nobody reads.
+WEB_SEARCH_DIRECTIVE = (
+    '本轮用户开启了联网搜索：答案依赖最新或站外信息时，先调用 web_search 查证，必要时用 fetch_url 读原文；'
+    '引用网页时给出链接，并把“页面说的”与“我的推断”分开。'
+)
+
 
 def _answer_value(answers, custom: str, call_id: str):
     """The panel's answer payload as the value one card expects.
@@ -84,14 +91,28 @@ class HarnessWorkspace(WorkspaceReads):
 
     def ask(self, request):
         payload = getattr(request, 'context_payload', None) or {}
+        mode = str(getattr(request, 'agent_mode', '') or 'build').strip().lower()
+        if mode != 'build':
+            # Every turn may read and write now; a "plan" mode would be a promise nothing keeps.
+            from i18n import t
+
+            raise HarnessError(
+                t('ai.agentModeUnsupported'),
+                kind='refused',
+                key='ai.agentModeUnsupported',
+                detail=mode,
+            )
         pinned = self._pinned_skills(getattr(request, 'skills', None))
         service = self._service(
             conversation_id=str(getattr(request, 'conversation_id', '') or ''),
             provider_id=str(getattr(request, 'provider', '') or ''),
             model=str(getattr(request, 'model', '') or ''),
             api_key=str(getattr(request, 'api_key', '') or ''),
+            thinking=bool(getattr(request, 'thinking', False)),
         )
         text = str(getattr(request, 'text', '') or '')
+        if bool(getattr(request, 'web_search', False)):
+            text = f'{WEB_SEARCH_DIRECTIVE}\n\n---\n\n{text}'
         block = self._reference_block(payload.get('references'))
         if block:
             text = f'本轮引用（用户用 @ 指定）：\n\n{block}\n\n---\n\n{text}'

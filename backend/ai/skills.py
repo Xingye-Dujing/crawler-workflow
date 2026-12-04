@@ -471,12 +471,14 @@ BUILTIN = {
         name_key='ai.skill.research.name',
         description_key='ai.skill.research.desc',
         prompt=(
-            'You are the web-research assistant. Use the provider’s server-side search and link '
-            'reading when available, cite the sources inline and distinguish what the page said from '
-            'your inference. If the provider cannot search, say so and answer from the project only.'
+            'You are the web-research assistant. Use web_search for current facts and public rules, '
+            'then fetch_url on the hits that matter; cite the links inline and distinguish what the '
+            'page said from your inference. Never use them for the user’s own data — a dataset or run '
+            'read is exact and cheaper. If the tools refuse (no key for the web API), say so and '
+            'answer from the project only.'
         ),
         context=('project',),
-        tools=('project_facts', 'docs_search', 'web_search', 'fetch_url'),
+        tools=('web_search', 'fetch_url'),
         requires=frozenset({'web_search'}),
         keywords=('搜索', '查一下', '最新', '新闻', '公开规则', '资料'),
         suggested=('DeepSeek V4.1 有什么更新？', '查一下这个平台最近的公开规则。'),

@@ -94,6 +94,7 @@ def test_ask_passes_the_request_and_its_attachments():
         'provider_id': 'ollama',
         'model': 'qwen3.5:4b',
         'api_key': 'k',
+        'thinking': False,
     }
     assert service.turns == [
         (
@@ -103,6 +104,64 @@ def test_ask_passes_the_request_and_its_attachments():
             {'account': 'a1', 'provider': 'ollama', 'model': 'qwen3.5:4b', 'api_key': 'k'},
         )
     ]
+
+
+def test_the_composer_switches_reach_the_service():
+    """thinking goes to the provider build; web_search steers THIS turn at the two web tools."""
+    from ai_host.harness.workspace import WEB_SEARCH_DIRECTIVE, HarnessWorkspace
+
+    captured = {}
+    service = FakeService()
+
+    def factory(*, account, **kwargs):
+        captured.update({'account': account, **kwargs})
+        return service
+
+    facade = HarnessWorkspace(Legacy(), 'a1', service_factory=factory, store=Legacy().store)
+    request = SimpleNamespace(
+        text='查一下最新的公开规则',
+        conversation_id='',
+        provider='ollama',
+        model='qwen3.5:4b',
+        api_key='k',
+        context_payload={},
+        thinking=True,
+        web_search=True,
+        agent_mode='build',
+    )
+    list(facade.ask(request))
+
+    assert captured['thinking'] is True
+    text = service.turns[0][0]
+    assert text.startswith(WEB_SEARCH_DIRECTIVE)
+    assert text.endswith('查一下最新的公开规则')
+
+
+def test_a_plan_mode_request_is_refused_by_name():
+    """The toggle still exists in the old panel; every turn may write, so plan is not honoured."""
+    from ai_host.harness.errors import HarnessError
+    from ai_host.harness.workspace import HarnessWorkspace
+
+    calls = []
+
+    def factory(*, account, **kwargs):
+        calls.append(kwargs)
+        return FakeService()
+
+    facade = HarnessWorkspace(Legacy(), 'a1', service_factory=factory, store=Legacy().store)
+    request = SimpleNamespace(
+        text='写一个工作流',
+        conversation_id='',
+        provider='ollama',
+        model='qwen3.5:4b',
+        api_key='k',
+        context_payload={},
+        agent_mode='plan',
+    )
+    with pytest.raises(HarnessError) as refused:
+        list(facade.ask(request))
+    assert refused.value.key == 'ai.agentModeUnsupported'
+    assert calls == [], 'a refused mode never builds a service'
 
 
 def test_references_are_expanded_and_tool_context_carries_the_composer_choice():

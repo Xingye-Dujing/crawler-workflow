@@ -81,6 +81,8 @@ ZH = {
         'operation={operation} caller={caller} account={account} dry_run={dry_run} result={result} args=[{args}]'
     ),
     'ai.auditLedgerFailed': '审计账本写入失败，本次操作本身已经执行。',
+    'ai.agentModeUnsupported': '这个版本没有 plan 模式：每一轮都能读写。把模式切回 build 再发送。',
+    'ai.thinkingUnsupported': '当前供应商/模型不支持深度思考（{detail}）。关掉“深度思考”再发送。',
     'ai.workflowNotFound': '找不到工作流“{name}”。',
     'ai.workflowNodeNotFound': '工作流“{name}”里没有节点“{node}”。',
     'ai.workflowNameTaken': '已有同名工作流“{name}”；没有覆盖。',
@@ -266,6 +268,10 @@ EN = {
         'operation={operation} caller={caller} account={account} dry_run={dry_run} result={result} args=[{args}]'
     ),
     'ai.auditLedgerFailed': 'The audit ledger could not be written; the operation itself already ran.',
+    'ai.agentModeUnsupported': 'This build has no plan mode: every turn may read and write. Switch back to build.',
+    'ai.thinkingUnsupported': (
+        'The selected provider/model does not support deep thinking ({detail}). Turn it off and send again.'
+    ),
     'ai.workflowNotFound': 'No saved workflow named “{name}”.',
     'ai.workflowNodeNotFound': 'Workflow “{name}” has no node “{node}”.',
     'ai.workflowNameTaken': 'A workflow named “{name}” already exists; nothing was overwritten.',

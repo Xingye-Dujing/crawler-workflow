@@ -105,6 +105,16 @@
 | `model_infer` | exec:model | 一次最多 200 行的小任务；整表属于工作流节点 |
 | `model_rerank` | exec:model | 最多 50 个候选的重排；不要对整表用 |
 
+### `web.py` — 公网（离开本机）
+
+| 工具 | 权限 | 读什么 / 什么时候不该用 |
+|---|---|---|
+| `web_search` | read:web | 一次一个问题的网页检索（≤10 条标题/链接/摘要）；**不要**用它读用户自己的数据，`dataset_peek` 更准更便宜 |
+| `fetch_url` | read:web | 读一条检索命中的原文（前 20000 字，截断会说明）；不要拿它当浏览器翻页 |
+
+两者都走 DeepSeek 的独立检索/抓取 API，用的是本轮浏览器带来的密钥；密钥不接受这组 API 时按名拒绝，
+不要改用别的 provider 猜。
+
 ### `code.py` — 源码（仅本机/桌面）
 
 | 工具 | 权限 | 读什么 / 什么时候不该用 |
@@ -114,6 +124,9 @@
 
 ### `policy.py` — 三张名单
 
-`UNIVERSAL_TOOLS`（每轮都允许，不等于每轮都公布；strict local 仍排序+预算）、`APPROVAL_TOOLS`（auto-approve 关闭时需确切参数授权）、
-`ALWAYS_APPROVAL_TOOLS`（删除与数据授权，auto-approve 也不覆盖）。改一个工具的权限就是改这三张表之一，
-不是在新地方加一个 `if`。
+`CONTROL_TOOLS`（框架拦截、没有 handler 的控制工具）、`HOST_GENERIC_TOOLS`（由宿主通用提供、不算产品条目，
+`ai/coverage.py` 因此不要求它们出现在技能里）、`UNIVERSAL_TOOLS`（产品自己的覆盖词汇：每轮都允许，
+不等于每轮都公布）。改一个工具的可达性就是改这三张表之一，不是在新地方加一个 `if`。
+
+审批不在这三张表里：`capabilities_kernel.operations.Operation(approval=True)` 是唯一声明，
+CLI/宿主/内置助手各自带同意（见 `docs/architecture/universal-access.md` §8）。

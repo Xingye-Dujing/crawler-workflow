@@ -44,7 +44,9 @@
 - [x] 引擎依赖进运行集：`requirements.txt` 与 `desktop/requirements-runtime.txt`
 - [x] 引擎边界门禁：只有 `ai_host/` 可 import 引擎；域层保持引擎无关；旧 `agent_workspace` 不得回归
 - [x] 请求字段：`references` 展开进本轮，工具上下文（`dataset_id`/`run_id`）按轮绑定
-- [ ] 请求字段：`thinking` / `web_search` / `agent_mode` 实现或按名拒绝
+- [x] 请求字段：`thinking` / `web_search` / `agent_mode` 实现或按名拒绝
+  （`thinking` 映射思考强度、模型不支持按名拒绝；`web_search` 指向新的 `web_search`/`fetch_url` 工具；
+  `agent_mode=plan` 按名拒绝）
 - [ ] 10 题任务完成率评测（允许 1–3 步，≥8/10）
 - [ ] 桌面打包实测：Windows/macOS 冷启动 + AI 冒烟
 - [ ] AI 面板切换：assistant-ui 岛 + AG-UI parity（流式、工具卡、审批/提问、附件、产物、断线续传、多会话）

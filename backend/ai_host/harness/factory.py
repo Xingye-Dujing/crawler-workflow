@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 from ai import skills as product_skills
@@ -27,6 +28,7 @@ from runtime import paths
 
 from ai_host.harness import control, plugins
 from ai_host.harness import skills as skill_files
+from ai_host.harness.errors import HarnessError
 from ai_host.harness.graph import build as build_graph
 from ai_host.harness.guidance import GuidanceMiddleware
 from ai_host.harness.models import build as build_model
@@ -127,9 +129,34 @@ def service(
     api_key: str = '',
     title: str = '',
     model_factory=None,
+    thinking: bool | None = None,
 ) -> HarnessService:
-    """One account's harness service, ready for a turn or an answer."""
+    """One account's harness service, ready for a turn or an answer.
+
+    ``thinking`` is the composer's 深度思考 switch, not a server setting: ``True`` asks the provider
+    to reason first (the configured effort, at least ``medium``); ``False`` sends no reasoning field
+    at all; ``None`` (a resume or a retry, which carry no switch) leaves the configured policy alone.
+    A provider/model that does not declare ``thinking`` is refused BY NAME — a turn that quietly
+    answered without it would claim a model behaviour it never had.
+    """
     policy = HarnessPolicy.load()
+    if thinking is True:
+        if provider_id:
+            provider = registry.get_provider(provider_id)
+            if not provider.spec.supports('thinking', model):
+                from i18n import t
+
+                where = f'{provider_id}/{model or "default"}'
+                raise HarnessError(
+                    t('ai.thinkingUnsupported', detail=where),
+                    kind='refused',
+                    key='ai.thinkingUnsupported',
+                    detail=where,
+                )
+        policy = replace(policy, reasoning_effort=policy.reasoning_effort or 'medium')
+    elif thinking is False:
+        # The switch is off: answer directly, even though a previous turn left an effort configured.
+        policy = replace(policy, reasoning_effort='')
     factory = model_factory or (
         lambda provider, name: build_model(
             provider,
