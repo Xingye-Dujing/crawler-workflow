@@ -1,22 +1,27 @@
-# 架构重构（工作文档）
+# 架构（工作文档）
 
-本目录是采析绘“内核替换 + 逐域迁移”的实施文档。它不描述今天的代码，而描述**目标契约**与**验收门禁**；今天的形状仍以 [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) 为准。
+本目录保存**目标契约、决策与验收门禁**；今天的代码形状以 [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md)
+为准。与 ADR 冲突的改动必须先写成决策，不能默默绕过。
 
 ## 先读什么
 
-**每次会话第一步**（与读压缩交接文档同等义务）：本目录的 README → ADR-001/002/003/004/005 → handoff →
-rewrite-plan 的未勾选项。代码可能有意落后于契约；与 ADR 冲突的改动必须先写成决策，不能默默绕过。
+每次会话第一步：本文件 → ADR-001/002/003 → ADR-004/005 → ADR-006/007 → [handoff](handoff.md) →
+[rewrite-plan](rewrite-plan.md) 的未勾选项。代码可能有意落后于契约。
 
 1. [ADR-001：内核替换，而不是推倒重来](ADR-001-kernel-replacement.md)
 2. [ADR-002：能力清单（Manifest）与完整性门禁](ADR-002-capability-manifest.md)
 3. [ADR-003：持久状态机与中断恢复](ADR-003-durable-state.md)
 4. [ADR-004：AI 上下文、产物分组与会话执行](ADR-004-ai-context-artifacts-sessions.md)
-   / [ADR-005：表格分割采用分片列](ADR-005-table-splitting.md)
-5. [AI 工作区四模块实施规划](ai-workspace-modules-plan.md) —— Skills 多选/自检索、产物分组、会话工作夹与执行恢复
-6. [能力内核](capabilities-kernel.md) —— 已落地的清单、注册表、全量迁移与 `tokenize` 最初 pilot
-7. [问题台账](problem-ledger.md) —— 每个用户问题属于“直接修 / 重构 / 已决策”
-8. [实施计划](rewrite-plan.md) —— Workbuddy 式勾选，未过验收不打勾
-9. [架构改进计划](improvement-plan.md) —— W0–W7：还剩哪些结构债、每笔怎么还、用哪个门禁证明
+5. [ADR-005：表格分割采用分片列](ADR-005-table-splitting.md)
+6. [ADR-006：Agent 引擎交给成熟框架](ADR-006-agent-engine-adoption.md)（现行引擎：LangGraph + Deep Agents）
+7. [ADR-007：Agent 界面复用成熟组件](ADR-007-frontend-reuse.md)（现行前端：assistant-ui + AG-UI）
+8. [ADR-008：本地桌面通用学术 Agent](ADR-008-desktop-general-agent.md)（产品形态：不做云主机/多端/云浏览器）
+9. [ADR-009：能力即操作，所有宿主共用一套协议](ADR-009-operation-first-universal-access.md)
+   / [通用接入与无头核心](universal-access.md)（MCP/CLI/OpenAPI/AG-UI 与宿主矩阵）
+10. [能力内核](capabilities-kernel.md)：清单、注册表、全量迁移与生成门禁
+11. [交接](handoff.md)：今天的位置与下一批工作
+12. [实施计划](rewrite-plan.md)：已确认决策与 P11/P12 剩余项
+13. [项目整洁标准](../cleanliness.md)：提交前必须为零的量化检查
 
 ## 十条长期原则
 
@@ -28,18 +33,14 @@ rewrite-plan 的未勾选项。代码可能有意落后于契约；与 ADR 冲�
 6. **Progressive disclosure**：技能/工具/文档分层加载，每轮有预算。
 7. **Version everything**：manifest/API/数据 schema 都有版本和弃用窗口。
 8. **Observe everything**：trace/metrics/audit 默认开启，内容默认脱敏。
-9. **Zero-build UI**：custom elements + design tokens + 渐进增强，不锁定框架。
+9. **复用成熟的 UI 组件**：AI 工作区用 assistant-ui + AG-UI（ADR-007，构建产物静态化）；其余面板仍是
+   零构建 custom elements + design tokens + 渐进增强，按痛点逐批迁移，不一次性重写。
 10. **Local-first，cloud-refusable by name**：本地能力默认可用；云端按名拒绝并隐藏入口。
 
 ## 状态
 
-- 当前阶段：**P6 技能/工具/小模型**（P1 内核骨架、P2 全量节点迁移、P3 验证完整化、P4/P5 AI 框架与接入已完成）
-- **P4.0 已全部完成（框架 0.1.17，F1–F18）**；P4 接入与 P5 前端切换已收口（`/api/ai/ws` 是唯一 AI 表面）。
-  P6 第一片已完成：16 个节点能力技能的 L1/L2 目录、`capability_catalog`/`capability_load`、生成页面与门禁
-- **W0/W1 已完成（2026-11-24）**：清单与代码校准；导入方向 / 模块预算 / HTTP 表面 / 死模块四个门禁上线，
-  `core/values.py`、`services/datasets/frames.py`、`api/sessions.py`、`api/pool.py` 落位。见
-  [improvement-plan.md](improvement-plan.md)
-- **P10 已完成（2026-11-25）**：框架 0.2.0 的多技能/渐进披露/产物分组/会话工作目录已接入；
-  验收与证据见 [ai-workspace-modules-plan.md](ai-workspace-modules-plan.md)。
-- 已确认的 10 个方向决策见 [rewrite-plan.md](rewrite-plan.md#已确认的决策)
-- 一个勾选项只有在“代码 + 测试 + 文档/技能 + 门禁 + 收口”全部通过后才能打勾
+- 当前阶段：**P11 AI 引擎替换收口 + P12 通用接入设计已确认**。引擎已换成 LangGraph 1.2 + Deep Agents 0.7，
+  旧引擎与 `vendor/` 产物已删除；P12（MCP/CLI/OpenAPI 共用一套操作）见 [ADR-009](ADR-009-operation-first-universal-access.md)；
+  剩余项见 [rewrite-plan](rewrite-plan.md) 与 [handoff](handoff.md)。
+- 已确认的方向决策见 [rewrite-plan 的决策表](rewrite-plan.md#已确认的决策)。
+- 一个勾选项只有在“代码 + 测试 + 文档/技能 + 门禁 + 收口”全部通过后才能打勾。

@@ -1,0 +1,312 @@
+# 通用 AI 接入与无头核心
+
+本文是 [ADR-009](ADR-009-operation-first-universal-access.md) 的设计展开：采析绘如何同时被人和任意
+Agent 使用。目标不是“再做一个 Agent”，而是让采析绘的学术能力**一次声明、处处可调**：
+
+- 内置 Agent（LangGraph + Deep Agents）用它；
+- ChatGPT 网页 / Codex / WorkBuddy / Kimi / DeepSeek Harness / Claude 通过 **MCP** 或 **CLI** 用它；
+- 人通过**可视化画布**用它；
+- 脚本与企业系统通过 **OpenAPI** 用它。
+
+## 1. 目标与非目标
+
+**目标**
+
+1. 一个无头核心（headless core），不依赖 Flask、不依赖某个 Agent 宿主。
+2. 一份能力声明，投影为 MCP tools、CLI 命令、OpenAPI 路径、SDK 类型与技能文档。
+3. 项目目录是可读、可 diff、可被外部 Agent 直接编辑的；画布与 CLI 改同一份文件。
+4. 外部 Agent 不需要安装采析绘的前端，也不需要理解内部 45 个工具；它只需要看到按任务分组的
+   约 25 个操作。
+5. 本地优先：无云服务器也能完成全部工作；ChatGPT 网页通过用户自己的隧道连接本机。
+
+**非目标**
+
+- 云主机、多端同步、云浏览器、SSH GPU 编排（ADR-008 明确排除）。
+- 自研 Agent 引擎或聊天 UI（ADR-006/007）。
+- 为每个宿主维护一份单独的插件代码；宿主差异只存在于生成的 bundle 与连接配置。
+- 把所有内部实现细节暴露给外部；暴露面是“操作”，不是模块。
+
+## 2. 宿主矩阵（2026-12 事实）
+
+| 宿主 | 原生接入 | 传输 | 认证 | 安装方式 | 本机可用 |
+|---|---|---|---|---|---|
+| **ChatGPT 网页** | 远程 MCP（Plugins → Add custom MCP server） | Streamable HTTP / SSE | OAuth / 无 / 混合；支持 Secure MCP Tunnel | 公网 HTTPS `/mcp` 或 OpenAI 隧道 | 需隧道 |
+| **Codex / ChatGPT 桌面** | MCP + `AGENTS.md` + Skills | stdio / Streamable HTTP | Bearer / OAuth | `codex mcp add` 或 `config.toml`；`.agents/skills` | 是 |
+| **WorkBuddy** | Connector：MCP + Skill，或 CLI + Skill | stdio / SSE / Streamable HTTP | OAuth（服务端）或用户自填 token | `connector-meta.json` + `mcp.json` / `cli.json` + `skills/` | 是 |
+| **Kimi Code / Kimi Work** | 插件：MCP + Skills + Agents | stdio / HTTP / SSE | MCP 自身认证 | `kimi.plugin.json` + `skills/`；`/plugins install` | 是 |
+| **DeepSeek Harness (DSH)** | MCP 客户端插件 | stdio / Streamable HTTP | Header / 环境变量 | `cordis.patch.yml` 一行 `@deepseek-ai/dsh-mcp-client` | 是 |
+| **Claude / Claude Code** | MCP + Skills | stdio / HTTP | OAuth / 无 | `.mcp.json` / `claude mcp add`；`SKILL.md` | 是 |
+| **采析绘桌面版** | 内置 Agent + AG-UI | 进程内 / HTTP + SSE | 本机 | 自带 | 是 |
+
+关键结论：
+
+- **MCP 是共同面**。除 ChatGPT 网页要求远程 MCP 外，其余宿主都支持本机 stdio；WorkBuddy/Kimi 还支持
+  把 CLI 包成连接器。
+- **ChatGPT 网页不能直连 localhost**。官方路径是 Secure MCP Tunnel（或用户自己的 HTTPS 隧道）；这是
+  部署前置，不是采析绘的云依赖。
+- **Skills 是共同的教学层**。所有宿主都认 `SKILL.md`（Codex/Kimi/WorkBuddy/Claude）；ChatGPT 通过
+  plugin 的 skills 使用同一份内容。
+
+### 现状与差距（2026-12）
+
+已有的 `backend/services/mcp.py` + `tools/mcp_server.py` 已经是一个可用的 MCP 服务：协议
+`2025-06-18`，stdio 与 `POST /api/mcp`（含 `Mcp-Session-Id`、Bearer token、`Accept: text/event-stream`
+的一帧 SSE），工具面直接取 `ai.tools.TOOLS`（约 45 个，除控制工具）。
+
+差距：
+
+| 项 | 现状 | 目标 |
+|---|---|---|
+| 协议 | 2025-06-18 | 2026-07-28（CIMD、annotations、outputSchema） |
+| 传输 | stdio + POST；GET 405 | stdio + Streamable HTTP（GET/POST/DELETE，可恢复流） |
+| 工具面 | 内部 45 个原样暴露 | 外部约 25 个按任务分组；内部执行器不变 |
+| 描述 | 单句 | 何时用/不用、示例、拒绝码、annotations |
+| 资源/提示 | 无 | `cixi://` resources；每个技能一个 prompt |
+| 宿主包 | 无 | Codex/Kimi/WorkBuddy/Claude/ChatGPT 生成 |
+| CLI | 无统一入口 | `cixi` 命令树，`--json`/退出码 |
+| 项目状态 | 数据库 + 画布 | `.cixi/` 文件 + revision，画布是编辑器 |
+| 审批 | 无 | annotations + dry-run + `request_approval` |
+
+
+## 3. 总体架构
+
+```text
+  人                     外部 Agent                        企业/脚本
+  │                      │                                 │
+  ▼                      ▼                                 ▼
+┌──────────────┐   ┌──────────────────────┐   ┌──────────────────┐
+│ 桌面版/画布   │   │ ChatGPT / Codex /    │   │ OpenAPI 客户端   │
+│ assistant-ui │   │ WorkBuddy / Kimi /   │   │ (GPT Actions、   │
+│ + AG-UI      │   │ DSH / Claude         │   │  内部系统)        │
+└──────┬───────┘   └──────────┬───────────┘   └────────┬─────────┘
+       │ AG-UI / HTTP          │ MCP (stdio/HTTP)        │ HTTPS
+       ▼                       ▼                         ▼
+┌──────────────────────────────────────────────────────────────────┐
+│                        surfaces/（薄适配层）                      │
+│  mcp_server     cli        openapi      agui      bundles         │
+└──────────────────────────────┬───────────────────────────────────┘
+                               ▼
+┌──────────────────────────────────────────────────────────────────┐
+│                     operations/（能力即操作）                      │
+│  清单：id/kind/schema/permissions/annotations/examples/errors     │
+│  投影：MCP tools、CLI commands、OpenAPI、SDK types、技能文档        │
+└──────────────────────────────┬───────────────────────────────────┘
+                               ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  services/：projects、datasets、workflows、runs、analysis、       │
+│  charts、biblio、paper、crawlers、python、ai                     │
+└──────────────────────────────┬───────────────────────────────────┘
+                               ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  storage/：项目文件 + SQLite 索引/运行记录 + 内容寻址产物           │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+内置 Agent 不直接持有工具表：它从 `operations/` 取“内置面”的操作，与外部面共用服务层。这样外部
+Agent 与内置 Agent 的能力不会分叉。
+
+## 4. Operation Manifest（唯一声明）
+
+一条操作只写一次，字段约束由内核校验。示例：
+
+```python
+Operation(
+    id='dataset.preview',
+    kind='dataset',
+    title='Preview a dataset',
+    description='Column names, row count and the first N rows. Use before any heavier read.',
+    input_schema={
+        'type': 'object',
+        'properties': {
+            'dataset_id': {'type': 'string'},
+            'rows': {'type': 'integer', 'minimum': 1, 'maximum': 50, 'default': 5},
+        },
+        'required': ['dataset_id'],
+    },
+    output_schema={'type': 'object'},
+    annotations={'readOnlyHint': True, 'idempotentHint': True, 'openWorldHint': False},
+    surface=('mcp', 'cli', 'openapi', 'internal'),
+    permissions=('dataset:read',),
+    errors=('dataset.unknown', 'dataset.empty'),
+    examples=(...),
+)
+```
+
+硬规则：
+
+- `id` 稳定、命名空间化（`dataset.*`、`workflow.*`、`run.*`、`analysis.*`、`chart.*`、`biblio.*`、
+  `paper.*`、`crawl.*`、`project.*`）；改名是破坏性变更。
+- 每个操作声明 **只读/幂等/破坏性**；MCP 的 `annotations` 与 CLI 的 `--yes` 都从这里来。
+- 所有错误是稳定码 + 可读句子；不把 traceback 交给外部 Agent。
+- 写入类操作必须有 `--dry-run`（CLI）与 `dry_run`（MCP/HTTP）路径，返回将写什么。
+- 分页/上限是 schema 的一部分，不靠文档约定。
+- 清单只依赖标准库与内核，不 import pandas/Selenium/Flask。
+
+投影规则：
+
+| 投影 | 生成物 | 说明 |
+|---|---|---|
+| MCP | `tools/list` 的 tool 定义、`annotations`、`outputSchema` | 外部 Agent 的第一入口 |
+| CLI | `cixi <group> <verb> --json` | 本地/脚本/WorkBuddy CLI 连接器 |
+| OpenAPI | 3.1 路径与 schema | GPT Actions、企业系统 |
+| SDK | Python 类型 + TypeScript 类型 | 前端/插件 |
+| Skills | 每个任务域的 `SKILL.md` | 教学层，不复制参数表 |
+
+## 5. MCP 面
+
+**服务名**：`cixi`（工具名 `cixi_*`；宿主会自动加命名空间，例如 DSH 的 `mcp__cixi__dataset_preview`）。
+
+**传输**：`cixi mcp serve --stdio`（本地）与 `cixi mcp serve --http 127.0.0.1:8765`（Streamable HTTP，
+给隧道/远程宿主）。默认只监听 loopback；远程必须显式 `--allow-remote` + token。
+
+**服务器 instructions**（前 512 字符自包含，Codex 会作为全局指导）：
+
+> 采析绘是本机的学术研究工作台。先 `dataset_preview` 再读更多；运行会持久化并可续跑；写入优先通过
+> 产物/工作流文件，危险操作会请求确认。不要把整张采集表塞进上下文。
+
+**工具分组（约 25 个，不是内部 45 个的镜像）**：
+
+| 组 | 工具 |
+|---|---|
+| 项目 | `project_open`、`project_status`、`project_list` |
+| 数据 | `dataset_import`、`dataset_list`、`dataset_preview`、`dataset_query`、`dataset_export` |
+| 工作流 | `workflow_list`、`workflow_read`、`workflow_validate`、`workflow_run`、`workflow_update` |
+| 运行 | `run_status`、`run_log`、`run_stop`、`run_resume`、`run_rerun_node` |
+| 分析 | `analysis_run`、`analysis_steps` |
+| 图表 | `chart_types`、`chart_render` |
+| 文献 | `biblio_import`、`biblio_build` |
+| 成稿 | `paper_build`、`report_render` |
+| 采集 | `crawl_capabilities`、`crawl_start`（需要会话，按名拒绝缺失） |
+| Python | `python_scripts`、`python_run` |
+| 产物 | `artifact_list`、`artifact_apply` |
+
+规则：
+
+- 只读工具默认自动允许；`crawl_start`、`workflow_run`、`run_stop`、`artifact_apply`、`paper_build`
+  等写入/花费类工具带 `destructiveHint`，由宿主审批。
+- 会话（Cookie/登录）不能由远程调用凭直觉获得：`crawl_start` 只接受本机已有的会话，缺失时按名拒绝
+  并给出 `cixi crawl login <platform>` 的提示。
+- 资源：`cixi://project`、`cixi://dataset/{id}`、`cixi://workflow/{name}`、`cixi://run/{id}`、
+  `cixi://schema/{operation}`、`cixi://docs/{path}`；资源只读。
+- Prompts：每个技能一个 prompt，供支持 prompts 的宿主使用（DSH 目前不支持 prompts，不影响 tools）。
+- MCP App（ChatGPT 内嵌 UI，可选）：一个只读的“运行/产物”小组件；画布不做进聊天窗口。
+
+## 6. CLI 面
+
+```text
+cixi init [dir]                        # 创建 .cixi/ 项目
+cixi project status|list|open           # 项目
+cixi dataset import <file> --name ...   # 导入
+cixi dataset preview|query|export ...   # 读取/导出
+cixi workflow list|read|validate|run|resume
+cixi run status|logs|stop|rerun-node
+cixi analysis run|steps
+cixi chart types|render <spec>
+cixi biblio import|build
+cixi paper build <project> --template journal
+cixi crawl capabilities|start|login
+cixi python run <script>|scripts
+cixi mcp serve [--stdio|--http ADDR]
+cixi serve [--port]                     # 本地 HTTP/AG-UI
+cixi bridge tunnel                      # ChatGPT 网页的本机桥接说明/检查
+cixi skills export --host codex|kimi|workbuddy|claude|chatgpt
+cixi doctor
+```
+
+统一约定：
+
+- 所有命令 `--json` 输出机器可读结果；`--project` 指定根；`--yes` 跳过交互式确认；写入类 `--dry-run`。
+- 退出码：`0` 成功、`2` 参数错误、`3` 拒绝（权限/会话/校验）、`4` 运行失败、`5` 环境缺失。
+- 命令是操作的投影，不另写业务逻辑；`cixi` 可以被 WorkBuddy 的 `cli.json` 直接包成连接器。
+- 长任务默认后台运行并返回 `run_id`；`--wait` 才阻塞。
+
+## 7. 项目目录与画布
+
+```text
+my-paper/
+├── .cixi/
+│   ├── project.yml          # 名称、默认模型、权限、导出目录
+│   ├── workflows/           # 画布文件（JSON，带 revision）
+│   ├── datasets/            # 原始/清洗后的表（csv/parquet）
+│   ├── runs/                # 运行记录索引（SQLite）+ 每轮日志
+│   ├── exports/             # 图表、报告、LaTeX、PDF、分组
+│   ├── agent/               # 会话、产物、记忆（本地）
+│   └── cache/               # 可删缓存（模型/网页/渲染）
+├── notes/                   # 人写的笔记，Agent 可读
+└── paper/                   # LaTeX 源与图
+```
+
+- **workflow JSON 是唯一画布状态**：节点、连线、参数、`revision`。画布保存时 `If-Match: revision`，
+  CLI/MCP 修改时同样递增；冲突按名拒绝（`workflow.revision_conflict`），不静默覆盖。
+- 画布是文件的编辑器/查看器，不是数据库的另一个副本；打开文件、保存文件、运行都走同一服务层。
+- 数据集按内容哈希去重；产物按运行分组；`data/`（应用级缓存/账号）与项目目录分离。
+- 外部 Agent 可以直接读写 `notes/`、`paper/` 与 `.cixi/workflows/`；采析绘的操作保证 schema 与
+  revision，不阻止外部编辑。
+
+## 8. 权限、审批与审计
+
+- **调用方身份**：`cli`（本机用户）、`mcp:<host>`（宿主）、`http:<token>`、`builtin-agent`。
+- **能力范围**：项目级 `project.yml` 声明允许的操作组与目录边界；越界按名拒绝。
+- **审批**：MCP 写工具带 `destructiveHint`；宿主不支持审批时，工具返回 `approval_required` 与
+  `request_approval` 的调用方式。CLI 用 `--yes`；内置 Agent 走 LangGraph `interrupt`。
+- **审计**：每次调用写一行（时间、调用方、操作、参数摘要、结果码、run_id）；不写密钥与正文。
+- **密钥**：模型 Key 只在调用期持有；MCP/CLI 从环境或本机配置读取，不写项目文件。
+- **会话**：浏览器登录会话按平台/账号存在应用数据目录；远程调用只能使用已有会话，不能新建登录。
+
+## 9. 本地桥接（ChatGPT 网页）
+
+ChatGPT 网页只接受公网 HTTPS MCP。我们不运营云，提供两条路：
+
+1. **OpenAI Secure MCP Tunnel**（推荐）：用户在本机运行隧道客户端，把
+   `cixi mcp serve --http 127.0.0.1:8765` 关联到自己的 ChatGPT 工作区；不暴露公网端口。
+2. **用户自有隧道**（Cloudflare Tunnel / ngrok / frp）：`cixi mcp serve --http 127.0.0.1:8765 --token …`
+   + 隧道；必须 HTTPS、token/OAuth、最小权限。
+
+`cixi bridge tunnel` 检查：MCP initialize、`tools/list`、token、TLS、审批路径，并打印可直接粘贴到
+ChatGPT Plugins 的 URL 与认证说明。它不代替用户开隧道，也不上传任何数据。
+
+## 10. 技能导出（一份源，五种宿主）
+
+`skills/<domain>/SKILL.md` 是唯一源；`cixi skills export --host …` 生成：
+
+| 宿主 | 目标目录/文件 |
+|---|---|
+| Codex | `.agents/skills/<name>/SKILL.md`（仓库级）或 `~/.agents/skills/` |
+| Kimi | `.kimi-code/skills/` + `kimi.plugin.json` 的 `skills/` |
+| WorkBuddy | Connector 包 `skills/<name>/SKILL.md` + `connector-meta.json` |
+| Claude | `.claude/skills/` 或 `~/.claude/skills/` |
+| ChatGPT | plugin 包的 skills（与 MCP 同一 plugin） |
+
+技能只写：何时用/不用、输入输出、调用哪个 CLI/MCP 操作、失败怎么读、验收。参数表由清单生成，
+技能不复制，避免漂移。
+
+## 11. 实施顺序（可重写，不背旧包袱）
+
+| 阶段 | 内容 | 验收 |
+|---|---|---|
+| P0 契约 | `Operation` 数据类、注册表、投影器骨架；把 5 个只读操作（project/dataset preview/workflow read/run status）接上 | 同一操作在 CLI 与 MCP 的名称/参数/错误一致 |
+| P1 CLI + MCP | `cixi` 命令树、stdio MCP、`--json`、错误码；WorkBuddy/Codex 本地连接跑通 | Codex 与 WorkBuddy 各完成一次“导入→预览” |
+| P2 项目目录 | `.cixi/` 布局、revision、运行/产物记录；画布改为读写文件 | CLI 改工作流后画布能打开，冲突按名拒绝 |
+| P3 能力覆盖 | 节点/算子/图表/文献/成稿全部操作化；生成 OpenAPI、SDK 类型、技能 | 能力矩阵无空格；OpenAPI 通过校验 |
+| P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计 | 未审批的写调用按名拒绝；审计行可查 |
+| P5 宿主 bundle | Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道文档 | 四个宿主各完成一次真实任务 |
+| P6 前端切换 | assistant-ui + AG-UI 面板；画布作为客户端；删除旧 AI 模块 | 功能/视觉 parity；旧模块删除 |
+| P7 插件生态 | 能力包（manifest + 可选 entrypoint）、远程 MCP 提供者、注册表 | 第三方包可安装/禁用/卸载，不越权 |
+
+## 12. 风险与对策
+
+- **宿主格式漂移**：MCP 是稳定层；bundle 生成器是薄层。每次宿主升级只改生成器与文档，不改服务。
+- **工具太多导致选择错误**：外部面按任务分组（约 25 个），内部工具不直接暴露；描述写“何时用/不用”。
+- **写操作误伤**：annotations + dry-run + 审批 + 审计 + 项目边界；默认只读。
+- **ChatGPT 网页不可达**：明确要求隧道；`cixi bridge tunnel` 自检；不假装本机可被公网调用。
+- **画布与 CLI 并发**：revision 乐观锁；冲突拒绝而不是覆盖。
+- **重写范围过大**：按操作切片迁移，旧 Flask 路由保留为薄壳直到对应操作通过；每一步都有 CLI/MCP
+  的黑盒验收，不以“代码看起来迁移了”为完成。
+
+## 13. 会删除/改写的旧路径
+
+- `api/ai_workspace.py` 里的工具表与能力清单副本 → 操作注册表的投影。
+- 内置 Agent 的 `ai/tools/*` 重复描述 → 操作清单 + 服务层；工具模块只保留执行器。
+- 画布保存的数据库中心路径 → 项目文件 + revision。
+- `docs/ai_workspace.md` 的“45 个内部工具”叙述 → 外部面 25 个操作 + 内部执行器。
+- 任何“只为一个宿主存在”的连接代码 → 生成器 + 连接配置。

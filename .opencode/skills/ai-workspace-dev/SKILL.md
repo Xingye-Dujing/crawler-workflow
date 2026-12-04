@@ -5,28 +5,28 @@ description: Extend the 采析绘 AI workspace end to end — add a provider tra
 
 # AI workspace development
 
-The workspace is a provider-neutral agent. The same canonical events feed DeepSeek, OpenCode Go,
-OpenRouter and Ollama; the page never branches on a provider.
+The workspace is a provider-neutral agent. The agent runtime is LangGraph + Deep Agents (ADR-006),
+owned by `backend/ai_host/harness/`; the product declares tools, skills, providers and artifacts in
+`backend/ai/`. Only `ai_host/` may import the engine (`tests/unit/gates/test_agent_engine_boundary.py`).
 
 ## Contract map
 
 ```text
-ChatRequest (dict)
-  system, messages[], tools[], thinking, web_search, safety, title,
-  context_text, max_tokens, timeout, cancel_event, session_id, user_id, host
-        │  Provider.stream(request)
+POST /api/ai/ws/chat → ChatRequest → WorkspaceManager → HarnessWorkspace.ask
+        │  ai_host/harness/factory.service()
         ▼
-canonical events
-  meta / thinking_delta / text_delta / citation / server_tool / tool_call /
-  usage / title / refusal / done
-        │  AgentService._round
+HarnessService → HarnessRunner → compiled LangGraph (Deep Agents) graph
+        │  stream_mode=['messages', 'updates']
         ▼
-tool calls + control tools
-  ask_user_question → question + paused → /api/ai/answer
-  update_plan       → plan event
-  present_artifact  → artifact event
-  local read tools  → tool_start / tool_result
+canonical events: text / thinking / tool_start / tool_result / plan / artifact /
+question / paused / done / error
+        │  ai_host/wire.legacy_events (host edge)
+        ▼
+browser wire names (the panel's own protocol)
 ```
+
+A provider error is a `HarnessError` with a key; the API turns it into JSON. An unknown skill/tool is
+refused by name at execution, never silently dropped.
 
 ## Add a provider
 
@@ -35,11 +35,14 @@ tool calls + control tools
      local_only, capabilities, models_url)`;
    - a `Provider` subclass implementing `stream(request)` and, if different, `list_models`.
 2. Register it in `backend/ai/providers/registry.py` (`PROVIDERS` and `ORDER`).
-3. Capabilities are a promise. If the transport cannot carry a field, do not declare it; the agent
+3. `ai_host/harness/models.py` builds the transport: Ollama → `ChatOllama`, OpenAI-compatible →
+   `ChatOpenAI`. A protocol that mapping does not speak must be refused by name there, never sent
+   through the wrong transport.
+4. Capabilities are a promise. If the transport cannot carry a field, do not declare it; the harness
    refuses a requested unsupported capability by name (`ai.capabilityRefused`).
-4. Add both-language `ai.provider.<id>` and `ai.providerNote.<id>` keys.
-5. Add a unit test for the capability matrix and a serializer/stream test.
-6. `analyzers/llm_client.py` already reads the catalog; a provider that should work row-by-row must
+5. Add both-language `ai.provider.<id>` and `ai.providerNote.<id>` keys.
+6. Add a unit test for the capability matrix and a serializer/stream test.
+7. `analyzers/llm_client.py` already reads the catalog; a provider that should work row-by-row must
    support the one-prompt `chat_once` shape.
 
 ## Add a read-only tool
@@ -58,7 +61,9 @@ ToolSpec(
 - Bound every result (rows, bytes, hits) and set `truncated` where it matters.
 - A missing id/column is `AIError('ai.toolRefused', tool=..., reason=...)`, not an empty table.
 - A write is never a tool. Produce a `present_artifact` proposal and let the user apply it.
-- Add the tool to a skill's `tools` allowlist and a test.
+- Every registered tool is offered every turn (no allowlist, no budget); naming it in a skill's `tools` is optional; add a test.
+- Control tools (`ask_user_question`, `request_approval`, `update_plan`, `present_artifact`) live in
+  `ai_host/harness/control.py`; a pause is an `interrupt`, not a request-thread wait.
 
 ## Add a skill
 
@@ -96,6 +101,9 @@ ToolSpec(
 - Use `AIRender.escape` before any model text enters HTML. The safe Markdown renderer escapes first,
   allows only http/https links, and never executes raw HTML.
 - Use host components/classes and OMM-ZEN tokens; no filled black/blue, no arbitrary plugin CSS.
+- Reuse a component, never its theme: assistant-ui/AG-UI supply behaviour (thread, streaming, tool
+  cards, approval); colours/radius/fonts/motion come from OMM-ZEN tokens, and a browser-measured case
+  pins them (ADR-007). Never ship the library's default stylesheet.
 - The composer toggles are driven by the server capability manifest, not a local guess.
 - `ask_user_question` is answered with `AIWorkspace._answerOption`/`_answerCustom`/`_maybeAnswer`; do not turn a
   pending question into a new user message.

@@ -32,19 +32,21 @@ This is the single authoritative source for these rules and takes precedence ove
 Read, in this order: [`docs/architecture/README.md`](docs/architecture/README.md) →
 [ADR-001](docs/architecture/ADR-001-kernel-replacement.md) →
 [ADR-002](docs/architecture/ADR-002-capability-manifest.md) →
-[ADR-003](docs/architecture/ADR-003-durable-state.md), then
-[`docs/architecture/handoff.md`](docs/architecture/handoff.md) and the open boxes in
-[`docs/architecture/rewrite-plan.md`](docs/architecture/rewrite-plan.md). They hold the accepted decisions,
-the target contract and the durable-state rules; the code may lag them on purpose. A change that
-contradicts an ADR is a decision to record (a “已确认的决策” row or a new ADR), never a shortcut to take
-silently. It is the same obligation as reading the compressed handoff: a session that skipped them
-re-implements, or undoes, what was already decided. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) remains
-the map of today's code.
+[ADR-003](docs/architecture/ADR-003-durable-state.md) → ADR-006/007 (engine and AI panel) →
+ADR-008/009 (product form and universal access) → [`docs/architecture/handoff.md`](docs/architecture/handoff.md)
+and the open boxes in [`docs/architecture/rewrite-plan.md`](docs/architecture/rewrite-plan.md). They hold the
+accepted decisions, the target contract and the durable-state rules; the code may lag them on purpose. A change
+that contradicts an ADR is a decision to record (a “已确认的决策” row or a new ADR), never a shortcut to take
+silently. It is the same obligation as reading the compressed handoff: a session that skipped them re-implements,
+or undoes, what was already decided. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) remains the map of today's code.
 
 ## Project
 
-采析绘 (crawler_workflow): Flask + zero-build vanilla-JS; crawls 9 social platforms + CNKI export (instagram
-cookie-capture only) via Selenium, cleans/analyzes text with local Ollama LLMs + scikit-learn, drag-drop workflow canvas.
+采析绘 (crawler_workflow): **local-first desktop general agent for academics** (ADR-008); Flask + zero-build
+vanilla-JS; crawls 9 social platforms + CNKI export (instagram cookie-capture only) via Selenium, cleans/analyzes
+text with local Ollama LLMs + scikit-learn, drag-drop workflow canvas, and writes reports/papers with LaTeX. The
+AI workspace reuses LangGraph + Deep Agents (ADR-006) and, for its panel, assistant-ui + AG-UI (ADR-007); no cloud
+host, multi-device sync, cloud browser or SSH-GPU orchestration is built.
 
 **Map**: `backend/app.py` is the composition root; run it from `backend/` (the `sys.path` root). Backend packages are
 `core`/`runtime`/`api`/`engine`/`nodes`/`analyzers`/`crawlers`/`capabilities`/`services`/`sessions`/`scheduling`/`ai`/
@@ -160,6 +162,12 @@ repository root.
 - Run: `cd backend && python app.py` → 127.0.0.1:5000 (`PORT`, `HOST`, `FLASK_DEBUG=1`). **From `backend/`** (`sys.path`
   root, `from config import Config`); never a `backend.` prefix. Cloud mode is `python app.py cloud` (or
   `CRAWLER_CLOUD=1`) and refuses to boot without `CRAWLER_ADMIN_PASSWORD` + `SECRET_KEY`.
+- Hygiene: `python tools/check_cleanliness.py` is the quantified standard in
+  [`docs/cleanliness.md`](docs/cleanliness.md) (tracked artifacts, doc links/reachability/size, requirement ↔ import
+  both ways, root residue). `python tools/install_hooks.py` points `core.hooksPath` at `.githooks/`, whose pre-commit
+  runs the staged subset; CI runs the full scan on three systems and `tests/unit/gates/test_cleanliness.py` runs it
+  with the fast tier. A document, dependency or directory that cannot pass is deleted, not exempted silently: an
+  exemption lives in the script's named tables with a reason, and a stale exemption fails.
 - Lint — **three standards, all clean**:
   - `ruff check backend/ tests/ desktop/ tools/` and `ruff format --check backend/ tests/ desktop/ tools/`.
   - `python tools/ci_lint_tiers.py product` and `... tests` (each tier owns its `--rcfile`, passes explicit files, and
@@ -201,7 +209,7 @@ repository root.
   that asserts nothing without a recorded reason (the reasons live in the tool), and a no-assert
   total other than **zero** — every such case was rewritten to state its claim. A skip is allowed
   only for a fact of the OS/environment — an unconditional one is a case that proves nothing here.
-- **The fast tier has a measured budget** (`docs/testing/performance.md`, currently **10:56** against a
+- **The fast tier has a measured budget** (`docs/testing/performance.md`, currently **10:41** against a
   ≤12 min budget; the 8 min target waits on a clock seam for fake drivers). A change that adds real
   waiting says so in the commit and updates the doc; a 10 s case is a stale seam before it is a
   performance problem.
@@ -407,28 +415,35 @@ repository root.
 - **One provider catalog** (`ai/providers/registry.py`) serves the workspace and the row analyzers; a provider capability is
   a server promise, so an unsupported `thinking`/`web_search`/`files` request is refused by name, never sent as a field the
   provider ignores. JS holds no model/endpoint list.
-- **`auto` is a routing decision, and the turn says which skill it chose**: `Skills.route` scores a sentence against
-  `suggested` (a whole pasted chip, +5), `keywords` (+word length) and the skill id's English words (+3), and the meta
-  block records `context.skill={requested, chosen}`. Every built-in skill must declare Chinese `keywords` — measured, 18
-  real questions scored 2/18 before the host declared them and 18/18 after. A routed skill this host cannot run falls
-  back to `general` instead of refusing a turn the user never chose (`tools/eval_skill_routing.py`,
-  `tests/unit/ai/test_skill_routing.py`).
+- **A skill is declared once and rendered to `SKILL.md`; an explicit choice pins it, `auto` lets the model
+  choose.** `ai/skills.py` is the only declaration; `ai_host/harness/skills.py` renders it (bytes unchanged → no
+  rewrite). Selecting a skill puts its body in THIS turn (`HarnessWorkspace._pinned_skills`); an unknown id is
+  refused by name (`skill.unknown`), never silently dropped. The old keyword router and its corpus were removed with
+  the engine; regression cases live in `tests/unit/ai/test_harness_parity.py`.
+- **The agent engine lives behind `ai_host/`**: only that package imports `deepagents`/`langgraph`/`langchain`
+  (`tests/unit/gates/test_agent_engine_boundary.py`). The domain (`ai/`, `services/`, `nodes/`, `engine/`) stays
+  engine-neutral, so a tool test never needs a model runtime.
+- **Capabilities are operations**: one `Operation` declaration projects to MCP tools, CLI commands, OpenAPI, SDK
+  types and skill docs; a host bundle (Codex/WorkBuddy/Kimi/Claude/ChatGPT) is GENERATED, never hand-maintained
+  per host. The project directory is the canonical state; the canvas is an editor of `workflows/*.json`, not a
+  second database. External agents reach the same service layer as the built-in one (ADR-009).
+- **The AI panel may reuse components, never its look**: assistant-ui/AG-UI supply behaviour only. Every colour,
+  radius, spacing, font and motion comes from OMM-ZEN tokens (`backend/static/css/`); do not ship the library's
+  default theme or a second design language, and pin the result with a browser-measured assertion (ADR-007).
 - **Keys stay in the browser**; the server holds one for a request only. `ai.db` and logs must never contain an API key. A
   turn's assistant row is `streaming` until settled; a crash leaves `interrupted`.
 - **A turn is several assistant rows**: every `tool_use` has an immediate tool result, grouped in the UI by `turn_id`.
   `ask_user_question` pauses the turn; its answer is a tool result, not a new user message. Most tools read; a
   workflow/analysis/chart/report proposal is an artifact the user applies. Explicit mutating tools (artifact-apply,
-  `apply_node_result`, `rerun_node`, `workspace_import`, `run_cmd`, …) act only when called and are permission-gated;
-  host-bound ones exist only on desktop/local web and are refused by name on cloud. A mutating call may require
-  `request_approval` when auto-consent is off.
-- **Context is generated, budgeted and redacted**: project facts come from the existing registries, live data is re-read
-  per account, and an omission is reported in `context_meta`/the inspector.
-- **A ranking with nothing to say may not shorten the list**: strict mode's 12-tool budget ranks a local turn's tools with
-  BM25, and a Chinese question against English descriptions scores 0 for every tool — the cut is then alphabetical, drops
-  the verbs the user named, and buys no accuracy (the full list is 26/26 on both local models). So the registry cuts only
-  when the ranking decided something, and `context_meta.tooling` reports `offered` *and* `budget`, never a `limit` the
-  turn did not apply. Shortening that list for real needs a multilingual embedding; splitting `UNIVERSAL_TOOLS` into
-  must/may cannot (which "may" ones appear is still a ranking question).
+  `apply_node_result`, `rerun_node`, `workspace_import`, `run_cmd`, …) act only when called; host-bound ones exist only
+  on desktop/local web and are refused by name on cloud. Every registered tool is offered every turn, and nothing
+  auto-approves: a mutating call the model judges needs human consent pauses through `request_approval` (interrupt;
+  the answer comes back as `{approved}`), and `interrupt_on` stays empty.
+- **Context is generated and capped in one place**: `HarnessPolicy` reads the persisted knobs (a deliberate
+  `0` keeps its meaning — temperature 0, tool-result limit 0 = unlimited), project facts come from the existing
+  registries, live data is re-read per account, and `ai_max_context_chars` is the one system-prompt ceiling.
+- **There is no tool budget to shorten the list**: the harness offers every registered tool every turn, with no strict
+  mode, BM25 cut, per-skill allowlist or recipe tool-masking. No counter claims a budget the turn did not apply.
 - **Plugins are data first**: declarative skill/provider/tool packs are portable; local code plugins are local/admin only
   and cloud mode refuses them by name. Plugin UI uses OMM-ZEN host components, never arbitrary CSS/HTML.
 - **Run monitors are a notification channel, not a poll**: the AI proposes `present_artifact(kind="monitor")`, the user arms
@@ -439,7 +454,8 @@ repository root.
   contract in `services/python_runtime.py`, gated by `ai_allow_python`; cloud mode refuses it by name. It is not a sandbox
   — say so.
 - **Read the smallest evidence first**: `dataset_peek` (names + 5 rows, capped cells) before `dataset_page` (≤50 rows);
-  `python_run` returns a sample, not the table; any tool result over 12k characters is truncated and says so.
+  `python_run` returns a sample, not the table. Tool results are untruncated by default (`ai_max_tool_result_chars=0`);
+  a positive limit truncates and says so.
 - **A packaged desktop may carry a read-only source snapshot** (`source/` via
   `desktop/frozen_modules.source_snapshot_datas`); `environment.code_root()` is the one reader. It is for citations, never
   for editing the running program.

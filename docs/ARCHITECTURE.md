@@ -1,6 +1,8 @@
 # 采析绘 — 架构地图
 
-结构优先的代码地图，只描述当前的形状；规则与不变量见 [AGENTS.md](../AGENTS.md)。
+结构优先的代码地图，只描述当前的形状；规则与不变量见 [AGENTS.md](../AGENTS.md)。目标接入面（操作清单、
+MCP/CLI/OpenAPI、项目目录）见 [ADR-009](architecture/ADR-009-operation-first-universal-access.md) 与
+[universal-access.md](architecture/universal-access.md)；本文件描述的是今天的代码。
 
 ## 运行模型
 - 单进程 Flask，**从 `backend/` 启动**（`python app.py` → `:5000`）。`backend/` 是 `sys.path` 根，导入一律顶层

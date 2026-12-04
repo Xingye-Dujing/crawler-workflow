@@ -1,0 +1,14 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  background: #0f1115;
+  color: #e6e8ee;
+}
+.shell { height: 100vh; display: flex; flex-direction: column; }
+.shell-head {
+  display: flex; align-items: baseline; gap: 12px;
+  padding: 12px 18px; border-bottom: 1px solid #232733;
+}
+.shell-head span { color: #8b93a7; font-size: 12px; }

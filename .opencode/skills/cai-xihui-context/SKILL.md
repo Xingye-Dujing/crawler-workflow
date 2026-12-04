@@ -49,12 +49,12 @@ The browser owns the API key (`localStorage`), not the server. The server owns t
 - **The transcript is per account.** Do not cache a path in a module constant; ask `paths.active()`.
 - **A turn is several assistant rows.** Tool calls need an immediate tool result; the page groups by
   `turn_id`. Do not merge rounds into one assistant message.
-- **`ask_user_question` pauses the turn.** The answer is a tool result, not a new user message. A new
-  user message abandons the pending question with a cancellation result.
+- **`ask_user_question` pauses the turn.** The answer is a tool result, not a new user message; the
+  pending call stays in `pending_calls` until answered.
 - **Read-only tools only.** A write is an artifact/proposal; the user clicks Apply/Run through the
   existing route. No tool may mutate canvas, runs or datasets.
-- **Context is budgeted and redacted.** A cut is reported in `context_meta`/the inspector; never
-  silently trim and claim the project was read whole.
+- **Context is generated in one place.** `HarnessPolicy` builds the system prompt; `ai_max_context_chars`
+  is its one ceiling. Never silently drop a source and claim the project was read whole.
 - **OMM-ZEN.** Paper/ink tokens, hairline borders, one radius, inset underline selection. No filled
   black or blue surface. Motion is transform/opacity and respects `prefers-reduced-motion`.
 - **Plugins are data first.** Declarative skill/provider/tool packs are safe; local code plugins are
