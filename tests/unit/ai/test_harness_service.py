@@ -79,6 +79,25 @@ def test_a_question_turn_and_its_answer_are_one_persisted_conversation(tmp_path)
     assert len(turns) == 1 and turns[0]['state'] == 'settled'
     messages = store.list_messages(conversation_id)
     assert [row['role'] for row in messages] == ['user', 'assistant', 'assistant']
+    # ONE block asked the question: the model's tool call, with the pending call it paused on kept
+    # for the answer. Writing a second block showed two cards, and the answer only ever landed on
+    # the first one, so a reload asked again.
+    asking = [
+        block
+        for row in messages
+        for block in (row.get('blocks') or [])
+        if isinstance(block, dict) and block.get('type') == 'tool_use' and block.get('name') == 'ask_user_question'
+    ]
+    assert len(asking) == 1, 'the question is one tool block'
+    assert asking[0]['id'] == 'ask-1'
+    assert asking[0]['pending_id'] == question['call_id']
+    answered = [
+        block
+        for row in messages
+        for block in (row.get('blocks') or [])
+        if isinstance(block, dict) and block.get('type') == 'tool_result'
+    ]
+    assert answered and answered[0]['tool_use_id'] == asking[0]['id'], 'the answer is addressed to that block'
 
 
 def test_an_artifact_event_is_stamped_with_the_persisted_id(tmp_path):

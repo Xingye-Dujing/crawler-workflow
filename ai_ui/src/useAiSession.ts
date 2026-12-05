@@ -260,11 +260,15 @@ export function useAiSession() {
           const target = stored.find(
             (row): row is Extract<Item, { kind: 'assistant' }> =>
               row.kind === 'assistant' &&
-              row.blocks.some((block) => block.type === 'tool' && block.id === callId),
+              row.blocks.some(
+                (block) => block.type === 'tool' && (block.id === callId || block.pendingId === callId),
+              ),
           )
           const owner = target || item
           if (!owner) continue
-          let block = owner.blocks.find((entry) => entry.type === 'tool' && entry.id === callId)
+          let block = owner.blocks.find(
+            (entry) => entry.type === 'tool' && (entry.id === callId || entry.pendingId === callId),
+          )
           if (!block || block.type !== 'tool') {
             block = {
               type: 'tool',
@@ -278,6 +282,7 @@ export function useAiSession() {
           }
           block.questions = question.questions as Question[]
           block.pending = true
+          block.pendingId = callId
         }
         // A reloaded turn must keep its artifact card. The artifact row is the durable object; the
         // stored tool call only carries the proposed payload, so match the two by that payload.
@@ -528,7 +533,10 @@ export function useAiSession() {
       patchAssistant(
         findOwner(payload.callId),
         (item) => {
-          const block = item.blocks.find((entry) => entry.type === 'tool' && entry.id === payload.callId)
+          const block = item.blocks.find(
+            (entry) =>
+              entry.type === 'tool' && (entry.id === payload.callId || entry.pendingId === payload.callId),
+          )
           if (block?.type === 'tool') {
             block.pending = false
             block.status = 'done'
@@ -546,7 +554,10 @@ export function useAiSession() {
   function findOwner(callId: string): string {
     const owner = itemsRef.current.find(
       (item): item is Extract<Item, { kind: 'assistant' }> =>
-        item.kind === 'assistant' && item.blocks.some((block) => block.type === 'tool' && block.id === callId),
+        item.kind === 'assistant' &&
+        item.blocks.some(
+          (block) => block.type === 'tool' && (block.id === callId || block.pendingId === callId),
+        ),
     )
     return owner?.id || ''
   }

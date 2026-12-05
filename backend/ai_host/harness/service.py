@@ -131,7 +131,11 @@ class HarnessService:
         for event in events:
             kind = str(event.get('type') or '')
             if kind == 'question':
-                projector.pending(str(event.get('call_id') or ''), list(event.get('questions') or []))
+                projector.pending(
+                    str(event.get('call_id') or ''),
+                    list(event.get('questions') or []),
+                    tool_call_id=str(event.get('tool_call_id') or ''),
+                )
             elif kind == 'tool_result':
                 # A recipe closes its current step only when the tool that ran is the one it names.
                 from ai_host.harness.recipes import RecipeRuns

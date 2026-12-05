@@ -143,14 +143,34 @@ class Projector:
         elif kind == 'plan':
             self._blocks.append({'type': _PLAN, 'steps': list(event.get('steps') or [])})
         elif kind == 'question':
-            self._blocks.append(
-                {
-                    'type': _TOOL_USE,
-                    'id': str(event.get('call_id') or ''),
-                    'name': 'ask_user_question',
-                    'input': {'questions': list(event.get('questions') or [])},
-                }
+            call_id = str(event.get('call_id') or '')
+            questions = list(event.get('questions') or [])
+            tool_call_id = str(event.get('tool_call_id') or '')
+            # The tool call that asked is already a block: the engine streams its tool_start before
+            # the interrupt names the pending call. Writing a second block here showed TWO cards,
+            # and the answer (which arrives under the tool-call id) never answered the second one,
+            # so a reload asked the same question again.
+            target = next(
+                (
+                    block
+                    for block in reversed(self._blocks)
+                    if block.get('type') == _TOOL_USE and block.get('id') == tool_call_id
+                ),
+                None,
             )
+            if target is not None:
+                target['pending_id'] = call_id
+                target['input'] = {'questions': questions}
+            else:
+                self._blocks.append(
+                    {
+                        'type': _TOOL_USE,
+                        'id': call_id,
+                        'name': 'ask_user_question',
+                        'input': {'questions': questions},
+                        'pending_id': call_id,
+                    }
+                )
         elif kind == 'paused':
             self._write_message()
             self.store.set_turn_state(self.turn_id, 'awaiting_user')
@@ -166,9 +186,19 @@ class Projector:
             )
 
     def pending(
-        self, call_id: str, questions: list, *, tool: str = 'ask_user_question', kind: str = 'question'
+        self,
+        call_id: str,
+        questions: list,
+        *,
+        tool: str = 'ask_user_question',
+        kind: str = 'question',
+        tool_call_id: str = '',
     ) -> None:
-        """Persist the call a reload needs in order to show the same card again."""
+        """Persist the call a reload needs in order to show the same card again.
+
+        ``tool_call_id`` is the model's tool-call id of the block the card belongs to; without it a
+        reload can still find the bubble by looking at the assistant row that asked.
+        """
         if not self.turn_id:
             return
         self.store.save_pending_call(
@@ -178,7 +208,7 @@ class Projector:
             turn_id=self.turn_id,
             kind=kind,
             tool=tool,
-            args={'questions': list(questions or [])},
+            args={'questions': list(questions or []), 'tool_call_id': str(tool_call_id or '')},
             provider=self.provider,
             model=self.model,
         )

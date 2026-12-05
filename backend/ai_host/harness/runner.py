@@ -64,6 +64,10 @@ class HarnessRunner:
         self.tool_context = dict(tool_context or {})
         self._pending: dict[str, dict] = {}
         self._stopped = False
+        #: The model's tool-call id of the control tool it just called. The interrupt names its own
+        #: pending call, so this is what lets ONE card carry both ids: the block keeps this id (the
+        #: id its tool_result arrives under) and remembers the pending one for the answer.
+        self._control_calls: dict[str, str] = {}
 
     @property
     def config(self) -> dict:
@@ -161,10 +165,13 @@ class HarnessRunner:
                     if not call_id or call_id in seen_calls:
                         continue
                     seen_calls.add(call_id)
+                    name = str(call.get('name') or '')
+                    if name in ('ask_user_question', 'request_approval'):
+                        self._control_calls[name] = call_id
                     yield {
                         'type': 'tool_start',
                         'call_id': call_id,
-                        'tool': str(call.get('name') or ''),
+                        'tool': name,
                         'arguments': call.get('args') or {},
                     }
                 if isinstance(message, ToolMessage):
@@ -239,7 +246,12 @@ class HarnessRunner:
                     }
                 )
             return [
-                {'type': 'question', 'call_id': questions[0]['id'], 'questions': questions},
+                {
+                    'type': 'question',
+                    'call_id': questions[0]['id'],
+                    'questions': questions,
+                    'tool_call_id': self._control_calls.get('request_approval', ''),
+                },
                 {'type': 'paused', 'reason': 'approval'},
             ]
         call_id = str(value.get('call_id') or '')
@@ -257,7 +269,12 @@ class HarnessRunner:
                 }
             ]
         return [
-            {'type': 'question', 'call_id': call_id, 'questions': questions},
+            {
+                'type': 'question',
+                'call_id': call_id,
+                'questions': questions,
+                'tool_call_id': self._control_calls.get('ask_user_question', ''),
+            },
             {'type': 'paused', 'reason': 'question'},
         ]
 

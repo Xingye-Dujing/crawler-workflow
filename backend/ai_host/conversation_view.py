@@ -27,6 +27,8 @@ def pending_questions(workspace, conversation_id: str, account: str) -> list[dic
         for block in message.get('blocks') or ():
             if isinstance(block, dict) and block.get('type') == 'tool_use' and block.get('id'):
                 owner[str(block['id'])] = str(message.get('id') or '')
+                if block.get('pending_id'):
+                    owner[str(block['pending_id'])] = str(message.get('id') or '')
     rows = []
     for call in workspace.store.pending_calls(conversation_id, account):
         if str(call.get('kind') or '') != 'question':
@@ -35,12 +37,13 @@ def pending_questions(workspace, conversation_id: str, account: str) -> list[dic
         if not questions:
             continue
         call_id = str(call.get('call_id') or '')
+        tool_call_id = str((call.get('args') or {}).get('tool_call_id') or '')
         rows.append(
             {
                 'id': call_id,
                 'call_id': call_id,
                 'turn_id': str(call.get('turn_id') or ''),
-                'message_id': owner.get(call_id, ''),
+                'message_id': owner.get(call_id, '') or owner.get(tool_call_id, ''),
                 'questions': questions,
             }
         )

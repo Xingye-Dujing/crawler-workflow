@@ -31,7 +31,17 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
   const [busy, setBusy] = useState(false)
 
   if (result !== undefined && !approval) {
-    const values = Array.isArray(result) ? result : Object.values(result || {})
+    // A reloaded card carries the tool's answer as its stored text; a live card already has the
+    // answer payload. Both must name the same choice, or the reader's pick vanishes on refresh.
+    let parsed: unknown = result
+    if (typeof result === 'string') {
+      try {
+        parsed = JSON.parse(result)
+      } catch {
+        parsed = result
+      }
+    }
+    const values = Array.isArray(parsed) ? parsed : Object.values((parsed as Record<string, unknown>) || {})
     const rows = values.flatMap((value) => (Array.isArray(value) ? value : [value])) as { selected?: string[] }[]
     const chosen = rows.flatMap((row) => row?.selected || []).filter(Boolean)
     // The answered card reads like the question it was: the prompt on top, the reader's choice

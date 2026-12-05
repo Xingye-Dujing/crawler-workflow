@@ -20,6 +20,9 @@ export type Block =
       endedAt?: number
       questions?: unknown[]
       pending?: boolean
+      //: The pending call the answer is addressed to. The card's block keeps the model's tool-call
+      //: id (that is the id its tool_result carries), while the answer names the interrupted call.
+      pendingId?: string
     }
   | { type: 'plan'; steps: PlanStep[] }
   | { type: 'artifact'; artifact: Artifact }
@@ -174,8 +177,24 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
   }
   if (type === 'question') {
     const callId = String(event.call_id || event.question_id || '')
+    const toolCallId = String(event.tool_call_id || '')
     const questions = (event.questions as Question[]) || []
-    let block = item.blocks.find((row) => row.type === 'tool' && row.id === callId)
+    // The tool call that asked is already on the transcript: the engine streams its tool_start
+    // first, and the interrupt names its own pending call. Attaching the card to that block keeps
+    // ONE card, and keeps the id the answered tool_result will arrive under.
+    let block = toolCallId
+      ? item.blocks.find((row) => row.type === 'tool' && row.id === toolCallId)
+      : undefined
+    if (!block) block = item.blocks.find((row) => row.type === 'tool' && row.id === callId)
+    if (!block) {
+      block = item.blocks.find(
+        (row) =>
+          row.type === 'tool' &&
+          !row.result &&
+          !row.pending &&
+          (row.name === 'ask_user_question' || row.name === 'request_approval'),
+      )
+    }
     if (!block || block.type !== 'tool') {
       block = {
         type: 'tool',
@@ -189,6 +208,7 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
     }
     block.questions = questions
     block.pending = true
+    block.pendingId = callId
     block.status = 'running'
     item.messageId = String(event.message_id || item.messageId || '')
     item.status = 'paused'
@@ -251,6 +271,9 @@ export function cutStream(item: Extract<Item, { kind: 'assistant' }>) {
 export function fromStored(messages: StoredMessage[]): Item[] {
   const items: Item[] = []
   const turns = new Map<string, Extract<Item, { kind: 'assistant' }>>()
+  //: Results are matched per TURN, not per message: a paused turn's answer arrives in the
+  //: continuation message, and the tool call it answers is in the message that asked.
+  const turnResults = new Map<string, Map<string, { content: unknown; is_error?: boolean }>>()
   for (const message of messages) {
     if (message.role === 'user') {
       const blocks = message.blocks || []
@@ -277,7 +300,11 @@ export function fromStored(messages: StoredMessage[]): Item[] {
       turns.set(turnId, turn)
       items.push(turn)
     }
-    const results = new Map<string, { content: unknown; is_error?: boolean }>()
+    let results = turnResults.get(turnId)
+    if (!results) {
+      results = new Map()
+      turnResults.set(turnId, results)
+    }
     for (const block of message.blocks || []) {
       if (block.type === 'tool_result') {
         results.set(String(block.tool_use_id || ''), {
@@ -302,18 +329,39 @@ export function fromStored(messages: StoredMessage[]): Item[] {
         else turn.blocks.push({ type: 'thinking', text })
       } else if (type === 'tool_use') {
         const id = String(block.id || '')
-        const result = results.get(id)
-        const questions = (block.input as { questions?: Question[] })?.questions
+        const name = String(block.name || '')
+        const input = (block.input as Record<string, unknown>) || {}
+        const questions = (input as { questions?: Question[] }).questions
+        // Transcripts written before the asking call and its card were one block hold both: the
+        // model's call (no questions) and the synthesized card (with questions). Fold the second
+        // into the first so an old chat shows one card and its answer lands on that card.
+        const asking =
+          questions && name === 'ask_user_question'
+            ? ([...turn.blocks]
+                .reverse()
+                .find(
+                  (entry) =>
+                    entry.type === 'tool' &&
+                    entry.name === 'ask_user_question' &&
+                    !entry.questions &&
+                    entry.result === undefined,
+                ) as Extract<Block, { type: 'tool' }> | undefined)
+            : undefined
+        if (asking) {
+          asking.questions = questions
+          asking.pendingId = id
+          continue
+        }
         turn.blocks.push({
           type: 'tool',
           id,
-          name: String(block.name || ''),
-          input: (block.input as Record<string, unknown>) || {},
-          status: result ? (result.is_error ? 'failed' : 'done') : 'done',
-          result: result?.content,
+          name,
+          input,
+          status: 'done',
           startedAt: 0,
           endedAt: 0,
           ...(questions ? { questions } : {}),
+          ...(block.pending_id ? { pendingId: String(block.pending_id) } : {}),
         })
       } else if (type === 'plan') {
         turn.blocks.push({ type: 'plan', steps: (block.steps as PlanStep[]) || [] })
@@ -338,6 +386,18 @@ export function fromStored(messages: StoredMessage[]): Item[] {
     if (stopReason) turn.stopReason = stopReason
     if (message.usage) turn.usage = message.usage
   }
+  // One tool_result row belongs to the tool call that asked, wherever the turn stored it.
+  for (const [turnId, results] of turnResults) {
+    const turn = turns.get(turnId)
+    if (!turn) continue
+    for (const block of turn.blocks) {
+      if (block.type !== 'tool' || block.result !== undefined) continue
+      const result = results.get(block.id)
+      if (!result) continue
+      block.status = result.is_error ? 'failed' : 'done'
+      block.result = result.content
+    }
+  }
   return items
 }
 
@@ -350,6 +410,9 @@ function approvalFor(  block: Extract<Block, { type: 'tool' }>,
 ): NonNullable<ToolCallMessagePart['approval']> | undefined {
   if (!block.pending || !block.questions?.length) return undefined
   const questions = block.questions as Question[]
+  // The answer names the call the engine paused on, not the model's tool-call id the block was
+  // created under; the two only agree when the engine had no tool_start to attach to.
+  const answerId = block.pendingId || String(questions[0]?.id || '') || block.id
   const isApproval = questions.some(
     (question) =>
       String(question.kind || '') === 'approval' ||
@@ -359,7 +422,7 @@ function approvalFor(  block: Extract<Block, { type: 'tool' }>,
   if (isApproval) {
     const first = questions[0]
     return {
-      id: block.id,
+      id: answerId,
       prompt: String(first?.question || ''),
       allowFreeform: Boolean(first?.allow_custom),
       dismissible: false,
@@ -377,7 +440,7 @@ function approvalFor(  block: Extract<Block, { type: 'tool' }>,
     }
   }
   return {
-    id: block.id,
+    id: answerId,
     prompt: questions[0]?.question || '',
     display: 'questions',
     allowFreeform: true,
