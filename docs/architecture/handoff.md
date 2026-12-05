@@ -74,6 +74,7 @@
 | `96b58bbf` | 首页切换 assistant-ui 岛；删除旧 `js/ai`、`ai-workspace.js`、`css/ai.css` |
 | `e4f2c281` | AI 岛设备层浏览器用例（挂载/开关/拖动/全屏/askAbout）；修复顶栏开关不持久化 |
 | `4cba4868` | 项目边界的面板入口（`/api/projects/policy` 调同一操作） |
+| `30e62dd1` | OpenCode Go 引擎会话头 + AI 停靠位 z-index；免费模型实测通过 |
 | `288958c2` | P12.4 操作审计 + 项目写操作 `--dry-run` |
 | `dd4a9ea4` | P12.2 画布/运行绑定 `.cixi` 项目 |
 
@@ -123,7 +124,9 @@
 - **AI 面板**：assistant-ui 岛是首页面板（`#ai-root` + `/assistant/island.js|css`），外部入口经
   `window.CixiAiPanel` 命令，旧 `js/ai/*.js` 与 `css/ai.css` 已删除；`/ai2` 保留为预览页。
   设备层用例在 `tests/integration/test_ui_layout.py`：首页挂载与宿主桥、顶栏开关（含 prefs）、
-  键盘改宽并跨刷新、全屏/Escape、askAbout 预填不发送。
+  键盘改宽并跨刷新、全屏/Escape、askAbout 预填不发送。OpenCode Go 免费模型
+  `iceman-contributor-free` 已实测：网关直连、产品 `/chat`、首页岛内真实发送与一次工具轮都通过
+  （cost=0；引擎客户端必须带 `x-opencode-session`）。
 - **断线续传的服务端半边**：`/turns/<id>/events` 能重放已写入的事件，但一次运行的生成器绑在发起请求的
   线程上；读者断开后 turn 可能停在 `streaming`，`/conversations` 的 `settle_streams` 又只在没有 active turn
   时执行。面板重连会显示“运行中”而没有新事件。修法是把 run 与请求解耦，或让 settle 能证明没有写者。
