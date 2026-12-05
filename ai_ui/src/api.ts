@@ -43,6 +43,10 @@ export function post<T = Json>(path: string, body?: unknown): Promise<T> {
   return json<T>(path, { method: 'POST', body: JSON.stringify(body ?? {}) })
 }
 
+export function del<T = Json>(path: string): Promise<T> {
+  return json<T>(path, { method: 'DELETE' })
+}
+
 export type WireEvent = { type: string; [key: string]: unknown }
 
 /** The WHATWG framing the classic decoder uses: data lines join, a blank line dispatches. */

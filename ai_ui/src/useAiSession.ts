@@ -38,6 +38,8 @@ export type Bootstrap = {
   providers?: Provider[]
   default_provider?: string
   skills?: Skill[]
+  tools?: { name: string; description?: string }[]
+  context_sources?: string[]
   conversations?: Conversation[]
   settings?: Record<string, unknown>
   runtime?: Record<string, unknown>
@@ -522,6 +524,16 @@ export function useAiSession() {
     setKey(provider, key)
   }, [])
 
+  /** The studio edits skills outside the composer; the picker's list is the same server answer. */
+  const refreshSkills = useCallback(async () => {
+    try {
+      const payload = await json<{ skills?: Skill[] }>('/skills')
+      setBootstrap((previous) => (previous ? { ...previous, skills: payload.skills || [] } : previous))
+    } catch {
+      // the composer keeps its last list; the studio names its own failure
+    }
+  }, [])
+
   return {
     bootstrap,
     conversations,
@@ -541,6 +553,7 @@ export function useAiSession() {
     updateConfig,
     saveProviderKey,
     refreshConversations,
+    refreshSkills,
     loadModels,
     addReference,
     removeReference,

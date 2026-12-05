@@ -15,6 +15,11 @@ def test_the_workspace_bootstrap_answers_in_the_real_app(client):
     assert isinstance(data['providers'], list) and data['providers']
     assert isinstance(data['skills'], list)
     assert isinstance(data['conversations'], list)
+    # The studio editor offers the sources and tools the server accepts, never a browser-side list.
+    from ai.skills import CONTEXT_SOURCES
+
+    assert set(data['context_sources']) == set(CONTEXT_SOURCES)
+    assert isinstance(data['tools'], list) and data['tools']
 
 
 def test_a_missing_provider_key_refuses_before_the_sse_opens(client):

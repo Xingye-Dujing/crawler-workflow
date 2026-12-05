@@ -284,6 +284,8 @@ def _dead_app_keys(en_keys, app_text, other_js, html, backend):
     them, which is the same reason the backend's catalogue files are excluded below."""
     all_js = app_text + '\n' + other_js
     dyn_roots = {root for root in re.findall(r"['\"]([A-Za-z][\w.]*\.)['\"]\s*\+", all_js)}
+    # A composed key is also spelled as a template literal: `ai.artifactKind.${kind}`.
+    dyn_roots |= set(re.findall(r'`([A-Za-z][\w.]*\.)\$\{', all_js))
 
     def qcount(text, key):
         return text.count(f"'{key}'") + text.count(f'"{key}"')
@@ -318,6 +320,7 @@ def _app_surfaces():
         # have been moving into ``js/panels/`` — is a surface that really asks for words.
         if p.name != 'app.js' and p.parent.name != 'i18n'
     )
+    panel = '\n'.join(p.read_text(encoding='utf-8') for p in sorted((ROOT / 'ai_ui' / 'src').rglob('*.ts*')))
     html = (JS_DIR.parent / 'index.html').read_text(encoding='utf-8')
     backend = '\n'.join(
         p.read_text(encoding='utf-8', errors='replace')
@@ -325,7 +328,7 @@ def _app_surfaces():
         # the catalogue DATA declares keys; counting it as a surface would report every word as used
         if p.name != 'i18n.py' and p.parent.name != 'i18n_catalog'
     )
-    return app_text, other_js, html, backend
+    return app_text, other_js + '\n' + panel, html, backend
 
 
 class TestJsCatalogueParity:

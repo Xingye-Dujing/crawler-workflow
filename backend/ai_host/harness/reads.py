@@ -146,6 +146,7 @@ class WorkspaceReads:
 
     def bootstrap(self, account: str = 'default', provider_id: str = '') -> dict:
         """Everything the panel paints on load, assembled from product sources and this store."""
+        from ai import skills as product_skills
         from ai import tools as product_tools
         from ai.providers import registry
 
@@ -161,6 +162,7 @@ class WorkspaceReads:
             'default_provider': provider_id,
             'models': [model.to_dict() for model in provider.spec.models],
             'skills': self.skills.list(owner),
+            'context_sources': sorted(product_skills.CONTEXT_SOURCES),
             'tools': [
                 {'name': spec.name, 'description': spec.description, 'input_schema': spec.parameters}
                 for spec in product_tools.TOOLS.values()

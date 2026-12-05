@@ -15,6 +15,7 @@ import {
   GlobeIcon,
   HistoryIcon,
   KeyRoundIcon,
+  LayoutGridIcon,
   Loader2Icon,
   PlusIcon,
   SettingsIcon,
@@ -32,6 +33,7 @@ import { ReferenceChips, ReferencePicker } from './References'
 import { MonitorsPanel, useMonitors } from './Monitors'
 import { RecipeStrip } from './Recipes'
 import { SessionContext } from './session-context'
+import { Studio } from './Studio'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
 import { ApprovalToolUI, ArtifactToolUI, PlanToolUI, QuestionToolUI } from './ToolUIs'
@@ -68,6 +70,7 @@ export default function App() {
   const [sessionsOpen, setSessionsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [monitorsOpen, setMonitorsOpen] = useState(false)
+  const [studioOpen, setStudioOpen] = useState(false)
 
   const messages = useMemo(() => session.items.map(toThreadMessage), [session.items])
 
@@ -229,6 +232,14 @@ export default function App() {
           <button
             type="button"
             className="hover:bg-foreground/[0.06] rounded-md p-1.5"
+            aria-label={t('ai.studioTitle')}
+            onClick={() => setStudioOpen(true)}
+          >
+            <LayoutGridIcon className="size-4" strokeWidth={1.4} />
+          </button>
+          <button
+            type="button"
+            className="hover:bg-foreground/[0.06] rounded-md p-1.5"
             aria-label={t('ai.settings')}
             onClick={() => setSettingsOpen(true)}
           >
@@ -260,6 +271,7 @@ export default function App() {
         </div>
 
         {settingsOpen ? <SettingsPanel session={session} onClose={() => setSettingsOpen(false)} /> : null}
+        {studioOpen ? <Studio session={session} onClose={() => setStudioOpen(false)} /> : null}
         {monitorsOpen ? (
           <MonitorsPanel session={session} controller={monitors} onClose={() => setMonitorsOpen(false)} />
         ) : null}
@@ -431,6 +443,7 @@ function SettingsPanel({ session, onClose }: { session: Session; onClose: () => 
   const [scope, setScope] = useState(String(session.bootstrap?.settings?.ai_context_scope || 'summary'))
   const [test, setTest] = useState('')
   const [testing, setTesting] = useState(false)
+  const capabilities = providers.find((row) => row.id === provider)?.capabilities || []
 
   const save = () => {
     for (const [id, value] of Object.entries(keys)) session.saveProviderKey(id, value)
@@ -490,11 +503,26 @@ function SettingsPanel({ session, onClose }: { session: Session; onClose: () => 
             <input
               type="password"
               autoComplete="off"
-              className="border-border bg-background rounded-md border px-2 py-1.5 font-mono text-[12px]"
+              className="border-border bg-background rounded-sm border px-2 py-1.5 font-mono text-[12px]"
               value={keys[provider] || ''}
               onChange={(event) => setKeys((previous) => ({ ...previous, [provider]: event.target.value }))}
             />
           </label>
+        ) : null}
+        {capabilities.length ? (
+          <div className="flex flex-col gap-1 text-xs">
+            <span className="text-muted-foreground">{t('ai.permissionsTitle')}</span>
+            <div className="flex flex-wrap gap-1">
+              {capabilities.map((capability) => (
+                <span
+                  key={capability}
+                  className="border-border text-muted-foreground rounded-sm border px-1.5 py-0.5 text-[10px]"
+                >
+                  {has(`ai.cap.${capability}`) ? t(`ai.cap.${capability}`) : capability}
+                </span>
+              ))}
+            </div>
+          </div>
         ) : null}
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted-foreground">{t('ai.contextScope')}</span>
