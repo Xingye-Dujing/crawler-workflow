@@ -441,8 +441,10 @@ repository root.
 - **The AI panel may reuse components, never its look**: assistant-ui Elements supply behaviour only. Every colour,
   radius, spacing, font and motion comes from OMM-ZEN tokens (`backend/static/css/`); do not ship the library's
   default theme or a second design language, and pin the result with a browser-measured assertion (ADR-007).
-- **Keys stay in the browser**; the server holds one for a request only. `ai.db` and logs must never contain an API key. A
-  turn's assistant row is `streaming` until settled; a crash leaves `interrupted`.
+- **Keys stay in the browser**; the server holds one for a request only, and every turn verb — chat, a
+  card's answer, a retry — carries it (a resume is another provider call; the compiled graph's cache
+  follows the key's mark). `ai.db` and logs must never contain an API key. A turn's assistant row is
+  `streaming` until settled; a crash leaves `interrupted`.
 - **A turn is several assistant rows**: every `tool_use` has an immediate tool result, grouped in the UI by `turn_id`.
   `ask_user_question` pauses the turn; its answer is a tool result, not a new user message. Most tools read; a
   workflow/analysis/chart/report proposal is an artifact the user applies. Explicit mutating tools (artifact-apply,

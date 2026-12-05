@@ -104,13 +104,6 @@ def create_blueprint(manager):
     @blueprint.post('/chat')
     def chat():
         payload = body()
-        provider_id = str(payload.get('provider') or '')
-        if provider_id:
-            provider = manager.workspace(account()).provider_or_none(provider_id)
-            # A missing key must answer before the SSE response starts: the provider call happens while
-            # the generator is consumed, where a raise can no longer become a JSON envelope.
-            if provider and provider.spec.requires_key and not provider_key():
-                return jsonify({'ok': False, 'error': t('ai.keyMissing'), 'key': 'ai.keyMissing'}), 400
         context = context_payload(payload.get('context'))
         for key in ('attachments', 'references'):
             if key in payload:

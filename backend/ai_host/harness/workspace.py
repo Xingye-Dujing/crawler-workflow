@@ -111,8 +111,25 @@ class HarnessWorkspace(WorkspaceReads):
             pinned.append((skill_id, str(getattr(spec, 'prompt', '') or '')))
         return pinned
 
+    def _require_key(self, provider_id: str, api_key: str) -> None:
+        """Refuse a turn whose provider needs a key before its response stream starts.
+
+        A resume or a retry takes its provider from the conversation/turn row, so the composer's own
+        pre-check (which names the provider it selected) never covers it. The question card's answer
+        used to travel without the key: the resumed turn started, the provider answered 401 under
+        the stream, and the panel showed "凭据被拒绝" right after a card the user had just answered,
+        while the very same key worked on the next message.
+        """
+        provider = self.provider_or_none(str(provider_id or ''))
+        if provider is None or not getattr(provider.spec, 'requires_key', False) or api_key:
+            return
+        from i18n import t
+
+        raise HarnessError(t('ai.keyMissing'), kind='refused', key='ai.keyMissing')
+
     def ask(self, request):
         payload = getattr(request, 'context_payload', None) or {}
+        self._require_key(str(getattr(request, 'provider', '') or ''), str(getattr(request, 'api_key', '') or ''))
         mode = str(getattr(request, 'agent_mode', '') or 'build').strip().lower()
         if mode != 'build':
             # Every turn may read and write now; a "plan" mode would be a promise nothing keeps.
@@ -187,6 +204,7 @@ class HarnessWorkspace(WorkspaceReads):
 
     def answer(self, conversation_id, call_id, answers, *, custom: str = '', api_key: str = '', **_kwargs):
         row = self._store_for_reads().get_conversation(str(conversation_id or ''), self._account) or {}
+        self._require_key(str(row.get('provider') or ''), str(api_key or ''))
         service = self._service(
             conversation_id=str(conversation_id or ''),
             provider_id=str(row.get('provider') or ''),
@@ -296,6 +314,7 @@ class HarnessWorkspace(WorkspaceReads):
 
             return _empty()
         origin = store.get_turn(str(last.get('turn_id') or ''), account or self._account) or {}
+        self._require_key(str(origin.get('provider') or ''), str(api_key or ''))
         service = self._service(
             conversation_id=conversation_id,
             provider_id=str(origin.get('provider') or ''),

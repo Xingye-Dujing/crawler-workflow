@@ -39,6 +39,23 @@ def test_a_missing_provider_key_refuses_before_the_sse_opens(client):
     assert payload['key'] == 'ai.keyMissing'
 
 
+def test_the_answer_route_asks_the_stored_provider_for_the_key(client):
+    """A card's answer resumes the turn, which calls the provider again.
+
+    The panel used to send that body without the key, so the provider answered 401 under the started
+    stream; the same key worked on the next message and the failure read as "the key is invalid".
+    """
+    created = client.post('/api/ai/ws/conversations', json={'provider': 'deepseek', 'model': 'deepseek-chat'})
+    conversation = created.get_json()['conversation']['id']
+    response = client.post(
+        '/api/ai/ws/answer',
+        json={'conversation_id': conversation, 'call_id': 'q1', 'answers': {}},
+    )
+    assert response.status_code == 400, response.get_data(as_text=True)
+    payload = response.get_json()
+    assert payload['ok'] is False and payload['key'] == 'ai.keyMissing'
+
+
 def test_the_reference_picker_answers_under_the_wire_key_the_panel_reads(client):
     response = client.get('/api/ai/ws/references')
     assert response.status_code == 200, response.get_data(as_text=True)

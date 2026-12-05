@@ -559,7 +559,18 @@ export function useAiSession() {
         },
       )
       setRunning(true)
-      await startStream('/answer', { conversation_id: conversation, call_id: payload.callId, answers }, findOwner(payload.callId))
+      await startStream(
+        '/answer',
+        {
+          conversation_id: conversation,
+          call_id: payload.callId,
+          answers,
+          // The card's answer resumes the turn, which calls the provider again; the key stays in the
+          // browser per request, so a body without it made the provider answer 401 under the stream.
+          api_key: prefs.keys[config.provider] || '',
+        },
+        findOwner(payload.callId),
+      )
     },
     [bootstrap, config, patchAssistant, startStream],
   )

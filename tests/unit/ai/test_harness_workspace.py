@@ -237,6 +237,55 @@ def test_references_are_expanded_and_tool_context_carries_the_composer_choice():
     }
 
 
+def test_a_resume_asks_the_stored_provider_for_its_key_before_the_stream_starts(monkeypatch):
+    """A card's answer is a new provider call whose provider comes from the conversation row.
+
+    The panel's own check names the *selected* provider, so it never covered a resume: the answer
+    body used to travel without the key and the provider answered 401 under the started stream —
+    right after a card the user had just answered, while the same key worked on the next message.
+    """
+    from ai_host.harness.errors import HarnessError
+    from ai_host.harness.workspace import HarnessWorkspace
+
+    store = SimpleNamespace(
+        get_conversation=lambda conversation_id, account='': {'provider': 'openrouter', 'model': 'm'},
+        last_message=lambda conversation_id, role: {'turn_id': 't1'},
+        get_turn=lambda turn_id, account='': {'provider': 'openrouter', 'model': 'm'},
+    )
+    built = []
+
+    def factory(**kwargs):
+        built.append(kwargs)
+        return FakeService()
+
+    facade = HarnessWorkspace(StrictLegacy(), 'a1', service_factory=factory, store=store)
+    asked = []
+
+    def needs_key(provider_id):
+        asked.append(provider_id)
+        return SimpleNamespace(spec=SimpleNamespace(requires_key=True))
+
+    monkeypatch.setattr(facade, 'provider_or_none', needs_key)
+    with pytest.raises(HarnessError) as refused:
+        list(facade.answer('conv_1', 'q1', {'q1': 'x'}))
+    assert refused.value.key == 'ai.keyMissing'
+    with pytest.raises(HarnessError) as refused:
+        list(facade.retry('conv_1', 'a1'))
+    assert refused.value.key == 'ai.keyMissing'
+    assert asked == ['openrouter', 'openrouter'], 'the row names the provider the question is asked of'
+    assert built == [], 'a keyless turn never builds a service'
+
+    # The panel now sends the key with the card's answer, and that same card proceeds.
+    list(facade.answer('conv_1', 'q1', {'q1': 'x'}, api_key='k'))
+    assert built and built[-1]['api_key'] == 'k'
+
+    # A provider that needs no key is never refused for lacking one.
+    monkeypatch.setattr(
+        facade, 'provider_or_none', lambda provider_id: SimpleNamespace(spec=SimpleNamespace(requires_key=False))
+    )
+    list(facade.answer('conv_1', 'q2', {'q2': 'y'}))
+
+
 def test_the_runner_binds_and_resets_the_tool_context():
     from ai_host.harness.runner import HarnessRunner
     from ai_host.harness.tools import context

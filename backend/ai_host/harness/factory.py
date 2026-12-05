@@ -3,9 +3,9 @@
 Everything that depends on *where* and *which* lives here, so ``service.py`` can stay a pure
 orchestrator. Two caches are deliberate:
 
-* the graph is compiled once per (account, provider, model, key presence). Compiling is cheap but a
-  checkpointer opens a SQLite file, and one connection per request would leak handles under a chatty
-  panel;
+* the graph is compiled once per (account, provider, model, key mark, policy). Compiling is cheap but
+  a checkpointer opens a SQLite file, and one connection per request would leak handles under a
+  chatty panel;
 * skills are synced on every call but only rewritten when their bytes change, so the cache is a
   no-op after the first turn.
 
@@ -15,6 +15,7 @@ engine's, and the caller already holds the account-scoped instance.
 
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 import threading
 from dataclasses import replace
@@ -111,13 +112,25 @@ def _provider(store, provider_id: str, account: str):
     return plugins.provider_for(store, provider_id, account) or registry.get_provider(provider_id)
 
 
-def _graph(account: str, provider_id: str, model: str, model_factory, policy: HarnessPolicy):
+def _key_mark(api_key: str) -> str:
+    """A stable, non-secret mark of the key a graph's model client was built with.
+
+    The client bakes its key when the graph is compiled, so a graph built without one kept answering
+    a provider 401 for every later resume and retry of that shape, even after the composer carried
+    the key again (and a rotated key never took effect). The mark, not the key, keeps a cache key
+    printable.
+    """
+    return hashlib.sha256(str(api_key or '').encode('utf-8')).hexdigest()[:16]
+
+
+def _graph(account: str, provider_id: str, model: str, model_factory, policy: HarnessPolicy, api_key: str = ''):
     store = store_for(account)
     plugin_tools = plugins.tool_overlay(store, account)
     key = (
         account,
         provider_id,
         model,
+        _key_mark(api_key),
         policy.temperature,
         policy.safety,
         policy.context_scope,
@@ -201,7 +214,7 @@ def service(
             thinking=policy.thinking,
         )
     )
-    graph = _graph(str(account or 'default'), str(provider_id or ''), str(model or ''), factory, policy)
+    graph = _graph(str(account or 'default'), str(provider_id or ''), str(model or ''), factory, policy, api_key)
     return HarnessService(
         store_for(str(account or 'default')),
         graph,

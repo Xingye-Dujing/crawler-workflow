@@ -18,7 +18,7 @@ def _stub_factory(monkeypatch):
 
     seen: dict = {}
 
-    def fake_graph(account, provider_id, model, model_factory, policy):
+    def fake_graph(account, provider_id, model, model_factory, policy, api_key=''):
         seen.update({'account': account, 'provider': provider_id, 'model': model, 'policy': policy})
         return SimpleNamespace()
 
@@ -46,7 +46,7 @@ def test_the_configured_effort_wins_over_the_fallback(monkeypatch):
 
     seen = {}
 
-    def fake_graph(account, provider_id, model, model_factory, policy):
+    def fake_graph(account, provider_id, model, model_factory, policy, api_key=''):
         seen['policy'] = policy
         return SimpleNamespace()
 
