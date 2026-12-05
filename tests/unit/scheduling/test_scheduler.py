@@ -382,7 +382,10 @@ def test_the_shared_starter_is_retention_queue_then_clock(monkeypatch):
 
     calls = []
     monkeypatch.setattr(app_module, 'housekeep', lambda *args, **kwargs: calls.append('housekeep'))
-    monkeypatch.setattr(app_module, 'load_pending_queue', lambda: 0)
+    # Startup now restores the parked runs and settles stale AI turns before the clock; the old
+    # `load_pending_queue` helper is gone, so the test patches the two boot steps that replaced it.
+    monkeypatch.setattr('runtime.boot.settle_stale_ai_turns', lambda: 0)
+    monkeypatch.setattr('runtime.boot.restore_pending_runs', lambda: 0)
     monkeypatch.setattr(app_module.clock, 'start', lambda: calls.append('clock') or True)
     app_module.start_background_services()
     assert calls == ['housekeep', 'clock']
