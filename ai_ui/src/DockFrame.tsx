@@ -116,6 +116,10 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
       if (target.closest('[data-radix-popper-content-wrapper], [data-base-ui-portal]')) return
       if (target.closest('[data-slot$="-content"]')) return
       if (target.closest('[data-slot="dialog-overlay"], [data-slot="dialog-content"]')) return
+      // The page upgrades a <select> it owns into `.cselect` and renders the option menu into
+      // <body>, so a pick looks like a press outside the dock: the workspace vanished and the
+      // option could never be chosen. The picker belongs to the panel; its press is not a dismissal.
+      if (target.closest('.cselect, .cselect-menu, .cselect-trigger')) return
       // A native <select> opens a list the browser owns: the option click arrives at page
       // coordinates outside the dock even though the picker belongs to the panel, so choosing a
       // provider closed the whole workspace.
@@ -126,6 +130,7 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
       // workspace vanish instead of just the menu.
       if (document.querySelector('[data-radix-popper-content-wrapper], [data-base-ui-portal]')) return
       if (document.querySelector('[data-slot="dialog-content"]')) return
+      if (document.querySelector('.cselect-menu.open')) return
       close()
     }
     document.addEventListener('pointerdown', onDown, true)

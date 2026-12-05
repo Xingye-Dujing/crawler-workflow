@@ -34,3 +34,12 @@ def test_dock_controls_exist_only_in_dock_mode():
         assert key in app, f'the dock header does not offer {key}'
     main = (SRC / 'main.tsx').read_text(encoding='utf-8')
     assert "get('chrome') === 'dock'" in main, 'the preview must be able to render the real dock'
+
+
+def test_the_classic_select_popup_is_not_a_dismissal():
+    """The page upgrades the panel's provider <select> into `.cselect` and renders the option menu
+    into <body>. Its press is outside the dock element, so the dock's outside-click guard closed
+    the workspace before an option could be chosen."""
+    dock = (SRC / 'DockFrame.tsx').read_text(encoding='utf-8')
+    assert '.cselect, .cselect-menu, .cselect-trigger' in dock, 'the picker popup is read as a dismissal'
+    assert "querySelector('.cselect-menu.open')" in dock, 'an open picker must own the next outside press'
