@@ -521,7 +521,7 @@ class DeepSeekProvider(Provider):
             )
         return out
 
-    def list_models(self, api_key: str = '', host: str = '') -> list:
+    def list_models(self, api_key: str = '', host: str = '', timeout: float = 0) -> list:
         if not api_key:
             return super().list_models(api_key, host)
         # A key was supplied, so the provider's answer IS the measurement: a 401, a quota refusal
@@ -531,7 +531,7 @@ class DeepSeekProvider(Provider):
             response = requests.get(
                 self.spec.models_url,
                 headers={'Authorization': f'Bearer {api_key}'},
-                timeout=15,
+                timeout=timeout or 15,
             )
         except requests.RequestException as exc:
             raise AIProviderError('ai.network', kind='network', detail=str(exc)[:300]) from exc

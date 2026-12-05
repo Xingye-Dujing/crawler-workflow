@@ -144,6 +144,25 @@ class WorkspaceReads:
         """The composer's ``@`` picker: the host owns dataset/run/skill/file candidates."""
         return self._host.reference_candidates(account or self._account, query)
 
+    def _adopt_live_models(self) -> None:
+        """Ask every provider that publishes its catalogue, without a credential, for the live list.
+
+        The panel paints the picker from this payload, so a fallback table that drifts from the
+        gateway hides models that exist — Go's free tier changes far faster than a release. One
+        bounded read per such provider; a failure keeps the declared list, and the per-provider
+        ``/providers/<id>/models`` route still refreshes on demand.
+        """
+        from ai.providers import registry
+
+        for provider in registry.PROVIDERS.values():
+            if not provider.spec.public_models:
+                continue
+            try:
+                rows = provider.list_models(timeout=4)
+            except Exception:  # the live list is an enrichment, never a boot failure
+                continue
+            provider.adopt_models(rows)
+
     def bootstrap(self, account: str = 'default', provider_id: str = '') -> dict:
         """Everything the panel paints on load, assembled from product sources and this store."""
         from ai import skills as product_skills
@@ -153,6 +172,7 @@ class WorkspaceReads:
         from services import python_runtime
 
         owner = account or self._account
+        self._adopt_live_models()
         provider_id = provider_id or registry.ORDER[0]
         provider = registry.get_provider(provider_id)
         store = self._store_for_reads()

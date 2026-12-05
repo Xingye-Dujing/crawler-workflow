@@ -283,14 +283,14 @@ class OpenAICompatibleProvider(Provider):
             raise AIProviderError('ai.badResponse', kind='bad_response', detail='usage is not an object')
         return {'ok': True, 'supported': True, 'provider': self.spec.id, 'url': url, 'usage': meters}
 
-    def list_models(self, api_key: str = '', host: str = '') -> list:
+    def list_models(self, api_key: str = '', host: str = '', timeout: float = 0) -> list:
         if not self.spec.models_url:
             return super().list_models(api_key, host)
         try:
             response = requests.get(
                 self.spec.models_url,
                 headers={'Authorization': f'Bearer {api_key}'} if api_key else {},
-                timeout=20,
+                timeout=timeout or 20,
             )
             if response.status_code != 200:
                 raise http_error(response.status_code, response.text[:200])
@@ -301,5 +301,15 @@ class OpenAICompatibleProvider(Provider):
         models = []
         for row in rows or ():
             if isinstance(row, dict) and row.get('id') and self._accept_model(row):
-                models.append({'id': str(row['id']), 'label': str(row.get('name') or row['id'])})
+                models.append(self._model_entry(row))
         return models or super().list_models(api_key, host)
+
+    @staticmethod
+    def _model_entry(row: dict) -> dict:
+        """One catalogue row as the panel's model option; a subclass adds what its wire states.
+
+        The gateway's ``/models`` is the authoritative list, so whatever it publishes about a model
+        (context window, vision, reasoning) must travel with that model or a trilingual catalogue of
+        flags goes stale the day a model ships. The base answer is the two keys every picker needs.
+        """
+        return {'id': str(row['id']), 'label': str(row.get('name') or row['id'])}

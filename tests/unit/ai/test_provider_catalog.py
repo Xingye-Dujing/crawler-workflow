@@ -100,6 +100,44 @@ def test_go_catalogue_is_the_chat_completions_subset():
     assert OpenCodeGoProvider._accept_model({'api': {'messages': {}}}) is False
 
 
+def test_go_refresh_carries_the_gateways_own_model_facts():
+    """The list endpoint states tools/reasoning/modalities/context; the picker and the gate read it."""
+    from ai.providers.opencode_go import SPEC, OpenCodeGoProvider
+
+    assert SPEC.public_models is True
+    entry = OpenCodeGoProvider._model_entry(
+        {
+            'id': 'glm-5.4',
+            'name': 'GLM-5.4',
+            'capabilities': {'tools': {'supported': True}, 'reasoning': {'supported': True}},
+            'modalities': {'input': ['text', 'image/png'], 'output': ['text']},
+            'limit': {'context': 1_000_000},
+        }
+    )
+    assert entry['max_context'] == 1_000_000
+    assert set(entry['capabilities']) == {'tools', 'ask_user', 'thinking', 'vision', 'inline_images'}
+    text_only = OpenCodeGoProvider._model_entry({'id': 'hy3', 'capabilities': {'tools': {'supported': True}}})
+    assert 'vision' not in text_only['capabilities']
+
+
+def test_a_provider_adopts_what_its_gateway_publishes():
+    from ai.providers.opencode_go import OpenCodeGoProvider
+
+    provider = OpenCodeGoProvider()
+    original = provider.spec
+    try:
+        provider.adopt_models(
+            [{'id': 'fresh-free', 'label': 'Fresh Free', 'max_context': 1000, 'capabilities': ['tools', 'thinking']}]
+        )
+        assert [model.id for model in provider.spec.models] == ['fresh-free']
+        assert provider.spec.supports('tools', 'fresh-free') is True
+        assert provider.spec.supports('vision', 'fresh-free') is False
+        provider.adopt_models([])
+        assert [model.id for model in provider.spec.models] == ['fresh-free'], 'an empty answer erases nothing'
+    finally:
+        provider.spec = original
+
+
 def test_go_requests_always_carry_a_session_header():
     """Go refuses a chat request without ``x-opencode-session``; a conversation names it, and a
     one-shot analyzer has no conversation, so the transport keeps one stable id per process."""

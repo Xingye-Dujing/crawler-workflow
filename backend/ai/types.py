@@ -68,6 +68,10 @@ class ProviderSpec:
     models_url: str = ''
     #: Where the provider publishes the account's current usage meters, when it has such an endpoint.
     usage_url: str = ''
+    #: ``models_url`` answers without a credential, so the product may read it before the user has
+    #: typed a key. That makes the gateway's own list the freshest answer on every page load: a free
+    #: model that appears or retires there must not wait for a release that edits ``models``.
+    public_models: bool = False
     #: A display name that is not a catalogue key. The product's own providers localize their label
     #: through ``label_key``; a provider added by a plugin has no translation table, so it carries
     #: the name its manifest declared and the panel shows it verbatim.
@@ -100,6 +104,7 @@ class ProviderSpec:
             'models': [model.to_dict() for model in self.models],
             'models_url': self.models_url,
             'usage_url': self.usage_url,
+            'public_models': self.public_models,
         }
 
 

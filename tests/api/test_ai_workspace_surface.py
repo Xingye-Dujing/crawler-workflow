@@ -7,7 +7,12 @@ import pytest
 pytestmark = pytest.mark.api
 
 
-def test_the_workspace_bootstrap_answers_in_the_real_app(client):
+def test_the_workspace_bootstrap_answers_in_the_real_app(client, monkeypatch):
+    # Bootstrap also refreshes the providers that publish their catalogue; that read is a network
+    # call a fast test must not make, and its own cases live beside the harness reads.
+    from ai_host.harness import reads
+
+    monkeypatch.setattr(reads.WorkspaceReads, '_adopt_live_models', lambda self: None)
     response = client.get('/api/ai/ws/bootstrap')
     assert response.status_code == 200, response.get_data(as_text=True)
     data = response.get_json()

@@ -84,9 +84,9 @@ class OpenRouterProvider(OpenAICompatibleProvider):
     def _accept_model(row: dict) -> bool:
         return _is_free(row)
 
-    def list_models(self, api_key: str = '', host: str = '') -> list:
+    def list_models(self, api_key: str = '', host: str = '', timeout: float = 0) -> list:
         try:
-            response = requests.get(OPENROUTER_MODELS_URL, timeout=15)
+            response = requests.get(OPENROUTER_MODELS_URL, timeout=timeout or 15)
             response.raise_for_status()
             rows = response.json().get('data', [])
         except (requests.RequestException, ValueError):

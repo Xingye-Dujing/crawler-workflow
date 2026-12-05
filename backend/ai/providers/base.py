@@ -3,11 +3,12 @@
 import codecs
 import json
 import time
+from dataclasses import replace
 
 import requests
 
 from ai.errors import AIError, AIProviderError
-from ai.types import ProviderSpec
+from ai.types import ModelSpec, ProviderSpec
 
 
 def event(kind: str, **data) -> dict:
@@ -178,8 +179,44 @@ class Provider:
         """
         return {}
 
-    def list_models(self, _api_key: str = '', _host: str = '') -> list:
-        return [{'id': model.id, 'label': model.label or model.id} for model in self.spec.models]
+    def list_models(self, _api_key: str = '', _host: str = '', timeout: float = 0) -> list:
+        del timeout  # a declared catalogue needs no request
+        return [
+            {
+                'id': model.id,
+                'label': model.label or model.id,
+                'max_context': model.max_context,
+                'capabilities': sorted(model.capabilities),
+            }
+            for model in self.spec.models
+        ]
+
+    def adopt_models(self, rows: list) -> None:
+        """Make the provider's own catalogue the declared one, for a provider that publishes it.
+
+        The picker, the capability gate and the turn all read ``spec.models``, so a live list that
+        stops at the picker would offer a model whose flags (vision, thinking) are still the old
+        table's. Only the ids the provider itself lists are adopted; a row without an id is ignored.
+        """
+        models = []
+        for row in rows or ():
+            identifier = str((row or {}).get('id') or '')
+            if not identifier:
+                continue
+            try:
+                context = int((row or {}).get('max_context') or 0)
+            except (TypeError, ValueError):
+                context = 0
+            models.append(
+                ModelSpec(
+                    id=identifier,
+                    label=str((row or {}).get('label') or identifier),
+                    max_context=context or 128000,
+                    capabilities=frozenset(str(item) for item in (row or {}).get('capabilities') or ()),
+                )
+            )
+        if models:
+            self.spec = replace(self.spec, models=tuple(models))
 
     def balance(self, _api_key: str = '') -> dict | None:
         """The account's remaining credit, for a provider that publishes it; ``None`` elsewhere.

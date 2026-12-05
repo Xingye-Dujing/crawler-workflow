@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from ai_host.harness.workspace import HarnessWorkspace
 from ai_host.store import Store
@@ -14,10 +16,23 @@ class Legacy:
         raise AssertionError(f'delegated to the legacy facade: {name}')
 
 
+class BootstrapHost(Legacy):
+    """Bootstrap's one host fact: the runtime capabilities the panel shows."""
+
+    def environment(self):
+        return SimpleNamespace(capabilities=lambda: {})
+
+
 @pytest.fixture
 def facade(tmp_path):
     store = Store(str(tmp_path / 'ai.db'))
     return HarnessWorkspace(Legacy(), 'a1', store=store, workspace_base=tmp_path / 'workspaces'), store
+
+
+@pytest.fixture
+def boot_facade(tmp_path):
+    store = Store(str(tmp_path / 'ai.db'))
+    return HarnessWorkspace(BootstrapHost(), 'a1', store=store, workspace_base=tmp_path / 'workspaces')
 
 
 def test_settings_come_from_the_product_schema_and_write_back(facade):
@@ -62,6 +77,45 @@ def test_providers_and_models_are_the_product_catalog(facade, monkeypatch):
 
     monkeypatch.setattr(registry, 'list_models', lambda provider_id, api_key='', host='': [{'id': 'm1'}])
     assert space.models('ollama') == [{'id': 'm1'}]
+
+
+def test_bootstrap_adopts_the_live_catalogue_of_a_public_models_provider(boot_facade, monkeypatch):
+    """The picker is painted from bootstrap, so Go's own list must replace the fallback there."""
+    from ai.providers import registry
+
+    space = boot_facade
+    provider = registry.PROVIDERS['opencode_go']
+    declared = provider.spec
+    live = [
+        {'id': 'glm-5.4', 'label': 'GLM-5.4', 'max_context': 1_000_000, 'capabilities': ['tools', 'thinking']},
+        {'id': 'fresh-free', 'label': 'Fresh Free', 'max_context': 262_144, 'capabilities': ['tools']},
+    ]
+    monkeypatch.setattr(provider, 'list_models', lambda api_key='', host='', timeout=0: live)
+    try:
+        answer = space.bootstrap('a1')
+        row = next(item for item in answer['providers'] if item['id'] == 'opencode_go')
+        assert [model['id'] for model in row['models']] == ['glm-5.4', 'fresh-free']
+        assert provider.spec.model('fresh-free').max_context == 262_144
+    finally:
+        provider.spec = declared
+
+
+def test_a_catalogue_that_cannot_be_read_keeps_the_declared_list(boot_facade, monkeypatch):
+    from ai.providers import registry
+
+    space = boot_facade
+    provider = registry.PROVIDERS['opencode_go']
+    declared = provider.spec
+
+    def offline(**_kwargs):
+        raise OSError('offline')
+
+    monkeypatch.setattr(provider, 'list_models', offline)
+    answer = space.bootstrap('a1')
+
+    row = next(item for item in answer['providers'] if item['id'] == 'opencode_go')
+    assert any(model['id'] == 'deepseek-v4.1-flash' for model in row['models']), 'the fallback paints'
+    assert provider.spec is declared, 'a failed read must not touch the declared catalogue'
 
 
 def test_traces_and_the_tree_come_from_the_store(facade):

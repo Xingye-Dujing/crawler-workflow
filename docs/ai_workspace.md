@@ -39,7 +39,7 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 | id | 协议 | 说明 |
 |---|---|---|
 | `deepseek` | 原生 Chat Completions | `deepseek-flash`（V4.1 Flash 1017，1M 上下文）带 thinking、文件、安全、视觉、标题；`deepseek-v4-pro` 是纯文本 |
-| `opencode_go` | OpenAI Chat Completions | 订阅通道；只列能用 Chat Completions 调用的模型 |
+| `opencode_go` | OpenAI Chat Completions | 免费池随网关变化：每次打开面板都从公开的 `/inference/go/v1/models` 读取并采纳（上下文、工具、思考、视觉一起更新），代码里的清单只是离线回退；只列能用 Chat Completions 调用的模型 |
 | `openrouter` | OpenAI Chat Completions | 视模型而定 |
 | `ollama` | 本机 `/api/chat` | 工具与思考以 `/api/show` 的逐模型能力为准；云端按名拒绝 |
 
