@@ -420,7 +420,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
 
   return (
     <ThreadPrimitive.Root
-      className="aui-root aui-thread-root bg-background @container flex h-full flex-col"
+      className="aui-root aui-thread-root bg-background @container relative flex h-full flex-col"
       style={{
         ["--composer-bg" as string]: "var(--paper)",
       }}
@@ -473,6 +473,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
           </ThreadPrimitive.ViewportFooter>
         </div>
       </ThreadPrimitive.Viewport>
+      <ThreadQuestionRail />
     </ThreadPrimitive.Root>
   );
 };
@@ -658,6 +659,70 @@ const ThreadLoadEarlier: FC = () => {
   );
 };
 
+/** A tick per user question on a long thread; the current question is longer and darker. */
+const ThreadQuestionRail: FC = () => {
+  const count = useAuiState(
+    (s) => s.thread.messages.filter((message) => message.role === "user").length,
+  );
+  const [active, setActive] = useState(0);
+
+  useEffect(() => {
+    if (count < 6) return;
+    const viewport = document.querySelector<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    if (!viewport) return;
+    const questions = () =>
+      Array.from(
+        viewport.querySelectorAll<HTMLElement>('[data-role="user"]'),
+      );
+    const update = () => {
+      const top = viewport.scrollTop + viewport.clientHeight * 0.3;
+      let index = 0;
+      questions().forEach((element, position) => {
+        const offset =
+          element.getBoundingClientRect().top -
+          viewport.getBoundingClientRect().top +
+          viewport.scrollTop;
+        if (offset <= top) index = position;
+      });
+      setActive(index);
+    };
+    viewport.addEventListener("scroll", update, { passive: true });
+    update();
+    return () => viewport.removeEventListener("scroll", update);
+  }, [count]);
+
+  if (count < 6) return null;
+  return (
+    <div
+      data-slot="ai-question-rail"
+      className="pointer-events-none absolute end-1.5 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center gap-1 @[420px]:flex"
+    >
+      {Array.from({ length: count }).map((_, index) => (
+        <button
+          key={index}
+          type="button"
+          aria-label={t("ai.questionRail", { n: index + 1 })}
+          aria-current={index === active ? "true" : undefined}
+          className={
+            "pointer-events-auto w-1 rounded-full transition-all duration-150 motion-reduce:transition-none " +
+            (index === active
+              ? "h-4 bg-foreground/70"
+              : "h-1.5 bg-foreground/20 hover:bg-foreground/45")
+          }
+          onClick={() => {
+            const target = document.querySelectorAll<HTMLElement>(
+              '[data-slot="aui_thread-viewport"] [data-role="user"]',
+            )[index];
+            target?.scrollIntoView({ block: "start", behavior: "smooth" });
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
 const ThreadScrollToBottom: FC = () => {
   const count = useAuiState(
     (s) => s.thread.messages.filter((message) => message.role === "assistant").length,
@@ -776,6 +841,14 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
             autoFocus={autoFocus}
             enterKeyHint="send"
             aria-label={t("ai.message")}
+            onPaste={(event) => {
+              const files = Array.from(event.clipboardData.files).filter((file) =>
+                file.type.startsWith("image/"),
+              );
+              if (!files.length) return;
+              event.preventDefault();
+              for (const file of files) void aui.composer.addAttachment(file);
+            }}
             onKeyDown={(event) => {
               if (
                 event.key !== "Enter" ||

@@ -86,3 +86,14 @@ def test_a_long_tool_reports_bounded_progress():
     assert 'progress={progress}' in tool
     py = (ROOT / 'backend' / 'ai' / 'tools' / 'python.py').read_text(encoding='utf-8')
     assert 'on_output=on_output' in py, 'python_run streams its stdout lines'
+
+
+def test_the_palette_and_image_paste_are_keyboard_first():
+    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
+    palette = (SRC / 'CommandPalette.tsx').read_text(encoding='utf-8')
+    thread = THREAD.read_text(encoding='utf-8')
+    assert 'CommandPalette' in app and "event.key.toLowerCase() === 'k'" in app
+    assert 'data-slot="ai-command-palette"' in palette
+    assert "event.key === 'Escape'" in palette and "event.key === 'Enter'" in palette
+    assert 'aria-selected={index === active}' in palette, 'the active row is announced'
+    assert 'clipboardData.files' in thread and 'composer.addAttachment(file)' in thread

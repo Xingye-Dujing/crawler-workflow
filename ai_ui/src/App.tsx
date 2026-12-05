@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AssistantRuntimeProvider,
   AuiConfig,
@@ -39,17 +39,19 @@ import { SettingsPanel } from './Settings'
 import { Studio } from './Studio'
 import { useShell } from './DockFrame'
 import { CommandBridge } from './CommandBridge'
+import { CommandPalette } from './CommandPalette'
 import { WorkspacePicker } from './WorkspacePicker'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
 import { ArchivedSessions } from './ArchivedSessions'
-import { ApprovalToolUI, ArtifactToolUI, PlanToolUI, QuestionToolUI } from './ToolUIs'
+import { ApprovalToolUI, ArtifactToolUI, PlanToolUI, QuestionToolUI, SubagentToolUI } from './ToolUIs'
 
 const toolkit = defineToolkit({
   ask_user_question: { type: 'backend', display: 'standalone', render: QuestionToolUI },
   request_approval: { type: 'backend', display: 'standalone', render: ApprovalToolUI },
   present_artifact: { type: 'backend', display: 'standalone', render: ArtifactToolUI },
   update_plan: { type: 'backend', display: 'standalone', render: PlanToolUI },
+  task: { type: 'backend', display: 'standalone', render: SubagentToolUI },
 })
 
 const config = AuiConfig({ tools: Tools({ toolkit }) })
@@ -80,6 +82,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [monitorsOpen, setMonitorsOpen] = useState(false)
   const [studioOpen, setStudioOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const [studioPreset, setStudioPreset] = useState<StudioPreset | null>(null)
 
   const messages = useMemo(() => session.items.map(toThreadMessage), [session.items])
@@ -170,6 +173,17 @@ export default function App() {
     setStudioPreset(null)
   }, [])
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   const Welcome = useMemo(
     () => () => (
       <div className="aui-stagger mx-auto flex max-w-md flex-col items-center gap-3 py-10 text-center">
@@ -204,6 +218,14 @@ export default function App() {
       <StudioContext.Provider value={openStudio}>
       <AssistantRuntimeProvider runtime={runtime} config={config}>
         <CommandBridge onOpenStudio={openStudio} />
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          onSessions={() => setSessionsOpen((open) => !open)}
+          onSettings={() => setSettingsOpen(true)}
+          onMonitors={() => setMonitorsOpen(true)}
+          onStudio={() => openStudio({ tab: 'skills' })}
+        />
         <div className="cixi-ai-root">
         <header className="border-border flex h-11 shrink-0 items-center gap-1.5 border-b px-2">
           <button

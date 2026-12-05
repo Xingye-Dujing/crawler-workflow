@@ -365,4 +365,37 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   )
 }
 
+/** The engine's general-purpose subagent (`task`): one readable card instead of a generic tool row. */
+export const SubagentToolUI: ToolCallMessagePartComponent = ({ args, result, status }) => {
+  const description = String((args as { description?: string })?.description || '')
+  const running = status?.type === 'running'
+  const text =
+    typeof result === 'string'
+      ? result
+      : result === undefined || result === null
+        ? ''
+        : JSON.stringify(result, null, 2)
+  return (
+    <div
+      data-slot="subagent-card"
+      className="aui-enter border-border bg-card my-2 flex w-full max-w-sm flex-col gap-2 rounded-lg border p-3"
+    >
+      <div className="flex min-w-0 items-baseline gap-2">
+        <span className="text-muted-foreground shrink-0 font-mono text-[10px] uppercase tracking-wide">
+          {t('ai.subagent')}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[12.5px]">{description || 'task'}</span>
+        <span className="text-muted-foreground shrink-0 text-[10px]">
+          {running ? t('ai.subagentWorking') : t('ai.subagentDone')}
+        </span>
+      </div>
+      {text ? (
+        <pre className="bg-muted/40 text-foreground/90 max-h-40 overflow-auto rounded-md p-2 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap">
+          {text.slice(0, 1200)}
+        </pre>
+      ) : null}
+    </div>
+  )
+}
+
 /** Fallback for every tool this product has no dedicated card for: the library's ToolFallback. */
