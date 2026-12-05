@@ -48,3 +48,14 @@ def test_the_delivery_queue_is_readable_and_ackable(monitor):
     assert runner.delivery(pending[0], row)['payload']['run_id'] == 'run_1'
     assert runner.ack('a1', delivery['id']) is True
     assert runner.pending('a1') == []
+
+
+def test_the_delivery_carries_the_monitor_auto_flag():
+    """A poller must know whether to start a turn without a second round trip."""
+    from ai.monitors import public_delivery
+
+    row = {'id': 'd1', 'monitor_id': 'm1', 'payload': {'event': 'run.finished'}, 'ack': False, 'created_at': ''}
+    monitor = {'conversation_id': 'c1', 'conditions': {'auto_analyze': True}}
+    public = public_delivery(row, monitor)
+    assert public['auto_analyze'] is True
+    assert public['conversation_id'] == 'c1'

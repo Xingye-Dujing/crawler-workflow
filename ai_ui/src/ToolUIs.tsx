@@ -8,6 +8,8 @@ import { AgentPlan } from '@/components/assistant-ui/elements/agent-plan'
 import { ApprovalCard } from '@/components/assistant-ui/elements/approval-card'
 import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
 import { post } from '@/api'
+import { armMonitor, type MonitorSpec } from './Monitors'
+import { useSession } from './session-context'
 import { has, t } from '@/i18n'
 
 type Answers = Record<string, { optionIds?: string[]; text?: string }>
@@ -196,6 +198,7 @@ function parseArtifact(part: { args?: unknown; result?: unknown }) {
 }
 
 export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
+  const session = useSession()
   const artifact = parseArtifact({ args, result })
   const [copied, setCopied] = useState(false)
   const [status, setStatus] = useState('')
@@ -239,6 +242,17 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
       setStatus((failure as Error).message)
     }
   }
+  const applyMonitor = async (auto: boolean) => {
+    setStatus('')
+    try {
+      const raw = (payload as { spec?: MonitorSpec }).spec
+      const spec = (raw && typeof raw === 'object' ? raw : payload) as MonitorSpec
+      await armMonitor(session, spec, auto)
+      setStatus(t('ai.monitor.armed'))
+    } catch (failure) {
+      setStatus((failure as Error).message)
+    }
+  }
   return (
     <div className="flex w-full max-w-sm flex-col gap-2">
       <ArtifactCard
@@ -254,7 +268,24 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
           {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
           {t(copied ? 'ai.copied' : 'ai.copy')}
         </button>
-        {id ? (
+        {kind === 'monitor' ? (
+          <>
+            <button
+              type="button"
+              className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"
+              onClick={() => void applyMonitor(true)}
+            >
+              {t('ai.monitor.autoShort')}
+            </button>
+            <button
+              type="button"
+              className="border-border text-muted-foreground hover:text-foreground rounded-md border px-2 py-1 text-xs"
+              onClick={() => void applyMonitor(false)}
+            >
+              {t('ai.monitor.notifyShort')}
+            </button>
+          </>
+        ) : id ? (
           <button
             type="button"
             className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"

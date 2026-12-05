@@ -132,6 +132,7 @@ def public_delivery(row: dict, monitor: dict | None) -> dict:
         'conversation_id': str((monitor or {}).get('conversation_id') or ''),
         'payload': meta,
         'event': meta['event'],
+        'auto_analyze': bool(((monitor or {}).get('conditions') or {}).get('auto_analyze')),
         'created_at': row.get('created_at') or '',
         'ack': bool(row.get('ack')),
     }

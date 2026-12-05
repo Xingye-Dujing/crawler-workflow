@@ -9,6 +9,7 @@ import {
   type ThreadMessageLike,
 } from '@assistant-ui/react'
 import {
+  BellIcon,
   BrainIcon,
   ChevronDownIcon,
   GlobeIcon,
@@ -28,6 +29,9 @@ import { toThreadMessage, type Conversation } from './model'
 import { useAiSession, type Provider, type Skill } from './useAiSession'
 import { attachmentAdapter } from './attachments'
 import { ReferenceChips, ReferencePicker } from './References'
+import { MonitorsPanel, useMonitors } from './Monitors'
+import { RecipeStrip } from './Recipes'
+import { SessionContext } from './session-context'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
 import { ApprovalToolUI, ArtifactToolUI, PlanToolUI, QuestionToolUI } from './ToolUIs'
@@ -60,8 +64,10 @@ function providerName(provider: Provider): string {
 
 export default function App() {
   const session = useAiSession()
+  const monitors = useMonitors(session)
   const [sessionsOpen, setSessionsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [monitorsOpen, setMonitorsOpen] = useState(false)
 
   const messages = useMemo(() => session.items.map(toThreadMessage), [session.items])
 
@@ -173,8 +179,9 @@ export default function App() {
   )
 
   return (
-    <AssistantRuntimeProvider runtime={runtime} config={config}>
-      <div className="cixi-ai-root">
+    <SessionContext.Provider value={session}>
+      <AssistantRuntimeProvider runtime={runtime} config={config}>
+        <div className="cixi-ai-root">
         <header className="border-border flex h-11 shrink-0 items-center gap-1.5 border-b px-2">
           <button
             type="button"
@@ -186,6 +193,19 @@ export default function App() {
             onClick={() => setSessionsOpen((open) => !open)}
           >
             <HistoryIcon className="size-4" strokeWidth={1.4} />
+          </button>
+          <button
+            type="button"
+            className="hover:bg-foreground/[0.06] relative rounded-md p-1.5"
+            aria-label={t('ai.monitor.heading')}
+            onClick={() => setMonitorsOpen(true)}
+          >
+            <BellIcon className="size-4" strokeWidth={1.4} />
+            {monitors.events.length ? (
+              <span className="bg-(--accent) text-background absolute -end-0.5 -top-0.5 min-w-3 rounded-full px-0.5 text-center text-[9px] leading-3">
+                {monitors.events.length}
+              </span>
+            ) : null}
           </button>
           <div className="min-w-0 flex-1 truncate text-[13px] font-medium">
             {active?.title || t('ai.title')}
@@ -240,8 +260,12 @@ export default function App() {
         </div>
 
         {settingsOpen ? <SettingsPanel session={session} onClose={() => setSettingsOpen(false)} /> : null}
+        {monitorsOpen ? (
+          <MonitorsPanel session={session} controller={monitors} onClose={() => setMonitorsOpen(false)} />
+        ) : null}
       </div>
-    </AssistantRuntimeProvider>
+      </AssistantRuntimeProvider>
+    </SessionContext.Provider>
   )
 }
 
@@ -264,6 +288,7 @@ function ComposerControls({
 
   return (
     <div className="relative flex flex-col gap-1 px-1">
+      <RecipeStrip session={session} />
       <ReferencePicker onPick={session.addReference} />
       <ReferenceChips rows={session.references} onRemove={session.removeReference} />
       <div className="flex flex-wrap items-center gap-1.5">
