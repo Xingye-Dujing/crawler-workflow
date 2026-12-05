@@ -37,6 +37,14 @@ def test_the_page_mounts_the_island_through_the_manifest_routes(client):
     script = client.get('/assistant/island.js')
     assert script.status_code == 200
     assert 'javascript' in script.content_type
+    # The shim imports the hashed entry by its absolute path: the entry's chunk imports are
+    # relative (``from"./npm-react-<hash>.js"``), which only resolve under /ai2/assets/.
+    shim = script.get_data(as_text=True).strip()
+    assert shim.startswith('import "/ai2/assets/') and shim.endswith('.js";'), shim
+    entry = shim.split('"')[1].removeprefix('/')
+    built = Path(client.application.static_folder) / entry
+    assert built.is_file(), f'the island entry is missing: {built}'
+    assert 'from"./' in built.read_text(encoding='utf-8'), 'the shim is what makes those imports resolve'
     style = client.get('/assistant/island.css')
     assert style.status_code == 200
     assert 'css' in style.content_type

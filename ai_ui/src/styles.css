@@ -136,6 +136,15 @@ body.cixi-embed {
   box-shadow: var(--shadow);
 }
 
+/* A library popup (a thread's 更多 menu, a message's action menu, a tooltip) portals to <body>,
+   OUTSIDE the dock's stacking context, so the library's own `z-50` is painted UNDER the dock at
+   7000 — the menu opened, the list was drawn on top of it, and its items were unclickable. The
+   portal wrapper is the library's, not ours; lifting that one layer keeps its markup intact and
+   stays below the page's dialog overlay (9999). */
+body > [data-radix-popper-content-wrapper] {
+  z-index: 7001 !important;
+}
+
 .cixi-ai-dock.full {
   inset: 0;
   width: auto;

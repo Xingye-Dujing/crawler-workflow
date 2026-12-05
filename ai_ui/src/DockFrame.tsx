@@ -110,6 +110,11 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
       if (dockRef.current?.contains(target)) return
       if (target.closest('#btn-ai-workspace, #dialog-overlay, #dialog-box')) return
       if (target.closest('[data-slot="ai-dock-launcher"]')) return
+      // A library menu/tooltip portals to <body>, so it is outside the dock element even though it
+      // belongs to the panel. Closing the dock on its first pointerdown unmounted the menu before
+      // the click could land: 更多 opened, then “Rename” did nothing.
+      if (target.closest('[data-radix-popper-content-wrapper], [data-base-ui-portal]')) return
+      if (target.closest('[data-slot$="-content"]')) return
       close()
     }
     document.addEventListener('pointerdown', onDown, true)

@@ -11,20 +11,25 @@ from __future__ import annotations
 import json
 import os
 
-from flask import Blueprint, abort, current_app, send_from_directory
+from flask import Blueprint, Response, abort, current_app, send_from_directory
 
 bp = Blueprint('ai_panel', __name__)
 
 ASSET_DIR = 'ai2'
 
 
-def _asset(kind: str):
+def _manifest() -> dict:
     root = os.path.join(current_app.static_folder, ASSET_DIR)
     try:
         with open(os.path.join(root, 'build.json'), encoding='utf-8') as handle:
-            manifest = json.load(handle)
+            return json.load(handle)
     except (OSError, ValueError):
         abort(404)
+
+
+def _asset(kind: str):
+    root = os.path.join(current_app.static_folder, ASSET_DIR)
+    manifest = _manifest()
     name = str(manifest.get(kind) or '')
     # The manifest is written by our own build; still refuse anything that is not a plain asset.
     if not name.startswith('assets/') or '..' in name:
@@ -40,7 +45,17 @@ def preview():
 
 @bp.get('/assistant/island.js')
 def island_js():
-    return _asset('entry')
+    """The stable URL, as a one-line module that imports the hashed entry by its absolute path.
+
+    The bundle is split into chunks, and the entry imports them with paths relative to ITS OWN url
+    (``./npm-react-<hash>.js``). Served from ``/assistant/island.js`` those would resolve under
+    ``/assistant/`` and 404. The shim keeps the entry at ``/ai2/assets/``, where they resolve, and
+    the classic page still has one stable, cacheable URL to mount.
+    """
+    name = str(_manifest().get('entry') or '')
+    if not name.startswith('assets/') or '..' in name:
+        abort(404)
+    return Response(f'import "/ai2/{name}";\n', mimetype='application/javascript')
 
 
 @bp.get('/assistant/island.css')

@@ -1,0 +1,1 @@
+import{v as p}from"./npm-unist-util-visit-parents-oKwVnikO.js";function l(e,f,r,o){let t,n,u;n=f,u=r,typeof n=="function"?p(e,t,c(n),u):p(e,t,a(n),u)}function a(e){return!e||typeof e!="object"?e:{enter:typeof e.enter=="function"?c(e.enter):e.enter,exit:typeof e.exit=="function"?c(e.exit):e.exit}}function c(e){return f;function f(r,o,t){return e(r,t,o[o.length-1])}}export{l as v};

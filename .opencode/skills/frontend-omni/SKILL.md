@@ -46,6 +46,10 @@ Read first: `AGENTS.md` → “Frontend JS”, `docs/frontend_modules.md`,
 10. One dialog shell, one pending answer: a second `showDialog` settles the first; a
     `dismissable:false` dialog is never displaced. Success reloads the page.
 11. Boot steps go through `boot(name, fn)`; one throw must not skip later steps.
+12. A docked panel with a high `z-index` owns a stacking context; a library popup portals to
+    `<body>` (assistant-ui/Radix at `z-50`), so it renders UNDER the dock and looks like “点击没反应”.
+    Lift the portal wrapper (`body > [data-radix-popper-content-wrapper]`) above the dock, below
+    the dialog overlay — never fork the library's menu to fix it.
 
 ## i18n
 
