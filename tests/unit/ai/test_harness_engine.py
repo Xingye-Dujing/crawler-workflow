@@ -110,6 +110,56 @@ def test_skill_md_is_rendered_once_and_is_idempotent(tmp_path):
     assert markdown.sync(tmp_path, product_skills.BUILTIN) == []
 
 
+def test_an_underscored_skill_is_filed_under_the_name_the_framework_reads(tmp_path):
+    """The directory IS the skill name: `model_tuning/` holding `name: "model-tuning"` made the
+    framework print a spec warning for every such skill on every start."""
+    from ai import skills as product_skills
+    from ai_host.harness import skills as markdown
+
+    underscored = [key for key in product_skills.BUILTIN if '_' in key]
+    assert underscored, 'the product catalogue still has an underscored id to pin this'
+    markdown.sync(tmp_path, product_skills.BUILTIN)
+
+    for skill_id in underscored:
+        hyphenated = skill_id.replace('_', '-')
+        text = (tmp_path / 'skills' / hyphenated / 'SKILL.md').read_text(encoding='utf-8')
+        assert f'name: "{hyphenated}"' in text
+        assert not (tmp_path / 'skills' / skill_id).exists(), 'the old folder must not be discovered too'
+
+
+def test_a_legacy_underscore_folder_is_removed_by_the_next_sync(tmp_path):
+    from ai import skills as product_skills
+    from ai_host.harness import skills as markdown
+
+    legacy = tmp_path / 'skills' / 'model_tuning'
+    legacy.mkdir(parents=True)
+    (legacy / 'SKILL.md').write_text('---\nname: "model-tuning"\n---\n', encoding='utf-8')
+    markdown.sync(tmp_path, product_skills.BUILTIN)
+    assert not legacy.exists()
+    assert (tmp_path / 'skills' / 'model-tuning' / 'SKILL.md').is_file()
+
+
+def test_a_tool_message_is_not_also_emitted_as_assistant_text():
+    """`stream_mode='messages'` yields each ToolMessage too; its content is the `tool_result` block
+    from `updates`. Emitting it as text printed the same JSON twice: once in the card, once as a
+    raw paragraph under it."""
+    from ai_host.harness.runner import HarnessRunner
+    from langchain_core.messages import ToolMessage
+
+    class Graph:
+        def stream(self, _payload, config=None, stream_mode=None):
+            yield 'messages', (ToolMessage(content='{"open": true}', tool_call_id='c1', name='workflow_current'), {})
+            yield 'updates', {'tools': {'messages': []}}
+
+    runner = object.__new__(HarnessRunner)
+    runner.graph = Graph()
+    runner.max_tool_result_chars = 0
+    runner._stopped = False
+    runner.thread_id = 't1'
+
+    assert list(runner._stream({})) == [{'type': 'done'}]
+
+
 def test_one_turn_calls_a_tool_only_after_approval(tmp_path):
     from ai_host.harness.runner import HarnessRunner
 

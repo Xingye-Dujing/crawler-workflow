@@ -85,31 +85,3 @@ class OpenCodeGoProvider(OpenAICompatibleProvider):
         """Only a model whose native API is Chat Completions can be picked for this transport."""
         api = row.get('api') if isinstance(row.get('api'), dict) else {}
         return 'chat-completions' in api
-
-    @staticmethod
-    def _model_entry(row: dict) -> dict:
-        """The gateway's own facts about a model, in the product's capability vocabulary.
-
-        ``/models`` says what each row can do (tools, reasoning effort, image input, context); the
-        picker and the gate read the same row, so a model the gateway adds is usable without a
-        release that re-describes it here.
-        """
-        capabilities: set[str] = set()
-        stated = row.get('capabilities') if isinstance(row.get('capabilities'), dict) else {}
-        if (stated.get('tools') or {}).get('supported'):
-            capabilities |= {'tools', 'ask_user'}
-        if (stated.get('reasoning') or {}).get('supported'):
-            capabilities.add('thinking')
-        modalities = row.get('modalities') if isinstance(row.get('modalities'), dict) else {}
-        if any(str(item).startswith('image') for item in modalities.get('input') or ()):
-            capabilities |= {'vision', 'inline_images'}
-        limit = row.get('limit') if isinstance(row.get('limit'), dict) else {}
-        entry = {'id': str(row['id']), 'label': str(row.get('name') or row['id'])}
-        try:
-            context = int(limit.get('context') or 0)
-        except (TypeError, ValueError):
-            context = 0
-        if context > 0:
-            entry['max_context'] = context
-        entry['capabilities'] = sorted(capabilities)
-        return entry

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BellIcon, Loader2Icon, XIcon } from 'lucide-react'
 
 import { json, post } from './api'
-import { t } from './i18n'
+import { has, t } from './i18n'
 import type { Session } from './useAiSession'
 
 export type MonitorSpec = {
@@ -196,6 +196,16 @@ export function MonitorsPanel({
   const eventsCatalog = catalog?.events || []
   const selectedEvent = event || eventsCatalog[0] || ''
 
+  // A dialog closes on Escape and on the scrim, like every other overlay this product opens; the
+  // card itself must keep the click it received (a select or a text selection is not a dismissal).
+  useEffect(() => {
+    const onKey = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   const submit = async () => {
     setBusy(true)
     setError('')
@@ -231,6 +241,9 @@ export function MonitorsPanel({
       role="dialog"
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
+      onPointerDown={(pointerEvent) => {
+        if (pointerEvent.target === pointerEvent.currentTarget) onClose()
+      }}
     >
       <div className="border-border bg-card flex max-h-[85vh] w-[min(94vw,560px)] flex-col gap-3 overflow-y-auto rounded-lg border p-4 shadow-(--shadow)">
         <div className="flex items-center justify-between gap-2">
@@ -303,7 +316,7 @@ export function MonitorsPanel({
               >
                 {eventsCatalog.map((name) => (
                   <option key={name} value={name}>
-                    {name}
+                    {has(`ai.monitor.event.${name}`) ? t(`ai.monitor.event.${name}`) : name}
                   </option>
                 ))}
               </select>

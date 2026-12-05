@@ -10,6 +10,7 @@ import {
 import { PauseIcon, PlayIcon } from "lucide-react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 import { field, inkButton, mono, paper } from "./surfaces";
 import { canPreload } from "../utils/href";
 
@@ -236,7 +237,7 @@ export function AudioPlayer({
           max={duration ?? 0}
           step={0.1}
           value={Math.min(currentTime, duration ?? 0)}
-          aria-label="Seek"
+          aria-label={t("ai.ui.seek")}
           aria-valuetext={`${formatDuration(currentTime)} of ${durationLabel}`}
           disabled={hasError}
           onChange={(event) => {

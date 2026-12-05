@@ -23,6 +23,16 @@ def _scalar(value: str) -> str:
     return json.dumps(text, ensure_ascii=False)
 
 
+def _folder(skill_id: str) -> str:
+    """The Agent Skills name, which is also the directory the framework discovers.
+
+    Lowercase with single hyphens: a product id may use underscores (``model_tuning``), and the
+    framework refuses a ``SKILL.md`` whose ``name`` does not match its directory, printing a spec
+    warning for every such skill on every start.
+    """
+    return str(skill_id).replace('_', '-')
+
+
 def render(spec) -> str:
     """One skill as ``SKILL.md``: frontmatter the harness reads, body it loads on demand."""
     description = str(getattr(spec, 'description', '') or '').strip()
@@ -33,10 +43,11 @@ def render(spec) -> str:
     requires = ' '.join(sorted(str(name) for name in getattr(spec, 'requires', ()) or ()))
     ask_policy = str(getattr(spec, 'ask_policy', 'auto') or 'auto')
     # Agent Skills requires a lowercase name with single hyphens; a product id may use underscores
-    # (`model_tuning`), so the file name is hyphenated and `source_id` keeps the product's spelling.
+    # (`model_tuning`), so the folder and the name are both hyphenated and `source_id` keeps the
+    # product's spelling.
     lines = [
         '---',
-        f'name: {_scalar(str(spec.id).replace("_", "-"))}',
+        f'name: {_scalar(_folder(spec.id))}',
         f'description: {_scalar(description)}',
         'metadata:',
         f'  source_id: {_scalar(spec.id)}',
@@ -57,7 +68,8 @@ def sync(root: str | Path, specs: dict) -> list[str]:
     base = Path(root) / 'skills'
     changed: list[str] = []
     for skill_id, spec in specs.items():
-        folder = base / str(skill_id)
+        folder = base / _folder(skill_id)
+        _drop_legacy(base, str(skill_id), folder)
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / 'SKILL.md'
         text = render(spec)
@@ -66,3 +78,20 @@ def sync(root: str | Path, specs: dict) -> list[str]:
         path.write_text(text, encoding='utf-8')
         changed.append(str(skill_id))
     return changed
+
+
+def _drop_legacy(base: Path, skill_id: str, folder: Path) -> None:
+    """Remove an underscore folder written before the hyphen rule.
+
+    The framework discovers directories, so the old ``model_tuning/`` would come back as a SECOND
+    skill whose name does not match its folder — the exact warning this rename removes. Only a
+    folder holding nothing but our generated file is removed.
+    """
+    legacy = base / str(skill_id)
+    if legacy == folder or not legacy.is_dir():
+        return
+    entries = list(legacy.iterdir())
+    if [entry.name for entry in entries] != ['SKILL.md']:
+        return
+    (legacy / 'SKILL.md').unlink()
+    legacy.rmdir()

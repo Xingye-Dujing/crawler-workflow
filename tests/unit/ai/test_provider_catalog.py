@@ -100,6 +100,23 @@ def test_go_catalogue_is_the_chat_completions_subset():
     assert OpenCodeGoProvider._accept_model({'api': {'messages': {}}}) is False
 
 
+def test_zen_catalogue_is_the_chat_completions_free_tier():
+    """Zen is the Console catalogue: the `-free` ids live only here, not on the Go endpoint."""
+    from ai.providers.opencode_zen import SPEC, OpenCodeZenProvider
+
+    assert SPEC.public_models is True
+    assert SPEC.base_url == 'https://opencode.ai/inference/openai/v1/chat/completions'
+    assert SPEC.models_url == 'https://opencode.ai/zen/v1/models'
+    assert any(model.id.endswith('-free') for model in SPEC.models)
+    assert OpenCodeZenProvider._accept_model({'api': {'chat-completions': {}}}) is True
+    assert OpenCodeZenProvider._accept_model({'api': {'responses': {}}}) is False
+
+    from ai.providers import registry
+
+    assert registry.ORDER.index('opencode_zen') > registry.ORDER.index('opencode_go')
+    assert 'opencode_zen' in registry.PROVIDERS
+
+
 def test_go_refresh_carries_the_gateways_own_model_facts():
     """The list endpoint states tools/reasoning/modalities/context; the picker and the gate read it."""
     from ai.providers.opencode_go import SPEC, OpenCodeGoProvider

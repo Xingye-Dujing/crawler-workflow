@@ -3,6 +3,7 @@
 import { useCallback, useState, type ComponentProps } from "react";
 import { CheckIcon, Loader2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 import { inkButton, mono, paper } from "./surfaces";
 import { clamp } from "../utils/range";
 import { useReceiptFocus } from "./receipt-focus";
@@ -118,7 +119,7 @@ export function OptionList({
       >
         {chosen.length === 0 ? (
           <span className={cn(mono, "text-muted-foreground px-2 py-2")}>
-            Nothing selected
+            {t("ai.ui.nothingSelected")}
           </span>
         ) : (
           chosen.map((option) => (

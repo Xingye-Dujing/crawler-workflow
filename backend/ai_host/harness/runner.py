@@ -130,6 +130,12 @@ class HarnessRunner:
                 return
             if mode == 'messages':
                 token, _meta = chunk
+                # The `messages` stream also yields each ToolMessage. Its content is the tool's
+                # answer, which `updates` already projects as a `tool_result` block; emitting it
+                # here as assistant text printed the same JSON twice — once in the card, once as
+                # a raw paragraph under it.
+                if isinstance(token, ToolMessage):
+                    continue
                 for kind, text in _blocks(getattr(token, 'content', '')):
                     yield {'type': kind, 'text': text}
                 continue

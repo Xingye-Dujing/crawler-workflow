@@ -26,6 +26,7 @@ ZH = {
     'ai.traceNoResult': '这条追踪还没有已定稿的节点结果，先让节点跑完再套用',
     'ai.provider.deepseek': 'DeepSeek 直连',
     'ai.provider.opencode_go': 'OpenCode Go',
+    'ai.provider.opencode_zen': 'OpenCode Zen',
     'ai.provider.openrouter': 'OpenRouter',
     'ai.provider.ollama': '本地 Ollama',
     'ai.providerNote.deepseek': (
@@ -35,6 +36,10 @@ ZH = {
     'ai.providerNote.opencode_go': (
         'OpenCode Go 订阅通道（Go / Go Plus / Go Teams），面向编码代理流量，通用分析对话可能被限流；'
         '这里只列出能用 Chat Completions 调用的模型，用量从套餐额度里扣。'
+    ),
+    'ai.providerNote.opencode_zen': (
+        'OpenCode Console（Zen）目录：按量付费的额度，另有免费档。免费档模型按官方说明可能需要官方客户端，'
+        '网关拒绝时会原样报出原因；模型列表每次从 /zen/v1/models 实时读取，只列能用 Chat Completions 调用的模型。'
     ),
     'ai.providerNote.openrouter': '现有 OpenAI 兼容通道；免费模型可用，但没有服务端联网与文件能力。',
     'ai.providerNote.ollama': '本机守护进程；云端模式无法使用。',
@@ -214,6 +219,7 @@ EN = {
     'ai.traceNoResult': 'This trace has no settled node result yet; let the node finish before applying one',
     'ai.provider.deepseek': 'DeepSeek API',
     'ai.provider.opencode_go': 'OpenCode Go',
+    'ai.provider.opencode_zen': 'OpenCode Zen',
     'ai.provider.openrouter': 'OpenRouter',
     'ai.provider.ollama': 'Local Ollama',
     'ai.providerNote.deepseek': (
@@ -225,6 +231,11 @@ EN = {
         'OpenCode Go subscription (Go / Go Plus / Go Teams), tuned for coding-agent traffic; general '
         'analysis chat may be rate-limited. Only Chat Completions models are listed; usage draws on '
         'the plan allowance.'
+    ),
+    'ai.providerNote.opencode_zen': (
+        'OpenCode Console (Zen): pay-per-use credits plus a free tier. The official docs say free-tier '
+        "models may require the OpenCode client, and a refusal is the gateway's own sentence. The list "
+        'is read live from /zen/v1/models; only Chat Completions models are listed.'
     ),
     'ai.providerNote.openrouter': (
         'The existing OpenAI-compatible route; free models work, but there is no server-side web or file capability.'

@@ -670,7 +670,7 @@ function ToolFallbackApprovalQuestions({
           onClick={send}
           disabled={locked || !complete}
         >
-          Send
+          {t("ai.send")}
         </Button>
         {dismissible ? (
           <Button
@@ -680,7 +680,7 @@ function ToolFallbackApprovalQuestions({
             onClick={onDismiss}
             disabled={locked}
           >
-            Dismiss
+            {t("ai.ui.dismiss")}
           </Button>
         ) : null}
       </div>
@@ -963,7 +963,7 @@ function ToolFallbackApprovalImpl({
       onClick={dismiss}
       disabled={locked}
     >
-      Dismiss
+      {t("ai.ui.dismiss")}
     </Button>
   ) : null;
 
@@ -995,7 +995,7 @@ function ToolFallbackApprovalImpl({
             onClick={submitAnswer}
             disabled={locked}
           >
-            Send
+            {t("ai.send")}
           </Button>
           {dismissButton}
         </div>
@@ -1070,7 +1070,7 @@ function ToolFallbackApprovalImpl({
             onClick={() => respondWithOption(confirming)}
             disabled={locked}
           >
-            Confirm
+            {t("ai.ui.confirm")}
           </Button>
           <Button
             size="sm"
@@ -1082,7 +1082,7 @@ function ToolFallbackApprovalImpl({
             }}
             disabled={locked}
           >
-            Back
+            {t("ai.ui.back")}
           </Button>
         </div>
       </div>
@@ -1130,7 +1130,7 @@ function ToolFallbackApprovalImpl({
               onClick={() => respond(false)}
               disabled={locked}
             >
-              Deny
+              {t("ai.ui.deny")}
             </Button>
           )}
           {!acceptsText && dismissButton}
@@ -1184,7 +1184,7 @@ function ToolFallbackApprovalImpl({
           onClick={() => respond(true)}
           disabled={locked}
         >
-          Allow
+          {t("ai.ui.allow")}
         </Button>
         <Button
           size="sm"
@@ -1193,7 +1193,7 @@ function ToolFallbackApprovalImpl({
           onClick={() => respond(false)}
           disabled={locked}
         >
-          Deny
+          {t("ai.ui.deny")}
         </Button>
       </div>
       {answerField}

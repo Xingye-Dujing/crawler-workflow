@@ -3,6 +3,7 @@
 import type { ComponentProps } from "react";
 import { ArrowUpRightIcon, FileTextIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 import { mono, paper, ShimmerLabel } from "./surfaces";
 
 export function ArtifactCard({
@@ -50,7 +51,7 @@ export function ArtifactCard({
             )}
           >
             <ShimmerLabel className="relative inline-block leading-none">
-              Writing
+              {t("ai.ui.writing")}
             </ShimmerLabel>
             <span>·</span>
             <span className="tabular-nums">{words} words</span>

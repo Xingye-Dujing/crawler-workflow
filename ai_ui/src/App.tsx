@@ -23,6 +23,7 @@ import {
   PlusIcon,
   SettingsIcon,
   SparklesIcon,
+  SquareIcon,
   XIcon,
 } from 'lucide-react'
 
@@ -486,14 +487,21 @@ function ComposerControls({
         </button>
       ) : null}
       {session.running ? (
-        <button
-          type="button"
-          className="text-muted-foreground hover:text-foreground ms-auto inline-flex items-center gap-1 text-[11px]"
-          onClick={() => void session.stop()}
-        >
-          <Loader2Icon className="size-3 animate-spin" />
-          {t('ai.stopping')}
-        </button>
+        session.stopping ? (
+          <span className="text-muted-foreground ms-auto inline-flex items-center gap-1 text-[11px]">
+            <Loader2Icon className="size-3 animate-spin" />
+            {t('ai.stopping')}
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground ms-auto inline-flex items-center gap-1 text-[11px]"
+            onClick={() => void session.stop()}
+          >
+            <SquareIcon className="size-3 fill-current" />
+            {t('ai.stop')}
+          </button>
+        )
       ) : null}
       </div>
     </div>

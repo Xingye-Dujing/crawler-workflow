@@ -6,6 +6,7 @@ from ai.errors import AIError
 from ai.providers.deepseek import DeepSeekProvider
 from ai.providers.ollama import OllamaProvider
 from ai.providers.opencode_go import OpenCodeGoProvider
+from ai.providers.opencode_zen import OpenCodeZenProvider
 from ai.providers.openrouter import OpenRouterProvider
 from i18n import t
 
@@ -14,13 +15,15 @@ PROVIDERS = {
     for provider in (
         DeepSeekProvider(),
         OpenCodeGoProvider(),
+        OpenCodeZenProvider(),
         OpenRouterProvider(),
         OllamaProvider(),
     )
 }
 
-#: Stable order for the picker: the full API first, then the subscription, then the fallbacks.
-ORDER = ('deepseek', 'opencode_go', 'openrouter', 'ollama')
+#: Stable order for the picker: the full API first, then the subscription and the Console catalogue,
+#: then the fallbacks.
+ORDER = ('deepseek', 'opencode_go', 'opencode_zen', 'openrouter', 'ollama')
 
 
 def get_provider(provider_id: str):
@@ -56,7 +59,7 @@ def local_transport_refusal(provider_id: str) -> str:
     """A cloud host's refusal for a local-only provider, or ``''`` when it may run.
 
     The old ``runtime.transport`` folded every name except ``openrouter`` into "local"; with
-    three remote providers that would refuse DeepSeek and Go on a cloud host for no reason.
+    four remote providers that would refuse DeepSeek and Go on a cloud host for no reason.
     """
     provider = PROVIDERS.get(str(provider_id or '').strip())
     if provider is None:

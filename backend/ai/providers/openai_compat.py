@@ -306,10 +306,29 @@ class OpenAICompatibleProvider(Provider):
 
     @staticmethod
     def _model_entry(row: dict) -> dict:
-        """One catalogue row as the panel's model option; a subclass adds what its wire states.
+        """One catalogue row as the panel's model option, with the facts the gateway states.
 
-        The gateway's ``/models`` is the authoritative list, so whatever it publishes about a model
-        (context window, vision, reasoning) must travel with that model or a trilingual catalogue of
-        flags goes stale the day a model ships. The base answer is the two keys every picker needs.
+        An OpenAI-compatible ``/models`` may publish only an id (native OpenAI) or a full record
+        (OpenCode's catalogue: context, tools, reasoning, image input). Whatever it states travels
+        with the model, in the product's capability vocabulary, so a picker entry is never stale
+        about a model the gateway already describes.
         """
-        return {'id': str(row['id']), 'label': str(row.get('name') or row['id'])}
+        capabilities: set[str] = set()
+        stated = row.get('capabilities') if isinstance(row.get('capabilities'), dict) else {}
+        if (stated.get('tools') or {}).get('supported'):
+            capabilities |= {'tools', 'ask_user'}
+        if (stated.get('reasoning') or {}).get('supported'):
+            capabilities.add('thinking')
+        modalities = row.get('modalities') if isinstance(row.get('modalities'), dict) else {}
+        if any(str(item).startswith('image') for item in modalities.get('input') or ()):
+            capabilities |= {'vision', 'inline_images'}
+        limit = row.get('limit') if isinstance(row.get('limit'), dict) else {}
+        entry = {'id': str(row['id']), 'label': str(row.get('name') or row['id'])}
+        try:
+            context = int(limit.get('context') or 0)
+        except (TypeError, ValueError):
+            context = 0
+        if context > 0:
+            entry['max_context'] = context
+        entry['capabilities'] = sorted(capabilities)
+        return entry

@@ -3,6 +3,7 @@
 import type { ComponentProps } from "react";
 import { CheckIcon, CloudOffIcon, Loader2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 import { mono, paper } from "./surfaces";
 
 export type ConnectionPhase = "online" | "dropped" | "reconnecting" | "resumed";
@@ -40,14 +41,14 @@ export function ConnectionState({
         <>
           <CloudOffIcon className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
           <span className="min-w-0 flex-1 text-[13px]">
-            Connection lost. The run kept going on the server.
+            {t("ai.ui.connectionLost")}
           </span>
           <button
             type="button"
             onClick={onRetry}
             className="text-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground/95 shrink-0 rounded-sm px-2.5 py-1 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96]"
           >
-            Reconnect
+            {t("ai.ui.reconnect")}
           </button>
         </>
       )}
@@ -55,7 +56,7 @@ export function ConnectionState({
       {phase === "reconnecting" && (
         <>
           <Loader2Icon className="text-muted-foreground size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
-          <span className="min-w-0 flex-1 text-[13px]">Reconnecting</span>
+          <span className="min-w-0 flex-1 text-[13px]">{t("ai.ui.reconnecting")}</span>
           {attempt !== undefined && (
             <span
               className={cn(

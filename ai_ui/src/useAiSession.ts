@@ -77,6 +77,9 @@ export function useAiSession() {
   const [activeId, setActiveId] = useState('')
   const [items, setItems] = useState<Item[]>([])
   const [running, setRunning] = useState(false)
+  //: True only between the reader's 停止 and the turn's end — the label must say 停止 while the
+  //: turn streams, and 正在停止 only while a stop is actually in flight.
+  const [stopping, setStopping] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [references, setReferences] = useState<Reference[]>([])
@@ -218,6 +221,7 @@ export function useAiSession() {
         if (abortRef.current === controller) {
           abortRef.current = null
           setRunning(false)
+          setStopping(false)
         }
       }
     },
@@ -309,7 +313,9 @@ export function useAiSession() {
               entry.status = 'running'
             })
           }
-          await startStream(`/turns/${encodeURIComponent(active)}/events?after=0`, undefined, id2, 'get')
+          // The reattach is a live stream, not part of loading this conversation: awaiting it here
+          // keeps the thread list in its "switching" state for as long as the turn streams.
+          void startStream(`/turns/${encodeURIComponent(active)}/events?after=0`, undefined, id2, 'get')
         }
       } catch (failure) {
         setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
@@ -329,6 +335,8 @@ export function useAiSession() {
     setReferences([])
     setError('')
     setRunning(false)
+    setStopping(false)
+    setLoading(false)
   }, [stopStream])
 
   const addReference = useCallback((row: Reference) => {
@@ -375,7 +383,8 @@ export function useAiSession() {
       } catch (failure) {
         setError((failure as Error).message)
       } finally {
-        if (activeRef.current === id) setLoading(false)
+        // A reader who moved to a new chat must not inherit this trace loop's "loading" state.
+        if (activeRef.current === id || !activeRef.current) setLoading(false)
       }
     },
     [stopStream],
@@ -539,10 +548,11 @@ export function useAiSession() {
   }
 
   const stop = useCallback(async () => {
+    setStopping(true)
     try {
       await post('/stop', { conversation_id: activeRef.current })
     } catch {
-      // a stop the server already performed is still a stop
+      // no live runner: the reattached stream settles and ends on its own, which clears the flag
     }
   }, [])
 
@@ -608,6 +618,7 @@ export function useAiSession() {
     activeId,
     items,
     running,
+    stopping,
     loading,
     error,
     config,

@@ -25,6 +25,7 @@ import type {
   ImageMessagePartComponent,
 } from "@assistant-ui/react";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 import { hostOf, safeHref } from "../utils/href";
 
 const extensionForMimeType = (mimeType?: string): string => {
@@ -470,7 +471,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
         role="button"
         tabIndex={0}
         className="aui-image-zoom-trigger cursor-zoom-in"
-        aria-label="Click to zoom image"
+        aria-label={t("ai.ui.zoomImage")}
       >
         {children}
       </div>
@@ -483,7 +484,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
             aria-modal="true"
             className="aui-image-zoom-overlay fade-in animate-in fixed inset-0 z-50 flex items-center justify-center bg-(--scrim) duration-200"
             onClick={handleClose}
-            aria-label="Zoomed image"
+            aria-label={t("ai.ui.zoomedImage")}
           >
             <picture className="contents">
               <img
@@ -500,7 +501,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
             <button
               ref={closeRef}
               type="button"
-              aria-label="Close zoomed image"
+              aria-label={t("ai.ui.closeZoom")}
               onClick={(e) => {
                 e.stopPropagation();
                 handleClose();
@@ -547,7 +548,7 @@ function ImageContentFilterError({
       )}
     >
       <ShieldAlertIcon className="text-muted-foreground size-8" />
-      <p className="text-sm font-medium">Image could not be generated</p>
+      <p className="text-sm font-medium">{t("ai.ui.imageFailed")}</p>
       {reason && <p className="text-muted-foreground text-xs">{reason}</p>}
     </div>
   );
@@ -583,7 +584,7 @@ function RegenerateButton({
       }}
       disabled={isRegenerating}
       data-slot="image-regenerate"
-      aria-label="Regenerate image"
+      aria-label={t("ai.ui.regenerateImage")}
       className="hover:bg-muted inline-flex size-7 items-center justify-center rounded disabled:opacity-50"
     >
       <RefreshCwIcon
@@ -603,7 +604,7 @@ function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
         type="button"
         onClick={() => downloadImagePart(part)}
         data-slot="image-download"
-        aria-label="Download image"
+        aria-label={t("ai.ui.downloadImage")}
         className="hover:bg-muted inline-flex size-7 items-center justify-center rounded-sm"
       >
         <DownloadIcon className="size-4" />
@@ -614,7 +615,7 @@ function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
           copyImagePart(part).catch(() => {});
         }}
         data-slot="image-copy"
-        aria-label="Copy image"
+        aria-label={t("ai.ui.copyImage")}
         className="hover:bg-muted inline-flex size-7 items-center justify-center rounded-sm"
       >
         <CopyIcon className="size-4" />

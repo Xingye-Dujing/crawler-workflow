@@ -80,7 +80,7 @@ def test_providers_and_models_are_the_product_catalog(facade, monkeypatch):
 
 
 def test_bootstrap_adopts_the_live_catalogue_of_a_public_models_provider(boot_facade, monkeypatch):
-    """The picker is painted from bootstrap, so Go's own list must replace the fallback there."""
+    """The picker is painted from bootstrap, so the gateway's own list must replace the fallback."""
     from ai.providers import registry
 
     space = boot_facade
@@ -90,6 +90,10 @@ def test_bootstrap_adopts_the_live_catalogue_of_a_public_models_provider(boot_fa
         {'id': 'glm-5.4', 'label': 'GLM-5.4', 'max_context': 1_000_000, 'capabilities': ['tools', 'thinking']},
         {'id': 'fresh-free', 'label': 'Fresh Free', 'max_context': 262_144, 'capabilities': ['tools']},
     ]
+    # Every provider that publishes its catalogue is read; pin the other one so this measures Go.
+    others = [item for item in registry.PROVIDERS.values() if item.spec.public_models and item is not provider]
+    for item in others:
+        monkeypatch.setattr(item, 'list_models', lambda api_key='', host='', timeout=0: [])
     monkeypatch.setattr(provider, 'list_models', lambda api_key='', host='', timeout=0: live)
     try:
         answer = space.bootstrap('a1')
@@ -110,7 +114,9 @@ def test_a_catalogue_that_cannot_be_read_keeps_the_declared_list(boot_facade, mo
     def offline(**_kwargs):
         raise OSError('offline')
 
-    monkeypatch.setattr(provider, 'list_models', offline)
+    for item in registry.PROVIDERS.values():
+        if item.spec.public_models:
+            monkeypatch.setattr(item, 'list_models', offline)
     answer = space.bootstrap('a1')
 
     row = next(item for item in answer['providers'] if item['id'] == 'opencode_go')
