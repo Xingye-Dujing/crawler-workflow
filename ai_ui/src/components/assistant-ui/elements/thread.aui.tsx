@@ -299,7 +299,7 @@ const PendingDecisionTray: FC = () => {
         </p>
         <button
           type="button"
-          className="text-muted-foreground hover:text-foreground shrink-0 text-[11px]"
+          className="text-muted-foreground hover:text-foreground shrink-0 border-0 bg-transparent text-[11px]"
           aria-label={t("ai.close")}
           onClick={() => setHidden(true)}
         >
@@ -332,7 +332,7 @@ const PendingDecisionTray: FC = () => {
         {decision.questions.length > 1 ? (
           <button
             type="button"
-            className="text-muted-foreground hover:text-foreground text-[11px] underline-offset-2 hover:underline"
+            className="text-muted-foreground hover:text-foreground border-0 bg-transparent text-[11px] underline-offset-2 hover:underline"
             onClick={() => {
               document
                 .querySelector<HTMLElement>('[data-decision-card]')
@@ -370,7 +370,7 @@ const QueuedTurns: FC = () => {
           {!row.files.length ? (
             <button
               type="button"
-              className="text-muted-foreground hover:text-foreground shrink-0 text-[10.5px] underline-offset-2 hover:underline"
+              className="text-muted-foreground hover:text-foreground shrink-0 border-0 bg-transparent text-[10.5px] underline-offset-2 hover:underline"
               onClick={() => void session.steerQueued(row.id)}
             >
               {t("ai.queueSteer")}
@@ -378,7 +378,7 @@ const QueuedTurns: FC = () => {
           ) : null}
           <button
             type="button"
-            className="text-muted-foreground hover:text-foreground shrink-0"
+            className="text-muted-foreground hover:text-foreground shrink-0 border-0 bg-transparent"
             aria-label={t("ai.queueRemove")}
             onClick={() => session.removeQueued(row.id)}
           >
@@ -389,7 +389,7 @@ const QueuedTurns: FC = () => {
       {session.queueHold ? (
         <button
           type="button"
-          className="text-foreground self-start text-[11px] underline-offset-2 hover:underline"
+          className="text-foreground self-start border-0 bg-transparent text-[11px] underline-offset-2 hover:underline"
           onClick={session.resumeQueue}
         >
           {t("ai.queueResume")}
@@ -706,7 +706,7 @@ const ThreadQuestionRail: FC = () => {
           aria-label={t("ai.questionRail", { n: index + 1 })}
           aria-current={index === active ? "true" : undefined}
           className={
-            "pointer-events-auto w-1 rounded-full transition-all duration-150 motion-reduce:transition-none " +
+            "pointer-events-auto w-1 border-0 p-0 rounded-full transition-all duration-150 motion-reduce:transition-none " +
             (index === active
               ? "h-4 bg-foreground/70"
               : "h-1.5 bg-foreground/20 hover:bg-foreground/45")

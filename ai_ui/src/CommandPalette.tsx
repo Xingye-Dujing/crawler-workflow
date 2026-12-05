@@ -28,7 +28,7 @@ export function CommandPalette({ open, onClose, onSessions, onSettings, onMonito
 
   const actions = useMemo<Action[]>(() => {
     const rows: Action[] = [
-      { id: 'new', label: t('ai.newChat'), hint: '⌘/Ctrl N', run: () => session.newChat() },
+      { id: 'new', label: t('ai.newChat'), hint: '', run: () => session.newChat() },
       { id: 'sessions', label: t('ai.sessions'), hint: '', run: onSessions },
       { id: 'studio', label: t('ai.studioTitle'), hint: '', run: onStudio },
       { id: 'settings', label: t('ai.settings'), hint: '', run: onSettings },
@@ -95,7 +95,7 @@ export function CommandPalette({ open, onClose, onSessions, onSettings, onMonito
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('ai.palettePlaceholder')}
             aria-label={t('ai.palettePlaceholder')}
-            className="placeholder:text-muted-foreground/60 min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+            className="placeholder:text-muted-foreground/60 min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none"
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
                 event.preventDefault()
@@ -123,7 +123,7 @@ export function CommandPalette({ open, onClose, onSessions, onSettings, onMonito
                 role="option"
                 aria-selected={index === active}
                 data-active={index === active || undefined}
-                className="hover:bg-foreground/[0.05] data-[active]:bg-foreground/[0.06] flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-[12.5px]"
+                className="hover:bg-foreground/[0.05] data-[active]:bg-foreground/[0.06] flex w-full items-center gap-2 rounded-md border-0 bg-transparent px-2.5 py-1.5 text-start text-[12.5px] outline-none"
                 onMouseEnter={() => setActive(index)}
                 onClick={() => choose(action)}
               >
