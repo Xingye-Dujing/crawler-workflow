@@ -23,7 +23,6 @@ import {
   XIcon,
 } from 'lucide-react'
 
-import { post } from './api'
 import { has, t } from './i18n'
 import { loadPrefs } from './prefs'
 import { toThreadMessage, type Conversation } from './model'
@@ -33,6 +32,7 @@ import { ReferenceChips, ReferencePicker } from './References'
 import { MonitorsPanel, useMonitors } from './Monitors'
 import { RecipeStrip } from './Recipes'
 import { SessionContext, StudioContext, type StudioPreset } from './session-context'
+import { SettingsPanel } from './Settings'
 import { Studio } from './Studio'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
@@ -307,6 +307,11 @@ function ComposerControls({
   const provider = providers.find((row) => row.id === session.config.provider)
   const models = provider?.models || []
   const skills = session.bootstrap?.skills || []
+  const capabilities = provider?.capabilities || []
+  /* A local model never thinks here (the server forces it off), and a provider without the
+     capability must not offer a switch that does nothing. */
+  const thinkingOn = session.config.thinking && !provider?.local_only && capabilities.includes('thinking')
+  const searchOn = session.config.search && capabilities.includes('web_search')
   const [skillsOpen, setSkillsOpen] = useState(false)
 
   return (
@@ -397,12 +402,13 @@ function ComposerControls({
       <button
         type="button"
         className={
-          'inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] transition-colors ' +
-          (session.config.thinking
+          'inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ' +
+          (thinkingOn
             ? 'border-border bg-foreground/[0.05] text-foreground shadow-[inset_0_-2px_0_var(--ink)]'
             : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground')
         }
-        aria-pressed={session.config.thinking}
+        aria-pressed={thinkingOn}
+        disabled={Boolean(provider?.local_only) || !capabilities.includes('thinking')}
         onClick={() => session.updateConfig({ thinking: !session.config.thinking })}
       >
         <BrainIcon className="size-3" />
@@ -411,12 +417,13 @@ function ComposerControls({
       <button
         type="button"
         className={
-          'inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] transition-colors ' +
-          (session.config.search
+          'inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ' +
+          (searchOn
             ? 'border-border bg-foreground/[0.05] text-foreground shadow-[inset_0_-2px_0_var(--ink)]'
             : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground')
         }
-        aria-pressed={session.config.search}
+        aria-pressed={searchOn}
+        disabled={!capabilities.includes('web_search')}
         onClick={() => session.updateConfig({ search: !session.config.search })}
       >
         <GlobeIcon className="size-3" />
@@ -447,134 +454,5 @@ function ComposerControls({
   )
 }
 
-function SettingsPanel({ session, onClose }: { session: Session; onClose: () => void }) {
-  const providers = session.bootstrap?.providers || []
-  const [provider, setProvider] = useState(session.config.provider)
-  const [keys, setKeys] = useState<Record<string, string>>(() => loadPrefs().keys)
-  const [scope, setScope] = useState(String(session.bootstrap?.settings?.ai_context_scope || 'summary'))
-  const [test, setTest] = useState('')
-  const [testing, setTesting] = useState(false)
-  const capabilities = providers.find((row) => row.id === provider)?.capabilities || []
+/* ─── The rest of the session ui lives in its own modules ─────────────────── */
 
-  const save = () => {
-    for (const [id, value] of Object.entries(keys)) session.saveProviderKey(id, value)
-    void post('/settings', { key: 'ai_context_scope', value: scope }).catch(() => undefined)
-    onClose()
-  }
-
-  const runTest = async () => {
-    const row = providers.find((item) => item.id === provider)
-    const model = loadPrefs().models[provider] || row?.models?.[0]?.id || ''
-    setTesting(true)
-    setTest('')
-    try {
-      const result = await post<{ text?: string; ok?: boolean }>(`/providers/${encodeURIComponent(provider)}/test`, {
-        model,
-        api_key: keys[provider] || '',
-      })
-      setTest(String(result.text || 'ok'))
-    } catch (failure) {
-      setTest((failure as Error).message)
-    } finally {
-      setTesting(false)
-    }
-  }
-
-  return (
-    <div
-      data-slot="settings-panel"
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
-    >
-      <div className="border-border bg-card flex w-[min(92vw,420px)] flex-col gap-3 rounded-lg border p-4 shadow-(--shadow)">
-        <div className="flex items-center justify-between">
-          <div className="text-sm font-medium">{t('ai.settings')}</div>
-          <button type="button" className="hover:bg-foreground/[0.06] rounded-sm p-1" onClick={onClose}>
-            <XIcon className="size-4" />
-          </button>
-        </div>
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted-foreground">{t('ai.provider')}</span>
-          <select
-            className="border-border bg-background rounded-md border px-2 py-1.5 text-[13px]"
-            value={provider}
-            onChange={(event) => setProvider(event.target.value)}
-          >
-            {providers.map((row) => (
-              <option key={row.id} value={row.id}>
-                {providerName(row)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {providers.find((row) => row.id === provider)?.requires_key ? (
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-muted-foreground">{t('ai.key')}</span>
-            <input
-              type="password"
-              autoComplete="off"
-              className="border-border bg-background rounded-sm border px-2 py-1.5 font-mono text-[12px]"
-              value={keys[provider] || ''}
-              onChange={(event) => setKeys((previous) => ({ ...previous, [provider]: event.target.value }))}
-            />
-          </label>
-        ) : null}
-        {capabilities.length ? (
-          <div className="flex flex-col gap-1 text-xs">
-            <span className="text-muted-foreground">{t('ai.permissionsTitle')}</span>
-            <div className="flex flex-wrap gap-1">
-              {capabilities.map((capability) => (
-                <span
-                  key={capability}
-                  className="border-border text-muted-foreground rounded-sm border px-1.5 py-0.5 text-[10px]"
-                >
-                  {has(`ai.cap.${capability}`) ? t(`ai.cap.${capability}`) : capability}
-                </span>
-              ))}
-            </div>
-          </div>
-        ) : null}
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted-foreground">{t('ai.contextScope')}</span>
-          <select
-            className="border-border bg-background rounded-md border px-2 py-1.5 text-[13px]"
-            value={scope}
-            onChange={(event) => setScope(event.target.value)}
-          >
-            <option value="off">{t('ai.contextOff')}</option>
-            <option value="summary">{t('ai.contextSummary')}</option>
-            <option value="full">{t('ai.contextFull')}</option>
-          </select>
-        </label>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="border-border text-muted-foreground hover:text-foreground rounded-md border px-2 py-1 text-xs disabled:opacity-40"
-            disabled={testing}
-            onClick={() => void runTest()}
-          >
-            {testing ? <Loader2Icon className="size-3 animate-spin" /> : t('ai.test')}
-          </button>
-          <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{test}</span>
-        </div>
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            className="border-border text-muted-foreground rounded-md border px-3 py-1 text-xs"
-            onClick={onClose}
-          >
-            {t('dialog.cancel')}
-          </button>
-          <button
-            type="button"
-            className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-3 py-1 text-xs"
-            onClick={save}
-          >
-            {t('ai.save')}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}

@@ -51,6 +51,7 @@ type ComposerConfig = {
   skills: string[]
   thinking: boolean
   search: boolean
+  localOnly: boolean
 }
 
 type ConversationPayload = {
@@ -84,6 +85,7 @@ export function useAiSession() {
       skills: prefs.skills,
       thinking: prefs.thinking,
       search: prefs.search,
+      localOnly: prefs.localOnly,
     }
   })
 
@@ -383,6 +385,10 @@ export function useAiSession() {
       if ((!trimmed && !files.length) || runningRef.current) return false
       const prefs = loadPrefs()
       const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
+      if (config.localOnly && provider && !provider.local_only) {
+        setError(t('ai.localOnlyBlocked'))
+        return false
+      }
       if (provider?.requires_key && !prefs.keys[config.provider]) {
         setError(t('ai.keyMissing'))
         return false
@@ -413,7 +419,7 @@ export function useAiSession() {
         provider: config.provider,
         model: config.model,
         api_key: prefs.keys[config.provider] || '',
-        thinking: config.thinking,
+        thinking: config.thinking && !provider?.local_only && (provider?.capabilities || []).includes('thinking'),
         web_search: config.search && (provider?.capabilities || []).includes('web_search'),
         agent_mode: 'build',
         skills: config.skills,
@@ -492,6 +498,10 @@ export function useAiSession() {
     if (!activeRef.current) return
     const prefs = loadPrefs()
     const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
+    if (config.localOnly && provider && !provider.local_only) {
+      setError(t('ai.localOnlyBlocked'))
+      return
+    }
     if (provider?.requires_key && !prefs.keys[config.provider]) {
       setError(t('ai.keyMissing'))
       return
@@ -515,6 +525,7 @@ export function useAiSession() {
         skills: next.skills,
         thinking: next.thinking,
         search: next.search,
+        localOnly: next.localOnly,
       })
       return next
     })
