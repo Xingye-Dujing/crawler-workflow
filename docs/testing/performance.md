@@ -12,7 +12,7 @@
 | 层级 | 命令 | 预算 | 最近一次 |
 |---|---|---|---|
 | fast | `python -m pytest -q` | ≤ 12 分钟 | **12,717 passed / 7 skipped / 377 deselected in 621.91s (10:21)**（AI 面板切换后；旧面板 integration/live 用例已删除） |
-| device | `python -m pytest -q -m "integration or live_ollama"` | ≤ 20 分钟 | 本批未运行（需要本机 Chrome/Ollama） |
+| device | `python -m pytest -q -m "integration or live_ollama"` | ≤ 20 分钟 | 完整 tier 未跑；`test_ui_layout.py` 单文件 162 passed in 76.15s（本机 Chrome） |
 
 > 读数包含 P12 的项目绑定、AI 面板切换后的最终套件（旧 `js/ai` 的单元/浏览器用例已随面板删除）。
 

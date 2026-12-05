@@ -119,6 +119,8 @@
 - **并发回合**：`turn_inbox` 存储存在但 `HarnessService.turn` 未接线；第二条消息会直接开新一轮。
 - **AI 面板**：assistant-ui 岛是首页面板（`#ai-root` + `/assistant/island.js|css`），外部入口经
   `window.CixiAiPanel` 命令，旧 `js/ai/*.js` 与 `css/ai.css` 已删除；`/ai2` 保留为预览页。
+  设备层用例在 `tests/integration/test_ui_layout.py`：首页挂载与宿主桥、顶栏开关（含 prefs）、
+  键盘改宽并跨刷新、全屏/Escape、askAbout 预填不发送。
 - **断线续传的服务端半边**：`/turns/<id>/events` 能重放已写入的事件，但一次运行的生成器绑在发起请求的
   线程上；读者断开后 turn 可能停在 `streaming`，`/conversations` 的 `settle_streams` 又只在没有 active turn
   时执行。面板重连会显示“运行中”而没有新事件。修法是把 run 与请求解耦，或让 settle 能证明没有写者。

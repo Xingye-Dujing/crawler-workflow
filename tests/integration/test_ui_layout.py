@@ -6039,3 +6039,165 @@ def test_the_crawl_panel_offers_platform_then_engine_then_function(app_url, driv
             assert row['modeKeys'] == row['expectedModes'], (
                 f"{row['platform']}: the function list is not the new engine's list: {row}"
             )
+
+
+# ─── the AI island: the homepage panel ──────────────────────────────────────
+# The old hand-written panel's device cases were deleted with it; these drive the assistant-ui
+# island on the real homepage, because a bundle that builds is not yet a panel that opens.
+
+
+def _island_prefs(driver):
+    """Reset the browser-local AI prefs the dock reads, then reload into a known state."""
+    driver.execute_script(
+        """
+        localStorage.setItem('crawler_ai_workspace', JSON.stringify({
+            provider: 'deepseek', conversation: '', open: false, width: 520, full: false, pinned: false,
+        }));
+        """
+    )
+    driver.refresh()
+    state = _wait_for_boot(driver)
+    assert _booted(state), f'the page never finished booting after the prefs reset: {state}'
+    _apply_viewport(driver)
+    assert _wait_js(driver, "typeof window.CixiAiPanel === 'object'"), 'the island never mounted'
+    assert _wait_js(driver, 'window.CixiAiPanel.isBusy() === false'), 'a turn was already running'
+
+
+def _wait_js(driver, expression, seconds=10):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if driver.execute_script('return (' + expression + ');'):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def _island_button(driver, label_key):
+    """Click a dock-header control by its catalogue word (the page may run in either language)."""
+    clicked = driver.execute_script(
+        """
+        const key = arguments[0];
+        const lang = document.body.dataset.lang || (document.documentElement.lang.startsWith('zh') ? 'zh' : 'en');
+        const dict = (globalThis.I18N_CATALOGUES || []).reduce(
+            (out, c) => Object.assign(out, (lang === 'en' ? c.en : c.zh) || {}), {});
+        const label = dict[key] || key;
+        const button = Array.from(document.querySelectorAll('[data-slot=ai-dock] .cixi-ai-root header button'))
+            .find((item) => (item.getAttribute('aria-label') || '') === label);
+        if (button) button.click();
+        return Boolean(button);
+        """,
+        label_key,
+    )
+    assert clicked, f'the dock header has no control labelled {label_key}'
+
+
+def _open_island(driver):
+    driver.execute_script("document.getElementById('btn-ai-workspace').click()")
+    assert _wait_js(driver, "!!document.querySelector('[data-slot=ai-dock]')"), 'the launcher did not open the dock'
+
+
+def test_the_homepage_mounts_the_island_with_its_host_bridge(driver, app_url):
+    _set_viewport(driver, 1366, 900)
+    _load_app(driver, app_url)
+    assert _wait_js(driver, "document.getElementById('ai-root') !== null")
+    assert _wait_js(driver, "typeof window.CixiAiPanel === 'object'"), 'the island module never installed its facade'
+    assert driver.execute_script(
+        "return ['workflow','canvas','LayoutStrategy','showDialog','renderChartPreview']"
+        '.every((name) => name in (window.__cixiHost || {}))'
+    ), 'the page did not lend its writers to the island'
+    assert (
+        driver.execute_script('return Array.from(document.scripts).filter((s) => /\\/js\\/ai\\//.test(s.src)).length')
+        == 0
+    ), 'the homepage still loads a classic AI panel script'
+    assert driver.execute_script('return (window.__bootErrors || []).slice()') == [], 'the page reported a load error'
+
+
+def test_the_dock_opens_closes_and_reopens_from_the_top_menu(driver, app_url):
+    _set_viewport(driver, 1366, 900)
+    _load_app(driver, app_url)
+    _island_prefs(driver)
+    assert driver.execute_script("return !document.querySelector('[data-slot=ai-dock]')"), 'the dock started open'
+    _open_island(driver)
+    assert (
+        driver.execute_script("return getComputedStyle(document.querySelector('[data-slot=ai-dock]')).width") == '520px'
+    ), 'the saved width is not the one the dock paints'
+    assert driver.execute_script("return document.querySelector('.cixi-ai-root textarea') !== null"), (
+        'the island did not render its composer inside the dock'
+    )
+    assert driver.execute_script("return JSON.parse(localStorage.getItem('crawler_ai_workspace')).open === true"), (
+        'opening the dock must be remembered'
+    )
+    _island_button(driver, 'ai.close')
+    assert _wait_js(driver, "!document.querySelector('[data-slot=ai-dock]')"), 'the dock did not close'
+    assert driver.execute_script("return JSON.parse(localStorage.getItem('crawler_ai_workspace')).open === false"), (
+        'closing the dock must be remembered'
+    )
+    _open_island(driver)
+    assert driver.execute_script("return !document.querySelector('[data-slot=ai-dock]').hidden")
+
+
+def test_the_dock_is_resized_by_keyboard_and_the_width_survives_a_reload(driver, app_url):
+    _set_viewport(driver, 1366, 900)
+    _load_app(driver, app_url)
+    _island_prefs(driver)
+    _open_island(driver)
+    driver.execute_script(
+        "document.querySelector('[data-slot=ai-dock-resizer]').dispatchEvent("
+        "new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))"
+    )
+    assert _wait_js(driver, "getComputedStyle(document.querySelector('[data-slot=ai-dock]')).width === '540px'"), (
+        'the keyboard resize did not widen the dock'
+    )
+    assert driver.execute_script("return JSON.parse(localStorage.getItem('crawler_ai_workspace')).width") == 540, (
+        'the dragged width was not persisted'
+    )
+    driver.refresh()
+    state = _wait_for_boot(driver)
+    assert _booted(state), f'the page never finished booting after the reload: {state}'
+    assert _wait_js(driver, "typeof window.CixiAiPanel === 'object'")
+    assert _wait_js(driver, "!!document.querySelector('[data-slot=ai-dock]')"), 'an open dock did not restore'
+    assert (
+        driver.execute_script("return getComputedStyle(document.querySelector('[data-slot=ai-dock]')).width") == '540px'
+    ), 'the reloaded dock lost its width'
+
+
+def test_full_screen_is_a_class_and_escape_returns(driver, app_url):
+    _set_viewport(driver, 1366, 900)
+    _load_app(driver, app_url)
+    _island_prefs(driver)
+    _open_island(driver)
+    _island_button(driver, 'ai.fullscreen')
+    assert _wait_js(driver, "document.querySelector('[data-slot=ai-dock]').classList.contains('full')")
+    rect = driver.execute_script(
+        "const r = document.querySelector('[data-slot=ai-dock]').getBoundingClientRect();"
+        'return { left: Math.round(r.left), width: Math.round(r.width) };'
+    )
+    assert rect['left'] == 0 and rect['width'] >= 1280, f'full screen did not fill the viewport: {rect}'
+    driver.execute_script("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))")
+    assert _wait_js(driver, "!document.querySelector('[data-slot=ai-dock]').classList.contains('full')"), (
+        'Escape did not leave full screen'
+    )
+
+
+def test_ask_about_prefills_the_composer_without_sending(driver, app_url):
+    _set_viewport(driver, 1366, 900)
+    _load_app(driver, app_url)
+    _island_prefs(driver)
+    _open_island(driver)
+    driver.execute_script(
+        "window.CixiAiPanel.askAbout({ prompt: 'island probe question', dataset_id: 'ds_island_probe' })"
+    )
+    assert _wait_js(
+        driver,
+        "document.querySelector('.cixi-ai-root textarea')"
+        " && document.querySelector('.cixi-ai-root textarea').value === 'island probe question'",
+    ), 'askAbout did not prefill the question'
+    assert 'ds_island_probe' in driver.execute_script(
+        "return (document.querySelector('.cixi-ai-root') || {}).innerText || ''"
+    ), 'the dataset was not attached as a reference'
+    assert driver.execute_script('return window.CixiAiPanel.isBusy()') is False, 'askAbout sent the turn'
+    # Nothing was sent: the draft is still in the composer (a send clears it) and no turn runs.
+    assert (
+        driver.execute_script("return document.querySelector('.cixi-ai-root textarea').value")
+        == 'island probe question'
+    ), 'the composer cleared the draft without the user sending it'

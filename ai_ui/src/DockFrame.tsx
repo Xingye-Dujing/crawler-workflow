@@ -50,6 +50,8 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
   const [open, setOpen] = useState(() => (standalone ? true : Boolean(loadPrefs().open)))
   const widthRef = useRef(width)
   widthRef.current = width
+  const openRef = useRef(open)
+  openRef.current = open
   const dockRef = useRef<HTMLElement | null>(null)
 
   const show = useCallback(() => {
@@ -89,7 +91,7 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
   useEffect(() => {
     const onOpen = () => show()
     const onClose = () => close()
-    const onToggle = () => setOpen((value) => !value)
+    const onToggle = () => (openRef.current ? close() : show())
     globalThis.addEventListener('cixi:ai-open', onOpen)
     globalThis.addEventListener('cixi:ai-close', onClose)
     globalThis.addEventListener('cixi:ai-toggle', onToggle)
