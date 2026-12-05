@@ -43,6 +43,70 @@ def _blocks(content):
                 yield 'thinking', str(text)
 
 
+def _failure_key(exc) -> tuple[str, int]:
+    """A provider/transport exception as one catalogue key and its HTTP status.
+
+    LangChain wraps a failed request in its own exception classes and the engine runs inside a
+    generator: letting one escape the event stream meant the SSE never started and Flask answered
+    a bare 500 for what is an ordinary "the gateway rejected the key". The classes are matched by
+    name because the vendor packages are optional imports here, and a product error that already
+    names itself keeps its key.
+    """
+    name = type(exc).__name__.lower()
+    status = 0
+    for attr in ('status_code', 'status'):
+        try:
+            status = int(getattr(exc, attr, 0) or 0)
+        except (TypeError, ValueError):
+            status = 0
+        if status:
+            break
+    key = str(getattr(exc, 'key', '') or '')
+    if key:
+        return key, status
+    if status in (401, 403) or 'authentication' in name or 'permissiondenied' in name:
+        return 'ai.unauthorized', status
+    if status == 402 or 'quota' in name:
+        return 'ai.quota', status
+    if status == 404 or 'notfound' in name:
+        return 'ai.modelMissing', status
+    if status == 429 or 'ratelimit' in name:
+        return 'ai.rateLimit', status
+    if status in (400, 422) or 'badrequest' in name or 'unprocessable' in name:
+        return 'ai.badRequest', status
+    if (
+        isinstance(exc, (TimeoutError, ConnectionError))
+        or 'timeout' in name
+        or 'connection' in name
+        or 'network' in name
+    ):
+        return 'ai.network', status
+    if status >= 500 or 'internalserver' in name:
+        return 'ai.server', status
+    return ('ai.http', status) if status else ('ai.turnFailed', 0)
+
+
+def failure_event(exc) -> dict:
+    """One failed turn as the event the panel already renders, with the catalogue's sentence."""
+    from i18n import t
+
+    detail = str(exc)[:300]
+    key, status = _failure_key(exc)
+    # A product error already localized itself (it may need parameters of its own, which the
+    # key alone cannot rebuild here), so its sentence travels as the message.
+    localized = getattr(exc, 'localized', None)
+    if callable(localized):
+        try:
+            return {'type': 'error', 'message': str(localized() or detail), 'detail': detail, 'status': status}
+        except Exception:
+            return {'type': 'error', 'message': detail, 'detail': detail, 'status': status}
+    try:
+        message = t(key, detail=detail, status=status)
+    except Exception:  # a broken catalogue must not replace the failure with a formatting crash
+        message = detail or key
+    return {'type': 'error', 'key': key, 'message': message, 'detail': detail, 'status': status}
+
+
 class HarnessRunner:
     """A projection of one thread's graph; safe to build per request, cheap to discard."""
 
@@ -119,6 +183,8 @@ class HarnessRunner:
         context_token = bind_context(self.tool_context)
         try:
             yield from self._stream(payload)
+        except Exception as exc:  # one turn's failure is one event, never a 500 under a started stream
+            yield failure_event(exc)
         finally:
             reset_context(context_token)
             if guidance_token is not None:

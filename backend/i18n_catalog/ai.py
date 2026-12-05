@@ -38,8 +38,9 @@ ZH = {
         '这里只列出能用 Chat Completions 调用的模型，用量从套餐额度里扣。'
     ),
     'ai.providerNote.opencode_zen': (
-        'OpenCode Console（Zen）目录：按量付费的额度，另有免费档。免费档模型按官方说明可能需要官方客户端，'
-        '网关拒绝时会原样报出原因；模型列表每次从 /zen/v1/models 实时读取，只列能用 Chat Completions 调用的模型。'
+        'OpenCode Console（Zen）目录：按量付费的额度，另有免费档。Zen 用 Console 自己的 Key（与 Go 订阅的 Key 不同）。'
+        '免费档模型按官方说明可能需要官方客户端，网关拒绝时会原样报出原因；模型列表每次从 /zen/v1/models 实时读取，'
+        '只列能用 Chat Completions 调用的模型。'
     ),
     'ai.providerNote.openrouter': '现有 OpenAI 兼容通道；免费模型可用，但没有服务端联网与文件能力。',
     'ai.providerNote.ollama': '本机守护进程；云端模式无法使用。',
@@ -79,6 +80,7 @@ ZH = {
     'ai.http': '供应商返回 HTTP {status}：{detail}',
     'ai.network': '连接供应商失败：{detail}',
     'ai.badResponse': '供应商返回了无法解析的数据：{detail}',
+    'ai.turnFailed': '本轮没有完成：{detail}',
     'ai.workflowDraftInvalid': '工作流草稿无法载入：{detail}',
     'ai.workflowSaveFailed': '工作流无法保存到本账号的 workflows 目录：{detail}',
     'ai.auditLog': 'AI 操作审计：{action} {name}（账号 {account}，会话 {conversation}）',
@@ -233,9 +235,10 @@ EN = {
         'the plan allowance.'
     ),
     'ai.providerNote.opencode_zen': (
-        'OpenCode Console (Zen): pay-per-use credits plus a free tier. The official docs say free-tier '
-        "models may require the OpenCode client, and a refusal is the gateway's own sentence. The list "
-        'is read live from /zen/v1/models; only Chat Completions models are listed.'
+        'OpenCode Console (Zen): pay-per-use credits plus a free tier. Zen takes its own Console key, '
+        "not the Go subscription's. The official docs say free-tier models may require the OpenCode "
+        "client, and a refusal is the gateway's own sentence. The list is read live from "
+        '/zen/v1/models; only Chat Completions models are listed.'
     ),
     'ai.providerNote.openrouter': (
         'The existing OpenAI-compatible route; free models work, but there is no server-side web or file capability.'
@@ -279,6 +282,7 @@ EN = {
     'ai.http': 'The provider answered HTTP {status}: {detail}',
     'ai.network': 'Could not reach the provider: {detail}',
     'ai.badResponse': 'The provider returned unreadable data: {detail}',
+    'ai.turnFailed': 'This turn did not finish: {detail}',
     'ai.workflowDraftInvalid': 'The workflow draft cannot be loaded: {detail}',
     'ai.workflowSaveFailed': 'The workflow could not be written to this account’s workflows folder: {detail}',
     'ai.auditLog': 'AI audit: {action} {name} (account {account}, conversation {conversation})',

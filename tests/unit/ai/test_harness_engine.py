@@ -289,3 +289,29 @@ def test_an_artifact_is_a_card_not_a_tool_result(tmp_path):
     assert artifact['artifact']['kind'] == 'workflow'
     assert artifact['artifact']['summary'] == '空图'
     assert not any(event['type'] == 'tool_result' for event in events)
+
+
+class _AuthenticationRejectedError(Exception):
+    """The shape LangChain raises for a gateway 401 (it names the failure by class)."""
+
+    status_code = 401
+
+
+class _FailingGraph:
+    """A graph whose first model call fails the way a real provider 401 does."""
+
+    def stream(self, payload, config=None, stream_mode=None):
+        raise _AuthenticationRejectedError('Error code: 401 - Invalid credential')
+        yield  # pragma: no cover - a stream that never yields
+
+
+def test_a_provider_rejection_is_one_error_event_not_a_five_hundred():
+    """A 401 used to escape the event generator, so the SSE never started and Flask answered a
+    bare 500. The turn must end with the catalogue's own sentence instead."""
+    from ai_host.harness.runner import HarnessRunner
+
+    events = list(HarnessRunner(_FailingGraph(), 'thread-rejected').ask('hello'))
+    assert events[-1]['type'] == 'error'
+    assert events[-1]['key'] == 'ai.unauthorized'
+    assert events[-1]['status'] == 401
+    assert events[-1]['message'] and events[-1]['message'] != 'ai.unauthorized', 'the sentence is localized'

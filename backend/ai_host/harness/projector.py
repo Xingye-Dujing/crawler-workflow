@@ -27,6 +27,7 @@ _THINKING = 'thinking'
 _TOOL_USE = 'tool_use'
 _TOOL_RESULT = 'tool_result'
 _PLAN = 'plan'
+_ERROR = 'error'
 
 
 def _new(prefix: str) -> str:
@@ -178,12 +179,14 @@ class Projector:
             self._write_message()
             self.store.set_turn_state(self.turn_id, 'settled', stop_reason=str(event.get('stop_reason') or 'stop'))
         elif kind == 'error':
+            message = str(event.get('message') or event.get('error') or '')[:500]
+            # A turn that failed before its first token has no block to write, so the transcript
+            # showed a user message and nothing else: a reload could not tell why the answer never
+            # came. The failure itself is the turn's one assistant row.
+            if not self._blocks:
+                self._blocks.append({'type': _ERROR, 'text': message})
             self._write_message()
-            self.store.set_turn_state(
-                self.turn_id,
-                'interrupted',
-                error=str(event.get('message') or event.get('error') or '')[:500],
-            )
+            self.store.set_turn_state(self.turn_id, 'interrupted', error=message)
 
     def pending(
         self,

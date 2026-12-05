@@ -380,12 +380,10 @@ export function fromStored(messages: StoredMessage[]): Item[] {
         turn.blocks.push({ type: 'note', text: String(block.text || '') })
       }
     }
-    turn.status =
-      String(message.status || '') === 'streaming'
-        ? 'running'
-        : String(message.meta?.stop_reason || '') === 'cancelled'
-          ? 'done'
-          : 'done'
+    // A row left `interrupted` (the process died mid-turn, or boot recovery settled it) is not a
+    // running one: reading it as running kept the panel's spinner up forever.
+    const rawStatus = String(message.status || '')
+    turn.status = rawStatus === 'streaming' ? 'running' : rawStatus === 'interrupted' ? 'interrupted' : 'done'
     const error = String(message.meta?.error || '')
     if (error) {
       turn.status = 'error'

@@ -128,28 +128,34 @@ class HarnessService:
         return self._pump(runner.answer(call_id, value), projector)
 
     def _pump(self, events, projector: Projector):
-        for event in events:
-            kind = str(event.get('type') or '')
-            if kind == 'question':
-                projector.pending(
-                    str(event.get('call_id') or ''),
-                    list(event.get('questions') or []),
-                    tool_call_id=str(event.get('tool_call_id') or ''),
-                )
-            elif kind == 'tool_result':
-                # A recipe closes its current step only when the tool that ran is the one it names.
-                from ai_host.harness.recipes import RecipeRuns
-
-                # A refused recipe observation must not abort the turn; the model still gets the
-                # tool result and the run stays where it was.
-                with contextlib.suppress(HarnessError):
-                    RecipeRuns(self.store, self.conversation_id, self.account).observe(
-                        str(event.get('tool') or ''), event.get('content'), not bool(event.get('ok', True))
+        try:
+            for event in events:
+                kind = str(event.get('type') or '')
+                if kind == 'question':
+                    projector.pending(
+                        str(event.get('call_id') or ''),
+                        list(event.get('questions') or []),
+                        tool_call_id=str(event.get('tool_call_id') or ''),
                     )
-            elif kind == 'artifact':
-                artifact = dict(event.get('artifact') or {})
-                row = projector.artifact(str(artifact.get('kind') or ''), artifact.get('payload') or {})
-                artifact['id'] = str(row.get('id') or '')
-                event = {**event, 'artifact': artifact}
-            projector.record(event)
-            yield event
+                elif kind == 'tool_result':
+                    # A recipe closes its current step only when the tool that ran is the one it names.
+                    from ai_host.harness.recipes import RecipeRuns
+
+                    # A refused recipe observation must not abort the turn; the model still gets the
+                    # tool result and the run stays where it was.
+                    with contextlib.suppress(HarnessError):
+                        RecipeRuns(self.store, self.conversation_id, self.account).observe(
+                            str(event.get('tool') or ''), event.get('content'), not bool(event.get('ok', True))
+                        )
+                elif kind == 'artifact':
+                    artifact = dict(event.get('artifact') or {})
+                    row = projector.artifact(str(artifact.get('kind') or ''), artifact.get('payload') or {})
+                    artifact['id'] = str(row.get('id') or '')
+                    event = {**event, 'artifact': artifact}
+                projector.record(event)
+                yield event
+        finally:
+            # This generator is the turn's driver, so it stops being one when it ends — settled,
+            # failed (an ancient turn left streaming by a crash), or abandoned by a disconnect.
+            # A reconnecting reader asks `_drives`, and it must not be told to wait on THIS object.
+            self.runner = None

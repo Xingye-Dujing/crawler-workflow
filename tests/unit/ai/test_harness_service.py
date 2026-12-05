@@ -121,3 +121,30 @@ def test_an_artifact_event_is_stamped_with_the_persisted_id(tmp_path):
     artifact = next(event for event in events if event['type'] == 'artifact')['artifact']
     assert artifact['id'].startswith('art_')
     assert store.get_artifact(artifact['id'])['kind'] == 'workflow'
+
+
+class _AuthenticationRejectedError(Exception):
+    status_code = 401
+
+
+class _FailingGraph:
+    def stream(self, payload, config=None, stream_mode=None):
+        raise _AuthenticationRejectedError('Error code: 401 - Invalid credential')
+        yield  # pragma: no cover - a stream that never yields
+
+
+def test_a_failed_model_call_settles_the_turn_instead_of_crashing_the_stream(tmp_path):
+    """The gateway's 401 used to escape as HTTP 500 with no event; the turn must end interrupted
+    and keep the catalogue's sentence, so the panel can show what the provider said."""
+    from ai_host.harness.service import HarnessService
+    from ai_host.manager import WorkspaceManager
+
+    store = WorkspaceManager(str(tmp_path)).workspace('default').store
+    service = HarnessService(store, _FailingGraph(), account='default', provider='opencode_zen', model='probe')
+    events = list(service.turn('hello'))
+    assert events[-1]['type'] == 'error'
+    turn = store.list_turns(service.conversation_id, 'default')[0]
+    assert turn['state'] == 'interrupted'
+    assert turn['error'], 'the failure is recorded on the turn'
+    assert [row['role'] for row in store.list_messages(service.conversation_id)] == ['user', 'assistant']
+    assert service.runner is None, 'the ended generator must stop claiming the turn as its driver'

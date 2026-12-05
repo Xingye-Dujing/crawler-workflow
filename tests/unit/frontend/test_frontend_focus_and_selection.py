@@ -62,8 +62,17 @@ def test_an_empty_failed_turn_says_why_instead_of_showing_a_blank_card():
     model = (ROOT / 'ai_ui' / 'src' / 'model.ts').read_text(encoding='utf-8')
     assert "reason: 'error'" in model
     assert 'error: item.error ||' in model
+    assert "rawStatus === 'interrupted' ? 'interrupted'" in model, 'a settled turn is not running'
     app = (ROOT / 'ai_ui' / 'src' / 'App.tsx').read_text(encoding='utf-8')
     assert '{session.error ?' in app, 'a stream failure is printed above the transcript'
+
+
+def test_a_reattached_stream_that_ends_without_a_terminal_event_is_interrupted():
+    """The conversation reattaches to a turn the server settled (its driver died): the stream ends
+    with no done/paused/error, and leaving the item running showed 助手正在处理 forever."""
+    source = (ROOT / 'ai_ui' / 'src' / 'useAiSession.ts').read_text(encoding='utf-8')
+    assert 'await streamGet(path, applyStream(id), controller.signal)' in source
+    assert 'patchAssistant(id, cutStream)' in source, 'a stream that ended silently is interrupted'
 
 
 def test_a_new_chat_gets_a_readable_alias():

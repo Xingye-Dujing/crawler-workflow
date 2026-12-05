@@ -214,6 +214,10 @@ export function useAiSession() {
       try {
         if (method === 'post') await streamPost(path, body, applyStream(id), controller.signal)
         else await streamGet(path, applyStream(id), controller.signal)
+        // A reattached stream can end without a terminal event (the turn was killed mid-flight, or
+        // its driver was gone): leaving the item `running` showed 助手正在处理 forever. An answer
+        // that never said it finished is an interrupted one.
+        patchAssistant(id, cutStream)
       } catch (failure) {
         if ((failure as Error).name === 'AbortError') return
         patchAssistant(id, (item) => {
