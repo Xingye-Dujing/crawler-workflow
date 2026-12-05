@@ -9,7 +9,8 @@
 - **产品形态**：本地桌面的通用学术 Agent（ADR-008）：一句话任务 → 可交付物，内置采析绘的采集、
   清洗、分析、图表、文献计量与 LaTeX/PDF 能力；不做云主机、多端同步、云浏览器、SSH GPU。
 - **接入形态**：能力即操作（ADR-009）。同一份 `Operation` 清单投影为 `cixi` CLI、MCP（stdio/HTTP）、
-  OpenAPI（规划）与技能；设计见 [`universal-access.md`](universal-access.md)。
+  OpenAPI 3.1 + Python/TypeScript 类型 + 每组技能页（`docs/operations/`，`api/operations.py` 现场提供）；
+  设计见 [`universal-access.md`](universal-access.md)。
 - **引擎**：`backend/ai_host/harness/` 是唯一运行时（LangGraph 1.2 + Deep Agents 0.7，ADR-006）。
   旧 `agent_workspace` wheel、`vendor/` 产物、import 与回滚开关全部删除。
 - **存储**：`backend/ai_host/store/` 内联 MIT 存储，沿用 `<account>/ai_workspace/ai.db`；checkpoint 在
@@ -38,8 +39,8 @@
   （`project_status`、`project_policy`、`operation_audit`）；它的同意是 `request_approval` 卡片，
   操作层审批门只对外部调用方。`project.status`/`project.policy` 不带 root 时回答“当前打开的项目”。
 
-**验证基线（最近一次全量 fast tier，2026-12-05）**：`12,724 passed / 7 skipped / 383 deselected`，
-`10:32`（项目边界面板入口后；不含 device tier）。
+**验证基线（最近一次全量 fast tier，2026-12-05）**：`12,761 passed / 7 skipped / 383 deselected`，
+`10:32`（P12.3 操作覆盖 + HTTP 投影后；不含 device tier）。
 
 ## 2. 已提交的 P12 进展
 
@@ -75,6 +76,8 @@
 | `e4f2c281` | AI 岛设备层浏览器用例（挂载/开关/拖动/全屏/askAbout）；修复顶栏开关不持久化 |
 | `4cba4868` | 项目边界的面板入口（`/api/projects/policy` 调同一操作） |
 | `30e62dd1` | OpenCode Go 引擎会话头 + AI 停靠位 z-index；免费模型实测通过 |
+| `39836a80` | P12.3 操作清单投影：OpenAPI 3.1、Python/TS 类型、分组技能、`/api/operations*` |
+| `e7022807` | P12.3 覆盖：`analysis.run`/`chart.render`/`biblio.*`/`paper.build`/`report.render` + 覆盖矩阵 |
 | `288958c2` | P12.4 操作审计 + 项目写操作 `--dry-run` |
 | `dd4a9ea4` | P12.2 画布/运行绑定 `.cixi` 项目 |
 
@@ -83,8 +86,14 @@
 - **CLI**：`python tools/cixi.py <group> <verb> --json`；未知/越界/冲突按名拒绝，退出码 3。
 - **MCP**：`python tools/mcp_server.py`（stdio）与 `POST /api/mcp`；协议默认 `2026-07-28`，
   `initialize` 回显客户端版本；工具带 `outputSchema`/`annotations`。
+- **HTTP 与文档**：`GET /api/operations`（目录）、`GET /api/operations/openapi.json`（注册表现场渲染）、
+  `POST /api/operations/<group>/<verb>`（同一份参数 schema、审批门与错误码；信封
+  `{ok,result}` / `{ok,error:{code,message}}`）。`python tools/gen_operations.py` 生成
+  `docs/operations/`（OpenAPI、Python/TypeScript 类型、每组技能、能力覆盖页），freshness 与
+  “每格非空”由 `tests/unit/operations/test_operation_projection.py` 守住。
 - **宿主包**：`python tools/gen_host_bundles.py --out build/host-bundles` 生成 Codex、WorkBuddy、Kimi、
-  Claude、ChatGPT 五份；包内使用本机 Python + `tools/mcp_server.py` 绝对路径。
+  Claude、ChatGPT 五份；包内使用本机 Python + `tools/mcp_server.py` 绝对路径。技能目录含总览
+  `caixihui/SKILL.md` 与每个操作组一页 `cixi-<group>/SKILL.md`（与 `docs/operations/skills/` 同源渲染）。
 - **项目**：`cixi project init/open/close/status`、`project workflow_list/read/write`；画布文件面板有
   “打开项目文件夹 / 关闭项目”。写工作流需要 revision，盲覆盖/过期冲突按名拒绝；`--dry-run` 不落盘。
 - **审计**：非只读操作写一行到 `<账号>/audit.jsonl`（调用方、账号、操作、参数摘要、结果码、run_id、
@@ -110,7 +119,8 @@
 - **项目选择 UI**：文件面板用文本输入路径，没有原生文件夹选择器；路径来自 CLI 也可。
 - **CLI/MCP 与多账号**：`cixi` 与 stdio MCP 是没有登录的本地进程，`paths.active()` 对它们是本机主人树；
   开启账号系统后，它们打开的项目与某个账号在页面里打开的项目不是同一个指针。要多账号共用，得先给
-  CLI/MCP 一个账号身份（登录令牌或 `--user`），这是宿主实测阶段要一起定的。
+  CLI/MCP 一个账号身份（登录令牌或 `--user`），这是宿主实测阶段要一起定的。HTTP 操作面（`/api/operations*`）
+  走的是登录门绑定的账号，没有这个缺口。
 - **项目边界只在外部调用方生效**：`agents.allowed_groups` 不约束 `cli` 与面板；想连本机主人也锁住，需要
   另一层（目前没有需求）。读写边界用 `cixi project policy` / `policy_write`，面板的文件面板也有入口。
 - **宿主实测**：五种包已生成，但没有在真实 Codex/WorkBuddy/Kimi 里安装验收；ChatGPT 网页的
@@ -144,8 +154,7 @@
 3. **宿主实测**：本机 Codex + WorkBuddy 安装生成包，跑
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
-4. **P12.3 / P12.5 / P12.7**：能力全覆盖 + OpenAPI/SDK 类型；宿主包安装验收与 ChatGPT 隧道自检；
-   插件生态（能力包、远程 MCP 提供者）。
+4. **P12.5 / P12.7**：宿主包安装验收与 ChatGPT 隧道自检；插件生态（能力包、远程 MCP 提供者）。
 
 ## 6. 关键命令
 
