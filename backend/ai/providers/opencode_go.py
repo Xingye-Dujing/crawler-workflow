@@ -68,6 +68,14 @@ class OpenCodeGoProvider(OpenAICompatibleProvider):
         headers.setdefault('x-opencode-session', str(request.get('session_id') or '') or self._session)
         return headers
 
+    def transport_headers(self) -> dict:
+        """The wire identity for clients that are not this provider's own HTTP transport.
+
+        The engine builds a LangChain ``ChatOpenAI`` directly; without the session id the gateway
+        answers 400 "missing x-opencode-session and cannot be routed" before the model is reached.
+        """
+        return {'x-opencode-session': self._session, 'User-Agent': 'CaiXiHui-AI/1.0'}
+
     @staticmethod
     def _accept_model(row: dict) -> bool:
         """Only a model whose native API is Chat Completions can be picked for this transport."""

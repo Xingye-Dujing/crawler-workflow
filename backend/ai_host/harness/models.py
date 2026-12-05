@@ -57,6 +57,9 @@ def build(
         api_key=api_key or 'not-needed',
         temperature=temperature,
         timeout=int(timeout or 120),
+        # A gateway that identifies its clients by a header needs it here too: this client is not the
+        # provider's own HTTP transport, and one declaration serves both.
+        default_headers=dict(provider.transport_headers()),
         # An explicit field, not a model_kwargs entry: LangChain 1.x warns (and may drop it) when a
         # known parameter travels as an opaque extra body field.
         reasoning_effort=reasoning_effort or None,

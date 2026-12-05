@@ -125,7 +125,10 @@ body.cixi-embed {
   position: fixed;
   inset-block: 0;
   inset-inline-end: 0;
-  z-index: 40;
+  /* The canvas's floating panels (outline 100, panels 200, menus 1000) sit at the page's edges;
+     the dock was a 7000 surface in the classic panel and must stay above them, below the dialog
+     overlay (9999). */
+  z-index: 7000;
   display: flex;
   max-width: calc(100vw - 24px);
   background: var(--paper);
@@ -166,7 +169,7 @@ body.cixi-embed {
   position: fixed;
   inset-block-end: 16px;
   inset-inline-end: 16px;
-  z-index: 40;
+  z-index: 7000;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--paper);

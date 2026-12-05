@@ -169,6 +169,15 @@ class Provider:
     def stream(self, request: dict):
         raise NotImplementedError
 
+    def transport_headers(self) -> dict:
+        """Headers every request to this provider must carry, whatever client sends it.
+
+        A gateway may identify clients by a header (OpenCode Go refuses a request without its
+        session id). The provider's own HTTP transport already sends them; this is the same fact for
+        the engine's chat client, so one declaration serves both. Empty by default.
+        """
+        return {}
+
     def list_models(self, _api_key: str = '', _host: str = '') -> list:
         return [{'id': model.id, 'label': model.label or model.id} for model in self.spec.models]
 
