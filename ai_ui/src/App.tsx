@@ -11,6 +11,7 @@ import {
 import {
   BrainIcon,
   ChevronDownIcon,
+  GlobeIcon,
   HistoryIcon,
   KeyRoundIcon,
   Loader2Icon,
@@ -153,7 +154,7 @@ export default function App() {
             <button
               key={skill.id}
               type="button"
-              className="border-border text-muted-foreground hover:text-foreground rounded-full border px-3 py-1 text-xs"
+              className="border-border text-muted-foreground hover:text-foreground rounded-sm border px-3 py-1 text-xs"
               onClick={() => session.updateConfig({ skills: [skill.id] })}
             >
               {skillName(skill)}
@@ -191,7 +192,7 @@ export default function App() {
           </div>
           <button
             type="button"
-            className="text-muted-foreground hover:text-foreground max-w-40 truncate rounded-md px-2 py-1 text-xs"
+            className="text-muted-foreground hover:text-foreground border-border max-w-40 truncate rounded-md border px-2 py-1 text-xs"
             title={`${providerName(provider || ({ id: session.config.provider } as Provider))} / ${modelLabel}`}
             onClick={() => setSettingsOpen(true)}
           >
@@ -267,7 +268,7 @@ function ComposerControls({
       <ReferenceChips rows={session.references} onRemove={session.removeReference} />
       <div className="flex flex-wrap items-center gap-1.5">
         <select
-          className="border-border bg-background text-muted-foreground hover:text-foreground max-w-28 rounded-md border px-1.5 py-0.5 text-[11px] outline-none"
+          className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-28 rounded-sm border px-2 py-1 text-[11px] outline-none"
           value={session.config.provider}
           onChange={(event) => {
             const next = event.target.value
@@ -287,7 +288,7 @@ function ComposerControls({
           ))}
         </select>
         <select
-          className="border-border bg-background text-muted-foreground hover:text-foreground max-w-36 rounded-md border px-1.5 py-0.5 text-[11px] outline-none"
+          className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-48 rounded-sm border px-2 py-1 text-[11px] outline-none"
           value={session.config.model}
           onChange={(event) => session.updateConfig({ model: event.target.value })}
         >
@@ -304,7 +305,7 @@ function ComposerControls({
       <div className="relative">
         <button
           type="button"
-          className="border-border text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px]"
+          className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px]"
           onClick={() => setSkillsOpen((open) => !open)}
         >
           {t('ai.skill')}
@@ -312,7 +313,7 @@ function ComposerControls({
           <ChevronDownIcon className="size-3" />
         </button>
         {skillsOpen ? (
-          <div className="border-border bg-panel absolute bottom-7 start-0 z-30 max-h-64 w-56 overflow-y-auto rounded-md border p-1 shadow-(--shadow)">
+          <div className="border-border bg-card absolute bottom-7 start-0 z-30 max-h-64 w-56 overflow-y-auto rounded-md border p-1 shadow-(--shadow)">
             <button
               type="button"
               className="hover:bg-foreground/[0.06] w-full rounded px-2 py-1 text-start text-[12px]"
@@ -348,10 +349,10 @@ function ComposerControls({
       <button
         type="button"
         className={
-          'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ' +
+          'inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] transition-colors ' +
           (session.config.thinking
-            ? 'border-foreground/30 bg-foreground/[0.06]'
-            : 'border-border text-muted-foreground')
+            ? 'border-border bg-foreground/[0.05] text-foreground shadow-[inset_0_-2px_0_var(--ink)]'
+            : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground')
         }
         aria-pressed={session.config.thinking}
         onClick={() => session.updateConfig({ thinking: !session.config.thinking })}
@@ -362,18 +363,21 @@ function ComposerControls({
       <button
         type="button"
         className={
-          'rounded-md border px-1.5 py-0.5 text-[11px] ' +
-          (session.config.search ? 'border-foreground/30 bg-foreground/[0.06]' : 'border-border text-muted-foreground')
+          'inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] transition-colors ' +
+          (session.config.search
+            ? 'border-border bg-foreground/[0.05] text-foreground shadow-[inset_0_-2px_0_var(--ink)]'
+            : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground')
         }
         aria-pressed={session.config.search}
         onClick={() => session.updateConfig({ search: !session.config.search })}
       >
+        <GlobeIcon className="size-3" />
         {t('ai.search')}
       </button>
       {needsKey ? (
         <button
           type="button"
-          className="text-destructive inline-flex items-center gap-1 text-[11px]"
+          className="border-destructive/40 bg-destructive/5 text-destructive hover:bg-destructive/10 inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px]"
           onClick={onOpenSettings}
         >
           <KeyRoundIcon className="size-3" />
@@ -428,11 +432,16 @@ function SettingsPanel({ session, onClose }: { session: Session; onClose: () => 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)">
-      <div className="border-border bg-panel flex w-[min(92vw,420px)] flex-col gap-3 rounded-lg border p-4 shadow-(--shadow)">
+    <div
+      data-slot="settings-panel"
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
+    >
+      <div className="border-border bg-card flex w-[min(92vw,420px)] flex-col gap-3 rounded-lg border p-4 shadow-(--shadow)">
         <div className="flex items-center justify-between">
           <div className="text-sm font-medium">{t('ai.settings')}</div>
-          <button type="button" className="hover:bg-foreground/[0.06] rounded p-1" onClick={onClose}>
+          <button type="button" className="hover:bg-foreground/[0.06] rounded-sm p-1" onClick={onClose}>
             <XIcon className="size-4" />
           </button>
         </div>
@@ -495,7 +504,7 @@ function SettingsPanel({ session, onClose }: { session: Session; onClose: () => 
           </button>
           <button
             type="button"
-            className="border-foreground/30 bg-foreground text-background rounded-md border px-3 py-1 text-xs"
+            className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-3 py-1 text-xs"
             onClick={save}
           >
             {t('ai.save')}

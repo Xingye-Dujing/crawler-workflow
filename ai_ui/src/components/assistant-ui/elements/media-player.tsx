@@ -217,7 +217,7 @@ export function AudioPlayer({
         onClick={togglePlayback}
         className={cn(
           inkButton,
-          "flex size-9 shrink-0 items-center justify-center rounded-full disabled:cursor-default disabled:opacity-40",
+          "flex size-9 shrink-0 items-center justify-center rounded-sm disabled:cursor-default disabled:opacity-40",
         )}
       >
         {playing ? (
@@ -347,7 +347,7 @@ export function VideoPlayer({
             <span
               className={cn(
                 inkButton,
-                "flex size-11 items-center justify-center rounded-full",
+                "flex size-11 items-center justify-center rounded-sm",
               )}
             >
               <PlayIcon aria-hidden className="ml-0.5 size-5" />

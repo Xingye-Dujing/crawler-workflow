@@ -8,7 +8,7 @@ import { AgentPlan } from '@/components/assistant-ui/elements/agent-plan'
 import { ApprovalCard } from '@/components/assistant-ui/elements/approval-card'
 import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
 import { post } from '@/api'
-import { t } from '@/i18n'
+import { has, t } from '@/i18n'
 
 type Answers = Record<string, { optionIds?: string[]; text?: string }>
 
@@ -55,7 +55,7 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
   }
 
   return (
-    <div className="border-border bg-card flex w-full max-w-md flex-col gap-3 rounded-lg border p-3">
+    <div data-slot="question-card" className="border-border bg-card flex w-full max-w-md flex-col gap-3 rounded-lg border p-3">
       {questions.map((question) => {
         const answer = answers[question.id] || {}
         const chosen = new Set(answer.optionIds || [])
@@ -116,7 +116,7 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
       })}
       <button
         type="button"
-        className="border-foreground/30 bg-foreground text-background self-end rounded-md border px-3 py-1 text-[12px] disabled:opacity-40"
+        className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] self-end rounded-md border px-3 py-1 text-[12px] disabled:opacity-40"
         disabled={!ready || busy}
         onClick={() => void submit()}
       >
@@ -241,7 +241,10 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   }
   return (
     <div className="flex w-full max-w-sm flex-col gap-2">
-      <ArtifactCard title={title} meta={kind} />
+      <ArtifactCard
+        title={title}
+        meta={has(`ai.artifactKind.${kind}`) ? t(`ai.artifactKind.${kind}`) : has(`ai.ref.${kind}`) ? t(`ai.ref.${kind}`) : kind}
+      />
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -254,7 +257,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
         {id ? (
           <button
             type="button"
-            className="border-foreground/30 bg-foreground text-background rounded-md border px-2 py-1 text-xs"
+            className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"
             onClick={() => void apply()}
           >
             {t('ai.apply')}

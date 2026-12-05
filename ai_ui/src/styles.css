@@ -11,6 +11,16 @@
 
 @tailwind utilities important;
 
+/* The host reset clears a button's colours but not its user-agent border; an unstyled icon button
+ * therefore drew the browser's heavy 2px outline. Reset it in the BASE layer so every border utility
+ * (utilities layer, later) still decides the corners that are meant to be visible. */
+@layer base {
+  .cixi-ai-root button,
+  .cixi-ai-root [role='button'] {
+    border: 1px solid transparent;
+  }
+}
+
 @theme inline {
   --color-background: var(--paper);
   --color-foreground: var(--text);

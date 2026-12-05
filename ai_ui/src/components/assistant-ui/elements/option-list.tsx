@@ -246,14 +246,14 @@ export function OptionList({
               >
                 <span
                   className={cn(
-                    "flex size-3.5 items-center justify-center rounded-[5px] border transition-colors",
+                    "flex size-3.5 items-center justify-center rounded-sm border transition-colors",
                     isSelected
-                      ? "border-foreground bg-foreground"
+                      ? "border-foreground bg-foreground/[0.08]"
                       : "border-foreground/15",
                   )}
                 >
                   {isSelected ? (
-                    <CheckIcon className="fade-in zoom-in-90 animate-in text-background size-2.5 duration-200 motion-reduce:animate-none" />
+                    <CheckIcon className="fade-in zoom-in-90 animate-in text-foreground size-2.5 duration-200 motion-reduce:animate-none" />
                   ) : null}
                 </span>
               </span>
@@ -295,7 +295,7 @@ export function OptionList({
             }}
             className={cn(
               inkButton,
-              "flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium",
+              "flex h-8 items-center gap-1.5 rounded-sm px-3.5 text-xs font-medium",
               !canConfirm && "cursor-default opacity-40 hover:opacity-40",
             )}
           >

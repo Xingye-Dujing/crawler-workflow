@@ -82,7 +82,7 @@ export function ApprovalCard({
       aria-describedby={description ? descriptionId : undefined}
       className={cn(
         paper,
-        "flex w-full max-w-sm flex-col gap-3.5 rounded-[20px] p-4",
+        "flex w-full max-w-sm flex-col gap-3.5 rounded-lg p-4",
         className,
       )}
     >
@@ -179,7 +179,7 @@ export function ApprovalCard({
                   variant === "destructive"
                     ? "text-background bg-red-600 transition-[background-color,scale] duration-150 hover:bg-red-600/90 active:scale-[0.96] motion-reduce:transition-none dark:bg-red-400 dark:text-red-950 dark:hover:bg-red-400/90"
                     : inkButton,
-                  "flex h-8 items-center rounded-full px-3.5 text-xs font-medium whitespace-nowrap",
+                  "flex h-8 items-center rounded-sm px-3.5 text-xs font-medium whitespace-nowrap",
                 )}
               >
                 {allowOnceLabel}

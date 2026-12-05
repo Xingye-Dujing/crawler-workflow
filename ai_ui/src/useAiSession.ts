@@ -120,6 +120,25 @@ export function useAiSession() {
     }
   }, [])
 
+  /** The conversation this turn belongs to, creating one only when the composer had none. */
+  const ensureConversation = useCallback(async () => {
+    if (activeRef.current) return activeRef.current
+    const created = await post<{ conversation?: Conversation }>('/conversations', {
+      provider: config.provider,
+      model: config.model,
+      skills: config.skills,
+    })
+    const id = String(created.conversation?.id || '')
+    if (!id) throw new Error('conversation failed')
+    setActiveId(id)
+    activeRef.current = id
+    savePrefs({ conversation: id })
+    if (created.conversation) {
+      setConversations((previous) => [created.conversation as Conversation, ...previous])
+    }
+    return id
+  }, [config])
+
   /** A local daemon's real model list replaces the catalog's static row. */
   const loadModels = useCallback(async (providerId: string) => {
     try {
@@ -359,16 +378,16 @@ export function useAiSession() {
   const send = useCallback(
     async (text: string, files: { id: string; name: string }[] = []) => {
       const trimmed = text.trim()
-      if ((!trimmed && !files.length) || runningRef.current) return
+      if ((!trimmed && !files.length) || runningRef.current) return false
       const prefs = loadPrefs()
       const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
       if (provider?.requires_key && !prefs.keys[config.provider]) {
         setError(t('ai.keyMissing'))
-        return
+        return false
       }
       if (!config.model) {
         setError(t('ai.modelMissing'))
-        return
+        return false
       }
       const stamp = Date.now()
       const userItem: Item = { kind: 'user', id: `u-${stamp}`, text: trimmed, files: files.map((file) => file.name) }
@@ -377,28 +396,14 @@ export function useAiSession() {
       setError('')
       let conversation = activeRef.current
       try {
-        if (!conversation) {
-          const created = await post<{ conversation?: Conversation }>('/conversations', {
-            provider: config.provider,
-            model: config.model,
-            skills: config.skills,
-          })
-          conversation = String(created.conversation?.id || '')
-          if (!conversation) throw new Error('conversation failed')
-          setActiveId(conversation)
-          activeRef.current = conversation
-          savePrefs({ conversation })
-          if (created.conversation) {
-            setConversations((previous) => [created.conversation as Conversation, ...previous])
-          }
-        }
+        conversation = await ensureConversation()
       } catch (failure) {
         patchAssistant(reply.id, (item) => {
           item.status = 'error'
           item.error = (failure as Error).message
         })
         setError((failure as Error).message)
-        return
+        return false
       }
       const body = {
         text: trimmed,
@@ -416,8 +421,9 @@ export function useAiSession() {
       }
       setReferences([])
       await startStream('/chat', body, reply.id)
+      return true
     },
-    [bootstrap, config, patchAssistant, references, startStream],
+    [bootstrap, config, ensureConversation, patchAssistant, references, startStream],
   )
 
   const answer = useCallback(
@@ -539,5 +545,8 @@ export function useAiSession() {
     addReference,
     removeReference,
     clearError,
+    ensureConversation,
   }
 }
+
+export type Session = ReturnType<typeof useAiSession>

@@ -481,7 +481,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
             data-slot="image-zoom-overlay"
             role="dialog"
             aria-modal="true"
-            className="aui-image-zoom-overlay fade-in animate-in fixed inset-0 z-50 flex items-center justify-center bg-black/80 duration-200"
+            className="aui-image-zoom-overlay fade-in animate-in fixed inset-0 z-50 flex items-center justify-center bg-(--scrim) duration-200"
             onClick={handleClose}
             aria-label="Zoomed image"
           >
@@ -604,7 +604,7 @@ function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
         onClick={() => downloadImagePart(part)}
         data-slot="image-download"
         aria-label="Download image"
-        className="hover:bg-muted inline-flex size-7 items-center justify-center rounded"
+        className="hover:bg-muted inline-flex size-7 items-center justify-center rounded-sm"
       >
         <DownloadIcon className="size-4" />
       </button>
@@ -615,7 +615,7 @@ function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
         }}
         data-slot="image-copy"
         aria-label="Copy image"
-        className="hover:bg-muted inline-flex size-7 items-center justify-center rounded"
+        className="hover:bg-muted inline-flex size-7 items-center justify-center rounded-sm"
       >
         <CopyIcon className="size-4" />
       </button>

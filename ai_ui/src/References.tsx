@@ -29,13 +29,13 @@ export function ReferenceChips({
       {rows.map((row) => (
         <span
           key={`${row.kind}:${row.id}`}
-          className="border-border bg-card inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
+          className="border-border bg-card inline-flex max-w-full items-center gap-1 rounded-sm border px-2 py-0.5 text-[11px]"
         >
           <span className="text-muted-foreground shrink-0">{kindLabel(row.kind)}</span>
           <span className="truncate">{row.label || row.id}</span>
           <button
             type="button"
-            className="text-muted-foreground hover:text-foreground -me-1 rounded-full p-0.5"
+            className="text-muted-foreground hover:text-foreground -me-1 rounded-sm p-0.5"
             aria-label={t('ai.remove')}
             onClick={() => onRemove(row.kind, row.id)}
           >
@@ -133,7 +133,7 @@ export function ReferencePicker({ onPick }: { onPick: (row: Reference) => void }
   return (
     <div
       ref={menu}
-      className="border-border bg-panel absolute bottom-full start-0 z-40 mb-1 max-h-64 w-80 overflow-y-auto rounded-md border p-1 shadow-(--shadow)"
+      className="border-border bg-card absolute bottom-full start-0 z-40 mb-1 max-h-64 w-80 overflow-y-auto rounded-md border p-1 shadow-(--shadow)"
       role="listbox"
     >
       <div className="text-muted-foreground px-2 py-1 text-[11px]">{t('ai.refsTitle')}</div>

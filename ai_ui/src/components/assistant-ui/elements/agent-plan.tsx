@@ -31,7 +31,7 @@ export function AgentPlan({
   return (
     <div
       data-slot="agent-plan"
-      className={cn("flex w-full max-w-sm flex-col gap-3", className)}
+      className={cn("flex w-full max-w-sm flex-col gap-3 rounded-sm border border-border/60 p-3", className)}
 
       {...props}
     >
@@ -52,7 +52,7 @@ export function AgentPlan({
       >
         <span
           aria-hidden
-          className="bg-foreground/80 block h-full rounded-full transition-[width] duration-500 forced-color-adjust-none motion-reduce:transition-none"
+          className="bg-(--accent) block h-full rounded-full transition-[width] duration-500 forced-color-adjust-none motion-reduce:transition-none"
           style={{ width: `${progress}%` }}
         />
       </div>
