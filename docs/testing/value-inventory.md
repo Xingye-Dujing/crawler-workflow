@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**503**
-- 用例（定义数，参数化会展开成更多次运行）：**8999**
+- 文件：**505**
+- 用例（定义数，参数化会展开成更多次运行）：**9025**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -151,6 +151,7 @@
 | `tests/unit/accounts/test_preflight_scope.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_run_ownership.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_scoped_stores.py` | 11 | 0 | 0 | 0 |
+| `tests/unit/ai/test_active_workflow.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_previews.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_validators.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/ai/test_canvas_tools.py` | 9 | 0 | 0 | 0 |
@@ -160,19 +161,19 @@
 | `tests/unit/ai/test_dataset_access.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_dataset_query.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_file_text.py` | 15 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_engine.py` | 7 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_engine.py` | 12 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_guidance.py` | 3 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_models.py` | 2 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_models.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_monitors.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_parity.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_plugins.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_policy.py` | 5 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_product_reads.py` | 8 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_product_reads.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_projection.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_recipes.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_request_fields.py` | 3 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_service.py` | 2 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_workspace.py` | 15 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_service.py` | 4 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_workspace.py` | 19 | 0 | 0 | 0 |
 | `tests/unit/ai/test_internal_tools.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_knowledge_tools.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_llm_trace_store.py` | 5 | 0 | 0 | 0 |
@@ -180,7 +181,7 @@
 | `tests/unit/ai/test_ollama_transport.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/ai/test_openrouter_stream.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/ai/test_plugin_tools.py` | 7 | 0 | 0 | 0 |
-| `tests/unit/ai/test_provider_catalog.py` | 8 | 0 | 0 | 0 |
+| `tests/unit/ai/test_provider_catalog.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_python_node.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/ai/test_python_scripts.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_python_tools.py` | 7 | 0 | 0 | 0 |
@@ -188,7 +189,7 @@
 | `tests/unit/ai/test_reference_text.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/ai/test_vocabulary.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_web_tools.py` | 5 | 0 | 0 | 0 |
-| `tests/unit/ai/test_workflow_admin.py` | 9 | 0 | 0 | 0 |
+| `tests/unit/ai/test_workflow_admin.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_workspace_tools.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_aggression.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_analysis_postcheck.py` | 8 | 0 | 0 | 0 |
@@ -351,10 +352,11 @@
 | `tests/unit/foundation/test_values.py` | 19 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_build.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_catalogue.py` | 2 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_ai2_dock.py` | 2 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_ai2_dock.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_embed.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_host.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_style.py` | 3 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_ai2_transcript.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_accounts.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_analysis_badge_js.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_app_state_js.py` | 46 | 0 | 0 | 0 |
@@ -379,7 +381,7 @@
 | `tests/unit/frontend/test_frontend_dialog_a11y_js.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_engine_dimension_js.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_exports_js.py` | 31 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_focus_and_selection.py` | 7 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_focus_and_selection.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_fuse_panel_js.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_handlers_exist.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_i18n_js.py` | 15 | 0 | 0 | 0 |

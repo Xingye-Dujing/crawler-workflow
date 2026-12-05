@@ -64,6 +64,7 @@ export type CixiOperationId =
   | 'run.status'
   | 'web.fetch'
   | 'web.search'
+  | 'workflow.create'
   | 'workflow.current'
   | 'workflow.delete'
   | 'workflow.export'
@@ -442,6 +443,12 @@ export interface WebSearchArgs {
   /** What to search for, at most 128 characters. */
   query: string;
   limit?: number;
+}
+
+export interface WorkflowCreateArgs {
+  name: string;
+  workflow: Record<string, unknown>;
+  summary?: string;
 }
 
 export interface WorkflowCurrentArgs {

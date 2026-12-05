@@ -117,7 +117,11 @@ function route(path, value) {
 }
 sandbox.fetch = (url, opts) => {
     const path = String(url).split('?')[0];
-    requests.push({ url: String(url), method: (opts && opts.method) || 'GET', body: opts && opts.body });
+    /* The canvas reporter (workflow-active.js) posts a background fact, not an action this harness
+       measures: keeping it out of `requests` is what makes "the button sent nothing" mean that. */
+    if (path !== '/api/ai/ws/active-workflow') {
+        requests.push({ url: String(url), method: (opts && opts.method) || 'GET', body: opts && opts.body });
+    }
     const answered = Object.prototype.hasOwnProperty.call(routes, path) ? routes[path] : answer;
     /* `fetchJSON` reads `.text()` and parses it, while the rest of the app calls
        `.json()`; a response stub with only one of the two makes every dataset

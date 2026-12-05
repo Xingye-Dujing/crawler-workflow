@@ -67,6 +67,7 @@ CixiOperationId = Literal[
     'run.status',
     'web.fetch',
     'web.search',
+    'workflow.create',
     'workflow.current',
     'workflow.delete',
     'workflow.export',
@@ -365,6 +366,11 @@ class WebFetchArgs(TypedDict, total=False):
 class WebSearchArgs(TypedDict, total=False):
     query: Required[str]
     limit: int
+
+class WorkflowCreateArgs(TypedDict, total=False):
+    name: Required[str]
+    workflow: Required[dict[str, Any]]
+    summary: str
 
 class WorkflowCurrentArgs(TypedDict, total=False):
     name: str

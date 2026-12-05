@@ -74,6 +74,54 @@ def test_a_missing_workflow_is_refused_by_name(wired):
     assert missing.value.key == 'ai.workflowNotFound'
 
 
+def test_create_writes_a_new_file_and_never_overwrites(wired):
+    from ai import tools
+
+    made = tools.tool_workflow_create({'name': 'new-flow', 'workflow': _payload('made')}, {})
+    assert made['created'] is True and made['name'] == 'new-flow'
+    assert _saved(wired, 'new-flow')['nodes'][0]['title'] == 'made'
+
+    with pytest.raises(AIError) as taken:
+        tools.tool_workflow_create({'name': 'demo', 'workflow': _payload('mine')}, {})
+    assert taken.value.key == 'ai.workflowNameTaken'
+    assert _saved(wired, 'demo')['nodes'][0]['title'] == 'demo', 'the existing file is untouched'
+
+    with pytest.raises(AIError) as invalid:
+        tools.tool_workflow_create({'name': 'broken', 'workflow': {'nodes': [{'type': 'no-such-node'}]}}, {})
+    assert invalid.value.key == 'ai.workflowDraftInvalid'
+    assert wired.load('broken') is None, 'a refused draft never becomes a file'
+
+
+def test_current_reports_the_canvas_state(wired, monkeypatch):
+    """The assistant must tell an empty new canvas, an unsaved draft, an opened file and an
+    opened-then-edited file apart — the four states the page reports."""
+    from ai import tools
+
+    from services import active_workflow
+
+    monkeypatch.setattr(
+        active_workflow,
+        'read',
+        lambda: {
+            'file': 'demo',
+            'name': 'demo',
+            'dirty': True,
+            'state': 'edited',
+            'selected_node': 'upload-1',
+            'draft': _payload('draft'),
+        },
+    )
+    row = tools.tool_workflow_current({}, {})
+    assert row['state'] == 'edited'
+    assert row['file'] == 'demo' and row['dirty'] is True
+    assert row['selected_node'] == 'upload-1'
+    assert row['nodes'][0]['id'] == 'upload-1'
+
+    # A record written before the state field existed still answers from file + dirty.
+    monkeypatch.setattr(active_workflow, 'read', lambda: {'file': 'demo', 'dirty': False, 'draft': _payload()})
+    assert tools.tool_workflow_current({}, {})['state'] == 'opened'
+
+
 def test_update_replaces_the_same_file_only_after_validation(wired):
     from ai import tools
 

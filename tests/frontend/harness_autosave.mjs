@@ -53,12 +53,16 @@ const sandbox = {
     RunState: { parallel: true, headless: true, running: false, setRunning() { }, set() { } },
     resumeBar: { refresh() { } },
     __drain() {
-        const pending = Object.values(timers);
+        /* A reporter timer (workflow-active.js) is not autosave: firing it would post a canvas
+           report in the middle of a debounce scenario, so it is dropped rather than run. */
+        const pending = Object.values(timers).filter((f) => !f._activeReport);
         timers = {};
         pending.forEach((f) => f());
         return pending.length;
     },
-    __pending() { return Object.keys(timers).length; },
+    __pending() {
+        return Object.values(timers).filter((f) => !f._activeReport).length;
+    },
 };
 
 vm.createContext(sandbox);

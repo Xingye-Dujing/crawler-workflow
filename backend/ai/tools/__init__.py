@@ -23,7 +23,8 @@ for a handler here.
 | ``catalog`` | what this build can do (coverage, capability skills, CatBus, charts, operators) |
 | ``datasets`` | bounded dataset reads and the one quantitative query surface |
 | ``runs`` | one run, its console, an edited result, and the failed-subtree rerun |
-| ``workflows`` | saved-workflow management and the export shelf |
+| ``workflows`` | saved-workflow management |
+| ``exports`` | the export shelf: the grouped tree, one file deleted |
 | ``models`` | which local model this machine can run, and two bounded uses |
 | ``web`` | the public web: one search, one page read (DeepSeek's standalone tool APIs) |
 | ``python`` | the saved script library, its files, and one bounded run |
@@ -33,7 +34,7 @@ for a handler here.
 | ``policy`` | the product's universal coverage vocabulary |
 """
 
-from ai.tools import canvas, catalog, code, datasets, models, python, runs, web, workflows, workspace
+from ai.tools import canvas, catalog, code, datasets, exports, models, python, runs, web, workflows, workspace
 from ai.tools.policy import UNIVERSAL_TOOLS
 from ai.tools.runs import RERUN_REFUSAL_KEYS, rerun_refusal_message
 
@@ -44,7 +45,7 @@ __all__ = [
     'rerun_refusal_message',
 ]
 
-_DOMAINS = (canvas, catalog, code, datasets, models, python, runs, web, workflows, workspace)
+_DOMAINS = (canvas, catalog, code, datasets, exports, models, python, runs, web, workflows, workspace)
 
 
 def __getattr__(name: str):
@@ -76,5 +77,6 @@ TOOLS = {
         *code.TOOLS,
         *canvas.TOOLS,
         *workflows.TOOLS,
+        *exports.TOOLS,
     )
 }

@@ -18,6 +18,7 @@
     ],
     "workflow.js": [
         "job-poll.js",
+        "workflow-active.js",
         "panels/data-views.js",
         "panels/shell.js",
         "panels/run-results.js",

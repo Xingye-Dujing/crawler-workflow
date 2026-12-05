@@ -106,8 +106,6 @@ const workflow = {
         } catch (e) {
             /* private mode: a soft decline, the canvas draft behaves the same way */
         }
-        /* The assistant runs on the server; AIContext also re-reports every 2.5s while up. */
-        if (typeof AIContext !== 'undefined' && AIContext && AIContext.report) AIContext.report(true);
     },
 
     /* A deep link for demos and runbooks: ?workflow=<saved name>[&autorun=1][&layout=1].

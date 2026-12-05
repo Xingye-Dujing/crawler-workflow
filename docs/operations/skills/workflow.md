@@ -12,9 +12,24 @@ description: >-
 
 ## Operations
 
+### `workflow.create`
+
+Create a NEW saved workflow file. Refused if the name already exists (use workflow_update to change a file, or workflow_rename to keep both). The draft is validated first; the open canvas is NOT replaced — the user opens the file when they want it.
+
+| argument | type | required | notes |
+| --- | --- | --- | --- |
+| `name` | string | yes |  |
+| `workflow` | object | yes |  |
+| `summary` | string | no |  |
+
+- CLI: `cixi workflow create <name> [--workflow <workflow>] [--summary <summary>] --json`
+- MCP tool: `workflow_create`
+- HTTP: `POST /api/operations/workflow/create`
+- Refusals: the handler's own named refusal — read the sentence, do not retry unchanged.
+
 ### `workflow.current`
 
-Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, selected node, every node id/type/title and the wires). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to change a node: that is workflow_validate, or canvas_add_node / canvas_update_node / canvas_connect.
+Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, selected node, every node id/type/title and the wires). `state` says which canvas it is: new (empty, never saved), unsaved (no file yet — a new canvas after edits or an AI draft that was loaded), opened (a saved file, untouched) or edited (a saved file with unsaved edits). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to change a node: that is workflow_validate, or canvas_add_node / canvas_update_node / canvas_connect.
 
 | argument | type | required | notes |
 | --- | --- | --- | --- |

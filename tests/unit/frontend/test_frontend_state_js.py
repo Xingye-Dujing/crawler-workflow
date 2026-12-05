@@ -979,6 +979,13 @@ class TestFileLifecycle:
         assert refreshed['nodes'], 'the foreign canvas still loaded'
         assert refreshed['currentFile'] is None, refreshed['currentFile']
         assert refreshed['openFileStored'] is None, 'the next boot would reopen the user file under it'
+        reports = [row for row in refreshed['fetches'] if row['url'] == '/api/ai/ws/active-workflow']
+        assert reports, 'the assistant must be told the canvas is no longer that file'
+        body = json.loads(reports[-1]['body'])
+        assert body['file'] == '', body
+        assert body['state'] == 'unsaved', 'a loaded draft is unsaved work, not the old file'
+        assert body['dirty'] is True, body
+        assert body['nodes'], 'the report carries the new canvas so workflow_current can read it'
 
     def test_a_boot_reload_does_not_reset_the_run_switches(self, life):
         """The remembered file is re-read on every start; that must not overwrite the
@@ -1059,7 +1066,9 @@ class TestFileLifecycle:
 
     def test_saving_a_named_workflow_posts_its_name_and_canvas(self, life):
         r = life['save_named']
-        assert [f['url'] for f in r['fetches']] == ['/api/workflow/save']
+        posts = [f['url'] for f in r['fetches']]
+        assert posts[0] == '/api/workflow/save', posts
+        assert posts[1:] == ['/api/ai/ws/active-workflow'], 'the assistant learns the canvas is now saved'
         body = json.loads(r['fetches'][0]['body'])
         assert body['name'] == 'wf1'
         assert r['currentFile'] == 'wf1'

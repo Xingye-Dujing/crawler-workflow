@@ -53,6 +53,15 @@ def save(payload: dict) -> dict:
         'draft': draft,
         'reported_at': time.time(),
     }
+    # The four states the assistant must tell apart, derived here so a page cannot invent a fifth:
+    #   new     — a blank canvas nobody saved
+    #   unsaved — a canvas with no file yet (a new one after edits, or an AI draft that was loaded)
+    #   opened  — a saved file on screen, untouched since it was opened/saved
+    #   edited  — a saved file with unsaved edits
+    if not record['file']:
+        record['state'] = 'unsaved' if record['dirty'] else 'new'
+    else:
+        record['state'] = 'edited' if record['dirty'] else 'opened'
     path = _file()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     handle, tmp = tempfile.mkstemp(prefix='.active-workflow-', suffix='.json', dir=os.path.dirname(path))

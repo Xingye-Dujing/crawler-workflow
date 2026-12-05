@@ -1,19 +1,15 @@
-"""Saved-workflow management, and the export shelf beside it.
+"""Saved-workflow management.
 
 Every mutating verb validates BEFORE the write (an unloadable canvas never replaces a working one),
 audits one durable line per act, and refuses by name (`workflowNotFound`, `workflowNameTaken`,
-`workflowDraftInvalid`).
+`workflowDraftInvalid`). The export shelf lives in ``ai/tools/exports.py``.
 """
 
-import logging
 import os
 
-from runtime import account_context
-
 from ai.errors import AIError
+from ai.tools.shared import audit_tool
 from ai.types import ToolSpec
-
-logger = logging.getLogger('ai.tools')
 
 
 def tool_workflow_schema(_args: dict, _ctx: dict) -> dict:
@@ -36,25 +32,6 @@ def _workflow_manager():
     from runtime.stores import get_workflow_manager
 
     return get_workflow_manager()
-
-
-def _audit(action: str, name: str, ctx: dict | None = None) -> None:
-    """One durable line per management act.
-
-    The transcript and ``agent_steps`` already carry the call; this log line is what an operator
-    reads after the fact, and it names the account because the same checkout can serve several.
-    """
-    from i18n import t
-
-    logger.info(
-        t(
-            'ai.auditLog',
-            action=action,
-            name=name,
-            account=account_context.scope_key(),
-            conversation=str((ctx or {}).get('conversation_id') or ''),
-        )
-    )
 
 
 def _workflow_name(args: dict, tool: str) -> str:
@@ -122,11 +99,21 @@ def tool_workflow_current(args: dict, _ctx: dict) -> dict:
     selected = str((args or {}).get('node_id') or state.get('selected_node') or '')
     manager = _workflow_manager()
     saved = bool(file_name) and manager.exists(file_name)
+    # The page reports which of the four canvas states it is in; a record written before that field
+    # existed still answers from file + dirty, so an old page is not told a state it never had.
+    state_key = str(state.get('state') or '')
+    if state_key not in ('new', 'unsaved', 'opened', 'edited'):
+        state_key = (
+            ('edited' if state.get('dirty') else 'opened')
+            if file_name
+            else ('unsaved' if state.get('dirty') else 'new')
+        )
     return {
         'open': True,
         'file': file_name,
         'name': str(state.get('name') or ''),
         'dirty': bool(state.get('dirty')),
+        'state': state_key,
         'saved': saved,
         'path': os.path.basename(manager.path_for(file_name)) if saved else '',
         'selected_node': selected,
@@ -253,6 +240,42 @@ def tool_workflow_read(args: dict, _ctx: dict) -> dict:
     }
 
 
+def tool_workflow_create(args: dict, ctx: dict) -> dict:
+    """Write a NEW saved workflow file after the engine accepts it.
+
+    The one failure this must not have is replacing a workflow the user already has: an existing
+    name is refused by name, and ``workflow_update`` is the explicit path for changing a file.
+    Validation runs BEFORE the write, so an unloadable canvas never becomes a saved file.
+    """
+    from ai import workflow_draft
+
+    name = _workflow_name(args, 'workflow_create')
+    payload = args.get('workflow') if isinstance(args.get('workflow'), dict) else None
+    if payload is None:
+        raise AIError('ai.toolRefused', kind='bad_request', tool='workflow_create', reason='workflow is missing')
+    validation = workflow_draft.validate(payload)
+    if not validation.get('ok'):
+        problems = list(validation.get('structural') or []) + list(validation.get('engine') or [])
+        raise AIError('ai.workflowDraftInvalid', kind='bad_request', detail='; '.join(problems)[:800])
+    manager = _workflow_manager()
+    clean = manager.clean_name(name)
+    if manager.exists(clean):
+        raise AIError('ai.workflowNameTaken', kind='bad_request', name=clean)
+    try:
+        path = manager.save(clean, payload)
+    except OSError as exc:
+        raise AIError('ai.workflowSaveFailed', kind='error', detail=str(exc)[:200]) from exc
+    audit_tool('workflow_create', clean, ctx)
+    return {
+        'ok': True,
+        'created': True,
+        'name': clean,
+        'path': os.path.basename(path),
+        'nodes': len(payload.get('nodes') or []),
+        'hint': '文件已保存；画布不会自动切换，用户在文件面板打开它即可（载入画布或继续编辑由用户决定）。',
+    }
+
+
 def tool_workflow_update(args: dict, ctx: dict) -> dict:
     """Overwrite one saved workflow after the engine accepts it.
 
@@ -275,7 +298,7 @@ def tool_workflow_update(args: dict, ctx: dict) -> dict:
         path = manager.save(manager.clean_name(name), payload)
     except OSError as exc:
         raise AIError('ai.workflowSaveFailed', kind='error', detail=str(exc)[:200]) from exc
-    _audit('workflow_update', name, ctx)
+    audit_tool('workflow_update', name, ctx)
     return {
         'ok': True,
         'name': manager.clean_name(name),
@@ -298,7 +321,7 @@ def tool_workflow_rename(args: dict, ctx: dict) -> dict:
         raise AIError('ai.workflowNameTaken', kind='bad_request', name=manager.clean_name(new)) from exc
     if renamed is None:
         raise AIError('ai.workflowNotFound', kind='not_found', name=old)
-    _audit('workflow_rename', f'{old} -> {renamed}', ctx)
+    audit_tool('workflow_rename', f'{old} -> {renamed}', ctx)
     return {'ok': True, 'previous': old, 'name': renamed}
 
 
@@ -309,7 +332,7 @@ def tool_workflow_delete(args: dict, ctx: dict) -> dict:
     if not manager.exists(name):
         raise AIError('ai.workflowNotFound', kind='not_found', name=name)
     manager.delete(name)
-    _audit('workflow_delete', name, ctx)
+    audit_tool('workflow_delete', name, ctx)
     return {'ok': True, 'deleted': manager.clean_name(name)}
 
 
@@ -331,7 +354,7 @@ def tool_workflow_export(args: dict, ctx: dict) -> dict:
         raise
     except Exception as exc:
         raise AIError('ai.exportSaveFailed', kind='error', detail=str(exc)[:300]) from exc
-    _audit('workflow_export', f'{name} -> {saved["name"]}', ctx)
+    audit_tool('workflow_export', f'{name} -> {saved["name"]}', ctx)
     return {
         'ok': True,
         'workflow': manager.clean_name(name),
@@ -353,7 +376,7 @@ def tool_workflow_run(args: dict, ctx: dict) -> dict:
     answer = start_scheduled_run({'workflow': name, 'name': name, 'lang': get_lang()}, manual=True)
     if not answer.get('ok'):
         raise AIError('ai.workflowRunFailed', kind='error', name=name, detail=str(answer.get('error') or '')[:300])
-    _audit('workflow_run', name, ctx)
+    audit_tool('workflow_run', name, ctx)
     return {
         'ok': True,
         'workflow': manager.clean_name(name),
@@ -370,55 +393,8 @@ def tool_workflow_stop(_args: dict, ctx: dict) -> dict:
     body = answer.get('body') or {}
     if not body.get('ok'):
         raise AIError('ai.workflowStopFailed', kind='bad_request', detail=str(body.get('error') or '')[:300])
-    _audit('workflow_stop', 'current run', ctx)
+    audit_tool('workflow_stop', 'current run', ctx)
     return body
-
-
-def tool_export_list(_args: dict, _ctx: dict) -> dict:
-    """The export shelf as the grouped tree: one row per run/manual folder, files inside."""
-    from runtime import paths, stores
-
-    from services.exports.groups import build_tree
-
-    groups = build_tree(
-        paths.active().export_dir,
-        stores.get_run_store().run_ledger(),
-        limit=100,
-    )
-    return {
-        'groups': [
-            {
-                'id': group['id'],
-                'label': group['label'],
-                'kind': group['kind'],
-                'run_id': group.get('run_id') or '',
-                'files': [row['name'] for row in group['files']],
-            }
-            for group in groups
-        ],
-        'count': sum(len(group['files']) for group in groups),
-    }
-
-
-def tool_export_delete(args: dict, ctx: dict) -> dict:
-    """Delete one exported file; the act is audited."""
-    from runtime import paths, stores
-
-    from services.exports.browser import delete_export_file
-    from services.exports.groups import resolve_listed_member
-
-    name = str(args.get('name') or '').strip()
-    if not name:
-        raise AIError('ai.toolRefused', kind='bad_request', tool='export_delete', reason='name is missing')
-    store = stores.get_run_store()
-    row = store.find_file(name)
-    group = str(args.get('group') or '').strip() or str((row or {}).get('group') or '')
-    path, resolved_group = resolve_listed_member(paths.active().export_dir, group, name)
-    if not path or not delete_export_file(os.path.dirname(path), os.path.basename(path)):
-        raise AIError('ai.exportNotFound', kind='not_found', name=name)
-    store.forget_file(name, group=resolved_group or group)
-    _audit('export_delete', name, ctx)
-    return {'ok': True, 'deleted': name, 'group': resolved_group or group}
 
 
 TOOLS = (
@@ -452,9 +428,12 @@ TOOLS = (
     ToolSpec(
         'workflow_current',
         'Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, '
-        'selected node, every node id/type/title and the wires). Call this first when the user says '
-        '“当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to change a node: '
-        'that is workflow_validate, or canvas_add_node / canvas_update_node / canvas_connect.',
+        'selected node, every node id/type/title and the wires). `state` says which canvas it is: '
+        'new (empty, never saved), unsaved (no file yet — a new canvas after edits or an AI draft '
+        'that was loaded), opened (a saved file, untouched) or edited (a saved file with unsaved '
+        'edits). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it '
+        'to validate a draft or to change a node: that is workflow_validate, or canvas_add_node / '
+        'canvas_update_node / canvas_connect.',
         {'type': 'object', 'properties': {'name': {'type': 'string'}, 'node_id': {'type': 'string'}}},
         handler=tool_workflow_current,
         permission='read:project',
@@ -482,6 +461,23 @@ TOOLS = (
         {'type': 'object', 'properties': {'name': {'type': 'string'}}, 'required': ['name']},
         handler=tool_workflow_read,
         permission='read:project',
+    ),
+    ToolSpec(
+        'workflow_create',
+        'Create a NEW saved workflow file. Refused if the name already exists (use workflow_update '
+        'to change a file, or workflow_rename to keep both). The draft is validated first; the open '
+        'canvas is NOT replaced — the user opens the file when they want it.',
+        {
+            'type': 'object',
+            'properties': {
+                'name': {'type': 'string'},
+                'workflow': {'type': 'object'},
+                'summary': {'type': 'string'},
+            },
+            'required': ['name', 'workflow'],
+        },
+        handler=tool_workflow_create,
+        permission='write:project',
     ),
     ToolSpec(
         'workflow_update',
@@ -539,25 +535,6 @@ TOOLS = (
         'nothing is running; returns idle=true then. Everything already produced is kept.',
         {'type': 'object', 'properties': {}},
         handler=tool_workflow_stop,
-        permission='write:project',
-    ),
-    ToolSpec(
-        'export_list',
-        'List the account’s exported files grouped by the run/manual folder that owns them; '
-        'each group names its folder id and file names.',
-        {'type': 'object', 'properties': {}},
-        handler=tool_export_list,
-        permission='read:project',
-    ),
-    ToolSpec(
-        'export_delete',
-        'Delete one exported file by name, optionally narrowed to its group folder. The deletion is logged.',
-        {
-            'type': 'object',
-            'properties': {'name': {'type': 'string'}, 'group': {'type': 'string'}},
-            'required': ['name'],
-        },
-        handler=tool_export_delete,
         permission='write:project',
     ),
 )

@@ -537,9 +537,9 @@ function paintOutputColumns(nodeId) {
     if (text !== null) el.innerHTML = text;
 }
 
-/* The canvas draft is already part of the AI context (``AIContext.collect``), so this entry only
-   has to name WHICH node the question is about. The question is prefilled, not sent: the panel
-   opens on a new chat with the composer focused and the user decides what to ask. */
+/* The canvas draft is already part of the AI context (``workflow-active.js`` reports it), so this
+   entry only has to name WHICH node the question is about. The question is prefilled, not sent:
+   the panel opens on a new chat with the composer focused and the user decides what to ask. */
 function askAINode(nodeId) {
     var node = canvas.nodes[nodeId];
     if (!node) return;

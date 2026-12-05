@@ -61,6 +61,7 @@ UNIVERSAL_TOOLS = frozenset(
         'canvas_disconnect',
         'canvas_remove_node',
         'canvas_update_node',
+        'workflow_create',
         'workflow_delete',
         'workflow_export',
         'workflow_current',

@@ -40,7 +40,7 @@ verbs and the same argument schemas.
 | `report` | 1 | [skill](skills/report.md) |
 | `run` | 6 | [skill](skills/run.md) |
 | `web` | 2 | [skill](skills/web.md) |
-| `workflow` | 12 | [skill](skills/workflow.md) |
+| `workflow` | 13 | [skill](skills/workflow.md) |
 | `workspace` | 1 | [skill](skills/workspace.md) |
 
 The server answers `GET /api/operations` with the catalogue and
