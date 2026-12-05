@@ -43,3 +43,14 @@ def test_the_classic_select_popup_is_not_a_dismissal():
     dock = (SRC / 'DockFrame.tsx').read_text(encoding='utf-8')
     assert '.cselect, .cselect-menu, .cselect-trigger' in dock, 'the picker popup is read as a dismissal'
     assert "querySelector('.cselect-menu.open')" in dock, 'an open picker must own the next outside press'
+
+
+def test_archived_conversations_have_a_management_surface():
+    """Archiving takes a chat out of the sidebar; without a panel of its own it could never be
+    seen, restored or deleted again."""
+    panel = (SRC / 'ArchivedSessions.tsx').read_text(encoding='utf-8')
+    assert '/conversations?archived=1' in panel, 'the panel lists only archived conversations'
+    assert 'JSON.stringify({ archived: false })' in panel, 'restoring un-archives the row'
+    assert 'del(`/conversations/${encodeURIComponent(id)}`)' in panel, 'an archived chat can be deleted'
+    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
+    assert '<ArchivedSessions />' in app, 'the sidebar offers the archived panel'

@@ -50,6 +50,10 @@ Read first: `AGENTS.md` → “Frontend JS”, `docs/frontend_modules.md`,
     `<body>` (assistant-ui/Radix at `z-50`), so it renders UNDER the dock and looks like “点击没反应”.
     Lift the portal wrapper (`body > [data-radix-popper-content-wrapper]`) above the dock, below
     the dialog overlay — never fork the library's menu to fix it.
+13. `DialogContent`'s `data-slot="dialog-content"` is the theme's hook (the `z-index` lift and the
+    dock's outside-click guard both key on it). A panel that wants its own marker must use
+    `data-panel="…"`; passing `data-slot` overrides the hook, drops the dialog under the scrim and
+    makes every press inside it close the dock.
 
 ## i18n
 

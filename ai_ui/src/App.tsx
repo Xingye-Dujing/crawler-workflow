@@ -42,6 +42,7 @@ import { CommandBridge } from './CommandBridge'
 import { WorkspacePicker } from './WorkspacePicker'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
+import { ArchivedSessions } from './ArchivedSessions'
 import { ApprovalToolUI, ArtifactToolUI, PlanToolUI, QuestionToolUI } from './ToolUIs'
 
 const toolkit = defineToolkit({
@@ -321,6 +322,7 @@ export default function App() {
           {sessionsOpen ? (
             <aside className="border-border bg-card flex w-56 shrink-0 flex-col overflow-y-auto border-e p-2">
               <ThreadList />
+              <ArchivedSessions />
             </aside>
           ) : null}
           <main className="cixi-ai-thread">

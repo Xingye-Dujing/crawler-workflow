@@ -229,7 +229,7 @@ export function MonitorsPanel({
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent
-        data-slot="monitors-panel"
+        data-panel="monitors-panel"
         overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
         className="flex max-h-[85vh] w-[min(94vw,560px)] flex-col gap-3 overflow-y-auto sm:max-w-none"
       >

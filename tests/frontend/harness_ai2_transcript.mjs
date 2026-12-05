@@ -140,6 +140,27 @@ check(withFile[0].kind === 'user', 'the user row is one item');
 check(withFile[0].files.length === 1, 'the file the model received is one attachment');
 check(withFile[0].files[0] === 'README.md', 'the bubble names the sent file');
 
+/* 5. A stored failure block is the turn's ERROR, not a paragraph: as text it lost the error card
+   the live event had drawn. */
+const { toThreadMessage } = await import(moduleUrl);
+const failed = fromStored([
+    {
+        id: 'e1',
+        role: 'assistant',
+        turn_id: 't3',
+        status: 'done',
+        blocks: [{ type: 'error', text: 'The provider rate-limited the request (429)' }],
+    },
+]);
+check(failed[0].kind === 'assistant' && failed[0].status === 'error', 'a stored failure reads as an error turn');
+check(failed[0].kind === 'assistant' && failed[0].error.includes('429'), 'the failure keeps its sentence');
+const failedMessage = toThreadMessage(failed[0]);
+const failedStatus = failedMessage.status;
+check(
+    failedStatus && failedStatus.type === 'incomplete' && failedStatus.reason === 'error',
+    'the runtime draws its error card for a reloaded failure',
+);
+
 if (failures.length) {
     console.error(JSON.stringify({ ok: false, failures }, null, 2));
     process.exit(1);

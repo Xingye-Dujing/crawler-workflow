@@ -374,8 +374,6 @@ export function fromStored(messages: StoredMessage[]): Item[] {
         })
       } else if (type === 'plan') {
         turn.blocks.push({ type: 'plan', steps: (block.steps as PlanStep[]) || [] })
-      } else if (type === 'error') {
-        turn.blocks.push({ type: 'error', text: String(block.text || '') })
       } else if (type === 'note') {
         turn.blocks.push({ type: 'note', text: String(block.text || '') })
       }
@@ -384,7 +382,15 @@ export function fromStored(messages: StoredMessage[]): Item[] {
     // running one: reading it as running kept the panel's spinner up forever.
     const rawStatus = String(message.status || '')
     turn.status = rawStatus === 'streaming' ? 'running' : rawStatus === 'interrupted' ? 'interrupted' : 'done'
-    const error = String(message.meta?.error || '')
+    // A stored failure block is the turn's ERROR, not a paragraph: as text it lost the error card
+    // the live event had drawn, and a reader could not tell a provider refusal from an answer.
+    const storedError = String(
+      (message.blocks || [])
+        .filter((block) => block.type === 'error')
+        .map((block) => String(block.text || ''))
+        .join(''),
+    )
+    const error = String(message.meta?.error || '') || storedError
     if (error) {
       turn.status = 'error'
       turn.error = error

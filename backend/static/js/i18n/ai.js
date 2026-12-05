@@ -15,6 +15,11 @@
         'ai.newChat': 'New conversation',
         'ai.noSessions': 'No conversations yet',
         'ai.archived': 'Archived',
+        'ai.archivedSessions': 'Archived conversations',
+        'ai.archivedHint': 'Archived conversations stay here until you restore or delete them.',
+        'ai.noArchivedSessions': 'No archived conversations.',
+        'ai.restore': 'Restore',
+        'ai.loading': 'Loading',
         'ai.searchSessions': 'Search conversation titles',
         // Vendored assistant-ui elements carry their own English strings; the panel translates them
         // here so one vocabulary serves the whole workspace (the elements only call t()).
@@ -373,6 +378,11 @@
         'ai.newChat': '新建会话',
         'ai.noSessions': '还没有会话',
         'ai.archived': '已归档',
+        'ai.archivedSessions': '已归档会话',
+        'ai.archivedHint': '归档的会话保留在这里，可以恢复或删除。',
+        'ai.noArchivedSessions': '没有已归档的会话。',
+        'ai.restore': '恢复',
+        'ai.loading': '加载中',
         'ai.searchSessions': '搜索会话标题',
         // 官方元素的英文串在这里翻译成产品用语，元素本体只调用 t()。
         'ai.ui.running': '运行中',
