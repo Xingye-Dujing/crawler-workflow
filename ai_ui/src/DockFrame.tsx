@@ -75,6 +75,12 @@ export function DockFrame({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [full, toggleFull])
 
+  useEffect(() => {
+    const onWidth = (event: Event) => setWidth(clampWidth(Number((event as CustomEvent).detail) || 0))
+    globalThis.addEventListener('cixi:ai-width', onWidth)
+    return () => globalThis.removeEventListener('cixi:ai-width', onWidth)
+  }, [])
+
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault()
     const startX = event.clientX

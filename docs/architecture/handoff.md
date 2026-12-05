@@ -27,9 +27,10 @@
   `@` 引用、附件上传、停止/重试/断线续传、刷新后产物卡匹配、运行监控与配方条、工作室
   （技能/记忆/插件/Python 脚本）、产物应用（工作流装载/运行、图表渲染、技能/插件进编辑器）、
   设置（供应商/模型/Key/本地-only/范围/余额用量/测试）、停靠外壳（拖动改宽、全屏、固定、
-  关闭/启动器，`/ai2?chrome=dock` 预览）已可用。**切换前还差**：外部入口 facade
-  （`AIWorkspace.askAbout`/会话链接/节点提问）、代理轨迹视图、产物分组、工作目录 chip。
-  parity 后一次性替换 `#ai-chat` 并删除旧 `ai/*.js`（ADR-007 修订）。
+  关闭/启动器，`/ai2?chrome=dock` 预览）、入口 facade（`window.CixiAiPanel`：askAbout/会话与轨迹/
+  工作室/产物分组/供应商模型技能）、工作目录选择、产物分组挂载已可用。
+  **切换前还差**：把 `index.html` 的启动器与外部调用点改到 facade，然后删除旧 `ai/*.js`
+  （ADR-007 修订）。
 - **回合开关**：`/api/ai/ws/chat` 的 `thinking`（映射思考强度，模型不支持按名拒绝）、`web_search`
   （本轮指向 `web_search`/`fetch_url` 工具，走 DeepSeek 独立检索 API）、`agent_mode`（只接受 build，
   plan 按名拒绝）都已消费。
@@ -116,8 +117,8 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
   `capabilities` 改名 `capability_catalog`；`project_facts` 从名单移除（它本来就在系统提示里）。
   `tests/unit/gates/test_skill_tools.py` 的债务表为空：任何技能再写一个不存在的工具都会失败。
 - **并发回合**：`turn_inbox` 存储存在但 `HarnessService.turn` 未接线；第二条消息会直接开新一轮。
-- **AI 面板**：`/ai2` 预览已可用（Elements + 自有 SSE）；**未 parity 的**：外部入口 facade
-  （`askAbout`、会话链接、节点提问）、代理轨迹视图、产物分组、工作目录 chip。经典面板
+- **AI 面板**：`/ai2` 预览已可用（Elements + 自有 SSE），外部入口经 `window.CixiAiPanel` 命令；
+  **未完成的**：`index.html` 挂载与旧 `ai/*.js` 删除本身。经典面板
   仍是默认；切换前列出这些缺口，不做“半套 AI 前端并存”。
 - **断线续传的服务端半边**：`/turns/<id>/events` 能重放已写入的事件，但一次运行的生成器绑在发起请求的
   线程上；读者断开后 turn 可能停在 `streaming`，`/conversations` 的 `settle_streams` 又只在没有 active turn
@@ -135,8 +136,8 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
 2. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
-3. **`/ai2` 到 parity 并切换**：外部入口 facade（`askAbout`/会话链接/节点提问）、代理轨迹、
-   产物分组、工作目录 chip，然后 `index.html` 挂载岛并删除旧 `ai/*.js`（ADR-007 修订）。
+3. **切换 AI 面板**：`index.html` 的启动器与外部调用点改到 `window.CixiAiPanel`，
+   挂载岛并删除旧 `ai/*.js` 与其 harness/splits（ADR-007 修订）。
 4. **10 题任务评测**、**桌面打包实测**（各自独立批次）。
 
 ## 6. 关键命令

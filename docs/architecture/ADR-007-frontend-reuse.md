@@ -32,6 +32,9 @@
    不是 `window` 属性；`app.js` 用 getter 暴露 `window.__cixiHost`，岛据此装载/运行工作流、复用页面的
    确认对话框、调用页面自己的图表查看器。缺哪一项就按名拒绝（`ai.artifactNeedsCanvas` /
    `ai.chartPainterMissing`），岛内不保留第二份画布写入器或图表注册表。
+7. **外部入口只发命令，不碰 React**。数据集/运行/节点面板的“问 AI”、运行轨迹链接、产物分组与
+   工作室入口统一走 `window.CixiAiPanel`（`askAbout`/`open-conversation`+`follow`/`mount-group`/
+   `studio`）；岛的命令桥把命令应用到当前会话，未挂载时丢弃而不是无限排队。
 
 ## 为什么不是更省事的几个选择
 

@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 
 import App from './App'
 import { DockFrame } from './DockFrame'
+import { installAiPanel } from './embed'
 import './styles.css'
 
 /** The catalogue lives in the product's own i18n files; the host page has already loaded them,
@@ -25,6 +26,7 @@ function loadCatalogues(): Promise<unknown> {
 }
 
 void loadCatalogues().then(() => {
+  installAiPanel()
   const root = document.getElementById('root')
   if (!root) return
   /* `/ai2` is the page; `/ai2?chrome=dock` is the same island inside the real dock, which is what

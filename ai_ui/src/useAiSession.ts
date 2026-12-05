@@ -43,6 +43,7 @@ export type Bootstrap = {
   conversations?: Conversation[]
   settings?: Record<string, unknown>
   runtime?: Record<string, unknown>
+  workspace?: { folder?: string; folder_name?: string; cloud?: boolean }
 }
 
 type ComposerConfig = {
@@ -340,6 +341,55 @@ export function useAiSession() {
   }, [])
 
   const clearError = useCallback(() => setError(''), [])
+  const fail = useCallback((message: string) => setError(String(message || '')), [])
+
+  /* A "trace" conversation is written by the run's LLM writer, not by a turn this page started:
+     its rows are appended while we watch. Poll the conversation until the closing `trace_result`
+     row lands (the classic panel's pumpTraceStream rule), and stop if the reader moves away. */
+  const followConversation = useCallback(
+    async (id: string) => {
+      if (!id) return
+      stopStream()
+      setError('')
+      setReferences([])
+      setActiveId(id)
+      activeRef.current = id
+      savePrefs({ conversation: id })
+      setLoading(true)
+      setRunning(false)
+      const deadline = Date.now() + 180000
+      try {
+        while (Date.now() < deadline && activeRef.current === id) {
+          const payload = await json<ConversationPayload>(`/conversations/${encodeURIComponent(id)}`)
+          const messages = payload.messages || []
+          setItems(fromStored(messages))
+          if (payload.conversation) {
+            const conversation = payload.conversation
+            setConversations((previous) => [conversation, ...previous.filter((row) => row.id !== id)])
+          }
+          if (messages.some((row) => String((row.meta || {}).kind || '') === 'trace_result')) break
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 1200))
+        }
+      } catch (failure) {
+        setError((failure as Error).message)
+      } finally {
+        if (activeRef.current === id) setLoading(false)
+      }
+    },
+    [stopStream],
+  )
+
+  /* An artifact group is pinned to the conversation, not the page: the server records which one the
+     assistant works on, so the next turn re-reads those artifacts. */
+  const mountGroup = useCallback(
+    async (groupId: string) => {
+      if (!groupId) return
+      const conversation = await ensureConversation()
+      await post(`/conversations/${encodeURIComponent(conversation)}/workspace`, { group_id: groupId })
+    },
+    [ensureConversation],
+  )
+
 
   useEffect(() => {
     if (loadedRef.current) return
@@ -545,6 +595,11 @@ export function useAiSession() {
     }
   }, [])
 
+  /** The working folder is the server's answer; the header chip paints what it just accepted. */
+  const setWorkspace = useCallback((workspace: NonNullable<Bootstrap['workspace']>) => {
+    setBootstrap((previous) => (previous ? { ...previous, workspace } : previous))
+  }, [])
+
   return {
     bootstrap,
     conversations,
@@ -565,11 +620,15 @@ export function useAiSession() {
     saveProviderKey,
     refreshConversations,
     refreshSkills,
+    setWorkspace,
     loadModels,
     addReference,
     removeReference,
     clearError,
+    fail,
     ensureConversation,
+    followConversation,
+    mountGroup,
   }
 }
 

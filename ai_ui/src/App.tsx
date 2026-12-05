@@ -38,6 +38,8 @@ import { SessionContext, StudioContext, type StudioPreset } from './session-cont
 import { SettingsPanel } from './Settings'
 import { Studio } from './Studio'
 import { useShell } from './DockFrame'
+import { CommandBridge } from './CommandBridge'
+import { WorkspacePicker } from './WorkspacePicker'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
 import { ApprovalToolUI, ArtifactToolUI, PlanToolUI, QuestionToolUI } from './ToolUIs'
@@ -199,6 +201,7 @@ export default function App() {
     <SessionContext.Provider value={session}>
       <StudioContext.Provider value={openStudio}>
       <AssistantRuntimeProvider runtime={runtime} config={config}>
+        <CommandBridge onOpenStudio={openStudio} />
         <div className="cixi-ai-root">
         <header className="border-border flex h-11 shrink-0 items-center gap-1.5 border-b px-2">
           <button
@@ -228,6 +231,7 @@ export default function App() {
           <div className="min-w-0 flex-1 truncate text-[13px] font-medium">
             {active?.title || t('ai.title')}
           </div>
+          <WorkspacePicker session={session} />
           <button
             type="button"
             className="text-muted-foreground hover:text-foreground border-border max-w-40 truncate rounded-md border px-2 py-1 text-xs"

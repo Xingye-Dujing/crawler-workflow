@@ -12,7 +12,7 @@ export function useSession(): Session {
 
 /** A skill or plugin artifact opens the studio with its payload already in the editor. */
 export type StudioPreset = {
-  tab: 'skills' | 'plugins'
+  tab: 'skills' | 'plugins' | 'python'
   skill?: Record<string, unknown>
   manifest?: string
 }
