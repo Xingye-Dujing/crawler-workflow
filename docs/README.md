@@ -16,7 +16,7 @@
   [007 前端复用](architecture/ADR-007-frontend-reuse.md) ·
   [008 桌面通用学术 Agent](architecture/ADR-008-desktop-general-agent.md) ·
   [009 能力即操作](architecture/ADR-009-operation-first-universal-access.md)
-- [`architecture/universal-access.md`](architecture/universal-access.md)：MCP/CLI/OpenAPI/AG-UI 与宿主接入矩阵
+- [`architecture/universal-access.md`](architecture/universal-access.md)：MCP/CLI/OpenAPI 与宿主接入矩阵
 - [`architecture/capabilities-kernel.md`](architecture/capabilities-kernel.md)：清单、注册表与生成门禁
 - [`architecture/handoff.md`](architecture/handoff.md)：当前状态与下一批工作
 - [`architecture/rewrite-plan.md`](architecture/rewrite-plan.md)：已确认决策与剩余项

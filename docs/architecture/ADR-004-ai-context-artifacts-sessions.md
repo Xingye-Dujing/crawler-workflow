@@ -8,7 +8,7 @@
 - 相关：[ADR-001](ADR-001-kernel-replacement.md)、[ADR-002](ADR-002-capability-manifest.md)、
   [ADR-003](ADR-003-durable-state.md)、[ADR-006](ADR-006-agent-engine-adoption.md)
 - 影响：`backend/ai_host/`、`api/ai_workspace.py`、`services/exports/`、`services/runs/store/`、
-  `backend/static/js/ai/`、`backend/static/js/panels/exports.js`
+  `ai_ui/`、`backend/static/js/panels/exports.js`
 
 ## 背景
 

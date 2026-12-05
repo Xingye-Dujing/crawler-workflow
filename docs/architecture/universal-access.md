@@ -36,7 +36,7 @@ Agent 使用。目标不是“再做一个 Agent”，而是让采析绘的学�
 | **Kimi Code / Kimi Work** | 插件：MCP + Skills + Agents | stdio / HTTP / SSE | MCP 自身认证 | `kimi.plugin.json` + `skills/`；`/plugins install` | 是 |
 | **DeepSeek Harness (DSH)** | MCP 客户端插件 | stdio / Streamable HTTP | Header / 环境变量 | `cordis.patch.yml` 一行 `@deepseek-ai/dsh-mcp-client` | 是 |
 | **Claude / Claude Code** | MCP + Skills | stdio / HTTP | OAuth / 无 | `.mcp.json` / `claude mcp add`；`SKILL.md` | 是 |
-| **采析绘桌面版** | 内置 Agent + AG-UI | 进程内 / HTTP + SSE | 本机 | 自带 | 是 |
+| **采析绘桌面版** | 内置 Agent + assistant-ui 岛 | 进程内 / HTTP + SSE | 本机 | 自带 | 是 |
 
 关键结论：
 
@@ -78,9 +78,9 @@ Agent 使用。目标不是“再做一个 Agent”，而是让采析绘的学�
 ┌──────────────┐   ┌──────────────────────┐   ┌──────────────────┐
 │ 桌面版/画布   │   │ ChatGPT / Codex /    │   │ OpenAPI 客户端   │
 │ assistant-ui │   │ WorkBuddy / Kimi /   │   │ (GPT Actions、   │
-│ + AG-UI      │   │ DSH / Claude         │   │  内部系统)        │
+│ 岛 + SSE     │   │ DSH / Claude         │   │  内部系统)        │
 └──────┬───────┘   └──────────┬───────────┘   └────────┬─────────┘
-       │ AG-UI / HTTP          │ MCP (stdio/HTTP)        │ HTTPS
+       │ /api/ai/ws + HTTP     │ MCP (stdio/HTTP)        │ HTTPS
        ▼                       ▼                         ▼
 ┌──────────────────────────────────────────────────────────────────┐
 │                        surfaces/（薄适配层）                      │
@@ -208,7 +208,7 @@ cixi paper build <project> --template journal
 cixi crawl capabilities|start|login
 cixi python run <script>|scripts
 cixi mcp serve [--stdio|--http ADDR]
-cixi serve [--port]                     # 本地 HTTP/AG-UI
+cixi serve [--port]                     # 本地 HTTP/SSE
 cixi bridge tunnel                      # ChatGPT 网页的本机桥接说明/检查
 cixi skills export --host codex|kimi|workbuddy|claude|chatgpt
 cixi doctor
@@ -317,7 +317,7 @@ ChatGPT Plugins 的 URL 与认证说明。它不代替用户开隧道，也不�
 | P3 能力覆盖 | 节点/算子/图表/文献/成稿全部操作化；生成 OpenAPI、SDK 类型、技能 | 能力矩阵无空格；OpenAPI 通过校验 |
 | P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计（**进度：审批三条通道 + 审计账本/查询 + 项目边界（`agents.allowed_groups`）+ 项目写 dry-run 已落地**） | 未审批的写调用按名拒绝；审计行可查 |
 | P5 宿主 bundle | Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道文档 | 四个宿主各完成一次真实任务 |
-| P6 前端切换 | assistant-ui Elements 源码 + 自有 SSE（不引入 AG-UI）；构建物由 Flask 服务（**进度：`/ai2` 预览已落地，主对话/工具/审批/附件/续传/多会话可用；工作室/监控/@ 引用/画布产物仍缺**） | 功能/视觉 parity；旧 AI 模块删除 |
+| P6 前端切换 | assistant-ui Elements 源码 + 自有 SSE（不引入 AG-UI）；构建物由 `/assistant/island.js|css` 挂进首页（**已完成：旧 `js/ai/*.js` 已删除，`/ai2` 保留为预览**） | 功能/视觉 parity；旧 AI 模块删除 |
 | P7 插件生态 | 能力包（manifest + 可选 entrypoint）、远程 MCP 提供者、注册表 | 第三方包可安装/禁用/卸载，不越权 |
 
 ## 12. 风险与对策

@@ -34,7 +34,7 @@ Skills，DeepSeek Harness 用 MCP 客户端插件。CLI 也被 WorkBuddy/Codex/K
    - **SDK / 前端类型 / 技能文档**：Python 与 TypeScript 生成物。
 3. **项目目录是唯一状态**：`.cixi/` 下的 project、datasets、workflows、runs、exports、agent 会话与产物；
    SQLite 只是索引/运行记录。内置 Agent、外部 Agent、CLI、画布都读写同一份文件与同一套操作。
-4. **MCP 是外部接入的首选面**；CLI 是本地与脚本面；OpenAPI 是兜底面；AG-UI 是 UI 面。
+4. **MCP 是外部接入的首选面**；CLI 是本地与脚本面；OpenAPI 是兜底面；assistant-ui 岛是产品 UI 面。
 5. **本地优先，桥接可选**：核心不依赖云。ChatGPT 网页需要公网 HTTPS，使用 OpenAI Secure MCP Tunnel
    或用户自己的隧道把**本机** MCP 暴露给它；我们不运营云主机。WorkBuddy/Codex/Kimi/DSH 直接跑本机
    stdio，无需任何服务器。

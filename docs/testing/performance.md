@@ -11,11 +11,10 @@
 
 | 层级 | 命令 | 预算 | 最近一次 |
 |---|---|---|---|
-| fast | `python -m pytest -q` | ≤ 12 分钟 | **12,721 passed / 7 skipped / 387 deselected in 674.51s (11:14)**；1 条失败是跑批期间把 `current` 改名（`active_project`）产生的旧收集，已单独通过 |
+| fast | `python -m pytest -q` | ≤ 12 分钟 | **12,717 passed / 7 skipped / 377 deselected in 621.91s (10:21)**（AI 面板切换后；旧面板 integration/live 用例已删除） |
 | device | `python -m pytest -q -m "integration or live_ollama"` | ≤ 20 分钟 | 本批未运行（需要本机 Chrome/Ollama） |
 
-> 读数包含 P12.2 的项目 runs/exports 绑定与 9 条新用例（空项目根、路径叠加、项目台账/导出计数、
-> 运行中与排队时拒绝切换、面板打开/拒绝）。下一次全量收口时更新为干净读数。
+> 读数包含 P12 的项目绑定、AI 面板切换后的最终套件（旧 `js/ai` 的单元/浏览器用例已随面板删除）。
 
 跳过项都是环境事实：3 个 POSIX executable bit、1 个 macOS `ps`、1 个 POSIX 拒绝分支、1 个 macOS
 默认目录、1 个 POSIX 权限位。

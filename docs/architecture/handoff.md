@@ -38,9 +38,8 @@
   （`project_status`、`project_policy`、`operation_audit`）；它的同意是 `request_approval` 卡片，
   操作层审批门只对外部调用方。`project.status`/`project.policy` 不带 root 时回答“当前打开的项目”。
 
-**验证基线（最近一次全量 fast tier）**：`12,721 passed / 7 skipped / 387 deselected`，`11:14`；
-其中 1 条失败是跑批期间改名的旧收集（`current` → `active_project`），已单独通过、未在该读数里重跑。
-P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工具 12），只跑了相关域；下一次全量收口时更新读数。
+**验证基线（最近一次全量 fast tier，2026-12-05）**：`12,717 passed / 7 skipped / 377 deselected`，
+`10:21`（AI 面板切换后读数；旧面板的 integration/live 用例已随切换删除，fast tier 不含它们）。
 
 ## 2. 已提交的 P12 进展
 
@@ -113,7 +112,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 - **宿主实测**：五种包已生成，但没有在真实 Codex/WorkBuddy/Kimi 里安装验收；ChatGPT 网页的
   Secure MCP Tunnel 只写了步骤，未做过端到端。
 - **请求字段**：`references`、`thinking`、`web_search`、`agent_mode` 都已逐项消费（前两个生效，`plan` 按名
-  拒绝）。旧面板的 Plan 开关还在，但发送会被拒；assistant-ui 切换时直接去掉这个开关。
+  拒绝）。assistant-ui 岛没有 Plan 开关，只发 build。
 - **技能的工具债务：已清零**。`docs_search`、`workspace_import`、`run_cmd`、7 个 `python_*` 都是产品工具；
   `capabilities` 改名 `capability_catalog`；`project_facts` 从名单移除（它本来就在系统提示里）。
   `tests/unit/gates/test_skill_tools.py` 的债务表为空：任何技能再写一个不存在的工具都会失败。
@@ -132,11 +131,14 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 
 ## 5. 下一批（按顺序）
 
-1. **宿主实测**：本机 Codex + WorkBuddy 各安装一次，跑
+1. **10 题任务评测**：允许 1–3 步，≥8/10；需要可用模型/Key。
+2. **桌面打包实测**：Windows/macOS 冷启动 + AI 冒烟。
+3. **宿主实测**：本机 Codex + WorkBuddy 安装生成包，跑
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
-   `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
-2. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
-3. **10 题任务评测**、**桌面打包实测**、**宿主实测**（各自独立批次）。
+   `approval.required` 拦一次，验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
+4. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
+5. **P12.3 / P12.5 / P12.7**：能力全覆盖 + OpenAPI/SDK 类型；宿主包安装验收与 ChatGPT 隧道自检；
+   插件生态（能力包、远程 MCP 提供者）。
 
 ## 6. 关键命令
 

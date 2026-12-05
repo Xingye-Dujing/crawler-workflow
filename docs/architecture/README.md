@@ -14,10 +14,10 @@
 4. [ADR-004：AI 上下文、产物分组与会话执行](ADR-004-ai-context-artifacts-sessions.md)
 5. [ADR-005：表格分割采用分片列](ADR-005-table-splitting.md)
 6. [ADR-006：Agent 引擎交给成熟框架](ADR-006-agent-engine-adoption.md)（现行引擎：LangGraph + Deep Agents）
-7. [ADR-007：Agent 界面复用成熟组件](ADR-007-frontend-reuse.md)（现行前端：assistant-ui + AG-UI）
+7. [ADR-007：Agent 界面复用成熟组件](ADR-007-frontend-reuse.md)（现行前端：assistant-ui Elements + 自有 SSE）
 8. [ADR-008：本地桌面通用学术 Agent](ADR-008-desktop-general-agent.md)（产品形态：不做云主机/多端/云浏览器）
 9. [ADR-009：能力即操作，所有宿主共用一套协议](ADR-009-operation-first-universal-access.md)
-   / [通用接入与无头核心](universal-access.md)（MCP/CLI/OpenAPI/AG-UI 与宿主矩阵）
+   / [通用接入与无头核心](universal-access.md)（MCP/CLI/OpenAPI 与宿主矩阵）
 10. [能力内核](capabilities-kernel.md)：清单、注册表、全量迁移与生成门禁
 11. [交接](handoff.md)：今天的位置与下一批工作
 12. [实施计划](rewrite-plan.md)：已确认决策与 P11/P12 剩余项
@@ -33,14 +33,15 @@
 6. **Progressive disclosure**：技能/工具/文档分层加载，每轮有预算。
 7. **Version everything**：manifest/API/数据 schema 都有版本和弃用窗口。
 8. **Observe everything**：trace/metrics/audit 默认开启，内容默认脱敏。
-9. **复用成熟的 UI 组件**：AI 工作区用 assistant-ui + AG-UI（ADR-007，构建产物静态化）；其余面板仍是
-   零构建 custom elements + design tokens + 渐进增强，按痛点逐批迁移，不一次性重写。
+9. **复用成熟的 UI 组件**：AI 工作区用 assistant-ui Elements（自有 SSE，ADR-007，构建产物由
+   `/assistant/island.js|css` 挂载）；其余面板仍是零构建 custom elements + design tokens + 渐进增强，
+   按痛点逐批迁移，不一次性重写。
 10. **Local-first，cloud-refusable by name**：本地能力默认可用；云端按名拒绝并隐藏入口。
 
 ## 状态
 
-- 当前阶段：**P11 AI 引擎替换收口 + P12 通用接入设计已确认**。引擎已换成 LangGraph 1.2 + Deep Agents 0.7，
-  旧引擎与 `vendor/` 产物已删除；P12（MCP/CLI/OpenAPI 共用一套操作）见 [ADR-009](ADR-009-operation-first-universal-access.md)；
-  剩余项见 [rewrite-plan](rewrite-plan.md) 与 [handoff](handoff.md)。
+- 当前阶段：**P11 AI 引擎替换收口（前端已切换）+ P12 通用接入已落地主干**。引擎是 LangGraph 1.2 +
+  Deep Agents 0.7，旧引擎与 `vendor/` 已删除；AI 面板已是 assistant-ui 岛（ADR-007）；
+  剩余项见 [rewrite-plan](rewrite-plan.md)（评测、桌面打包实测、P12.3/5/7）与 [handoff](handoff.md)。
 - 已确认的方向决策见 [rewrite-plan 的决策表](rewrite-plan.md#已确认的决策)。
 - 一个勾选项只有在“代码 + 测试 + 文档/技能 + 门禁 + 收口”全部通过后才能打勾。

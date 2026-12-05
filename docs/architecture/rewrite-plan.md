@@ -30,7 +30,7 @@
 | 10 | 并发范围 | 仅 LLM 行任务 |
 | 11 | 数据源节点下游 | 必须连接一个下游节点，否则 `engine.source_no_downstream` 拒绝运行 |
 | 12 | AI 能力限制 | 回合数/预算/工具预算/结果截断（0=不限）/技能门槛/审批门/plan 模式禁写/云-本地拦截全部删除；工具面=整个注册表；模型目录改为网关实时列表 |
-| 13 | AI 前端 | assistant-ui + AG-UI，构建产物由 Flask 静态服务；只复用行为，外观用 OMM-ZEN tokens（ADR-007） |
+| 13 | AI 前端 | assistant-ui Elements + 自有 SSE，构建产物由 Flask 的 `/assistant/island.js|css` 挂进首页；只复用行为，外观用 OMM-ZEN tokens（ADR-007） |
 | 14 | 产品形态 | 本地桌面通用学术 Agent（AI for academics）；不做云主机/多端同步/云浏览器/SSH GPU；采析绘能力内置（ADR-008） |
 | 15 | 多宿主接入 | 能力即操作：一份清单投影为 MCP / CLI / OpenAPI / SDK / 技能；ChatGPT/Codex/WorkBuddy/Kimi/DSH/Claude 共用；本机优先，ChatGPT 网页经用户隧道（ADR-009） |
 | 16 | 项目里的 AI 会话 | `ai.db` 留在账号，会话记项目根并按当前项目过滤；**不随项目文件走**——项目目录会被分享/交给外部 Agent，聊天记录是个人数据（修正 ADR-009 第 3 条里“agent 会话落进 `.cixi/`”那一句） |

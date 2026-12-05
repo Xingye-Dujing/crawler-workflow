@@ -16,8 +16,8 @@ Agent**：像 Codex / Claude Code / WorkBuddy / ClawsGO Science 那样，接受�
 
 - **交付形态是桌面本地应用**，不是云服务器。用户明确不要 ClawsGo 式的云主机、多端同步、云浏览器与
   SSH GPU 编排；重计算与数据都留在本机。
-- 不重写 Agent 引擎与聊天 UI：分别复用 LangGraph + Deep Agents（ADR-006）与 assistant-ui + AG-UI
-  （ADR-007）。
+- 不重写 Agent 引擎与聊天 UI：分别复用 LangGraph + Deep Agents（ADR-006）与 assistant-ui Elements
+  + 自有 SSE（ADR-007）。
 - 采析绘只负责三件事：**领域能力接入**（工具/技能/产物）、**OMM-ZEN 样式**、**桌面打包**。
 - 现有云端部署模式不是产品目标；新能力不为“云端多租户”做架构让步。已有的 `cloud` 运行模式保留为
   部署选项，不建设云端主机/同步/浏览器。
@@ -33,8 +33,8 @@ Agent**：像 Codex / Claude Code / WorkBuddy / ClawsGO Science 那样，接受�
 3. **可溯源优先**：每一步工具调用、文件改动、命令输出都持久化并可重放；这是学术使用的底线，不是
    附加功能。
 4. **本地模型与本地数据**：Ollama/API Key 都由用户在本机配置；默认不向任何控制面上传数据。
-5. **前端只换 AI 工作区**：用 assistant-ui 组件与 AG-UI 事件，外观只用 OMM-ZEN tokens；画布等其它
-   面板按痛点后迁（ADR-007）。
+5. **前端只换 AI 工作区**：用 assistant-ui Elements 组件与 `/api/ai/ws` 事件，外观只用 OMM-ZEN
+   tokens；画布等其它面板按痛点后迁（ADR-007）。
 6. **不建设的部分**：云主机、多端同步、云浏览器、SSH GPU、Docker 平台、CopilotKit Intelligence、
    第二套 Agent 引擎、第二套设计语言。
 
