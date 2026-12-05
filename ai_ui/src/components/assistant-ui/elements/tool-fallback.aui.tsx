@@ -32,6 +32,7 @@ import {
 } from "@assistant-ui/react";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
@@ -257,6 +258,10 @@ function ToolFallbackArgs({
   argsText?: string;
 }) {
   if (!argsText) return null;
+  // A call with no arguments (`workflow_current`, `dataset_peek`) drew an empty `{}` box above the
+  // result; the box is noise unless there is something in it.
+  const compact = argsText.replace(/\s+/g, "");
+  if (compact === "{}" || compact === "[]" || compact === "null") return null;
 
   return (
     <div
@@ -264,7 +269,8 @@ function ToolFallbackArgs({
       className={cn("aui-tool-fallback-args", className)}
       {...props}
     >
-      <pre className="aui-tool-fallback-args-value bg-muted/50 text-foreground/90 rounded-md p-2.5 text-xs break-words whitespace-pre-wrap">
+      <p className="text-muted-foreground mb-1 text-[11px] font-medium">{t("ai.ui.arguments")}</p>
+      <pre className="aui-tool-fallback-args-value bg-muted/40 text-foreground/90 max-h-40 overflow-auto rounded-md p-2.5 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap">
         {argsText}
       </pre>
     </div>
@@ -295,7 +301,14 @@ function ToolFallbackResult({
 }: React.ComponentProps<"div"> & {
   result?: unknown;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const { isCopied, copyToClipboard } = useCopyToClipboard();
   if (result === undefined) return null;
+
+  const text = formatUnknownValue(result, 2);
+  // A workflow snapshot or a page of rows arrives as one long JSON string. Showing all of it made
+  // the transcript unreadable; the first screen plus 展开 keeps the fact without the wall.
+  const long = text.length > 480 || text.split("\n").length > 10;
 
   return (
     <div
@@ -303,12 +316,36 @@ function ToolFallbackResult({
       className={cn("aui-tool-fallback-result", className)}
       {...props}
     >
-      <p className="aui-tool-fallback-result-header text-muted-foreground text-xs font-medium">
-        Result:
-      </p>
-      <pre className="aui-tool-fallback-result-content bg-muted/50 text-foreground/90 mt-1 rounded-md p-2.5 text-xs break-words whitespace-pre-wrap">
-        {formatUnknownValue(result, 2)}
+      <div className="flex items-center justify-between gap-2">
+        <p className="aui-tool-fallback-result-header text-muted-foreground text-[11px] font-medium">
+          {t("ai.ui.result")}
+        </p>
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-foreground rounded-sm px-1 text-[11px]"
+          onClick={() => copyToClipboard(text)}
+        >
+          {isCopied ? t("ai.ui.copied") : t("ai.ui.copy")}
+        </button>
+      </div>
+      <pre
+        className={cn(
+          "aui-tool-fallback-result-content bg-muted/40 text-foreground/90 mt-1 rounded-md p-2.5 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap",
+          long && !expanded ? "max-h-56 overflow-hidden" : "max-h-[32rem] overflow-auto",
+        )}
+      >
+        {text}
       </pre>
+      {long ? (
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-foreground mt-1 rounded-sm text-[11px]"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? t("ai.ui.collapse") : t("ai.ui.expand")}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -329,7 +366,7 @@ function ToolFallbackError({
   if (!errorText) return null;
 
   const isCancelled = status.reason === "cancelled";
-  const headerText = isCancelled ? "Cancelled reason:" : "Error:";
+  const headerText = isCancelled ? t("ai.ui.cancelledReason") : t("ai.ui.error");
 
   return (
     <div
@@ -351,10 +388,10 @@ const APPROVED_RESULT = "Approved by user";
 const DENIED_RESULT = "User denied tool execution";
 
 const APPROVAL_OPTION_DEFAULT_LABELS: Record<string, string> = {
-  "allow-once": "Allow",
-  "allow-always": "Always allow",
-  "reject-once": "Deny",
-  "reject-always": "Always deny",
+  "allow-once": "ai.ui.allowOnce",
+  "allow-always": "ai.ui.allowAlways",
+  "reject-once": "ai.ui.rejectOnce",
+  "reject-always": "ai.ui.rejectAlways",
 };
 
 const isKnownKind = (kind: string) =>
@@ -366,7 +403,7 @@ const isAllowKind = (kind: string) =>
 const approvalOptionLabel = (option: ToolApprovalOption) =>
   option.label ??
   (isKnownKind(option.kind)
-    ? APPROVAL_OPTION_DEFAULT_LABELS[option.kind]
+    ? t(APPROVAL_OPTION_DEFAULT_LABELS[option.kind])
     : undefined) ??
   option.id;
 
