@@ -412,7 +412,8 @@ class WorkflowUpdateArgs(TypedDict, total=False):
     summary: str
 
 class WorkflowValidateArgs(TypedDict, total=False):
-    workflow: Required[dict[str, Any]]
+    workflow: dict[str, Any]
+    name: str
 
 class WorkspaceImportArgs(TypedDict, total=False):
     path: Required[str]

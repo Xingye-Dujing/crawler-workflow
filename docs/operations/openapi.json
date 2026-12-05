@@ -7706,7 +7706,7 @@
       "post": {
         "operationId": "workflow.current",
         "summary": "Workflow Current",
-        "description": "Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, selected node, every node id/type/title and the wires). `state` says which canvas it is: new (empty, never saved), unsaved (no file yet — a new canvas after edits or an AI draft that was loaded), opened (a saved file, untouched) or edited (a saved file with unsaved edits). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to change a node: that is workflow_validate, or canvas_add_node / canvas_update_node / canvas_connect.",
+        "description": "Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, selected node, every node id/type/title and the wires — node rows carry NO params (`params_omitted: true`). `state` says which canvas it is: new (empty, never saved), unsaved (no file yet — a new canvas after edits or an AI draft that was loaded), opened (a saved file, untouched) or edited (a saved file with unsaved edits). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to change a node: that is workflow_validate (omit its body to check this canvas), or canvas_add_node / canvas_update_node / canvas_connect.",
         "tags": [
           "workflow"
         ],
@@ -8956,7 +8956,7 @@
       "post": {
         "operationId": "workflow.validate",
         "summary": "Workflow Validate",
-        "description": "Check a workflow draft before presenting it: node types, params shape, wires and the engine’s own run-time validation. Returns every problem by name.",
+        "description": "Check a workflow before it runs: node types, params shape, wires and the engine’s own Run gate. OMIT `workflow` to check the canvas the user has open (the saved file or its unsaved draft — the same payload the Run button checks); never rebuild that canvas from workflow_current’s node list, which carries no params and makes every node look empty. Pass `name` for one saved file, or `workflow` for a draft you wrote.",
         "tags": [
           "workflow"
         ],
@@ -8969,11 +8969,11 @@
                 "properties": {
                   "workflow": {
                     "type": "object"
+                  },
+                  "name": {
+                    "type": "string"
                   }
-                },
-                "required": [
-                  "workflow"
-                ]
+                }
               }
             }
           }

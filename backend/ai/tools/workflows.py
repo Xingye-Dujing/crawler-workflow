@@ -19,15 +19,6 @@ def tool_workflow_schema(_args: dict, _ctx: dict) -> dict:
     return vocabulary.workflow_schema()
 
 
-def tool_workflow_validate(args: dict, _ctx: dict) -> dict:
-    from ai import workflow_draft
-
-    payload = args.get('workflow') if isinstance(args.get('workflow'), dict) else args.get('payload')
-    if not isinstance(payload, dict):
-        raise AIError('ai.toolRefused', kind='bad_request', tool='workflow_validate', reason='workflow is missing')
-    return workflow_draft.validate(payload)
-
-
 def _workflow_manager():
     from runtime.stores import get_workflow_manager
 
@@ -115,6 +106,7 @@ def tool_workflow_current(args: dict, _ctx: dict) -> dict:
         'dirty': bool(state.get('dirty')),
         'state': state_key,
         'saved': saved,
+        'params_omitted': True,
         'path': os.path.basename(manager.path_for(file_name)) if saved else '',
         'selected_node': selected,
         'nodes': [
@@ -407,18 +399,6 @@ TOOLS = (
         permission='read:project',
     ),
     ToolSpec(
-        'workflow_validate',
-        'Check a workflow draft before presenting it: node types, params shape, wires and the '
-        'engine’s own run-time validation. Returns every problem by name.',
-        {
-            'type': 'object',
-            'properties': {'workflow': {'type': 'object'}},
-            'required': ['workflow'],
-        },
-        handler=tool_workflow_validate,
-        permission='read:project',
-    ),
-    ToolSpec(
         'workflow_list',
         'List this account’s saved workflows with node counts, labels, size and a broken flag.',
         {'type': 'object', 'properties': {}},
@@ -428,12 +408,13 @@ TOOLS = (
     ToolSpec(
         'workflow_current',
         'Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, '
-        'selected node, every node id/type/title and the wires). `state` says which canvas it is: '
-        'new (empty, never saved), unsaved (no file yet — a new canvas after edits or an AI draft '
-        'that was loaded), opened (a saved file, untouched) or edited (a saved file with unsaved '
-        'edits). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it '
-        'to validate a draft or to change a node: that is workflow_validate, or canvas_add_node / '
-        'canvas_update_node / canvas_connect.',
+        'selected node, every node id/type/title and the wires — node rows carry NO params '
+        '(`params_omitted: true`). `state` says which canvas it is: new (empty, never saved), '
+        'unsaved (no file yet — a new canvas after edits or an AI draft that was loaded), opened '
+        '(a saved file, untouched) or edited (a saved file with unsaved edits). Call this first when '
+        'the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to '
+        'change a node: that is workflow_validate (omit its body to check this canvas), or '
+        'canvas_add_node / canvas_update_node / canvas_connect.',
         {'type': 'object', 'properties': {'name': {'type': 'string'}, 'node_id': {'type': 'string'}}},
         handler=tool_workflow_current,
         permission='read:project',

@@ -84,7 +84,6 @@
 | 工具 | 权限 | 读什么 / 什么时候不该用 |
 |---|---|---|
 | `workflow_schema` | read:project | 全部合法词汇（节点类型、种子参数、文件形状、规则）；写草稿前读 |
-| `workflow_validate` | read:project | 草稿校验；**提给用户之前必须过** |
 | `workflow_list` | read:project | 本账号保存的工作流 |
 | `workflow_current` | read:project | 用户此刻打开的画布：文件名、运行名、`state`（`new` 空画布 / `unsaved` 未保存草稿 / `opened` 已打开 / `edited` 已打开且改过）、选中节点、全部节点与连线；用户说“当前/我打开的这个”先调它；**不要拿它校验或改节点**（`workflow_validate` / `canvas_*`） |
 | `workflow_node` | read:project | 一个节点的全部内容：params、上下游、该类型的参数表，以及最近一次运行的状态/行数/5 行样本 |
@@ -96,6 +95,12 @@
 | `workflow_export` | write:project | 打项目包（工作流 + 它读的数据集/可复用模板）到导出目录 |
 | `workflow_run` | write:project | 走与定时任务同一个启动路径；忙时排队而不是拒绝 |
 | `workflow_stop` | write:project | 停止本账号的活动运行；没在跑也安全（返回 `idle`） |
+
+### 运行前的同一道门（workflow_check.py）
+
+| 工具 | 权限 | 读什么 / 什么时候不该用 |
+|---|---|---|
+| `workflow_validate` | read:project | 校验：节点类型、params 形状、连线与引擎的 Run 门。**不传 `workflow` 就校验用户当前打开的画布**（已保存文件或未保存草稿，与 Run 按钮同一份数据）；`workflow_current` 的节点列表不含 params，不能拿来重建草稿 |
 
 ### `exports.py` — 导出文件架
 

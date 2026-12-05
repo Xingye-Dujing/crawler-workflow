@@ -29,7 +29,7 @@ Create a NEW saved workflow file. Refused if the name already exists (use workfl
 
 ### `workflow.current`
 
-Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, selected node, every node id/type/title and the wires). `state` says which canvas it is: new (empty, never saved), unsaved (no file yet — a new canvas after edits or an AI draft that was loaded), opened (a saved file, untouched) or edited (a saved file with unsaved edits). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to change a node: that is workflow_validate, or canvas_add_node / canvas_update_node / canvas_connect.
+Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, selected node, every node id/type/title and the wires — node rows carry NO params (`params_omitted: true`). `state` says which canvas it is: new (empty, never saved), unsaved (no file yet — a new canvas after edits or an AI draft that was loaded), opened (a saved file, untouched) or edited (a saved file with unsaved edits). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to change a node: that is workflow_validate (omit its body to check this canvas), or canvas_add_node / canvas_update_node / canvas_connect.
 
 | argument | type | required | notes |
 | --- | --- | --- | --- |
@@ -174,13 +174,14 @@ Replace a saved workflow with a validated draft under the SAME name. Refused if 
 
 ### `workflow.validate`
 
-Check a workflow draft before presenting it: node types, params shape, wires and the engine’s own run-time validation. Returns every problem by name.
+Check a workflow before it runs: node types, params shape, wires and the engine’s own Run gate. OMIT `workflow` to check the canvas the user has open (the saved file or its unsaved draft — the same payload the Run button checks); never rebuild that canvas from workflow_current’s node list, which carries no params and makes every node look empty. Pass `name` for one saved file, or `workflow` for a draft you wrote.
 
 | argument | type | required | notes |
 | --- | --- | --- | --- |
-| `workflow` | object | yes |  |
+| `workflow` | object | no |  |
+| `name` | string | no |  |
 
-- CLI: `cixi workflow validate [--workflow <workflow>] --json`
+- CLI: `cixi workflow validate [--workflow <workflow>] [--name <name>] --json`
 - MCP tool: `workflow_validate`
 - HTTP: `POST /api/operations/workflow/validate`
 - Refusals: the handler's own named refusal — read the sentence, do not retry unchanged.

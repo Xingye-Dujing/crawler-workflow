@@ -92,6 +92,52 @@ def test_create_writes_a_new_file_and_never_overwrites(wired):
     assert wired.load('broken') is None, 'a refused draft never becomes a file'
 
 
+def test_validate_checks_the_open_canvas_instead_of_a_params_less_echo(wired, monkeypatch):
+    """`workflow_current` returns identity only; a model that validates that echo reported every
+    node as missing a required field while the canvas passed the Run gate."""
+    from ai import tools
+
+    from services import active_workflow
+
+    canvas_payload = _payload('canvas')
+    echo = {
+        'name': 'demo',
+        'nodes': [
+            {'id': node['id'], 'type': node['type'], 'title': node['title'], 'selected': False}
+            for node in canvas_payload['nodes']
+        ],
+        'connections': canvas_payload['connections'],
+    }
+    monkeypatch.setattr(active_workflow, 'read', lambda: {'file': 'demo', 'draft': canvas_payload, 'dirty': False})
+    answer = tools.tool_workflow_validate({'workflow': echo}, {})
+    assert answer['ok'] is True, answer
+    assert answer['source'] == 'canvas' and answer['file'] == 'demo'
+    assert 'workflow_current' in answer['hint'], 'the substitution names why the body was ignored'
+
+    # No page record (a fresh process) still recognises the echo by the file it names.
+    monkeypatch.setattr(active_workflow, 'read', lambda: {})
+    answer = tools.tool_workflow_validate({'workflow': echo}, {})
+    assert answer['ok'] is True and answer['source'] == 'canvas'
+
+
+def test_validate_names_a_saved_file_or_the_open_canvas_without_a_body(wired, monkeypatch):
+    from ai import tools
+
+    from services import active_workflow
+
+    named = tools.tool_workflow_validate({'name': 'demo'}, {})
+    assert named['ok'] is True and named['source'] == 'canvas' and named['file'] == 'demo'
+
+    monkeypatch.setattr(active_workflow, 'read', lambda: {})
+    with pytest.raises(AIError) as missing:
+        tools.tool_workflow_validate({}, {})
+    assert missing.value.key == 'ai.toolRefused'
+
+    # A genuine draft keeps its own answer: a broken node is still reported.
+    broken = tools.tool_workflow_validate({'workflow': {'nodes': [{'id': 'n1', 'type': 'no-such-node'}]}}, {})
+    assert broken['ok'] is False and broken['source'] == 'payload'
+
+
 def test_current_reports_the_canvas_state(wired, monkeypatch):
     """The assistant must tell an empty new canvas, an unsaved draft, an opened file and an
     opened-then-edited file apart — the four states the page reports."""

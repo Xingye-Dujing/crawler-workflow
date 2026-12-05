@@ -499,7 +499,8 @@ export interface WorkflowUpdateArgs {
 }
 
 export interface WorkflowValidateArgs {
-  workflow: Record<string, unknown>;
+  workflow?: Record<string, unknown>;
+  name?: string;
 }
 
 export interface WorkspaceImportArgs {
