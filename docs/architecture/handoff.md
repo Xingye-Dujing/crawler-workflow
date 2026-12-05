@@ -21,7 +21,11 @@
   仍属于账号，AI 会话按项目过滤但保存在账号 `ai.db`（决策 16）。绑定
   （`runtime/project_context.py` 的指针文件）是账号级、调用时解析，画布、CLI、MCP 走同一个
   `services.projects.store.bind/unbind`。运行中或排队时切换按名拒绝（`project.busy`）。
-- **AI 前端**：仍是 `backend/static/js/ai/` 的 24 个手写模块、约 6,165 行；assistant-ui 切换未开始。
+- **AI 前端**：经典面板仍是默认（`backend/static/js/ai/` 的 24 个手写模块、约 6,165 行）。
+  **`ai_ui/` 的 assistant-ui Elements 预览已构建到 `backend/static/ai2/`，由 `/ai2` 服务**：
+  自有 SSE + `useExternalStoreRuntime`，主回路、流式、思考、工具卡/工具组、审批/提问、计划、会话列表、
+  附件上传、停止/重试/断线续传已可用；工作室、监控、@ 引用、画布产物应用仍是缺口。parity 后一次性替换
+  `#ai-chat` 并删除旧 `ai/*.js`（ADR-007 修订）。
 - **回合开关**：`/api/ai/ws/chat` 的 `thinking`（映射思考强度，模型不支持按名拒绝）、`web_search`
   （本轮指向 `web_search`/`fetch_url` 工具，走 DeepSeek 独立检索 API）、`agent_mode`（只接受 build，
   plan 按名拒绝）都已消费。
@@ -97,8 +101,12 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
   `capabilities` 改名 `capability_catalog`；`project_facts` 从名单移除（它本来就在系统提示里）。
   `tests/unit/gates/test_skill_tools.py` 的债务表为空：任何技能再写一个不存在的工具都会失败。
 - **并发回合**：`turn_inbox` 存储存在但 `HarnessService.turn` 未接线；第二条消息会直接开新一轮。
-- **AI 面板**：`ai_ui/` 只是 4 文件原型（仅文本流式），没有路由、构建产物、工具卡/审批/产物/续传、
-  OMM-ZEN 主题。
+- **AI 面板**：`/ai2` 预览已可用（Elements + 自有 SSE）；**未 parity 的**：工作室（技能/插件/记忆/Python）、
+  监控与配方、`@` 引用、画布/图表产物应用、提供商设置页的完整字段、面板拖动/全屏等外壳。经典面板
+  仍是默认；切换前列出这些缺口，不做“半套 AI 前端并存”。
+- **断线续传的服务端半边**：`/turns/<id>/events` 能重放已写入的事件，但一次运行的生成器绑在发起请求的
+  线程上；读者断开后 turn 可能停在 `streaming`，`/conversations` 的 `settle_streams` 又只在没有 active turn
+  时执行。面板重连会显示“运行中”而没有新事件。修法是把 run 与请求解耦，或让 settle 能证明没有写者。
 - **评测/打包**：10 题任务完成率评测、Windows/macOS 桌面冷启动 + AI 冒烟都未做。
 
 ## 4. 测试范围（用户要求）
@@ -112,7 +120,9 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
 2. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
-3. **10 题任务评测**、**assistant-ui 面板切换**、**桌面打包实测**（各自独立批次）。
+3. **`/ai2` 到 parity**：工作室/监控/配方/`@` 引用/画布产物应用/设置页完整字段/面板外壳（拖动、全屏、
+   嵌入现有 `#ai-chat`）；随后切换 `index.html` 并删除旧 `ai/*.js`（ADR-007 修订）。
+4. **10 题任务评测**、**桌面打包实测**（各自独立批次）。
 
 ## 6. 关键命令
 

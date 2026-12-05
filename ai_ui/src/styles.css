@@ -1,14 +1,109 @@
-:root { color-scheme: dark; }
-* { box-sizing: border-box; }
-body {
+/* Tailwind utilities only: the host page already ships OMM-ZEN's reset and tokens, and an island
+ * must not reset the page it is mounted into. Every colour, radius and font below is an OMM-ZEN
+ * token, so the assistant-ui elements read as this product rather than as their default theme.
+ *
+ * `important` is not decoration: the classic page's reset is UNLAYERED, and unlayered CSS beats
+ * every @layer rule regardless of specificity. Without it, `* { margin:0; padding:0 }` erases the
+ * elements' spacing and `button { background:transparent }` erases their buttons. Scoped to the
+ * island's own classes, this only decides the panel's own markup.
+ */
+@import 'tailwindcss/theme.css';
+
+@tailwind utilities important;
+
+@theme inline {
+  --color-background: var(--paper);
+  --color-foreground: var(--text);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--paper);
+  --color-secondary: var(--hover);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--hover);
+  --color-muted-foreground: var(--text-dim);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--err);
+  --color-destructive-foreground: var(--paper);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--ink);
+  --color-sidebar: var(--panel);
+  --color-sidebar-foreground: var(--text);
+  --color-sidebar-border: var(--line);
+  --color-sidebar-accent: var(--hover);
+  --color-sidebar-accent-foreground: var(--text);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --font-sans: var(--font);
+  --font-mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+}
+
+/* The element family's own layout knobs, all product-scale values. */
+:root {
+  --thread-max-width: 46rem;
+  --composer-radius: var(--radius);
+  --composer-padding: 0.5rem;
+  --message-radius: var(--radius);
+  --message-padding-x: 0.65rem;
+  --message-padding-y: 0.4rem;
+  --thread-font-size: 13px;
+  --thread-line-height: 1.55;
+  --aui-radius: var(--radius);
+  --aui-border: var(--line);
+  --aui-muted: var(--text-dim);
+  --aui-surface: var(--panel);
+}
+
+html,
+body,
+#root {
+  height: 100%;
   margin: 0;
-  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
-  background: #0f1115;
-  color: #e6e8ee;
 }
-.shell { height: 100vh; display: flex; flex-direction: column; }
-.shell-head {
-  display: flex; align-items: baseline; gap: 12px;
-  padding: 12px 18px; border-bottom: 1px solid #232733;
+
+body {
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
 }
-.shell-head span { color: #8b93a7; font-size: 12px; }
+
+/* The host page disables selection globally; a transcript must be selectable. */
+.cixi-ai-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  user-select: text;
+}
+
+.cixi-ai-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.cixi-ai-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.cixi-ai-thread {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Headless mode: the same app fills the real panel instead of the standalone preview. */
+body.cixi-embed {
+  background: transparent;
+}

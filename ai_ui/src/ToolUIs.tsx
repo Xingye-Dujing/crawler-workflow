@@ -1,0 +1,258 @@
+/* The product's tool cards. The library owns the tool-call part and the approval gate; these
+ * components only draw what this product's tools mean. */
+import { useState } from 'react'
+import type { ToolApprovalResponse, ToolCallMessagePartComponent } from '@assistant-ui/react'
+import { CheckIcon, CopyIcon } from 'lucide-react'
+
+import { AgentPlan } from '@/components/assistant-ui/elements/agent-plan'
+import { ApprovalCard } from '@/components/assistant-ui/elements/approval-card'
+import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
+import { post } from '@/api'
+import { t } from '@/i18n'
+
+type Answers = Record<string, { optionIds?: string[]; text?: string }>
+
+export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, approval, respondToApproval }) => {
+  const questions = (approval?.questions ??
+    (args as { questions?: { id: string; header?: string; question: string; options?: unknown[] }[] })?.questions ??
+    []) as {
+    id: string
+    header?: string
+    prompt?: string
+    question?: string
+    options?: { id: string; label: string; description?: string }[]
+    multiple?: boolean
+    allowFreeform?: boolean
+  }[]
+  const [answers, setAnswers] = useState<Answers>({})
+  const [busy, setBusy] = useState(false)
+
+  if (result !== undefined && !approval) {
+    const values = Array.isArray(result) ? result : Object.values(result || {})
+    const rows = values.flatMap((value) => (Array.isArray(value) ? value : [value])) as { selected?: string[] }[]
+    const chosen = rows.flatMap((row) => row?.selected || []).filter(Boolean)
+    return (
+      <div className="border-border bg-card text-muted-foreground rounded-lg border px-3 py-2 text-xs">
+        {t('ai.questionAnswered')}
+        {chosen.length ? `: ${chosen.join(', ')}` : ''}
+      </div>
+    )
+  }
+
+  const ready = questions.every((question) => {
+    const answer = answers[question.id]
+    return Boolean(answer && ((answer.optionIds || []).length || answer.text))
+  })
+
+  const submit = async () => {
+    if (!ready || busy) return
+    setBusy(true)
+    try {
+      await respondToApproval({ answers } as unknown as ToolApprovalResponse)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="border-border bg-card flex w-full max-w-md flex-col gap-3 rounded-lg border p-3">
+      {questions.map((question) => {
+        const answer = answers[question.id] || {}
+        const chosen = new Set(answer.optionIds || [])
+        const prompt = question.prompt ?? question.question ?? ''
+        return (
+          <div key={question.id} className="flex flex-col gap-2">
+            {question.header ? <div className="text-muted-foreground text-xs">{question.header}</div> : null}
+            <div className="text-[13px] leading-5">{prompt}</div>
+            <div className="flex flex-col gap-1">
+              {(question.options || []).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={
+                    'rounded-md border px-2.5 py-1.5 text-start text-[13px] transition-colors ' +
+                    (chosen.has(option.id)
+                      ? 'border-foreground/40 bg-foreground/[0.06]'
+                      : 'border-border hover:bg-foreground/[0.04]')
+                  }
+                  onClick={() => {
+                    setAnswers((previous) => {
+                      const current = previous[question.id] || {}
+                      const next = new Set(current.optionIds || [])
+                      if (question.multiple) {
+                        if (next.has(option.id)) next.delete(option.id)
+                        else next.add(option.id)
+                      } else {
+                        next.clear()
+                        next.add(option.id)
+                      }
+                      return { ...previous, [question.id]: { ...current, optionIds: [...next] } }
+                    })
+                  }}
+                >
+                  {option.label}
+                  {option.description ? (
+                    <span className="text-muted-foreground block text-xs">{option.description}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+            {question.allowFreeform !== false ? (
+              <textarea
+                className="border-border bg-background min-h-8 w-full resize-none rounded-md border px-2 py-1.5 text-[13px] outline-none"
+                rows={2}
+                placeholder={t('ai.customAnswerRefs')}
+                value={answer.text || ''}
+                onChange={(event) =>
+                  setAnswers((previous) => ({
+                    ...previous,
+                    [question.id]: { ...(previous[question.id] || {}), text: event.target.value },
+                  }))
+                }
+              />
+            ) : null}
+          </div>
+        )
+      })}
+      <button
+        type="button"
+        className="border-foreground/30 bg-foreground text-background self-end rounded-md border px-3 py-1 text-[12px] disabled:opacity-40"
+        disabled={!ready || busy}
+        onClick={() => void submit()}
+      >
+        {t('ai.answer')}
+      </button>
+    </div>
+  )
+}
+
+export const ApprovalToolUI: ToolCallMessagePartComponent = ({ args, approval, result, respondToApproval }) => {
+  const [busy, setBusy] = useState(false)
+  const prompt = String(approval?.prompt || (args as { summary?: string })?.summary || '')
+  const detail = (args as { detail?: Record<string, unknown> })?.detail || {}
+  const facts = Object.entries(detail).map(([label, value]) => ({
+    label,
+    value: typeof value === 'string' ? value : JSON.stringify(value),
+  }))
+  const state = approval?.approved === false ? 'denied' : result !== undefined ? 'done' : 'request'
+  const respond = async (approved: boolean) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await respondToApproval({ approved } as unknown as ToolApprovalResponse)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <ApprovalCard
+      state={state}
+      title={t('ai.toolRunningApproval')}
+      subtitle={String((args as { summary?: string })?.summary || '')}
+      description={prompt}
+      details={facts}
+      allowOnceLabel={t('ai.approvalAllow')}
+      denyLabel={t('ai.approvalDeny')}
+      onAllowOnce={() => void respond(true)}
+      onDeny={() => void respond(false)}
+    />
+  )
+}
+
+export const PlanToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
+  const steps = ((result as { steps?: { title?: string; status?: string }[] })?.steps ||
+    (args as { steps?: { title?: string; status?: string }[] })?.steps ||
+    []) as {
+    title?: string
+    status?: string
+  }[]
+  if (!steps.length) return null
+  const active = steps.findIndex((step) => step.status === 'in_progress' || step.status === 'running')
+  return (
+    <AgentPlan
+      title={t('ai.plan')}
+      steps={steps.map((step) => ({ label: String(step.title || '') }))}
+      activeIndex={active < 0 ? steps.filter((step) => step.status === 'done' || step.status === 'completed').length : active}
+    />
+  )
+}
+
+function parseArtifact(part: { args?: unknown; result?: unknown }) {
+  const fromArgs = (part.args as { artifact?: { id?: string; kind?: string; summary?: string; payload?: unknown } })
+    ?.artifact
+  const fromResult = (part.result as { artifact?: { id?: string; kind?: string; summary?: string; payload?: unknown } })
+    ?.artifact
+  return fromResult || fromArgs || {}
+}
+
+export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
+  const artifact = parseArtifact({ args, result })
+  const [copied, setCopied] = useState(false)
+  const [status, setStatus] = useState('')
+  const id = String(artifact.id || '')
+  const kind = String(artifact.kind || '')
+  const payload = artifact.payload || {}
+  const title = String(
+    (payload as { title?: string; name?: string; text?: string }).title ||
+      (payload as { name?: string }).name ||
+      artifact.summary ||
+      kind ||
+      'artifact',
+  )
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+  const apply = async () => {
+    setStatus('')
+    try {
+      if (kind === 'memory') {
+        await post('/memories', { text: String((payload as { text?: string }).text || '') })
+        setStatus(t('ai.memorySaved'))
+      } else {
+        // The canvas/chart writers live in the page; the island asks the host bridge when it is there.
+        const bridge = (globalThis as { __cixiApplyArtifact?: (a: unknown) => Promise<boolean> })
+          .__cixiApplyArtifact
+        if (bridge) {
+          const applied = await bridge(artifact)
+          setStatus(applied ? t('ai.workflowApplied', { name: title }) : '')
+        } else {
+          setStatus(t('ai.artifactNeedsCanvas'))
+        }
+      }
+    } catch (failure) {
+      setStatus((failure as Error).message)
+    }
+  }
+  return (
+    <div className="flex w-full max-w-sm flex-col gap-2">
+      <ArtifactCard title={title} meta={kind} />
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          className="border-border text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs"
+          onClick={() => void copy()}
+        >
+          {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+          {t(copied ? 'ai.copied' : 'ai.copy')}
+        </button>
+        {id ? (
+          <button
+            type="button"
+            className="border-foreground/30 bg-foreground text-background rounded-md border px-2 py-1 text-xs"
+            onClick={() => void apply()}
+          >
+            {t('ai.preview.apply')}
+          </button>
+        ) : null}
+        <span className="text-muted-foreground truncate text-xs">{status}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Fallback for every tool this product has no dedicated card for: the library's ToolFallback. */

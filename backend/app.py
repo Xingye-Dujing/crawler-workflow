@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from ai_host.manager import WorkspaceManager
 from api import auth as web_auth
 from api.accounts import bp as accounts_bp
+from api.ai_panel import bp as ai_panel_bp
 from api.ai_surface import create_blueprint as create_ai_surface_blueprint
 from api.ai_workspace import create_blueprint as create_ai_workspace_blueprint
 from api.analysis import bp as analysis_bp
@@ -242,7 +243,12 @@ def _no_store_ui_assets(resp):
     path = request.path
     if path.startswith('/api/'):
         resp.headers['Cache-Control'] = 'no-store'
-    elif path == '/' or path == '/index.html' or path.startswith('/js/') or path.startswith('/css/'):
+    elif (
+        path in ('/', '/index.html', '/ai2', '/ai2/')
+        or path.startswith('/js/')
+        or path.startswith('/css/')
+        or path.startswith('/ai2/')
+    ):
         resp.headers['Cache-Control'] = 'no-cache'
     # Framing is refused everywhere EXCEPT the one document this app frames ITSELF. `DENY` is not
     # a cross-origin rule: it forbids the document from being displayed in ANY frame, including a
@@ -647,6 +653,8 @@ app.register_blueprint(processes_bp)
 app.register_blueprint(web_auth.bp)
 # Account management: the signed-in account's own view plus the admin's registry operations.
 app.register_blueprint(accounts_bp)
+# The assistant-ui panel preview (/ai2); its bundle is static and the classic page stays default.
+app.register_blueprint(ai_panel_bp)
 app.register_blueprint(exports_bp)
 app.register_blueprint(data_bp)
 app.register_blueprint(diagnostics_bp)

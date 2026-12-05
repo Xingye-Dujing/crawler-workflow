@@ -1,0 +1,445 @@
+/* The panel's own transcript model.
+ *
+ * The server stores rows (one user row, one assistant row per provider round) and emits a turn as
+ * named events. The panel shows ONE bubble per turn, so it keeps its own blocks and folds both
+ * sources into the same shape here. Everything below is data: no DOM, no fetch.
+ */
+import type { ThreadMessageLike, ToolCallMessagePart } from '@assistant-ui/react'
+
+export type Block =
+  | { type: 'text'; text: string }
+  | { type: 'thinking'; text: string }
+  | {
+      type: 'tool'
+      id: string
+      name: string
+      input: Record<string, unknown>
+      status: 'running' | 'done' | 'failed'
+      result?: unknown
+      startedAt: number
+      endedAt?: number
+      questions?: unknown[]
+      pending?: boolean
+    }
+  | { type: 'plan'; steps: PlanStep[] }
+  | { type: 'artifact'; artifact: Artifact }
+  | { type: 'note'; text: string }
+  | { type: 'error'; text: string }
+
+export type PlanStep = { title?: string; status?: string }
+export type Artifact = {
+  id?: string
+  kind?: string
+  title?: string
+  summary?: string
+  payload?: Record<string, unknown>
+  [key: string]: unknown
+}
+
+export type Item =
+  | {
+      kind: 'user'
+      id: string
+      text: string
+      files: string[]
+      monitorEvent?: string
+    }
+  | {
+      kind: 'assistant'
+      id: string
+      turnId: string
+      messageId: string
+      blocks: Block[]
+      status: 'running' | 'paused' | 'done' | 'error' | 'interrupted'
+      error?: string
+      usage?: Record<string, number>
+      model?: string
+      skills?: string[]
+      stopReason?: string
+      startedAt: number
+    }
+
+export type Conversation = {
+  id: string
+  title?: string
+  updated_at?: string
+  created_at?: string
+  pinned?: boolean
+  archived?: boolean
+  provider?: string
+  model?: string
+}
+
+export type StoredMessage = {
+  id: string
+  role: string
+  turn_id?: string
+  status?: string
+  blocks?: Record<string, unknown>[]
+  meta?: Record<string, unknown>
+  usage?: Record<string, number>
+}
+
+export type PendingQuestion = {
+  id: string
+  call_id?: string
+  turn_id?: string
+  message_id?: string
+  questions: Question[]
+}
+
+export type Question = {
+  id: string
+  header?: string
+  question: string
+  options?: (string | { label: string; value?: string; description?: string })[]
+  allow_custom?: boolean
+  detail?: string
+  kind?: string
+  preview?: unknown
+  multi_select?: boolean
+}
+
+export function isAssistant(item: Item): item is Extract<Item, { kind: 'assistant' }> {
+  return item.kind === 'assistant'
+}
+
+/** A block stream as one assistant bubble. The caller keeps the same id for the whole turn. */
+export function assistantItem(id: string, turnId = ''): Extract<Item, { kind: 'assistant' }> {
+  return {
+    kind: 'assistant',
+    id,
+    turnId,
+    messageId: '',
+    blocks: [],
+    status: 'running',
+    startedAt: Date.now(),
+  }
+}
+
+/** One live event folded into the turn it belongs to. */
+export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Record<string, unknown>) {
+  const type = String(event.type || '')
+  if (type === 'meta') {
+    item.turnId = String(event.turn_id || item.turnId || '')
+    item.messageId = String(event.message_id || item.messageId || '')
+    item.model = [event.provider, event.model].filter(Boolean).join(' / ') || item.model
+    const skills = event.skills ?? (event.skill ? [event.skill] : [])
+    if (Array.isArray(skills)) {
+      item.skills = skills.map((row) => String((row as { id?: string })?.id ?? row)).filter(Boolean)
+    }
+    item.status = 'running'
+    return
+  }
+  if (type === 'text') {
+    const text = String(event.text || '')
+    if (!text) return
+    const last = item.blocks[item.blocks.length - 1]
+    if (last?.type === 'text') last.text += text
+    else item.blocks.push({ type: 'text', text })
+    return
+  }
+  if (type === 'thinking') {
+    const text = String(event.text || '')
+    if (!text) return
+    const last = item.blocks[item.blocks.length - 1]
+    if (last?.type === 'thinking') last.text += text
+    else item.blocks.push({ type: 'thinking', text })
+    return
+  }
+  if (type === 'tool_start') {
+    const id = String(event.id || '')
+    if (id && item.blocks.some((block) => block.type === 'tool' && block.id === id)) return
+    item.blocks.push({
+      type: 'tool',
+      id,
+      name: String(event.name || ''),
+      input: (event.arguments as Record<string, unknown>) || {},
+      status: 'running',
+      startedAt: Date.now(),
+    })
+    return
+  }
+  if (type === 'tool_result') {
+    const id = String(event.id || '')
+    const block = item.blocks.find((row) => row.type === 'tool' && row.id === id)
+    if (!block || block.type !== 'tool') return
+    block.status = event.ok === false ? 'failed' : 'done'
+    block.result = event.ok === false ? event.error : event.result
+    block.endedAt = Date.now()
+    return
+  }
+  if (type === 'question') {
+    const callId = String(event.call_id || event.question_id || '')
+    const questions = (event.questions as Question[]) || []
+    let block = item.blocks.find((row) => row.type === 'tool' && row.id === callId)
+    if (!block || block.type !== 'tool') {
+      block = {
+        type: 'tool',
+        id: callId,
+        name: 'ask_user_question',
+        input: { questions },
+        status: 'running',
+        startedAt: Date.now(),
+      }
+      item.blocks.push(block)
+    }
+    block.questions = questions
+    block.pending = true
+    block.status = 'running'
+    item.messageId = String(event.message_id || item.messageId || '')
+    item.status = 'paused'
+    return
+  }
+  if (type === 'plan') {
+    const steps = (event.steps as PlanStep[]) || []
+    const block = [...item.blocks]
+      .reverse()
+      .find((row): row is Extract<Block, { type: 'tool' }> => row.type === 'tool' && row.name === 'update_plan')
+    if (block) {
+      block.result = { steps }
+      block.status = 'done'
+      block.endedAt = Date.now()
+    }
+    return
+  }
+  if (type === 'artifact') {
+    const artifact = (event.artifact as Artifact) || {}
+    const block = [...item.blocks]
+      .reverse()
+      .find((row): row is Extract<Block, { type: 'tool' }> => row.type === 'tool' && row.name === 'present_artifact')
+    if (block) {
+      block.result = { artifact }
+      block.status = 'done'
+      block.endedAt = Date.now()
+    }
+    return
+  }
+  if (type === 'usage') {
+    item.usage = (event.usage as Record<string, number>) || {}
+    return
+  }
+  if (type === 'paused') {
+    item.status = 'paused'
+    return
+  }
+  if (type === 'done') {
+    item.status = 'done'
+    item.stopReason = String(event.stop_reason || 'stop')
+    return
+  }
+  if (type === 'error') {
+    item.status = 'error'
+    item.error = String(event.error || event.message || '')
+    return
+  }
+  if (type === 'note') {
+    item.blocks.push({ type: 'note', text: String(event.text || '') })
+  }
+}
+
+/** A turn that ended without an ending event: say so instead of leaving a half answer looking whole. */
+export function cutStream(item: Extract<Item, { kind: 'assistant' }>) {
+  if (item.status !== 'running') return
+  item.status = 'interrupted'
+}
+
+/** Stored rows folded into the same items the live turn produces. */
+export function fromStored(messages: StoredMessage[]): Item[] {
+  const items: Item[] = []
+  const turns = new Map<string, Extract<Item, { kind: 'assistant' }>>()
+  for (const message of messages) {
+    if (message.role === 'user') {
+      const blocks = message.blocks || []
+      const text = blocks
+        .filter((block) => block.type === 'text')
+        .map((block) => String(block.text || ''))
+        .join('')
+      const files = ((message.meta?.attachments as { name?: string }[]) || []).map((file) => String(file.name || ''))
+      items.push({
+        kind: 'user',
+        id: String(message.id),
+        text,
+        files: files.filter(Boolean),
+        monitorEvent: String(message.meta?.monitor_event || ''),
+      })
+      continue
+    }
+    if (message.role !== 'assistant') continue
+    const turnId = String(message.turn_id || message.meta?.turn_id || message.id)
+    let turn = turns.get(turnId)
+    if (!turn) {
+      turn = assistantItem(String(message.id), turnId)
+      turn.messageId = String(message.id)
+      turns.set(turnId, turn)
+      items.push(turn)
+    }
+    const results = new Map<string, { content: unknown; is_error?: boolean }>()
+    for (const block of message.blocks || []) {
+      if (block.type === 'tool_result') {
+        results.set(String(block.tool_use_id || ''), {
+          content: block.content,
+          is_error: Boolean(block.is_error),
+        })
+      }
+    }
+    for (const block of message.blocks || []) {
+      const type = String(block.type || '')
+      if (type === 'text') {
+        const text = String(block.text || '')
+        if (!text) continue
+        const last = turn.blocks[turn.blocks.length - 1]
+        if (last?.type === 'text') last.text += text
+        else turn.blocks.push({ type: 'text', text })
+      } else if (type === 'thinking') {
+        const text = String(block.thinking || block.text || '')
+        if (!text) continue
+        const last = turn.blocks[turn.blocks.length - 1]
+        if (last?.type === 'thinking') last.text += text
+        else turn.blocks.push({ type: 'thinking', text })
+      } else if (type === 'tool_use') {
+        const id = String(block.id || '')
+        const result = results.get(id)
+        const questions = (block.input as { questions?: Question[] })?.questions
+        turn.blocks.push({
+          type: 'tool',
+          id,
+          name: String(block.name || ''),
+          input: (block.input as Record<string, unknown>) || {},
+          status: result ? (result.is_error ? 'failed' : 'done') : 'done',
+          result: result?.content,
+          startedAt: 0,
+          endedAt: 0,
+          ...(questions ? { questions } : {}),
+        })
+      } else if (type === 'plan') {
+        turn.blocks.push({ type: 'plan', steps: (block.steps as PlanStep[]) || [] })
+      } else if (type === 'error') {
+        turn.blocks.push({ type: 'error', text: String(block.text || '') })
+      } else if (type === 'note') {
+        turn.blocks.push({ type: 'note', text: String(block.text || '') })
+      }
+    }
+    turn.status =
+      String(message.status || '') === 'streaming'
+        ? 'running'
+        : String(message.meta?.stop_reason || '') === 'cancelled'
+          ? 'done'
+          : 'done'
+    const error = String(message.meta?.error || '')
+    if (error) {
+      turn.status = 'error'
+      turn.error = error
+    }
+    const stopReason = String(message.meta?.stop_reason || '')
+    if (stopReason) turn.stopReason = stopReason
+    if (message.usage) turn.usage = message.usage
+  }
+  return items
+}
+
+function isDenyOption(value: string): boolean {
+  const text = value.trim().toLowerCase()
+  return ['reject', 'deny', 'denied', 'no', '拒绝', '不允许'].includes(text)
+}
+
+function approvalFor(  block: Extract<Block, { type: 'tool' }>,
+): NonNullable<ToolCallMessagePart['approval']> | undefined {
+  if (!block.pending || !block.questions?.length) return undefined
+  const questions = block.questions as Question[]
+  const isApproval = questions.some(
+    (question) =>
+      String(question.kind || '') === 'approval' ||
+      String(question.id || '') === 'approval' ||
+      (question.options || []).some((option) => typeof option !== 'string' && option.value === 'approve'),
+  )
+  if (isApproval) {
+    const first = questions[0]
+    return {
+      id: block.id,
+      prompt: String(first?.question || ''),
+      allowFreeform: Boolean(first?.allow_custom),
+      dismissible: false,
+      options: (first?.options || [])
+        .map((option) =>
+          typeof option === 'string'
+            ? { id: option, label: option, kind: isDenyOption(option) ? 'reject-once' : 'allow-once' }
+            : {
+                id: String(option.value ?? option.label),
+                label: option.label,
+                kind: isDenyOption(String(option.value ?? option.label)) ? 'reject-once' : 'allow-once',
+              },
+        )
+        .filter((option) => option.id),
+    }
+  }
+  return {
+    id: block.id,
+    prompt: questions[0]?.question || '',
+    display: 'questions',
+    allowFreeform: true,
+    dismissible: false,
+    questions: questions.map((question) => ({
+      id: String(question.id),
+      prompt: String(question.question || ''),
+      header: String(question.header || '') || undefined,
+      options: (question.options || [])
+        .map((option) =>
+          typeof option === 'string' ? { id: option, label: option } : { id: String(option.value ?? option.label), label: option.label },
+        )
+        .filter((option) => option.id),
+      multiple: Boolean(question.multi_select),
+      allowFreeform: question.allow_custom !== false,
+    })),
+  }
+}
+
+/** The panel's items as the runtime's parts; the library renders them, we do not. */
+export function toThreadMessage(item: Item): ThreadMessageLike {
+  if (item.kind === 'user') {
+    return {
+      id: item.id,
+      role: 'user',
+      content: [{ type: 'text', text: item.text }],
+      attachments: item.files.map((name, index) => ({
+        id: `${item.id}-file-${index}`,
+        type: 'document',
+        name,
+        status: { type: 'complete' as const },
+        content: [],
+      })),
+    } as ThreadMessageLike
+  }
+  const content: unknown[] = []
+  for (const block of item.blocks) {
+    if (block.type === 'text') content.push({ type: 'text', text: block.text })
+    else if (block.type === 'thinking') content.push({ type: 'reasoning', text: block.text })
+    else if (block.type === 'error') {
+      content.push({ type: 'text', text: block.text })
+    } else if (block.type === 'note') {
+      content.push({ type: 'text', text: block.text })
+    } else if (block.type === 'tool') {
+      content.push({
+        type: 'tool-call',
+        toolCallId: block.id || `tool-${content.length}`,
+        toolName: block.name,
+        args: block.input,
+        argsText: JSON.stringify(block.input),
+        result: block.result,
+        isError: block.status === 'failed',
+        approval: approvalFor(block),
+      })
+    }
+  }
+  const status =
+    item.status === 'running'
+      ? ({ type: 'running' } as const)
+      : item.status === 'error' || item.status === 'interrupted'
+        ? ({
+            type: 'incomplete',
+            reason: 'error',
+            error: item.error || (item.status === 'interrupted' ? 'interrupted' : 'error'),
+          } as const)
+        : ({ type: 'complete', reason: 'stop' } as const)
+  return { id: item.id, role: 'assistant', content, status } as ThreadMessageLike
+}

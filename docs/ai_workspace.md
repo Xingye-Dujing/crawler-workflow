@@ -6,9 +6,9 @@ AI 工作区是右侧常驻的智能体面板：读项目事实、调用工具�
 ## 1. 分层与请求流
 
 ```text
-backend/static/js/ai/           24 个无构建模块：kernel/（store/dom/http/sse）
-                                render/（markdown/question/artifact/toolcard）
-                                features/（chat/composer/sidebar/mentions/answers/…）
+ai_ui/                          assistant-ui Elements 面板源码（Vite + React + TS，构建期）
+backend/static/ai2/             构建产物，Flask 在 /ai2 原样服务
+backend/static/js/ai/           经典面板（24 个无构建模块；parity 后删除）
 backend/api/ai_workspace.py     HTTP/SSE 表面，唯一前缀 /api/ai/ws
 backend/ai/                     领域层：providers、tools、skills、validators/previews、
                                 monitors、reference_text、workflow_draft、python 桥
@@ -18,6 +18,10 @@ backend/surfaces/               操作投影：cli.py、product.py/project.py/to
                                 agent.py（内置助手工具面）
 backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 ```
+
+`ai_ui/` 的运行时是 `useExternalStoreRuntime`：面板自己持有“一轮一个气泡”的消息与事件归并，assistant-ui
+只负责渲染。构建命令 `cd ai_ui && npm ci && npm run build`（产物进 `backend/static/ai2/`，Node 只在构建期存在）；
+`/ai2` 是迁移预览，经典面板仍是默认，parity 后切换并删除 `js/ai/`（ADR-007 修订）。
 
 一轮的路径：`POST /chat` → `ChatRequest` → `HarnessWorkspace.ask` → `HarnessService.turn` →
 `HarnessRunner` 把 LangGraph 的 `messages`/`updates` 投影成面板事件：
@@ -154,6 +158,7 @@ Key 发起一轮对话，服务端从不自行花钱。
 - `tests/unit/ai/test_harness_*.py`：引擎适配、投影、策略、插件、配方、monitor、workspace、parity。
 - `tests/unit/ai/` 其余：目录、序列化、脱敏、技能、运行时矩阵、产物校验/预览、数据集授权、Python、轨迹。
 - `tests/api/test_ai_workspace_surface.py`、`tests/api/test_harness_switch.py`：真实 app 的 HTTP 表面。
+- `tests/api/test_ai2_preview.py`：`/ai2` 产物与静态资产可服务，经典面板仍是默认。
 - `tests/integration/test_ai_workspace_live.py`：本地模型真实回答、实时行与停止（device tier）。
 - `tests/unit/frontend/test_frontend_ai_js.py` + `harness_ai_workspace.mjs`：真实解码器/渲染器、chip、禁用原因。
 - `tests/unit/gates/test_agent_engine_boundary.py`：只有 `ai_host/` 可 import 引擎。

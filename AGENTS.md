@@ -45,7 +45,8 @@ or undoes, what was already decided. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.
 采析绘 (crawler_workflow): **local-first desktop general agent for academics** (ADR-008); Flask + zero-build
 vanilla-JS; crawls 9 social platforms + CNKI export (instagram cookie-capture only) via Selenium, cleans/analyzes
 text with local Ollama LLMs + scikit-learn, drag-drop workflow canvas, and writes reports/papers with LaTeX. The
-AI workspace reuses LangGraph + Deep Agents (ADR-006) and, for its panel, assistant-ui + AG-UI (ADR-007); no cloud
+AI workspace reuses LangGraph + Deep Agents (ADR-006) and, for its panel, assistant-ui Elements + the existing
+SSE turn log (ADR-007, revised 2026-12); no cloud
 host, multi-device sync, cloud browser or SSH-GPU orchestration is built.
 
 **Map**: `backend/app.py` is the composition root; run it from `backend/` (the `sys.path` root). Backend packages are
@@ -437,7 +438,7 @@ repository root.
   types and skill docs; a host bundle (Codex/WorkBuddy/Kimi/Claude/ChatGPT) is GENERATED, never hand-maintained
   per host. The project directory is the canonical state; the canvas is an editor of `workflows/*.json`, not a
   second database. External agents reach the same service layer as the built-in one (ADR-009).
-- **The AI panel may reuse components, never its look**: assistant-ui/AG-UI supply behaviour only. Every colour,
+- **The AI panel may reuse components, never its look**: assistant-ui Elements supply behaviour only. Every colour,
   radius, spacing, font and motion comes from OMM-ZEN tokens (`backend/static/css/`); do not ship the library's
   default theme or a second design language, and pin the result with a browser-measured assertion (ADR-007).
 - **Keys stay in the browser**; the server holds one for a request only. `ai.db` and logs must never contain an API key. A

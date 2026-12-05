@@ -14,16 +14,19 @@
 
 ## 决策
 
-1. **Agent 界面用 assistant-ui**（MIT，13.5k★，React）：线程、消息、工具卡、审批、附件、Markdown、推理展示
-   全部复用其组件；不自研聊天 UI。**只复用行为，不复用外观**：组件不引入库自带主题/品牌色，
-   所有颜色、圆角、间距、字体、动效来自采析绘的 OMM-ZEN tokens（`backend/static/css/`），
-   不出现第二套设计语言。
-2. **交互协议用 AG-UI**（MIT，22.6k★，开放协议）：后端把 LangGraph 的流式输出、工具调用、中断、状态快照
-   映射为 AG-UI 事件；前端用 `@assistant-ui/react-ag-ui` 直连，不引入 CopilotKit 的 Node runtime。
-3. **构建用 Vite + React + TypeScript**，产物为静态 `dist/`，由 Flask 原样服务，WebView2 承载。
-   **Node 只在构建期存在**，运行时仍是单 Python 进程。
-4. **不全量重写**。按 strangler 推进：先替换 AI 工作区（React 岛挂进现有 `#ai-chat`），再按维护痛点迁移面板；
-   画布若迁移，用 **React Flow**（MIT，39.3k★）而不是继续手写拖拽/连线/命中测试。
+1. **Agent 界面用 assistant-ui 的 Elements**（MIT，React）：Thread、工具卡/工具组、审批卡、产物卡、会话列表、
+   连接恢复、思考指示、计划/待办、成本表等 151 件以 **源码** 复制进 `ai_ui/src/components/`，可以任意改；
+   不自研聊天 UI，也不把库当成黑盒依赖。**只复用行为，不复用外观**：不引入库自带主题/品牌色，
+   所有颜色、圆角、字体来自采析绘的 OMM-ZEN tokens（`backend/static/css/`），不出现第二套设计语言。
+2. **不引入 AG-UI**。后端继续用已有的 `/api/ai/ws` 事件与 `turn_events(seq)` 续传；前端用
+   `useExternalStoreRuntime` 自己持有消息（一轮一个气泡、工具调用/问题/产物都在同一气泡内），
+   不把同一套生命周期写成第二份协议。理由见下方“2026-12 复核”。
+3. **构建用 Vite + React + TypeScript**，产物为 `backend/static/ai2/`，由 Flask 原样服务（`/ai2`），
+   WebView2 承载。**Node 只在构建期存在**，运行时仍是单 Python 进程。Tailwind 也只在这个构建期存在，
+   且只 emit 工具类（不装 reset），shadcn 变量映射到 OMM-ZEN tokens。
+4. **不全量重写**。按 strangler 推进：先 `/ai2` 预览覆盖 parity 清单（流式、工具卡、审批/提问、附件、
+   产物、断线续传、多会话），再替换现有 `#ai-chat` 并删除旧 `ai/*.js`；画布若迁移，用 **React Flow**
+   （MIT，39.3k★）而不是继续手写拖拽/连线/命中测试。
 5. **不采用 OpenBot 作为依赖**（见下），只把它作为能力对标与“云端团队版”的备选。
 
 ## 为什么不是更省事的几个选择
@@ -43,14 +46,33 @@
 
 - **放弃零构建**：这是本次唯一不可回避的架构让步。代价是构建链、依赖锁、产物校验；换来的是不再维护
   6 万行 UI 基础设施。
-- AG-UI 的 Python 适配器 `ag-ui-langgraph` 目前是 0.1.0。P0 必须验证；不达标就自持一个约 250 行的
-  事件发射器（协议本身是 SSE + JSON，不复杂），不把产品绑在 0.1.0 上。
-- **外观必须是 OMM-ZEN，不是 assistant-ui 的默认皮肤**：`Thread`/`Composer`/工具卡通过
-  `components` 覆盖，样式只用 OMM-ZEN 变量；不打包库的默认样式表，也不允许“先长成库的样子再慢慢改”。
-  验收加一条浏览器测量：主色、圆角、字号来自 token，关闭/打开面板的像素行为与现有面板一致。
-- 桌面包必须携带 `dist/`；`pywebview`/WebView2 对现代 React 无兼容问题，但首屏体积要量（目标 < 1.5MB gzip）。
+- **AG-UI 不再是传输契约**：不新增 Python 发射器，也不把产品绑在 0.1.0 上。现有的 turn 事件已经是
+  一份有 seq、可续传、可持久化的契约；前端只需一个约 300 行的外部存储适配器，升级面比双协议小。
+- **外观必须是 OMM-ZEN，不是 assistant-ui 的默认皮肤**：Tailwind 的主题变量全部映射到
+  `--paper/--ink/--line/--radius/--font`；不打包库的默认主题。验收加一条浏览器测量：主色、圆角、
+  字号来自 token，关闭/打开面板的像素行为与现有面板一致。
+- **Tailwind 的 `important` 是隔离手段**：经典页的 reset 是 unlayered，会压过所有 `@layer` 工具类；
+  AI 岛只 emit 工具类并加 `important`，不引入 preflight，页面其它部分不受影响。
+- 桌面包必须携带 `backend/static/ai2/`；`pywebview`/WebView2 对现代 React 无兼容问题。当前产物
+  1.18 MB（gzip 363 KB），低于 1.5 MB 目标。
 - 前端测试栈从“无”变为 Vitest + Playwright（只覆盖 AI 面板与关键路径），不追求全量覆盖。
 - 旧 `ai/*.js` 在 parity 绿后删除；其余前端保持原样，直到各自的迁移批次。
+
+## 2026-12 复核（取代最初的 AG-UI 决定）
+
+复核时的公开事实：
+
+- assistant-ui 仍是“已有自家传输与设计系统的褐地 React 应用”的默认选择；它现在把 Thread、工具卡/工具组、
+  审批卡、产物卡、会话列表、连接恢复、思考指示、计划/待办、成本表等 151 件作为 **shadcn registry 源码**
+  提供，复制进项目后可改。这正是“复用别人的成熟实现、减少自维护代码”的形态。
+- `ag-ui-langgraph` 到 2026-11-27 才发布 0.1.0，且以 FastAPI + LangGraph 平台模型为中心；assistant-ui 的
+  AG-UI runtime 把 interrupts 与 thread list 标为 experimental。我们的 `turn_events(seq)` + `pending_calls`
+  已经是同一套生命周期的唯一事实，再写一份 AG-UI 投影只会增加同步面。
+- AI Elements 于 2026-11 起迁往 shadcn/ui；CopilotKit 是“agent 驱动整个应用”的重框架；LibreChat /
+  Open WebUI / TinyWebUI 是独立产品（进程 + 数据库），不能作为右侧面板嵌入，也保不住 OMM-ZEN。
+
+因此：**保留 assistant-ui，改用 Elements 源码，去掉 AG-UI**。这次复核的产物是 `/ai2` 预览：
+`ai_ui/` 构建到 `backend/static/ai2/`，Flask 一条路由服务；经典面板仍是默认，parity 清单走完后一次性切换。
 
 ## OpenBot 复核（2026-12-04）
 

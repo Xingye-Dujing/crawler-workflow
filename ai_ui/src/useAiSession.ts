@@ -1,0 +1,475 @@
+/* One conversation's live state, shared by the sidebar, the thread and the composer.
+ *
+ * The runtime is an external store: this hook owns the message list, the event reducer and the
+ * stream, and assistant-ui only renders it. That is what lets one turn stay ONE bubble across
+ * provider rounds, tool calls, a pause and a reload.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { ApiError, json, post, streamGet, streamPost, type WireEvent } from './api'
+import { loadPrefs, savePrefs, setKey } from './prefs'
+import {
+  applyEvent,
+  assistantItem,
+  cutStream,
+  fromStored,
+  type Conversation,
+  type Item,
+  type PendingQuestion,
+  type Question,
+} from './model'
+
+export type Provider = {
+  id: string
+  label_key?: string
+  notes_key?: string
+  requires_key?: boolean
+  local_only?: boolean
+  capabilities?: string[]
+  models?: { id: string; label?: string; label_key?: string; capabilities?: string[] }[]
+}
+
+export type Skill = { id: string; name?: string; name_key?: string; description?: string; local_only?: boolean }
+
+export type Bootstrap = {
+  providers?: Provider[]
+  default_provider?: string
+  skills?: Skill[]
+  conversations?: Conversation[]
+  settings?: Record<string, unknown>
+  runtime?: Record<string, unknown>
+}
+
+type ComposerConfig = {
+  provider: string
+  model: string
+  skills: string[]
+  thinking: boolean
+  search: boolean
+}
+
+type ConversationPayload = {
+  conversation?: Conversation
+  messages?: Parameters<typeof fromStored>[0]
+  pending_questions?: PendingQuestion[]
+  active_turn?: { id?: string }
+}
+
+function clone(item: Extract<Item, { kind: 'assistant' }>): Extract<Item, { kind: 'assistant' }> {
+  return {
+    ...item,
+    blocks: item.blocks.map((block) => ({ ...block })),
+  }
+}
+
+export function useAiSession() {
+  const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null)
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [activeId, setActiveId] = useState('')
+  const [items, setItems] = useState<Item[]>([])
+  const [running, setRunning] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [config, setConfig] = useState<ComposerConfig>(() => {
+    const prefs = loadPrefs()
+    return {
+      provider: prefs.provider,
+      model: prefs.models[prefs.provider] || '',
+      skills: prefs.skills,
+      thinking: prefs.thinking,
+      search: prefs.search,
+    }
+  })
+
+  const activeRef = useRef('')
+  const itemsRef = useRef<Item[]>([])
+  const runningRef = useRef(false)
+  const abortRef = useRef<AbortController | null>(null)
+  const loadedRef = useRef(false)
+
+  activeRef.current = activeId
+  itemsRef.current = items
+  runningRef.current = running
+
+  const stopStream = useCallback(() => {
+    abortRef.current?.abort()
+    abortRef.current = null
+  }, [])
+
+  const patchAssistant = useCallback((id: string, change: (item: Extract<Item, { kind: 'assistant' }>) => void) => {
+    setItems((previous) =>
+      previous.map((item) => {
+        if (item.kind !== 'assistant' || item.id !== id) return item
+        const next = clone(item)
+        change(next)
+        return next
+      }),
+    )
+  }, [])
+
+  const refreshConversations = useCallback(async () => {
+    try {
+      const payload = await json<{ conversations?: Conversation[] }>('/conversations?limit=50')
+      setConversations(payload.conversations || [])
+    } catch {
+      // a list refresh is a convenience; the open conversation stays usable
+    }
+  }, [])
+
+  /** A local daemon's real model list replaces the catalog's static row. */
+  const loadModels = useCallback(async (providerId: string) => {
+    try {
+      const payload = await json<{ models?: Provider['models'] }>(`/providers/${encodeURIComponent(providerId)}/models`)
+      const models = payload.models || []
+      if (!models.length) return
+      setBootstrap((previous) => {
+        if (!previous) return previous
+        return {
+          ...previous,
+          providers: (previous.providers || []).map((row) =>
+            row.id === providerId ? { ...row, models } : row,
+          ),
+        }
+      })
+    } catch {
+      // an unavailable daemon keeps the catalog row; the send names the failure
+    }
+  }, [])
+
+  const applyStream = useCallback(
+    (id: string) => (event: WireEvent) => {
+      if (event.type === 'conversation') {
+        const next = String(event.conversation_id || '')
+        if (next) {
+          setActiveId(next)
+          activeRef.current = next
+          savePrefs({ conversation: next })
+          setConversations((previous) =>
+            previous.some((row) => row.id === next) ? previous : [{ id: next, title: '' }, ...previous],
+          )
+        }
+      }
+      if (event.type === 'title') {
+        const title = String(event.title || '')
+        setConversations((previous) =>
+          previous.map((row) => (row.id === activeRef.current ? { ...row, title } : row)),
+        )
+        return
+      }
+      patchAssistant(id, (item) => applyEvent(item, event))
+      if (event.type === 'done' || event.type === 'paused' || event.type === 'error') {
+        setRunning(false)
+        void refreshConversations()
+      }
+    },
+    [patchAssistant, refreshConversations],
+  )
+
+  const startStream = useCallback(
+    async (path: string, body: unknown, id: string, method: 'post' | 'get' = 'post') => {
+      stopStream()
+      const controller = new AbortController()
+      abortRef.current = controller
+      setRunning(true)
+      try {
+        if (method === 'post') await streamPost(path, body, applyStream(id), controller.signal)
+        else await streamGet(path, applyStream(id), controller.signal)
+      } catch (failure) {
+        if ((failure as Error).name === 'AbortError') return
+        patchAssistant(id, (item) => {
+          cutStream(item)
+          if (item.status === 'running') {
+            item.status = 'error'
+            item.error = (failure as Error).message
+          }
+        })
+        setError((failure as Error).message)
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null
+          setRunning(false)
+        }
+      }
+    },
+    [applyStream, patchAssistant, stopStream],
+  )
+
+  const openConversation = useCallback(
+    async (id: string) => {
+      if (!id) return
+      stopStream()
+      setError('')
+      setActiveId(id)
+      activeRef.current = id
+      savePrefs({ conversation: id })
+      setLoading(true)
+      try {
+        const payload = await json<ConversationPayload>(`/conversations/${encodeURIComponent(id)}`)
+        const conversation = payload.conversation || { id }
+        setConversations((previous) => {
+          const rest = previous.filter((row) => row.id !== id)
+          return [conversation, ...rest]
+        })
+        const stored = fromStored(payload.messages || [])
+        const pending = payload.pending_questions || []
+        for (const question of pending) {
+          const callId = String(question.call_id || question.id || '')
+          const item = stored.find((row): row is Extract<Item, { kind: 'assistant' }> => row.kind === 'assistant')
+          const target = stored.find(
+            (row): row is Extract<Item, { kind: 'assistant' }> =>
+              row.kind === 'assistant' &&
+              row.blocks.some((block) => block.type === 'tool' && block.id === callId),
+          )
+          const owner = target || item
+          if (!owner) continue
+          let block = owner.blocks.find((entry) => entry.type === 'tool' && entry.id === callId)
+          if (!block || block.type !== 'tool') {
+            block = {
+              type: 'tool',
+              id: callId,
+              name: 'ask_user_question',
+              input: { questions: question.questions },
+              status: 'running',
+              startedAt: 0,
+            }
+            owner.blocks.push(block)
+          }
+          block.questions = question.questions as Question[]
+          block.pending = true
+        }
+        setItems(stored)
+        const active = payload.active_turn?.id ? String(payload.active_turn.id) : ''
+        if (active) {
+          const turn = stored.find(
+            (row): row is Extract<Item, { kind: 'assistant' }> =>
+              row.kind === 'assistant' && row.turnId === active,
+          )
+          const id2 = turn?.id || `turn-${active}`
+          if (!turn) {
+            const fresh = assistantItem(id2, active)
+            setItems((previous) => [...previous, fresh])
+          } else {
+            patchAssistant(id2, (entry) => {
+              entry.blocks = []
+              entry.status = 'running'
+            })
+          }
+          await startStream(`/turns/${encodeURIComponent(active)}/events?after=0`, undefined, id2, 'get')
+        }
+      } catch (failure) {
+        setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
+      } finally {
+        setLoading(false)
+      }
+    },
+    [patchAssistant, startStream, stopStream],
+  )
+
+  const newChat = useCallback(() => {
+    stopStream()
+    setActiveId('')
+    activeRef.current = ''
+    savePrefs({ conversation: '' })
+    setItems([])
+    setError('')
+    setRunning(false)
+  }, [stopStream])
+
+  useEffect(() => {
+    if (loadedRef.current) return
+    loadedRef.current = true
+    const prefs = loadPrefs()
+    void (async () => {
+      setLoading(true)
+      try {
+        const payload = await json<Bootstrap>(`/bootstrap?provider=${encodeURIComponent(prefs.provider)}`)
+        const providers = payload.providers || []
+        const known = providers.some((row) => row.id === prefs.provider)
+        const provider = known ? prefs.provider : providers[0]?.id || prefs.provider
+        const providerRow = providers.find((row) => row.id === provider)
+        if (providerRow?.local_only) {
+          try {
+            const live = await json<{ models?: Provider['models'] }>(`/providers/${encodeURIComponent(provider)}/models`)
+            if (live.models?.length) providerRow.models = live.models
+          } catch {
+            // the daemon may be down; the catalog row is still shown and the send explains it
+          }
+        }
+        payload.providers = providers
+        const model = prefs.models[provider] || providerRow?.models?.[0]?.id || ''
+        if (providerRow && model && !(providerRow.models || []).some((row) => row.id === model)) {
+          providerRow.models = [{ id: model, label: model }, ...(providerRow.models || [])]
+        }
+        setBootstrap(payload)
+        setConversations(payload.conversations || [])
+        setConfig((previous) => ({ ...previous, provider, model }))
+        if (prefs.conversation) await openConversation(prefs.conversation)
+      } catch (failure) {
+        setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
+      } finally {
+        setLoading(false)
+      }
+    })()
+    return () => stopStream()
+  }, [openConversation, stopStream])
+
+  const send = useCallback(
+    async (text: string, files: { id: string; name: string }[] = []) => {
+      const trimmed = text.trim()
+      if ((!trimmed && !files.length) || runningRef.current) return
+      const stamp = Date.now()
+      const userItem: Item = { kind: 'user', id: `u-${stamp}`, text: trimmed, files: files.map((file) => file.name) }
+      const reply = assistantItem(`a-${stamp}`)
+      setItems((previous) => [...previous, userItem, reply])
+      setError('')
+      let conversation = activeRef.current
+      try {
+        if (!conversation) {
+          const created = await post<{ conversation?: Conversation }>('/conversations', {
+            provider: config.provider,
+            model: config.model,
+            skills: config.skills,
+          })
+          conversation = String(created.conversation?.id || '')
+          if (!conversation) throw new Error('conversation failed')
+          setActiveId(conversation)
+          activeRef.current = conversation
+          savePrefs({ conversation })
+          if (created.conversation) {
+            setConversations((previous) => [created.conversation as Conversation, ...previous])
+          }
+        }
+      } catch (failure) {
+        patchAssistant(reply.id, (item) => {
+          item.status = 'error'
+          item.error = (failure as Error).message
+        })
+        setError((failure as Error).message)
+        return
+      }
+      const prefs = loadPrefs()
+      const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
+      const body = {
+        text: trimmed,
+        conversation_id: conversation,
+        provider: config.provider,
+        model: config.model,
+        api_key: prefs.keys[config.provider] || '',
+        thinking: config.thinking,
+        web_search: config.search && (provider?.capabilities || []).includes('web_search'),
+        agent_mode: 'build',
+        skills: config.skills,
+        context: {},
+        attachments: files.map((file) => file.id),
+      }
+      await startStream('/chat', body, reply.id)
+    },
+    [bootstrap, config, patchAssistant, startStream],
+  )
+
+  const answer = useCallback(
+    async (payload: {
+      callId: string
+      approved?: boolean
+      answers?: Record<string, { optionIds?: readonly string[]; text?: string }>
+      text?: string
+    }) => {
+      const conversation = activeRef.current
+      if (!conversation) return
+      let answers: Record<string, unknown> = {}
+      if (payload.answers) {
+        const rows = Object.entries(payload.answers).map(([id, value]) => ({
+          id,
+          selected: [...(value.optionIds || [])],
+          ...(value.text ? { custom: value.text } : {}),
+        }))
+        answers = { [payload.callId]: rows }
+      } else {
+        answers = { approved: Boolean(payload.approved) }
+      }
+      patchAssistant(
+        findOwner(payload.callId),
+        (item) => {
+          const block = item.blocks.find((entry) => entry.type === 'tool' && entry.id === payload.callId)
+          if (block?.type === 'tool') {
+            block.pending = false
+            block.status = 'done'
+            block.result = answers
+          }
+          item.status = 'running'
+        },
+      )
+      setRunning(true)
+      await startStream('/answer', { conversation_id: conversation, call_id: payload.callId, answers }, findOwner(payload.callId))
+    },
+    [patchAssistant, startStream],
+  )
+
+  function findOwner(callId: string): string {
+    const owner = itemsRef.current.find(
+      (item): item is Extract<Item, { kind: 'assistant' }> =>
+        item.kind === 'assistant' && item.blocks.some((block) => block.type === 'tool' && block.id === callId),
+    )
+    return owner?.id || ''
+  }
+
+  const stop = useCallback(async () => {
+    try {
+      await post('/stop', { conversation_id: activeRef.current })
+    } catch {
+      // a stop the server already performed is still a stop
+    }
+  }, [])
+
+  const retry = useCallback(async () => {
+    if (!activeRef.current) return
+    const prefs = loadPrefs()
+    const reply = assistantItem(`a-${Date.now()}`)
+    setItems((previous) => [...previous, reply])
+    await startStream(
+      '/retry',
+      { conversation_id: activeRef.current, api_key: prefs.keys[config.provider] || '' },
+      reply.id,
+    )
+  }, [config.provider, startStream])
+
+  const updateConfig = useCallback((patch: Partial<ComposerConfig>) => {
+    setConfig((previous) => {
+      const next = { ...previous, ...patch }
+      const prefs = loadPrefs()
+      savePrefs({
+        provider: next.provider,
+        models: { ...prefs.models, [next.provider]: next.model },
+        skills: next.skills,
+        thinking: next.thinking,
+        search: next.search,
+      })
+      return next
+    })
+  }, [])
+
+  const saveProviderKey = useCallback((provider: string, key: string) => {
+    setKey(provider, key)
+  }, [])
+
+  return {
+    bootstrap,
+    conversations,
+    activeId,
+    items,
+    running,
+    loading,
+    error,
+    config,
+    send,
+    answer,
+    stop,
+    retry,
+    newChat,
+    openConversation,
+    updateConfig,
+    saveProviderKey,
+    refreshConversations,
+    loadModels,
+  }
+}
