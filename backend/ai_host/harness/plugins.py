@@ -10,11 +10,12 @@ Three kinds activate, all without executing code:
 * ``skill-pack`` — declarative skills rendered beside the built-ins;
 * ``tool-pack`` — declared HTTP tools bound per turn (``ai.plugin_tools``);
 * ``mcp-server`` — a remote MCP endpoint whose ``tools/list`` is discovered at install and whose
-  tools are called per turn (``ai.mcp_client``).
+  tools are called per turn (``ai.mcp_client``);
+* ``provider-pack`` — an OpenAI-compatible endpoint plus its models, resolved from this account's
+  ledger by the chat door and the picker (``ai.plugin_providers``).
 
-A ``provider-pack`` still needs the picker and the chat door to resolve a per-account provider; it
-is refused by name until that lands. A ``code`` plugin needs a loader that executes third-party code
-and is local/admin only; it is refused by name too.
+A ``code`` plugin needs a loader that executes third-party code and is local/admin only; it is
+refused by name.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from extensions.manifest import validate_manifest
 from ai_host.harness.errors import HarnessError
 
 _KEY = ('__machine__', 'plugins.installed')
-ACTIVATABLE = frozenset({'skill-pack', 'tool-pack', 'mcp-server'})
+ACTIVATABLE = frozenset({'skill-pack', 'tool-pack', 'mcp-server', 'provider-pack'})
 
 
 def _read(store) -> dict:
@@ -76,9 +77,13 @@ def _check_conflicts(manifest: dict, rows: dict, mcp_tools: list | None = None) 
     for name in _declared_tools(manifest, {'mcp_tools': mcp_tools or []}):
         if name in taken:
             raise HarnessError('plugin.builtinConflict', kind='refused', key='plugin.builtinConflict', detail=name)
+    taken_providers = set(PROVIDERS)
+    for row in rows.values():
+        for provider in _manifest(row).get('providers') or ():
+            taken_providers.add(str(provider.get('id') or ''))
     for provider in manifest.get('providers') or ():
         identifier = str(provider.get('id') or '')
-        if identifier in PROVIDERS:
+        if identifier in taken_providers:
             raise HarnessError(
                 'plugin.builtinConflict', kind='refused', key='plugin.builtinConflict', detail=identifier
             )
@@ -229,3 +234,27 @@ def tool_overlay(store, account: str) -> dict:
 def tool_signature(store, account: str) -> tuple:
     """What the tool overlay currently holds, for a graph cache that must notice an install."""
     return tuple(sorted(tool_overlay(store, account)))
+
+
+def provider_overlay(store, account: str) -> dict:
+    """Enabled provider packs as ``{provider_id: Provider}`` for THIS account's picker."""
+    from ai import plugin_providers
+
+    overlay = {}
+    for row in _read(store).values():
+        if not row.get('enabled'):
+            continue
+        manifest = _manifest(row)
+        if str(manifest.get('kind') or '') != 'provider-pack':
+            continue
+        for entry in manifest.get('providers') or ():
+            identifier = str((entry or {}).get('id') or '')
+            if not identifier or identifier in PROVIDERS or identifier in overlay:
+                continue
+            overlay[identifier] = plugin_providers.build(entry)
+    return overlay
+
+
+def provider_for(store, provider_id: str, account: str):
+    """The plugin provider with this id for this account, or ``None`` (the product catalog answers)."""
+    return provider_overlay(store, account).get(str(provider_id or '').strip())

@@ -252,17 +252,54 @@ class WorkspaceReads:
     def providers(self) -> list[dict]:
         from ai.providers import registry
 
-        return registry.public_catalog()
+        from ai_host.harness import plugins
+
+        rows = registry.public_catalog()
+        for provider in plugins.provider_overlay(self._store_for_reads(), self._account).values():
+            item = provider.public()
+            item['local_available'] = True
+            rows.append(item)
+        return rows
+
+    def provider(self, provider_id: str):
+        """One provider: a pack installed by this account first, then the product catalog."""
+        from ai.providers import registry
+
+        from ai_host.harness import plugins
+
+        return plugins.provider_for(self._store_for_reads(), provider_id, self._account) or registry.get_provider(
+            provider_id
+        )
+
+    def provider_or_none(self, provider_id: str):
+        """The same answer for a caller that only needs to know whether a key is required.
+
+        An unknown id is not an error at the chat door: the turn refuses it later, with the message
+        the panel already renders. This exists so that pre-check does not import an exception type.
+        """
+        try:
+            return self.provider(provider_id)
+        except Exception:
+            return None
 
     def models(self, provider_id: str, api_key: str = '') -> list[dict]:
         from ai.providers import registry
 
+        from ai_host.harness import plugins
+
+        provider = plugins.provider_for(self._store_for_reads(), provider_id, self._account)
+        if provider is not None:
+            return provider.list_models(api_key, '')
         return registry.list_models(provider_id, api_key, '')
 
     def balance(self, provider_id: str, api_key: str = '') -> dict:
         from ai.providers import registry
 
-        provider = registry.get_provider(provider_id)
+        from ai_host.harness import plugins
+
+        provider = plugins.provider_for(self._store_for_reads(), provider_id, self._account)
+        if provider is None:
+            provider = registry.get_provider(provider_id)
         value = provider.balance(api_key)
         if value is None:
             raise HarnessError('provider.noBalance', kind='capability', key='provider.noBalance', detail=provider_id)
@@ -273,7 +310,11 @@ class WorkspaceReads:
 
         from ai.providers import registry
 
-        provider = registry.get_provider(provider_id)
+        from ai_host.harness import plugins
+
+        provider = plugins.provider_for(self._store_for_reads(), provider_id, self._account)
+        if provider is None:
+            provider = registry.get_provider(provider_id)
         chosen = model or (provider.spec.models[0].id if provider.spec.models else '')
         pieces = []
         started = time.monotonic()

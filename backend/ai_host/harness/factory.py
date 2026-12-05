@@ -84,6 +84,17 @@ def _checkpointer(account: str):
         return saver
 
 
+def _provider(store, provider_id: str, account: str):
+    """One provider: the product catalog's answer first, then a pack installed by this account.
+
+    The fast path matters beyond speed: a built-in id must not touch the account store before the
+    catalog has been asked, and a fake store in a unit test then stays a fake.
+    """
+    if str(provider_id or '') in registry.PROVIDERS:
+        return registry.get_provider(provider_id)
+    return plugins.provider_for(store, provider_id, account) or registry.get_provider(provider_id)
+
+
 def _graph(account: str, provider_id: str, model: str, model_factory, policy: HarnessPolicy):
     store = store_for(account)
     plugin_tools = plugins.tool_overlay(store, account)
@@ -104,7 +115,7 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
         graph = _GRAPHS.get(key)
         if graph is not None:
             return graph
-    provider = registry.get_provider(provider_id)
+    provider = _provider(store, provider_id, account)
     root = _root(account)
     declared = dict(product_skills.all_skills())
     declared.update(plugins.skill_overlay(store, account))
@@ -147,7 +158,7 @@ def service(
     policy = HarnessPolicy.load()
     if thinking is True:
         if provider_id:
-            provider = registry.get_provider(provider_id)
+            provider = _provider(store_for(account), provider_id, str(account or 'default'))
             if not provider.spec.supports('thinking', model):
                 from i18n import t
 

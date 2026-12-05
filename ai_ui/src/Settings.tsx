@@ -184,7 +184,9 @@ export function SettingsPanel({ session, onClose }: { session: Session; onClose:
             ))}
           </div>
         ) : null}
-        {row?.notes_key && has(row.notes_key) ? (
+        {row?.notes ? (
+          <p className="text-muted-foreground text-[11px]">{row.notes}</p>
+        ) : row?.notes_key && has(row.notes_key) ? (
           <p className="text-muted-foreground text-[11px]">{t(row.notes_key)}</p>
         ) : null}
         <label className="flex flex-col gap-1 text-xs">

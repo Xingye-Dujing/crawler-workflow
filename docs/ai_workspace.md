@@ -135,9 +135,9 @@ Key 发起一轮对话，服务端从不自行花钱。
   - `tool-pack` → 本轮工具表（`builtin=False`），每个工具声明 `url`/`allowed_hosts`/`method`/`parameters`；
     调用只允许声明的主机、不跟随重定向、密钥只能写 `env:NAME`（值从不入库）、响应截断并标注；
   - `mcp-server` → 安装时做一次 `initialize` + `tools/list`，工具名与 schema 记在安装行；每轮按记录绑定，
-    调用时重新握手并 `tools/call`（当前只支持 http 传输）。
-  - `provider-pack` 与 `kind:"code"` 仍按名拒绝：前者需要按账号解析供应商目录，后者要执行第三方代码
-    （本地/管理员专用，云端按名拒绝）。
+    调用时重新握手并 `tools/call`（当前只支持 http 传输）；
+  - `provider-pack` → OpenAI 兼容端点与模型清单，按账号解析（选择器列出、聊天门按 id 取用，密钥照常在面板填）；
+  - `kind:"code"` 仍按名拒绝：要执行第三方代码，属本地/管理员专用，云端按名拒绝。
 
 ## 9. HTTP 端点（唯一前缀 `/api/ai/ws`）
 

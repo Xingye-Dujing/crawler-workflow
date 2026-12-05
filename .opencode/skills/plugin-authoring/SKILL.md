@@ -18,7 +18,7 @@ keeps the per-account install ledger and builds the per-turn overlays;
 | `skill-pack` | skills rendered beside the built-ins | any `read:*` the skill uses |
 | `tool-pack` | declared HTTP tools bound per turn | `net:http` |
 | `mcp-server` | a remote MCP server's tools, discovered at install | `net:http` |
-| `provider-pack` | refused by name (needs per-account provider resolution) | — |
+| `provider-pack` | an OpenAI-compatible endpoint and its models, offered to the installing account | `provider:custom` |
 | `code` | refused by name (local/admin only, needs a code loader) | `code:execute` |
 
 ## Manifest
@@ -89,6 +89,37 @@ A remote MCP server pack declares one URL:
 }
 ```
 
+A provider pack declares an OpenAI-compatible endpoint and the models it serves:
+
+```json
+{
+  "id": "acme.provider",
+  "name": "Acme provider",
+  "version": "1.0.0",
+  "api": 1,
+  "kind": "provider-pack",
+  "permissions": ["provider:custom"],
+  "providers": [
+    {
+      "id": "acme",
+      "name": "Acme AI",
+      "description": "An OpenAI-compatible endpoint.",
+      "base_url": "https://api.acme.com/v1/chat/completions",
+      "requires_key": true,
+      "capabilities": ["tools", "thinking"],
+      "models": [
+        {"id": "acme-large", "label": "Acme Large", "max_context": 128000, "capabilities": ["tools"]}
+      ]
+    }
+  ]
+}
+```
+
+Every capability must be one the turn can act on (`tools`, `thinking`, `web_search`, `read_url`,
+`vision`, `inline_images`, `files`, `ask_user`, `continue`, `safety`, `title`, `latest_reminder`);
+an unknown promise is refused. The provider id must not shadow a built-in (`deepseek`,
+`opencode_go`, `openrouter`, `ollama`) or a sibling pack.
+
 Rules:
 
 - `id` matches `^[a-z][a-z0-9._-]{2,63}$`; `version` is `x.y.z`; `api` is `1`; `kind` is one of the
@@ -123,7 +154,9 @@ Rules:
   `env:NAME`, timeout bounded.
 - No tool name shadows a product tool or another pack (`plugin.builtinConflict`).
 - An `mcp-server` URL is http(s); its tools were discovered at install, not invented by the model.
-- A `provider-pack` or `code` install must answer `plugin.kindUnsupported` (do not pretend it is
-  active).
+- A `provider-pack` is resolved from the account's ledger: the picker lists it and the chat door
+  builds its model through the shared OpenAI-compatible transport. The key is entered in the panel
+  like any other provider's and is never stored in the manifest.
+- A `code` install must answer `plugin.kindUnsupported` (do not pretend it is active).
 - Add a unit test in `tests/unit/ai/test_harness_plugins.py` (lifecycle, collisions) and
   `tests/unit/ai/test_plugin_tools.py` (host, secret, truncation) for any new branch.

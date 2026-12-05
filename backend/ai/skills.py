@@ -8,10 +8,9 @@ are forked, never overwritten.
 """
 
 from core.config import Config
-from runtime import account_context
 from runtime.settings import get_setting
 
-from ai import environment, scopes
+from ai import environment
 from ai.types import SkillSpec
 
 CONTEXT_SOURCES = frozenset({'project', 'canvas', 'dataset', 'run', 'docs', 'code'})
@@ -516,9 +515,8 @@ BUILTIN = {
 
 
 def all_skills() -> dict:
-    """The product's built-in skills visible to this account (a code plugin may add one)."""
-    scope = account_context.scope_key()
-    return {key: skill for key, skill in BUILTIN.items() if scopes.visible('skills', key, scope)}
+    """The product's built-in skills; a plugin's skills are an overlay the harness adds per account."""
+    return dict(BUILTIN)
 
 
 def availability(skill: SkillSpec, provider, model: str = '') -> tuple[bool, str]:

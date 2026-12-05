@@ -68,6 +68,11 @@ class ProviderSpec:
     models_url: str = ''
     #: Where the provider publishes the account's current usage meters, when it has such an endpoint.
     usage_url: str = ''
+    #: A display name that is not a catalogue key. The product's own providers localize their label
+    #: through ``label_key``; a provider added by a plugin has no translation table, so it carries
+    #: the name its manifest declared and the panel shows it verbatim.
+    label: str = ''
+    notes: str = ''
 
     def supports(self, capability: str, model: str = '') -> bool:
         chosen = self.model(model)
@@ -86,6 +91,8 @@ class ProviderSpec:
             'id': self.id,
             'label_key': self.label_key,
             'notes_key': self.notes_key,
+            'label': self.label,
+            'notes': self.notes,
             'protocol': self.protocol,
             'requires_key': self.requires_key,
             'local_only': self.local_only,

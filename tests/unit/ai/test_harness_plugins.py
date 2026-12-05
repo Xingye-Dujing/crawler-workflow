@@ -62,14 +62,87 @@ def test_a_duplicate_or_a_builtin_collision_is_refused_by_name(store):
     assert 'plugin.builtinConflict' in str(conflict.value)
 
 
-def test_a_provider_or_code_pack_is_refused_instead_of_pretending_it_is_active(store):
+def test_a_code_pack_is_refused_instead_of_pretending_it_is_active(store):
     with pytest.raises(Exception) as refused:
-        plugins.install(store, _manifest(kind='provider-pack', permissions=['provider:custom'], skills=[]), 'a1')
-    assert 'plugin.kindUnsupported' in str(refused.value)
-    with pytest.raises(Exception) as code:
         plugins.install(store, _manifest(kind='code', permissions=['code:execute'], skills=[]), 'a1')
-    assert 'plugin.kindUnsupported' in str(code.value)
+    assert 'plugin.kindUnsupported' in str(refused.value)
     assert plugins.list_installed(store) == []
+
+
+def _provider_pack(**overrides):
+    payload = {
+        'id': 'com.acme.provider',
+        'name': 'Acme provider',
+        'version': '1.0.0',
+        'kind': 'provider-pack',
+        'api': 1,
+        'permissions': ['provider:custom'],
+        'providers': [
+            {
+                'id': 'acme',
+                'name': 'Acme AI',
+                'description': 'An OpenAI-compatible endpoint.',
+                'base_url': 'https://api.acme.com/v1/chat/completions',
+                'requires_key': True,
+                'capabilities': ['tools', 'thinking'],
+                'models': [
+                    {'id': 'acme-large', 'label': 'Acme Large', 'max_context': 128000, 'capabilities': ['tools']}
+                ],
+            }
+        ],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_a_provider_pack_is_resolved_per_account_and_reversed_by_disable(store):
+    plugins.install(store, _provider_pack(), 'a1')
+    provider = plugins.provider_for(store, 'acme', 'a1')
+    assert provider is not None
+    assert provider.spec.label == 'Acme AI'
+    assert provider.spec.base_url == 'https://api.acme.com/v1/chat/completions'
+    assert provider.spec.models[0].id == 'acme-large'
+    assert provider.spec.supports('thinking')
+    assert plugins.provider_for(store, 'deepseek', 'a1') is None, 'a product provider is the catalog’s answer'
+
+    plugins.toggle(store, 'com.acme.provider', 'a1', False)
+    assert plugins.provider_for(store, 'acme', 'a1') is None
+    plugins.toggle(store, 'com.acme.provider', 'a1', True)
+    assert plugins.provider_for(store, 'acme', 'a1') is not None
+    plugins.uninstall(store, 'com.acme.provider')
+    assert plugins.provider_for(store, 'acme', 'a1') is None
+
+
+def test_a_provider_id_that_shadows_a_product_or_a_sibling_is_refused(store):
+    shadow = _provider_pack(providers=[{**_provider_pack()['providers'][0], 'id': 'deepseek'}])
+    with pytest.raises(Exception) as refused:
+        plugins.install(store, shadow, 'a1')
+    assert 'plugin.builtinConflict' in str(refused.value)
+
+    plugins.install(store, _provider_pack(), 'a1')
+    twin = _provider_pack(id='com.acme.twin')
+    with pytest.raises(Exception) as sibling:
+        plugins.install(store, twin, 'a1')
+    assert 'plugin.builtinConflict' in str(sibling.value)
+
+
+def test_a_provider_entry_must_declare_a_real_endpoint_and_known_promises(store):
+    from extensions.manifest import validate_manifest
+
+    bad_url = _provider_pack(providers=[{**_provider_pack()['providers'][0], 'base_url': 'ftp://api.acme.com'}])
+    with pytest.raises(ValueError) as refused:
+        validate_manifest(bad_url)
+    assert 'base_url' in str(refused.value)
+
+    bad_capability = _provider_pack(providers=[{**_provider_pack()['providers'][0], 'capabilities': ['telepathy']}])
+    with pytest.raises(ValueError) as capability:
+        validate_manifest(bad_capability)
+    assert 'capabilities' in str(capability.value)
+
+    no_models = _provider_pack(providers=[{**_provider_pack()['providers'][0], 'models': []}])
+    with pytest.raises(ValueError) as models:
+        validate_manifest(no_models)
+    assert 'model' in str(models.value)
 
 
 def _tool_pack(**overrides):

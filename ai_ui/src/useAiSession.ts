@@ -26,6 +26,8 @@ export type Provider = {
   id: string
   label_key?: string
   notes_key?: string
+  label?: string
+  notes?: string
   requires_key?: boolean
   local_only?: boolean
   capabilities?: string[]

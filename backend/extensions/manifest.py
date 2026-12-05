@@ -16,6 +16,27 @@ VERSION_RE = re.compile(r'^\d+\.\d+\.\d+$')
 TOOL_NAME_RE = re.compile(r'^[a-z][a-z0-9_]{1,63}$')
 HOST_RE = re.compile(r'^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$')
 ENV_REF = re.compile(r'^env:([A-Z][A-Z0-9_]{1,63})$')
+#: A provider id reads like the built-ins' (``openrouter``, ``ollama``), not like a plugin id.
+PROVIDER_ID_RE = re.compile(r'^[a-z][a-z0-9_]{1,31}$')
+MODEL_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$')
+#: What a provider may promise. A capability the turn cannot act on would be a switch that does
+#: nothing, so the manifest is validated against the product's own vocabulary.
+PROVIDER_CAPABILITIES = frozenset(
+    {
+        'tools',
+        'thinking',
+        'web_search',
+        'read_url',
+        'vision',
+        'inline_images',
+        'files',
+        'ask_user',
+        'continue',
+        'safety',
+        'title',
+        'latest_reminder',
+    }
+)
 
 PERMISSIONS = frozenset(
     {
@@ -127,6 +148,36 @@ def _validate_mcp(payload: dict) -> None:
     _url_host(str(payload.get('url') or ''), 'mcp server url')
 
 
+def _validate_provider(entry: dict, index: int) -> None:
+    """One provider: an id the picker keys on, a base URL and at least one model with its promises."""
+    label = f'provider {index}'
+    identifier = str(entry.get('id') or '').strip()
+    if not PROVIDER_ID_RE.match(identifier):
+        raise ValueError(f'{label} needs a lowercase id (got {identifier or "(empty)"})')
+    if not str(entry.get('name') or '').strip():
+        raise ValueError(f'{label} needs a name')
+    _url_host(str(entry.get('base_url') or ''), f'{label} base_url')
+    models = entry.get('models')
+    if not isinstance(models, list) or not models:
+        raise ValueError(f'{label} must declare at least one model')
+    for position, model in enumerate(models, 1):
+        if not isinstance(model, dict):
+            raise ValueError(f'{label} model {position} must be an object')
+        if not MODEL_ID_RE.match(str(model.get('id') or '')):
+            raise ValueError(f'{label} model {position} needs an id')
+        context = model.get('max_context', 128000)
+        if not isinstance(context, int) or not 1 <= context <= 10_000_000:
+            raise ValueError(f'{label} model {position} max_context is not a token count')
+        unknown = frozenset(str(item) for item in model.get('capabilities') or ()) - PROVIDER_CAPABILITIES
+        if unknown:
+            raise ValueError(f'{label} model {position} promises unknown capabilities: {", ".join(sorted(unknown))}')
+    unknown = frozenset(str(item) for item in entry.get('capabilities') or ()) - PROVIDER_CAPABILITIES
+    if unknown:
+        raise ValueError(f'{label} promises unknown capabilities: {", ".join(sorted(unknown))}')
+    if not isinstance(entry.get('requires_key', True), bool):
+        raise ValueError(f'{label} requires_key must be a bool')
+
+
 def validate_manifest(payload) -> Manifest:
     if not isinstance(payload, dict):
         raise ValueError('manifest must be an object')
@@ -180,6 +231,11 @@ def validate_manifest(payload) -> Manifest:
             _validate_tool(tool, index)
     if kind == 'mcp-server':
         _validate_mcp(payload)
+    if kind == 'provider-pack':
+        if not payload.get('providers'):
+            raise ValueError('a provider pack must declare at least one provider')
+        for index, provider in enumerate(payload.get('providers') or (), 1):
+            _validate_provider(provider, index)
     return Manifest(
         id=plugin_id,
         name=name,

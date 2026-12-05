@@ -106,9 +106,7 @@ def create_blueprint(manager):
         payload = body()
         provider_id = str(payload.get('provider') or '')
         if provider_id:
-            from ai.providers import registry
-
-            provider = registry.PROVIDERS.get(provider_id)
+            provider = manager.workspace(account()).provider_or_none(provider_id)
             # A missing key must answer before the SSE response starts: the provider call happens while
             # the generator is consumed, where a raise can no longer become a JSON envelope.
             if provider and provider.spec.requires_key and not provider_key():

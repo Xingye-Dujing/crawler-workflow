@@ -66,6 +66,7 @@ function skillName(skill: Skill): string {
 }
 
 function providerName(provider: Provider): string {
+  if (provider.label) return provider.label
   const key = provider.label_key || `ai.provider.${provider.id}`
   return has(key) ? t(key) : provider.id
 }
