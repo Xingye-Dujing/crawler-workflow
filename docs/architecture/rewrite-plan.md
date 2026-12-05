@@ -83,7 +83,11 @@
   （不是把 harness 改成读注册表——`ToolSpec` 仍是唯一声明、操作是它的投影；助手工具集在
   `surfaces/agent.py` 里合并“全部产品工具 + `surface` 含 `internal` 的手写操作”，并写明内置同意走
   `request_approval`、操作层审批门只对外部调用方）
-- [ ] P12.7 插件生态：能力包、远程 MCP 提供者、注册表
+- [x] P12.7 插件生态：能力包、远程 MCP 提供者、注册表
+  （五种 kind 都可安装/启用/卸载：技能包、HTTP 工具包、远程 MCP 服务、OpenAI 兼容 Provider 包、
+  本地代码插件；账本在本账号 `ai.db`，工具/供应商/技能并入本轮 overlay，没有进程级共用表；
+  tool-pack 只访问 `allowed_hosts`、密钥只写 `env:NAME`、响应有上限；mcp-server 安装时发现工具；
+  code 插件在 `ai_plugins/` 内按 mtime 缓存加载，只允许本机/管理员、云端按名拒绝）
 - [x] P12.8 项目状态收尾：datasets 落进 `.cixi/datasets/datasets.db`（按“只切作用域”：项目内只看项目库，
   关闭回账号库，不复制不回退）；AI 会话按项目过滤但不落进项目目录（决策 16）
 - **DoD**：同一操作在 CLI/MCP/OpenAPI 的名称、参数、错误码一致；四个本机宿主各完成一次真实任务；

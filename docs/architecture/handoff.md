@@ -39,8 +39,8 @@
   （`project_status`、`project_policy`、`operation_audit`）；它的同意是 `request_approval` 卡片，
   操作层审批门只对外部调用方。`project.status`/`project.policy` 不带 root 时回答“当前打开的项目”。
 
-**验证基线（最近一次全量 fast tier，2026-12-05）**：`12,761 passed / 7 skipped / 383 deselected`，
-`10:32`（P12.3 操作覆盖 + HTTP 投影后；不含 device tier）。
+**验证基线（最近一次全量 fast tier，2026-12-05）**：`12,778 passed / 7 skipped / 383 deselected`，
+`10:37`（P12.7 插件生态后；不含 device tier）。
 
 ## 2. 已提交的 P12 进展
 
@@ -78,6 +78,9 @@
 | `30e62dd1` | OpenCode Go 引擎会话头 + AI 停靠位 z-index；免费模型实测通过 |
 | `39836a80` | P12.3 操作清单投影：OpenAPI 3.1、Python/TS 类型、分组技能、`/api/operations*` |
 | `e7022807` | P12.3 覆盖：`analysis.run`/`chart.render`/`biblio.*`/`paper.build`/`report.render` + 覆盖矩阵 |
+| `b8fffcda` | P12.7 插件：HTTP 工具包与远程 MCP 服务可安装/启用/卸载 |
+| `ec58a42b` | P12.7 插件：Provider 包按账号解析；删除失效的 scopes 注册表 |
+| `f9c18f6f` | P12.7 插件：本地代码插件按账号加载（本机/管理员，云端拒绝） |
 | `288958c2` | P12.4 操作审计 + 项目写操作 `--dry-run` |
 | `dd4a9ea4` | P12.2 画布/运行绑定 `.cixi` 项目 |
 
@@ -94,6 +97,10 @@
 - **宿主包**：`python tools/gen_host_bundles.py --out build/host-bundles` 生成 Codex、WorkBuddy、Kimi、
   Claude、ChatGPT 五份；包内使用本机 Python + `tools/mcp_server.py` 绝对路径。技能目录含总览
   `caixihui/SKILL.md` 与每个操作组一页 `cixi-<group>/SKILL.md`（与 `docs/operations/skills/` 同源渲染）。
+- **插件**：`/api/ai/ws/plugins` 安装/启用/卸载，账本在本账号 `ai.db`，五种 kind 的贡献并入本轮
+  overlay（没有进程级共用表）：技能包、HTTP 工具包（限 `allowed_hosts`、密钥只写 `env:NAME`、响应截断）、
+  远程 MCP 服务（安装时 `tools/list` 发现）、OpenAI 兼容 Provider 包、本地代码插件
+  （`ai_plugins/` 内相对 `.py`，按 mtime 缓存，本机/管理员，云端拒绝）。
 - **项目**：`cixi project init/open/close/status`、`project workflow_list/read/write`；画布文件面板有
   “打开项目文件夹 / 关闭项目”。写工作流需要 revision，盲覆盖/过期冲突按名拒绝；`--dry-run` 不落盘。
 - **审计**：非只读操作写一行到 `<账号>/audit.jsonl`（调用方、账号、操作、参数摘要、结果码、run_id、
@@ -154,7 +161,7 @@
 3. **宿主实测**：本机 Codex + WorkBuddy 安装生成包，跑
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
-4. **P12.5 / P12.7**：宿主包安装验收与 ChatGPT 隧道自检；插件生态（能力包、远程 MCP 提供者）。
+4. **P12.5**：宿主包安装验收与 ChatGPT 隧道自检。
 
 ## 6. 关键命令
 
