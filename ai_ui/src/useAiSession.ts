@@ -38,6 +38,21 @@ export type Provider = {
 
 export type Skill = { id: string; name?: string; name_key?: string; description?: string; local_only?: boolean }
 
+/** A decision the server is waiting on: the durable card plus what the tray needs. */
+export type PendingDecision = {
+  callId: string
+  toolCallId?: string
+  questions: Question[]
+}
+
+/** A message typed while a turn is running; it is sent when that turn ends. */
+export type QueuedMessage = {
+  id: string
+  conversation: string
+  text: string
+  files: { id: string; name: string }[]
+}
+
 /** Whether the chosen model declares a chain of thought. The catalogue answers per model when it
  *  can (a local daemon and a live gateway both publish it); the provider row is the fallback for a
  *  catalogue that predates per-model capabilities. */
@@ -94,6 +109,9 @@ export function useAiSession() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [references, setReferences] = useState<Reference[]>([])
+  const [pending, setPending] = useState<PendingDecision[]>([])
+  const [queued, setQueued] = useState<QueuedMessage[]>([])
+  const [queueHold, setQueueHold] = useState(false)
   const [config, setConfig] = useState<ComposerConfig>(() => {
     const prefs = loadPrefs()
     return {
@@ -206,6 +224,26 @@ export function useAiSession() {
         return
       }
       patchAssistant(id, (item) => applyEvent(item, event))
+      if (event.type === 'question') {
+        const callId = String(event.call_id || event.question_id || '')
+        if (callId) {
+          const decision: PendingDecision = {
+            callId,
+            toolCallId: String(event.tool_call_id || '') || undefined,
+            questions: (event.questions as Question[]) || [],
+          }
+          setPending((previous) => [...previous.filter((row) => row.callId !== callId), decision])
+        }
+      }
+      if (event.type === 'tool_result') {
+        const id = String(event.id || '')
+        setPending((previous) =>
+          previous.filter((row) => row.callId !== id && (!row.toolCallId || row.toolCallId !== id)),
+        )
+      }
+      if (event.type === 'done' || event.type === 'error') {
+        setPending([])
+      }
       if (event.type === 'done' || event.type === 'paused' || event.type === 'error') {
         setRunning(false)
         void refreshConversations()
@@ -254,6 +292,7 @@ export function useAiSession() {
       stopStream()
       setError('')
       setReferences([])
+      setPending([])
       setActiveId(id)
       activeRef.current = id
       savePrefs({ conversation: id })
@@ -297,6 +336,14 @@ export function useAiSession() {
           block.pending = true
           block.pendingId = callId
         }
+        setPending(
+          pending
+            .map((question) => ({
+              callId: String(question.call_id || question.id || ''),
+              questions: question.questions as Question[],
+            }))
+            .filter((row) => row.callId),
+        )
         // A reloaded turn must keep its artifact card. The artifact row is the durable object; the
         // stored tool call only carries the proposed payload, so match the two by that payload.
         try {
@@ -358,6 +405,7 @@ export function useAiSession() {
     savePrefs({ conversation: '' })
     setItems([])
     setReferences([])
+    setPending([])
     setError('')
     setRunning(false)
     setStopping(false)
@@ -387,6 +435,7 @@ export function useAiSession() {
       stopStream()
       setError('')
       setReferences([])
+      setPending([])
       setActiveId(id)
       activeRef.current = id
       savePrefs({ conversation: id })
@@ -465,7 +514,24 @@ export function useAiSession() {
   const send = useCallback(
     async (text: string, files: { id: string; name: string }[] = []) => {
       const trimmed = text.trim()
-      if ((!trimmed && !files.length) || runningRef.current) return false
+      if (!trimmed && !files.length) return false
+      if (pending.length) {
+        setError(t('ai.answerPendingFirst'))
+        return false
+      }
+      if (runningRef.current) {
+        setQueued((previous) => [
+          ...previous,
+          {
+            id: `q-${Date.now()}-${previous.length}`,
+            conversation: activeRef.current,
+            text: trimmed,
+            files,
+          },
+        ])
+        setError('')
+        return true
+      }
       const prefs = loadPrefs()
       const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
       if (config.localOnly && provider && !provider.local_only) {
@@ -480,6 +546,7 @@ export function useAiSession() {
         setError(t('ai.modelMissing'))
         return false
       }
+      setQueueHold(false)
       const stamp = Date.now()
       const userItem: Item = { kind: 'user', id: `u-${stamp}`, text: trimmed, files: files.map((file) => file.name) }
       const reply = assistantItem(`a-${stamp}`)
@@ -514,7 +581,7 @@ export function useAiSession() {
       await startStream('/chat', body, reply.id)
       return true
     },
-    [bootstrap, config, ensureConversation, patchAssistant, references, startStream],
+    [bootstrap, config, ensureConversation, patchAssistant, pending, references, startStream],
   )
 
   const answer = useCallback(
@@ -559,6 +626,7 @@ export function useAiSession() {
         },
       )
       setRunning(true)
+      setPending((previous) => previous.filter((row) => row.callId !== payload.callId))
       await startStream(
         '/answer',
         {
@@ -586,7 +654,73 @@ export function useAiSession() {
     return owner?.id || ''
   }
 
-  const stop = useCallback(async () => {
+  /** Add a note the running turn will read at its next model call. */
+  const steer = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim()
+      if (!trimmed || !activeRef.current) return false
+      try {
+        const payload = await post<{ ok?: boolean }>('/steer', {
+          conversation_id: activeRef.current,
+          text: trimmed,
+        })
+        if (!payload.ok) {
+          setError(t('ai.steerUnavailable'))
+          return false
+        }
+        const running = itemsRef.current.find(
+          (item): item is Extract<Item, { kind: 'assistant' }> =>
+            item.kind === 'assistant' && item.status === 'running',
+        )
+        if (running) {
+          patchAssistant(running.id, (item) => {
+            item.blocks.push({ type: 'note', text: t('ai.steerQueued') })
+          })
+        }
+        return true
+      } catch (failure) {
+        setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
+        return false
+      }
+    },
+    [patchAssistant],
+  )
+
+  const queueMessage = useCallback((text: string, files: { id: string; name: string }[] = []) => {
+    const trimmed = text.trim()
+    if (!trimmed && !files.length) return false
+    setQueued((previous) => [
+      ...previous,
+      {
+        id: `q-${Date.now()}-${previous.length}`,
+        conversation: activeRef.current,
+        text: trimmed,
+        files,
+      },
+    ])
+    setError('')
+    return true
+  }, [])
+
+  const removeQueued = useCallback((id: string) => {
+    setQueued((previous) => previous.filter((row) => row.id !== id))
+  }, [])
+
+  const resumeQueue = useCallback(() => setQueueHold(false), [])
+
+  const steerQueued = useCallback(
+    async (id: string) => {
+      const row = queued.find((item) => item.id === id)
+      if (!row || row.files.length) return false
+      const sent = await steer(row.text)
+      if (sent) removeQueued(id)
+      return sent
+    },
+    [queued, removeQueued, steer],
+  )
+
+  const stop = useCallback(async (hold = true) => {
+    if (hold) setQueueHold(true)
     setStopping(true)
     try {
       await post('/stop', { conversation_id: activeRef.current })
@@ -594,6 +728,22 @@ export function useAiSession() {
       // no live runner: the reattached stream settles and ends on its own, which clears the flag
     }
   }, [])
+
+  // A message typed mid-turn waits for that turn to end, then goes out as the next turn. It is kept
+  // per conversation: switching chats must not send it into the wrong one. A stop holds the queue
+  // so the user's cancel means "stop", not "start the next one".
+  const dispatching = useRef('')
+  useEffect(() => {
+    if (running || loading || queueHold || pending.length) return
+    const next = queued.find((row) => row.conversation === activeId)
+    if (!next || dispatching.current) return
+    dispatching.current = next.id
+    void send(next.text, next.files).then((sent) => {
+      dispatching.current = ''
+      if (sent) setQueued((previous) => previous.filter((row) => row.id !== next.id))
+      else setQueueHold(true)
+    })
+  }, [activeId, loading, pending.length, queueHold, queued, running, send])
 
   const retry = useCallback(async () => {
     if (!activeRef.current) return
@@ -662,9 +812,17 @@ export function useAiSession() {
     error,
     config,
     references,
+    pending,
+    queued,
+    queueHold,
     send,
     answer,
     stop,
+    steer,
+    queueMessage,
+    removeQueued,
+    steerQueued,
+    resumeQueue,
     retry,
     newChat,
     openConversation,

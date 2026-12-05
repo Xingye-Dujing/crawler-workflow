@@ -15,10 +15,44 @@ model and a temporary store.
 from __future__ import annotations
 
 import contextlib
+import threading
 
 from ai_host.harness.errors import HarnessError
 from ai_host.harness.projector import Projector
 from ai_host.harness.runner import HarnessRunner
+
+#: One conversation may have one live turn. The check and the row that claims it are one section,
+#: so two tabs sending at the same moment cannot both start a turn.
+_TURN_LOCK = threading.RLock()
+
+
+def read_turn_events(store, turn_id: str, after: int = 0, drives=None):
+    """Replay a turn's durable log, then stop when it leaves the running states.
+
+    ``drives`` answers whether a live runner owns the turn in THIS process. A reader that finds no
+    driver settles the turn once, instead of waiting on a stream nothing drives.
+    """
+    import time
+
+    cursor = int(after or 0)
+    while True:
+        for item in store.turn_events(turn_id, cursor):
+            cursor = int(item.get('seq') or cursor)
+            yield item
+        turn = store.get_turn(turn_id)
+        if not turn:
+            return
+        state = str(turn.get('state') or '')
+        if state in ('settled', 'interrupted', 'awaiting_user'):
+            for item in store.turn_events(turn_id, cursor):
+                yield item
+            return
+        if drives is None or not drives(turn):
+            store.settle_turn(turn_id)
+            for item in store.turn_events(turn_id, cursor):
+                yield item
+            return
+        time.sleep(0.2)
 
 
 class HarnessService:
@@ -33,6 +67,8 @@ class HarnessService:
         model: str = '',
         title: str = '',
         max_tool_result_chars: int = 0,
+        bind_account=None,
+        lang: str = '',
     ):
         self.store = store
         self.graph = graph
@@ -43,6 +79,11 @@ class HarnessService:
         self.title = str(title or '')
         self.runner = None
         self.max_tool_result_chars = int(max_tool_result_chars or 0)
+        #: A turn is driven on its own thread; that thread does not inherit the request's account
+        #: or language, so whoever starts it passes the host's binder here.
+        self._bind_account = bind_account
+        self._lang = str(lang or '')
+        self._lock = threading.RLock()
 
     def _runner(self, projector, tool_context=None):
         return HarnessRunner(
@@ -76,11 +117,12 @@ class HarnessService:
             model=self.model,
             project=project,
         )
-        projector.start_turn(text, attachments)
-        self.conversation_id = projector.conversation_id
-        runner = self._runner(projector, tool_context)
-        self.runner = runner
-        return self._pump(runner.ask(text, attachments, pinned=pinned), projector)
+        with _TURN_LOCK:
+            self._refuse_while_running(projector.conversation_id)
+            projector.start_turn(text, attachments)
+            self.conversation_id = projector.conversation_id
+            runner = self._runner(projector, tool_context)
+            return self._start(runner.ask(text, attachments, pinned=pinned), projector, runner)
 
     def retry_turn(self, text: str):
         """Re-run the last user text as a new turn without writing a second user row."""
@@ -92,11 +134,23 @@ class HarnessService:
             provider=self.provider,
             model=self.model,
         )
-        projector.start_turn(text, record_user=False)
-        self.conversation_id = projector.conversation_id
-        runner = self._runner(projector)
-        self.runner = runner
-        return self._pump(runner.ask(text), projector)
+        with _TURN_LOCK:
+            self._refuse_while_running(projector.conversation_id)
+            projector.start_turn(text, record_user=False)
+            self.conversation_id = projector.conversation_id
+            runner = self._runner(projector)
+            return self._start(runner.ask(text), projector, runner)
+
+    def _refuse_while_running(self, conversation_id: str) -> None:
+        if not conversation_id:
+            return
+        from i18n import t
+
+        active = self.store.active_turn(conversation_id, self.account)
+        if active:
+            raise HarnessError(t('ai.turnRunning'), kind='refused', key='ai.turnRunning', status=409)
+        if self.store.pending_calls(conversation_id, self.account):
+            raise HarnessError(t('ai.turnPaused'), kind='refused', key='ai.turnPaused', status=409)
 
     def answer(self, call_id: str, value):
         """Continue the conversation's paused turn with one card's answer."""
@@ -114,7 +168,14 @@ class HarnessService:
                     turn_id = str(row.get('id') or '')
                     break
         if not turn_id:
-            raise ValueError('no paused turn to answer')
+            from i18n import t
+
+            raise HarnessError(t('ai.answerStale'), kind='refused', key='ai.answerStale', status=409)
+        claimed = self.store.claim_pending_call(str(call_id or ''), self.account)
+        if not claimed:
+            from i18n import t
+
+            raise HarnessError(t('ai.answerStale'), kind='refused', key='ai.answerStale', status=409)
         projector = Projector(
             self.store,
             account=self.account,
@@ -123,39 +184,78 @@ class HarnessService:
             model=self.model,
         )
         projector.resume_turn(turn_id)
+        after = self.store.last_turn_event_seq(turn_id)
         runner = self._runner(projector)
-        self.runner = runner
-        return self._pump(runner.answer(call_id, value), projector)
+        return self._start(runner.answer(call_id, value), projector, runner, after=after)
 
-    def _pump(self, events, projector: Projector):
+    def _start(self, events, projector: Projector, runner, after: int = 0):
+        """Drive the turn on its own thread and return a reader over its durable event log.
+
+        The HTTP response used to be the driver: closing the tab, switching conversations or a
+        dropped connection closed the generator, and the turn was settled as interrupted. The turn
+        now belongs to this process until it ends, so a long tool call survives navigation and a
+        reattach is a pure reader (``subscribe``) of the same events.
+        """
+        with self._lock:
+            self.runner = runner
+        turn_id = projector.turn_id
+
+        def drive():
+            if self._bind_account is not None:
+                with contextlib.suppress(Exception):
+                    # A binder that cannot resolve the account must not kill the turn.
+                    self._bind_account(self.account, self._lang)
+            try:
+                self._drive(events, projector)
+            finally:
+                with self._lock:
+                    if self.runner is runner:
+                        self.runner = None
+
+        threading.Thread(target=drive, name=f'ai-turn-{turn_id}', daemon=True).start()
+        return self.subscribe(turn_id, after)
+
+    def subscribe(self, turn_id: str, after: int = 0):
+        """Read this service's turn from its durable log; safe to call from another request."""
+        return read_turn_events(self.store, turn_id, after, self._drives)
+
+    def _drives(self, turn: dict) -> bool:
+        """Is this turn's runner alive in this process?"""
+        with self._lock:
+            runner = self.runner
+        return str(getattr(runner, 'turn_id', '') or '') == str(turn.get('id') or '')
+
+    def _drive(self, events, projector: Projector) -> None:
         try:
             for event in events:
-                kind = str(event.get('type') or '')
-                if kind == 'question':
-                    projector.pending(
-                        str(event.get('call_id') or ''),
-                        list(event.get('questions') or []),
-                        tool_call_id=str(event.get('tool_call_id') or ''),
-                    )
-                elif kind == 'tool_result':
-                    # A recipe closes its current step only when the tool that ran is the one it names.
-                    from ai_host.harness.recipes import RecipeRuns
+                self._record(event, projector)
+        except Exception as exc:
+            # A turn that dies without a terminal event would stay `streaming` until a reader
+            # notices no runner; record the failure as the event the panel already knows.
+            with contextlib.suppress(Exception):
+                projector.record({'type': 'error', 'message': str(exc) or type(exc).__name__})
 
-                    # A refused recipe observation must not abort the turn; the model still gets the
-                    # tool result and the run stays where it was.
-                    with contextlib.suppress(HarnessError):
-                        RecipeRuns(self.store, self.conversation_id, self.account).observe(
-                            str(event.get('tool') or ''), event.get('content'), not bool(event.get('ok', True))
-                        )
-                elif kind == 'artifact':
-                    artifact = dict(event.get('artifact') or {})
-                    row = projector.artifact(str(artifact.get('kind') or ''), artifact.get('payload') or {})
-                    artifact['id'] = str(row.get('id') or '')
-                    event = {**event, 'artifact': artifact}
-                projector.record(event)
-                yield event
-        finally:
-            # This generator is the turn's driver, so it stops being one when it ends — settled,
-            # failed (an ancient turn left streaming by a crash), or abandoned by a disconnect.
-            # A reconnecting reader asks `_drives`, and it must not be told to wait on THIS object.
-            self.runner = None
+    def _record(self, event, projector: Projector) -> None:
+        kind = str(event.get('type') or '')
+        if kind == 'question':
+            projector.pending(
+                str(event.get('call_id') or ''),
+                list(event.get('questions') or []),
+                tool_call_id=str(event.get('tool_call_id') or ''),
+            )
+        elif kind == 'tool_result':
+            # A recipe closes its current step only when the tool that ran is the one it names.
+            from ai_host.harness.recipes import RecipeRuns
+
+            # A refused recipe observation must not abort the turn; the model still gets the
+            # tool result and the run stays where it was.
+            with contextlib.suppress(HarnessError):
+                RecipeRuns(self.store, self.conversation_id, self.account).observe(
+                    str(event.get('tool') or ''), event.get('content'), not bool(event.get('ok', True))
+                )
+        elif kind == 'artifact':
+            artifact = dict(event.get('artifact') or {})
+            row = projector.artifact(str(artifact.get('kind') or ''), artifact.get('payload') or {})
+            artifact['id'] = str(row.get('id') or '')
+            event = {**event, 'artifact': artifact}
+        projector.record(event)

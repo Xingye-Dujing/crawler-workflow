@@ -110,6 +110,7 @@ export function OptionList({
     return (
       <div
         data-slot="option-list"
+        data-decision-card
         data-state="receipt"
         className={root}
         {...props}

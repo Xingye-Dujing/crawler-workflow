@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
+import time
 
 import pytest
 
@@ -99,6 +101,13 @@ def test_a_question_turn_and_its_answer_are_one_persisted_conversation(tmp_path)
     ]
     assert answered and answered[0]['tool_use_id'] == asking[0]['id'], 'the answer is addressed to that block'
 
+    from ai_host.harness.errors import HarnessError
+
+    with pytest.raises(HarnessError) as stale:
+        service.answer(question['call_id'], 'ds1')
+    assert stale.value.key == 'ai.answerStale', 'one card is answered once'
+    assert list(service.turn('下一句')), 'an answered turn no longer blocks the next turn'
+
 
 def test_an_artifact_event_is_stamped_with_the_persisted_id(tmp_path):
     from ai_host.harness.control import present_artifact
@@ -130,6 +139,98 @@ class _AuthenticationRejectedError(Exception):
 class _FailingGraph:
     def stream(self, payload, config=None, stream_mode=None):
         raise _AuthenticationRejectedError('Error code: 401 - Invalid credential')
+
+
+def test_a_reader_disconnect_does_not_stop_the_turn(tmp_path):
+    """The HTTP reader is not the driver: closing it (switching chats, closing the panel) must not
+    settle the turn as interrupted. The background driver finishes and persists its done event."""
+    from ai.types import ToolSpec
+    from ai_host.harness.tools import build_all
+
+    gate = threading.Event()
+
+    def slow(args, ctx):
+        gate.wait(5)
+        return {'ok': True}
+
+    tool = build_all(
+        {
+            'slow_note': ToolSpec(
+                'slow_note',
+                'write one note',
+                {'type': 'object', 'properties': {'x': {'type': 'string'}}},
+                handler=slow,
+            )
+        }
+    )
+    replies = [
+        AIMessage(content='', tool_calls=[{'name': 'slow_note', 'args': {'x': '1'}, 'id': 'c1'}]),
+        AIMessage(content='完成'),
+    ]
+    service, store = _stack(tmp_path, replies, tool)
+
+    reader = service.turn('开始')
+    event = next(reader)
+    while event['type'] != 'tool_start':
+        event = next(reader)
+    reader.close()
+    gate.set()
+
+    conversation_id = service.conversation_id
+    deadline = time.time() + 10
+    turn = {}
+    while time.time() < deadline:
+        turn = store.list_turns(conversation_id, 'default')[0]
+        if turn['state'] in ('settled', 'interrupted'):
+            break
+        time.sleep(0.05)
+    assert turn['state'] == 'settled', 'the turn must finish without a reader'
+    assert any(row['type'] == 'done' for row in store.turn_events(turn['id']))
+
+
+def test_a_second_turn_is_refused_while_one_is_running(tmp_path):
+    from ai.types import ToolSpec
+    from ai_host.harness.errors import HarnessError
+    from ai_host.harness.tools import build_all
+
+    gate = threading.Event()
+
+    def slow(args, ctx):
+        gate.wait(5)
+        return {'ok': True}
+
+    tool = build_all(
+        {
+            'slow_note': ToolSpec(
+                'slow_note',
+                'write one note',
+                {'type': 'object', 'properties': {'x': {'type': 'string'}}},
+                handler=slow,
+            )
+        }
+    )
+    replies = [
+        AIMessage(content='', tool_calls=[{'name': 'slow_note', 'args': {'x': '1'}, 'id': 'c1'}]),
+        AIMessage(content='完成'),
+    ]
+    service, store = _stack(tmp_path, replies, tool)
+    reader = service.turn('开始')
+    event = next(reader)
+    while event['type'] != 'tool_start':
+        event = next(reader)
+    with pytest.raises(HarnessError) as refused:
+        service.turn('第二句')
+    assert refused.value.key == 'ai.turnRunning'
+    reader.close()
+    gate.set()
+    deadline = time.time() + 10
+    while time.time() < deadline:
+        turn = store.list_turns(service.conversation_id, 'default')[0]
+        if turn['state'] in ('settled', 'interrupted'):
+            break
+        time.sleep(0.05)
+    gate.clear()
+    assert service.turn('第三句') is not None
 
 
 def test_a_failed_model_call_settles_the_turn_instead_of_crashing_the_stream(tmp_path):

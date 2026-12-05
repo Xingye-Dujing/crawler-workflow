@@ -28,6 +28,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
+import { useSession } from "@/session-context";
+import type { Item, Question } from "@/model";
+import { formatTokenCount } from "@/components/assistant-ui/utils/tokens";
 import {
   ActionBarMorePrimitive,
   ActionBarPrimitive,
@@ -44,6 +47,7 @@ import {
   type ImageMessagePartComponent,
   type TextMessagePartComponent,
   type ToolCallMessagePartComponent,
+  useAui,
   useAuiState,
 } from "@assistant-ui/react";
 import {
@@ -54,12 +58,14 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CopyIcon,
+  CornerDownLeftIcon,
   DownloadIcon,
   MicIcon,
   MoreHorizontalIcon,
   PhoneIcon,
   RefreshCwIcon,
   TriangleAlertIcon,
+  XIcon,
   Loader2Icon,
   SquareIcon,
   PlayIcon,
@@ -69,6 +75,7 @@ import {
 import {
   createContext,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -210,6 +217,188 @@ const ThreadHistorySkeleton: FC = () => (
   </div>
 );
 
+const isApprovalQuestion = (question: Question): boolean =>
+  String(question.kind || "") === "approval" ||
+  (question.options || []).some(
+    (option) => typeof option !== "string" && option.value === "approve",
+  );
+
+const optionValue = (option: NonNullable<Question["options"]>[number]): string =>
+  typeof option === "string" ? option : String(option.value ?? option.label);
+
+const optionLabel = (option: NonNullable<Question["options"]>[number]): string =>
+  typeof option === "string" ? option : option.label;
+
+/**
+ * The decision tray: the card stays in the transcript as the durable record, but the choice is
+ * also placed where the hands are — above the composer. It never steals focus from someone who is
+ * already typing; it just waits with a number key for everyone else.
+ */
+const PendingDecisionTray: FC = () => {
+  const session = useSession();
+  const decision = session.pending[0];
+  const first = decision?.questions[0];
+  const [hidden, setHidden] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const firstButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setHidden(false);
+    const active = document.activeElement as HTMLElement | null;
+    const typing = active?.closest(
+      ".aui-composer-root, textarea, input, [contenteditable='true']",
+    );
+    if (!typing) firstButton.current?.focus({ preventScroll: true });
+  }, [decision?.callId]);
+
+  if (!decision || !first || hidden) return null;
+  const approval = isApprovalQuestion(first);
+  const options = (first.options || []).slice(0, 8);
+  if (approval && !options.length) {
+    options.push({ label: t("ai.ui.allow"), value: "approve" });
+  }
+  const choose = (value: string) => {
+    if (approval) {
+      session.answer({ callId: decision.callId, approved: value === "approve" });
+      return;
+    }
+    session.answer({
+      callId: decision.callId,
+      answers: { [first.id]: { optionIds: [value] } },
+    });
+  };
+  return (
+    <div
+      ref={rootRef}
+      data-slot="aui-decision-tray"
+      role="region"
+      aria-label={t("ai.questionTray")}
+      tabIndex={-1}
+      className="aui-enter-soft border-border bg-card flex flex-col gap-1.5 rounded-md border p-2.5 shadow-(--shadow)"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          setHidden(true);
+          return;
+        }
+        const index = Number(event.key) - 1;
+        const button = event.currentTarget.querySelectorAll<HTMLButtonElement>(
+          "[data-tray-option]",
+        )[index];
+        if (Number.isInteger(index) && index >= 0 && button) {
+          event.preventDefault();
+          button.click();
+        }
+      }}
+    >
+      <div className="flex items-baseline gap-2">
+        <span className="text-muted-foreground font-mono text-[10px] uppercase tracking-wide">
+          {approval ? t("ai.approvalNeeded") : t("ai.questionTray")}
+        </span>
+        <p className="min-w-0 flex-1 truncate text-[12.5px]">
+          {first.question || first.header || t("ai.questionTray")}
+        </p>
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-foreground shrink-0 text-[11px]"
+          aria-label={t("ai.close")}
+          onClick={() => setHidden(true)}
+        >
+          <XIcon className="size-3.5" />
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {options.map((option, index) => {
+          const value = optionValue(option);
+          const deny = value === "deny" || value === "reject";
+          return (
+            <button
+              key={`${value}-${index}`}
+              ref={index === 0 ? firstButton : undefined}
+              type="button"
+              data-tray-option
+              className={cn(
+                "aui-press border-border hover:border-foreground/35 inline-flex max-w-full items-center gap-1.5 rounded-sm border px-2 py-1 text-[11.5px]",
+                deny ? "text-destructive" : "text-foreground",
+              )}
+              onClick={() => choose(value)}
+            >
+              <span className="text-muted-foreground font-mono text-[10px]">
+                {index + 1}
+              </span>
+              <span className="truncate">{optionLabel(option)}</span>
+            </button>
+          );
+        })}
+        {decision.questions.length > 1 ? (
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground text-[11px] underline-offset-2 hover:underline"
+            onClick={() => {
+              document
+                .querySelector<HTMLElement>('[data-decision-card]')
+                ?.scrollIntoView({ block: "center", behavior: "smooth" });
+            }}
+          >
+            {t("ai.questionMore", { n: decision.questions.length - 1 })}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+/** Messages typed during a turn: shown as a queue, sent when that turn ends. */
+const QueuedTurns: FC = () => {
+  const session = useSession();
+  const rows = session.queued.filter(
+    (row) => row.conversation === session.activeId,
+  );
+  if (!rows.length) return null;
+  return (
+    <div
+      data-slot="aui-queued-turns"
+      className="aui-enter-soft flex flex-col gap-1 rounded-md border border-dashed border-border/80 p-1.5"
+    >
+      {rows.map((row) => (
+        <div key={row.id} className="flex items-center gap-2 px-0.5">
+          <span className="text-muted-foreground font-mono text-[10px]">
+            {t("ai.queueHint")}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[11.5px]">
+            {row.text || row.files.map((file) => file.name).join(", ")}
+          </span>
+          {!row.files.length ? (
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground shrink-0 text-[10.5px] underline-offset-2 hover:underline"
+              onClick={() => void session.steerQueued(row.id)}
+            >
+              {t("ai.queueSteer")}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground shrink-0"
+            aria-label={t("ai.queueRemove")}
+            onClick={() => session.removeQueued(row.id)}
+          >
+            <XIcon className="size-3" />
+          </button>
+        </div>
+      ))}
+      {session.queueHold ? (
+        <button
+          type="button"
+          className="text-foreground self-start text-[11px] underline-offset-2 hover:underline"
+          onClick={session.resumeQueue}
+        >
+          {t("ai.queueResume")}
+        </button>
+      ) : null}
+    </div>
+  );
+};
+
 export const Thread: FC<ThreadProps> = ({
   components = EMPTY_COMPONENTS,
   autoFocus = true,
@@ -275,6 +464,8 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
             <ThreadScrollToBottom />
             <ThreadFollowupSuggestions />
             {ComposerBar ? <ComposerBar /> : null}
+            <QueuedTurns />
+            <PendingDecisionTray />
             <Composer autoFocus={autoFocus} />
             <AuiIf condition={(s) => isNewChatView(s) && s.composer.isEmpty}>
               <ThreadSuggestions />
@@ -468,6 +659,40 @@ const ThreadLoadEarlier: FC = () => {
 };
 
 const ThreadScrollToBottom: FC = () => {
+  const count = useAuiState(
+    (s) => s.thread.messages.filter((message) => message.role === "assistant").length,
+  );
+  const [unread, setUnread] = useState(0);
+  const seen = useRef(count);
+  const atBottom = useRef(true);
+
+  useEffect(() => {
+    const viewport = document.querySelector<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    if (!viewport) return;
+    const check = () => {
+      atBottom.current =
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 80;
+      if (atBottom.current) {
+        seen.current = count;
+        setUnread(0);
+      }
+    };
+    viewport.addEventListener("scroll", check, { passive: true });
+    check();
+    return () => viewport.removeEventListener("scroll", check);
+  }, [count]);
+
+  useEffect(() => {
+    if (atBottom.current) {
+      seen.current = count;
+      setUnread(0);
+    } else {
+      setUnread(Math.max(0, count - seen.current));
+    }
+  }, [count]);
+
   return (
     <ThreadPrimitive.ScrollToBottom asChild>
       <TooltipIconButton
@@ -476,6 +701,14 @@ const ThreadScrollToBottom: FC = () => {
         className="aui-thread-scroll-to-bottom dark:border-border dark:bg-background dark:hover:bg-accent absolute -top-12 z-10 self-center rounded-sm p-4 disabled:invisible"
       >
         <ArrowDownIcon />
+        {unread ? (
+          <span
+            data-slot="aui-new-count"
+            className="aui-badge bg-(--accent) text-background absolute -end-1 -top-1 min-w-3.5 rounded-full px-1 text-center text-[9px] leading-3.5"
+          >
+            {unread > 99 ? "99+" : unread}
+          </span>
+        ) : null}
       </TooltipIconButton>
     </ThreadPrimitive.ScrollToBottom>
   );
@@ -526,6 +759,8 @@ const ThreadSuggestionItem: FC = () => {
 };
 
 const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
+  const aui = useAui();
+  const session = useSession();
   return (
     <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
       <ComposerPrimitive.AttachmentDropzone asChild>
@@ -541,6 +776,22 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
             autoFocus={autoFocus}
             enterKeyHint="send"
             aria-label={t("ai.message")}
+            onKeyDown={(event) => {
+              if (
+                event.key !== "Enter" ||
+                event.shiftKey ||
+                event.nativeEvent.isComposing ||
+                !session.running
+              ) {
+                return;
+              }
+              const state = aui.composer.getState();
+              if (!state.text.trim() || state.attachments.length) return;
+              event.preventDefault();
+              session.queueMessage(state.text);
+              if (event.metaKey || event.ctrlKey) void session.stop(false);
+              aui.composer.setText("");
+            }}
           />
           <ComposerAction />
         </div>
@@ -551,6 +802,11 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
 
 const ComposerAction: FC = () => {
   const { ComposerExtra } = useContext(ThreadComponentsContext);
+  const session = useSession();
+  const aui = useAui();
+  const text = useAuiState((s) => s.composer.text);
+  const attachments = useAuiState((s) => s.composer.attachments.length);
+  const canQueue = session.running && Boolean(text.trim()) && !attachments;
 
   return (
     <div className="aui-composer-action-wrapper relative flex items-center justify-between">
@@ -632,6 +888,23 @@ const ComposerAction: FC = () => {
             </TooltipIconButton>
           </ComposerPrimitive.Resume>
         </AuiIf>
+        {canQueue ? (
+          <TooltipIconButton
+            tooltip={t("ai.queueHint")}
+            side="bottom"
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="aui-composer-queue aui-press text-muted-foreground hover:text-foreground size-7 rounded-sm"
+            aria-label={t("ai.queueHint")}
+            onClick={() => {
+              session.queueMessage(text);
+              aui.composer.setText("");
+            }}
+          >
+            <CornerDownLeftIcon className="aui-composer-queue-icon size-4" />
+          </TooltipIconButton>
+        ) : null}
         <AuiIf
           condition={(s) =>
             s.composer.canCancel &&
@@ -692,6 +965,45 @@ const MessageError: FC = () => {
   );
 };
 
+const TurnReceipt: FC<{ messageId: string }> = ({ messageId }) => {
+  const session = useSession();
+  const item = session.items.find(
+    (row): row is Extract<Item, { kind: "assistant" }> =>
+      row.kind === "assistant" && row.id === messageId,
+  );
+  if (!item || item.status === "running" || !item.settledAt) return null;
+  if (item.status === "paused" && !item.stopped) return null;
+  const seconds = Math.max(0, (item.settledAt - item.startedAt) / 1000);
+  const duration =
+    seconds >= 60
+      ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`
+      : `${seconds.toFixed(1)}s`;
+  const tools = item.blocks.filter((block) => block.type === "tool").length;
+  const tokens = Number(
+    item.usage?.total_tokens ??
+      Number(item.usage?.prompt_tokens || 0) +
+        Number(item.usage?.completion_tokens || 0),
+  );
+  return (
+    <span
+      data-slot="turn-receipt"
+      className="text-muted-foreground/70 inline-flex items-center gap-1.5 font-mono text-[10.5px] tabular-nums"
+    >
+      {item.stopped ? <span>{t("ai.turnStopped")}</span> : null}
+      {item.status === "interrupted" && !item.stopped ? (
+        <span>{t("ai.turnInterrupted")}</span>
+      ) : null}
+      <span>{duration}</span>
+      {tools ? (
+        <span>{t("ai.toolsUsed", { n: tools })}</span>
+      ) : null}
+      {tokens ? (
+        <span>{t("ai.tokensUsed", { n: formatTokenCount(tokens) })}</span>
+      ) : null}
+    </span>
+  );
+};
+
 const AssistantMessage: FC = () => {
   const {
     Indicator,
@@ -708,6 +1020,7 @@ const AssistantMessage: FC = () => {
       s.message.status?.type === "running" &&
       s.message.parts.at(-1)?.type === "text",
   );
+  const messageId = useAuiState((s) => s.message.id);
 
   const ACTION_BAR_PT = "pt-1.5";
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
@@ -808,6 +1121,7 @@ const AssistantMessage: FC = () => {
         className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
       >
         <BranchPicker />
+        <TurnReceipt messageId={messageId} />
         <AssistantActionBar />
       </div>
     </MessagePrimitive.Root>

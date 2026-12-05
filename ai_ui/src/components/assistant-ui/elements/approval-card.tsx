@@ -78,6 +78,7 @@ export function ApprovalCard({
       role="group"
       data-variant={variant}
       data-slot="approval-card"
+      data-decision-card
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       className={cn(

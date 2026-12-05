@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 from ai_host.harness.guidance import GuidanceMiddleware, bind, reset
 from ai_host.store import Store
@@ -70,6 +72,7 @@ def test_a_steer_queued_mid_turn_reaches_the_next_model_call(tmp_path):
     from langgraph.checkpoint.sqlite import SqliteSaver
 
     calls = []
+    gate = threading.Event()
 
     class RecordingChat(BaseChatModel):
         index: int = 0
@@ -91,6 +94,7 @@ def test_a_steer_queued_mid_turn_reaches_the_next_model_call(tmp_path):
             return self
 
     def handler(args, ctx):
+        gate.wait(5)
         return {'ok': True}
 
     store = Store(str(tmp_path / 'ai.db'))
@@ -115,8 +119,12 @@ def test_a_steer_queued_mid_turn_reaches_the_next_model_call(tmp_path):
 
     steered = False
     for event in service.turn('开始'):
-        if event['type'] == 'tool_result' and not steered:
-            store.add_turn_command(service.runner.turn_id, 'steer', {'text': '改用 ds2'})
+        if event['type'] == 'tool_start' and not steered:
+            # The turn is driven on its own thread; hold the tool until the guidance is queued, so
+            # the next model call is the one that must carry it.
+            turn = store.active_turn(conversation['id'], 'a1')
+            store.add_turn_command(str(turn['id']), 'steer', {'text': '改用 ds2'})
+            gate.set()
             steered = True
 
     assert steered is True

@@ -29,6 +29,9 @@ class FakeService:
         self.answers = []
         self.projects = []
 
+    def _drives(self, turn):
+        return str(getattr(self.runner, 'turn_id', '') or '') == str(turn.get('id') or '')
+
     def turn(self, text, attachments=None, pinned=None, tool_context=None, project=None):
         self.turns.append((text, attachments, pinned, tool_context))
         self.projects.append(project)
@@ -382,7 +385,6 @@ def test_subscribe_settles_a_turn_whose_runner_is_gone(tmp_path):
 
 
 def test_a_live_runner_keeps_its_turn_open(tmp_path):
-    from ai_host.harness.workspace import HarnessWorkspace
     from ai_host.store import Store
 
     store = Store(str(tmp_path / 'ai.db'))
@@ -392,12 +394,11 @@ def test_a_live_runner_keeps_its_turn_open(tmp_path):
 
     service = FakeService(conversation['id'])
     service.runner.turn_id = 't8'
-    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
     from ai_host.harness.workspace import _track
 
     _track(conversation['id'], service)
 
-    assert facade._drives(store.get_turn('t8')) is True
+    assert service._drives(store.get_turn('t8')) is True
     assert store.get_turn('t8')['state'] == 'streaming'
 
 

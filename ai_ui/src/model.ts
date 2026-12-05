@@ -60,6 +60,8 @@ export type Item =
       skills?: string[]
       stopReason?: string
       startedAt: number
+      settledAt?: number
+      stopped?: boolean
     }
 
 export type Conversation = {
@@ -84,6 +86,7 @@ export type StoredMessage = {
   blocks?: Record<string, unknown>[]
   meta?: Record<string, unknown>
   usage?: Record<string, number>
+  created_at?: string
 }
 
 export type PendingQuestion = {
@@ -244,16 +247,22 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
   }
   if (type === 'paused') {
     item.status = 'paused'
+    if (String(event.reason || '') === 'stopped') {
+      item.stopped = true
+      item.settledAt = Date.now()
+    }
     return
   }
   if (type === 'done') {
     item.status = 'done'
     item.stopReason = String(event.stop_reason || 'stop')
+    item.settledAt = Date.now()
     return
   }
   if (type === 'error') {
     item.status = 'error'
     item.error = String(event.error || event.message || '')
+    item.settledAt = Date.now()
     return
   }
   if (type === 'note') {
@@ -265,6 +274,7 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
 export function cutStream(item: Extract<Item, { kind: 'assistant' }>) {
   if (item.status !== 'running') return
   item.status = 'interrupted'
+  item.settledAt = Date.now()
 }
 
 /** Stored rows folded into the same items the live turn produces. */
@@ -306,9 +316,13 @@ export function fromStored(messages: StoredMessage[]): Item[] {
     if (!turn) {
       turn = assistantItem(String(message.id), turnId)
       turn.messageId = String(message.id)
+      const started = Date.parse(String(message.created_at || ''))
+      if (Number.isFinite(started)) turn.startedAt = started
       turns.set(turnId, turn)
       items.push(turn)
     }
+    const written = Date.parse(String(message.created_at || ''))
+    if (Number.isFinite(written)) turn.settledAt = written
     let results = turnResults.get(turnId)
     if (!results) {
       results = new Map()

@@ -176,6 +176,8 @@ def service(
     title: str = '',
     model_factory=None,
     thinking: bool | None = None,
+    bind_account=None,
+    lang: str = '',
 ) -> HarnessService:
     """One account's harness service, ready for a turn or an answer.
 
@@ -224,6 +226,8 @@ def service(
         model=model,
         title=title,
         max_tool_result_chars=policy.max_tool_result_chars,
+        bind_account=bind_account,
+        lang=lang,
     )
 
 

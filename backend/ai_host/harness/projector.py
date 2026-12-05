@@ -92,6 +92,8 @@ class Projector:
         self.turn_id = str(turn_id or '')
         self._blocks = []
         self._message_written = False
+        if self.turn_id:
+            self.store.set_turn_state(self.turn_id, 'streaming')
 
     def start_turn(self, text: str, attachments: list | None = None, *, record_user: bool = True) -> str:
         """Open the turn, record the user's message, and mark the turn streaming."""

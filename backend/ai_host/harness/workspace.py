@@ -84,8 +84,14 @@ class HarnessWorkspace(WorkspaceReads):
         if self._factory is not None:
             return self._factory(account=self._account, **kwargs)
         from ai_host.harness.factory import service
+        from i18n import get_lang
 
-        return service(account=self._account, **kwargs)
+        return service(
+            account=self._account,
+            bind_account=getattr(self._host, 'bind_account', None),
+            lang=get_lang(),
+            **kwargs,
+        )
 
     def _pinned_skills(self, ids) -> list[tuple[str, str]]:
         """The skills this turn pins, as ``(id, body)`` in the order the panel listed them.
@@ -265,41 +271,15 @@ class HarnessWorkspace(WorkspaceReads):
         }
 
     def subscribe(self, turn_id: str, after: int = 0):
-        """Replay a turn's durable log from ``after``, then stop when it leaves the running states.
-
-        A turn whose runner died with its process would stay ``streaming`` forever, and this loop
-        with it: the panel then opens the conversation, waits on a stream nothing drives, and its
-        thread list never finishes loading. The reader that finds no live runner settles the turn
-        as ``interrupted`` — once, durably — instead of waiting on a dead process.
-        """
-        import time
-
+        """Replay a turn's durable log from ``after`` through the live service that drives it."""
         store = self._store_for_reads()
-        cursor = int(after or 0)
-        while True:
-            for item in store.turn_events(turn_id, cursor):
-                cursor = int(item.get('seq') or cursor)
-                yield item
-            turn = store.get_turn(turn_id)
-            if not turn:
-                return
-            state = str(turn.get('state') or '')
-            if state in ('settled', 'interrupted', 'awaiting_user'):
-                for item in store.turn_events(turn_id, cursor):
-                    yield item
-                return
-            if not self._drives(turn):
-                store.settle_turn(turn_id)
-                for item in store.turn_events(turn_id, cursor):
-                    yield item
-                return
-            time.sleep(0.2)
+        turn = store.get_turn(turn_id)
+        service = _tracked(str(turn.get('conversation_id') or '')) if turn else None
+        if service is not None and hasattr(service, 'subscribe'):
+            return service.subscribe(turn_id, after)
+        from ai_host.harness.service import read_turn_events
 
-    def _drives(self, turn: dict) -> bool:
-        """Is this turn's runner alive in THIS process? A turn row alone does not prove it is."""
-        service = _tracked(str(turn.get('conversation_id') or ''))
-        runner = getattr(service, 'runner', None)
-        return str(getattr(runner, 'turn_id', '') or '') == str(turn.get('id') or '')
+        return read_turn_events(store, turn_id, after)
 
     def retry(self, conversation_id: str, account: str = 'default', api_key: str = ''):
         """Re-run the last user text with the provider/model that turn used."""

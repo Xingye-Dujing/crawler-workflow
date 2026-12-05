@@ -1,0 +1,74 @@
+"""A turn can be steered, queued and stopped, and the panel says what happened.
+
+The HTTP reader used to be the turn's driver, so switching conversations killed a long tool. The
+backend now owns the driver; these checks pin the panel half: a decision tray above the composer,
+a queue that waits for the current turn, a stop receipt and a real turn receipt.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.unit
+
+ROOT = Path(__file__).resolve().parents[3]
+SRC = ROOT / 'ai_ui' / 'src'
+THREAD = SRC / 'components' / 'assistant-ui' / 'elements' / 'thread.aui.tsx'
+SESSION = SRC / 'useAiSession.ts'
+MODEL = SRC / 'model.ts'
+SERVICE = ROOT / 'backend' / 'ai_host' / 'harness' / 'service.py'
+WORKSPACE = ROOT / 'backend' / 'ai_host' / 'harness' / 'workspace.py'
+
+
+def test_the_turn_is_driven_by_the_backend_not_the_reader():
+    service = SERVICE.read_text(encoding='utf-8')
+    workspace = WORKSPACE.read_text(encoding='utf-8')
+    assert 'threading.Thread(target=drive' in service, 'the turn must run on its own thread'
+    assert 'return self.subscribe(turn_id, after)' in service, 'the response is a reader'
+    assert 'read_turn_events' in service, 'the durable event log is the one stream'
+    assert 'service.subscribe(turn_id, after)' in workspace, 'a reattach uses the live service'
+    assert '_refuse_while_running' in service, 'one conversation owns one live turn'
+
+
+def test_a_second_send_while_running_is_a_queued_message():
+    session = SESSION.read_text(encoding='utf-8')
+    assert "post<{ ok?: boolean }>('/steer'" in session, 'mid-turn guidance uses the existing route'
+    assert 'pending.length' in session and 'ai.answerPendingFirst' in session, 'a paused turn is answered first'
+    assert 'queueHold' in session and 'row.conversation === activeId' in session, 'the queue is per conversation'
+    thread = THREAD.read_text(encoding='utf-8')
+    assert 'session.stop(false)' in thread, 'Mod+Enter stops and then sends the queued text'
+    assert 'session.queueMessage(state.text)' in thread, 'Enter queues without a round trip'
+    assert 'aui.composer.setText("")' in thread, 'a queued message leaves the composer'
+
+
+def test_the_decision_tray_sits_above_the_composer_and_answers_by_key():
+    thread = THREAD.read_text(encoding='utf-8')
+    assert '<QueuedTurns />' in thread and '<PendingDecisionTray />' in thread
+    assert thread.index('<PendingDecisionTray />') < thread.index('<Composer autoFocus')
+    assert 'data-tray-option' in thread, 'options carry a number key'
+    assert 'closest(' in thread and 'textarea' in thread, 'the tray never steals focus from a typist'
+    assert 'data-decision-card' in (SRC / 'components' / 'assistant-ui' / 'elements' / 'option-list.tsx').read_text(
+        encoding='utf-8'
+    )
+    assert 'data-decision-card' in (SRC / 'components' / 'assistant-ui' / 'elements' / 'approval-card.tsx').read_text(
+        encoding='utf-8'
+    )
+
+
+def test_a_settled_turn_keeps_a_receipt_and_the_stop_is_named():
+    model = MODEL.read_text(encoding='utf-8')
+    thread = THREAD.read_text(encoding='utf-8')
+    assert 'settledAt?: number' in model and 'stopped?: boolean' in model
+    assert 'item.stopped = true' in model, 'a stopped turn is not a generic error'
+    assert 'data-slot="turn-receipt"' in thread
+    assert 'ai.toolsUsed' in thread and 'ai.tokensUsed' in thread
+    assert 'ai.turnStopped' in thread and 'ai.turnInterrupted' in thread
+
+
+def test_scrolled_up_shows_how_much_arrived():
+    thread = THREAD.read_text(encoding='utf-8')
+    assert 'data-slot="aui-new-count"' in thread
+    assert 'aui_thread-viewport' in thread, 'the count reads the real viewport'
+    assert 'setUnread' in thread and 'seen.current' in thread
