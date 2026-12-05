@@ -43,13 +43,24 @@ export function useShell(): Shell {
 
 const clampWidth = (value: number) => Math.max(360, Math.min(900, Number(value) || 520))
 
-export function DockFrame({ children }: { children: ReactNode }) {
+export function DockFrame({ children, standalone = false }: { children: ReactNode; standalone?: boolean }) {
   const [width, setWidth] = useState(() => clampWidth(loadPrefs().width))
   const [full, setFull] = useState(() => Boolean(loadPrefs().full))
   const [pinned, setPinned] = useState(() => Boolean(loadPrefs().pinned))
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(() => (standalone ? true : Boolean(loadPrefs().open)))
   const widthRef = useRef(width)
   widthRef.current = width
+  const dockRef = useRef<HTMLElement | null>(null)
+
+  const show = useCallback(() => {
+    setOpen(true)
+    if (!standalone) savePrefs({ open: true })
+  }, [standalone])
+
+  const close = useCallback(() => {
+    setOpen(false)
+    if (!standalone) savePrefs({ open: false })
+  }, [standalone])
 
   const togglePin = useCallback(() => {
     setPinned((value) => {
@@ -65,8 +76,6 @@ export function DockFrame({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const close = useCallback(() => setOpen(false), [])
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && full) toggleFull()
@@ -74,6 +83,36 @@ export function DockFrame({ children }: { children: ReactNode }) {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [full, toggleFull])
+
+  /* The page's launcher and entry points open/close the dock; a command that needs the panel first
+     reveals it. Outside a press gives the page back, exactly as the classic dock did. */
+  useEffect(() => {
+    const onOpen = () => show()
+    const onClose = () => close()
+    const onToggle = () => setOpen((value) => !value)
+    globalThis.addEventListener('cixi:ai-open', onOpen)
+    globalThis.addEventListener('cixi:ai-close', onClose)
+    globalThis.addEventListener('cixi:ai-toggle', onToggle)
+    return () => {
+      globalThis.removeEventListener('cixi:ai-open', onOpen)
+      globalThis.removeEventListener('cixi:ai-close', onClose)
+      globalThis.removeEventListener('cixi:ai-toggle', onToggle)
+    }
+  }, [close, show])
+
+  useEffect(() => {
+    if (standalone || !open || pinned) return
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null
+      if (!target || typeof target.closest !== 'function') return
+      if (dockRef.current?.contains(target)) return
+      if (target.closest('#btn-ai-workspace, #dialog-overlay, #dialog-box')) return
+      if (target.closest('[data-slot="ai-dock-launcher"]')) return
+      close()
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  }, [close, open, pinned, standalone])
 
   useEffect(() => {
     const onWidth = (event: Event) => setWidth(clampWidth(Number((event as CustomEvent).detail) || 0))
@@ -119,6 +158,7 @@ export function DockFrame({ children }: { children: ReactNode }) {
     <ShellContext.Provider value={shell}>
       {open ? (
         <aside
+          ref={dockRef}
           data-slot="ai-dock"
           className={'cixi-ai-dock' + (full ? ' full' : '')}
           style={full ? undefined : { width: `${width}px` }}
@@ -139,11 +179,11 @@ export function DockFrame({ children }: { children: ReactNode }) {
           />
           <div className="cixi-ai-dock-body">{children}</div>
         </aside>
-      ) : (
-        <button type="button" data-slot="ai-dock-launcher" className="cixi-ai-launcher" onClick={() => setOpen(true)}>
+      ) : standalone ? (
+        <button type="button" data-slot="ai-dock-launcher" className="cixi-ai-launcher" onClick={show}>
           {t('ai.title')}
         </button>
-      )}
+      ) : null}
     </ShellContext.Provider>
   )
 }

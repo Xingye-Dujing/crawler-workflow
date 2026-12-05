@@ -17,13 +17,12 @@ from js_budget import BUDGET, FROZEN, GENERATED, PAGE, line_count, measured_file
 pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
-JS_DIR = ROOT / 'backend' / 'static' / 'js'
 
 
 class TestThePageTreeFitsItsBudget:
     def test_every_measured_module_is_under_the_budget_or_frozen(self):
         paths = measured_files()
-        assert len(paths) >= 60, (
+        assert len(paths) >= 45, (
             f'the scan saw only {len(paths)} modules — a lost splits.json entry shrinks the measured '
             f'tree instead of failing: {[relative(path) for path in paths]}'
         )
@@ -36,9 +35,6 @@ class TestThePageTreeFitsItsBudget:
 
         names = {relative(path) for path in measured_files()}
         for expected in (
-            'ai-workspace.js',
-            'ai/kernel/http.js',
-            'ai/features/studio.js',
             'canvas.js',
             'workflow.js',
             'panels/runs.js',
@@ -53,13 +49,6 @@ class TestThePageTreeFitsItsBudget:
         names = {relative(path) for path in measured_files()}
         assert not any(name.startswith('i18n/') for name in names), sorted(names)
         assert not any(name in GENERATED for name in names)
-
-    def test_the_entry_file_is_wiring_not_a_monolith(self):
-        """``ai-workspace.js`` keeps the boot and the markup wrappers; every surface lives elsewhere."""
-
-        assert line_count(JS_DIR / 'ai-workspace.js') < 300, (
-            'the entry file grew back into a surface: move the behaviour to the file that owns it'
-        )
 
     def test_no_measured_file_is_empty(self):
         """An empty module is a split that moved nothing; the scan must not count it as a pass."""

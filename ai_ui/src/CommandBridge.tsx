@@ -3,13 +3,15 @@
 import { useEffect } from 'react'
 import { useAui } from '@assistant-ui/react'
 
-import { registerAiCommands } from './commands'
-import { loadPrefs } from './prefs'
+import { registerAiCommands, setAiBusy } from './commands'
+import { loadPrefs, modelFor } from './prefs'
 import { useSession, type StudioPreset } from './session-context'
 
 export function CommandBridge({ onOpenStudio }: { onOpenStudio: (preset: StudioPreset) => void }) {
   const aui = useAui()
   const session = useSession()
+
+  useEffect(() => setAiBusy(session.running), [session.running])
 
   useEffect(
     () =>
@@ -46,7 +48,7 @@ export function CommandBridge({ onOpenStudio }: { onOpenStudio: (preset: StudioP
         if (command.type === 'provider') {
           const row = session.bootstrap?.providers?.find((item) => item.id === command.id)
           const prefs = loadPrefs()
-          session.updateConfig({ provider: command.id, model: prefs.models[command.id] || row?.models?.[0]?.id || '' })
+          session.updateConfig({ provider: command.id, model: modelFor(row?.models, prefs.models[command.id] || '') })
           if (row?.local_only) await session.loadModels(command.id)
           return
         }

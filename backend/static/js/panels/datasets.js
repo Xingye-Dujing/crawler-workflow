@@ -21,7 +21,8 @@ var datasetManager = {
     /* Hand the dataset id to the workspace as manual context; the server re-reads the columns and
        a bounded sample. The question is prefilled, not sent — the user can change it. */
     askAI(datasetId, name) {
-        AIWorkspace.askAbout({
+        if (!window.CixiAiPanel) return;
+        window.CixiAiPanel.askAbout({
             dataset_id: datasetId,
             prompt: I18n.t('ai.askDatasetPrompt', { id: datasetId, name: name || datasetId }),
         });

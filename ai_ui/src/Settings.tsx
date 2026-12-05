@@ -9,7 +9,7 @@ import { Loader2Icon, XIcon } from 'lucide-react'
 
 import { json, post } from './api'
 import { has, t } from './i18n'
-import { loadPrefs } from './prefs'
+import { loadPrefs, modelFor } from './prefs'
 import type { Session } from './useAiSession'
 
 type Balance = {
@@ -118,7 +118,7 @@ export function SettingsPanel({ session, onClose }: { session: Session; onClose:
                 const prefs = loadPrefs()
                 session.updateConfig({
                   provider: next,
-                  model: prefs.models[next] || providers.find((item) => item.id === next)?.models?.[0]?.id || '',
+                  model: modelFor(providers.find((item) => item.id === next)?.models, prefs.models[next] || ''),
                 })
                 if (providers.find((item) => item.id === next)?.local_only) void session.loadModels(next)
               }}

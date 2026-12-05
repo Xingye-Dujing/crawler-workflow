@@ -17,6 +17,7 @@ export type AiCommand =
 type Handler = (command: AiCommand) => void | Promise<void>
 
 let handler: Handler | null = null
+let busy = false
 
 export function registerAiCommands(next: Handler): () => void {
   handler = next
@@ -27,4 +28,13 @@ export function registerAiCommands(next: Handler): () => void {
 
 export function runAiCommand(command: AiCommand): void {
   void handler?.(command)
+}
+
+/** Whether a turn is streaming; the page asks before it replaces a live transcript with a trace. */
+export function setAiBusy(value: boolean): void {
+  busy = Boolean(value)
+}
+
+export function aiBusy(): boolean {
+  return busy
 }

@@ -50,15 +50,12 @@
   `agent_mode=plan` 按名拒绝）
 - [ ] 10 题任务完成率评测（允许 1–3 步，≥8/10）
 - [ ] 桌面打包实测：Windows/macOS 冷启动 + AI 冒烟
-- [ ] AI 面板切换：assistant-ui 岛 + parity（流式、工具卡、审批/提问、附件、产物、断线续传、多会话）
-  （**进度：`/ai2` 预览已落地**——Elements 源码 + 自有 SSE + 外部存储运行时，主回路、工具/审批/提问卡、
-  计划、会话列表、`@` 引用、附件上传、监控/配方、工作室（技能/记忆/插件/Python）、产物应用、
-  设置（供应商/模型/Key/本地-only/范围/余额用量/测试）、停靠外壳（拖动/全屏/固定/关闭，
-  `/ai2?chrome=dock` 预览）、入口 facade（`window.CixiAiPanel`）、工作目录选择、产物分组挂载、
-  代理轨迹跟随、停/重试/续传已可用；剩下的只是 `index.html` 挂载与删除旧 `ai/*.js`，经典面板仍是默认）
+- [x] AI 面板切换：assistant-ui 岛 + parity（流式、工具卡、审批/提问、附件、产物、断线续传、多会话）
+  （**已切换**：`index.html` 经 `/assistant/island.js|css` 挂载 `#ai-root`，顶栏走 `window.CixiAiPanel`，
+  旧 `js/ai/*.js`、`js/ai-workspace.js`、`css/ai.css` 与其 harness/splits 已删除；`/ai2` 仅作预览）
 - **DoD**：旧引擎零引用；CI 真装引擎依赖并跑 harness 套件；桌面包可答一轮；10 题 ≥8/10；
 
-  AI 面板 parity 全绿；旧 `ai/*.js` 在 parity 后删除。
+  AI 面板 parity 全绿；旧 `ai/*.js` 已随切换删除。
 
 ## P12：通用 AI 接入与无头核心（设计已确认，见 [ADR-009](ADR-009-operation-first-universal-access.md) / [设计](universal-access.md)）
 

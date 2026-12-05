@@ -36,26 +36,16 @@ def test_query_loader_can_reveal_the_node_trace_conversation():
     # settlement.
     assert "'/api/ai/ws/traces/'" in source
     assert 'message_count' not in source, 'a quiet traditional trace never reaches 2 messages'
-    # The workspace must be opened onto that specific conversation, not the remembered one. Ask the
-    # whole split closure: the opener is `open()` in ai/features/dock.js and the pump is sse.js, so a
-    # test that read only the entry file would report a moved line as a missing behaviour.
-    from static_assets import js_text
-
-    workspace = js_text('ai-workspace.js')
-    assert 'opts.conversation' in workspace
-    assert 'this.selectConversation(wanted)' in workspace
-    # The follow pump must repaint when a NEW row's Q&A lands, or only the first of the 3 rows
-    # would ever be visible in the recorded transcript.
-    assert 'pumpTraceStream' in workspace
-    assert 'isNew' in workspace and 'await this.selectConversation(conversationId)' in workspace
-    # A quiet poll is NOT the end: multi-batch runs have gaps between rows, so only the closing
-    # trace_result may stop the pump. It must also yield to a user-owned turn/selection.
-    assert 'if (closed) break;' in workspace
-    assert '(!stillStreaming && !isNew)' not in workspace
-    assert 'this._sending || (adopted' in workspace
+    # The island opens that exact conversation and follows its rows until the closing trace_result.
+    assert "type: 'open-conversation'" in source and 'follow: true' in source
+    assert 'CixiAiPanel.isBusy()' in source, 'a live turn owns the transcript'
+    panel = (ROOT / 'ai_ui' / 'src' / 'useAiSession.ts').read_text(encoding='utf-8')
+    assert 'followConversation' in panel
+    assert "kind || '') === 'trace_result'" in panel, 'only the closing row may stop the follow'
+    assert 'activeRef.current === id' in panel, 'the follow yields when the reader moves away'
     # The deep link widens the AI workspace for ONE take, without persisting the width.
     assert "params.get('ai_width')" in source
-    assert 'AIWorkspace.setRunWidth(aiWidth)' in source
+    assert 'CixiAiPanel.setWidth(aiWidth)' in source
     assert 'AISettings.save({ width:' not in source, "a link must not change the user's saved width"
     # A bare link must not spend money: autorun is gated on a server capability the recorder sets.
     assert 'demo_autorun' in source

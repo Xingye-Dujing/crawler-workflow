@@ -27,10 +27,13 @@ function loadCatalogues(): Promise<unknown> {
 
 void loadCatalogues().then(() => {
   installAiPanel()
-  const root = document.getElementById('root')
-  if (!root) return
-  /* `/ai2` is the page; `/ai2?chrome=dock` is the same island inside the real dock, which is what
-     the classic page will mount after parity. Nothing else differs between the two. */
-  const dock = new URLSearchParams(location.search).get('chrome') === 'dock'
-  createRoot(root).render(dock ? <DockFrame><App /></DockFrame> : <App />)
+  const preview = document.getElementById('root')
+  const product = document.getElementById('ai-root')
+  const mount = preview || product
+  if (!mount) return
+  /* `/ai2` is the standalone page; `/ai2?chrome=dock` previews the dock. The product page mounts the
+     dock itself, and nothing else differs between the three. */
+  const query = new URLSearchParams(location.search).get('chrome') === 'dock'
+  if (preview && !query) createRoot(preview).render(<App />)
+  else createRoot(mount).render(<DockFrame standalone={Boolean(preview)}><App /></DockFrame>)
 })

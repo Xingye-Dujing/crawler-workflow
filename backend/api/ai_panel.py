@@ -1,20 +1,48 @@
-"""The assistant-ui panel's preview page.
+"""The assistant-ui island: the preview page plus the two stable routes the classic page mounts.
 
-The bundle lives in ``backend/static/ai2`` (built by ``ai_ui``); Flask serves its files through the
-normal static route and this Blueprint answers the one document URL. The classic page stays the
-default until the panel reaches parity (ADR-007 revision).
+The bundle lives in ``backend/static/ai2`` (built by ``ai_ui``). ``index.html`` is the standalone
+``/ai2`` preview; the product page loads the same bundle through ``/assistant/island.js`` and
+``/assistant/island.css``, whose names come from the build manifest so a rebuild never leaves a stale
+hash in ``index.html``.
 """
 
 from __future__ import annotations
 
+import json
 import os
 
-from flask import Blueprint, current_app, send_from_directory
+from flask import Blueprint, abort, current_app, send_from_directory
 
 bp = Blueprint('ai_panel', __name__)
+
+ASSET_DIR = 'ai2'
+
+
+def _asset(kind: str):
+    root = os.path.join(current_app.static_folder, ASSET_DIR)
+    try:
+        with open(os.path.join(root, 'build.json'), encoding='utf-8') as handle:
+            manifest = json.load(handle)
+    except (OSError, ValueError):
+        abort(404)
+    name = str(manifest.get(kind) or '')
+    # The manifest is written by our own build; still refuse anything that is not a plain asset.
+    if not name.startswith('assets/') or '..' in name:
+        abort(404)
+    return send_from_directory(root, name)
 
 
 @bp.get('/ai2')
 @bp.get('/ai2/')
 def preview():
-    return send_from_directory(os.path.join(current_app.static_folder, 'ai2'), 'index.html')
+    return send_from_directory(os.path.join(current_app.static_folder, ASSET_DIR), 'index.html')
+
+
+@bp.get('/assistant/island.js')
+def island_js():
+    return _asset('entry')
+
+
+@bp.get('/assistant/island.css')
+def island_css():
+    return _asset('style')

@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**501**
-- 用例（定义数，参数化会展开成更多次运行）：**9043**
+- 文件：**498**
+- 用例（定义数，参数化会展开成更多次运行）：**8940**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -94,7 +94,6 @@
 | `tests/api/test_update_api.py` | 9 | 0 | 0 | 0 |
 | `tests/api/test_workflow_api.py` | 81 | 0 | 0 | 0 |
 | `tests/api/test_workflow_history_api.py` | 14 | 0 | 0 | 0 |
-| `tests/integration/test_ai_workspace_live.py` | 2 | 0 | 0 | 0 |
 | `tests/integration/test_arrival_verdicts.py` | 6 | 0 | 0 | 0 |
 | `tests/integration/test_bilibili_crawler.py` | 45 | 0 | 0 | 0 |
 | `tests/integration/test_browser_profile_launch.py` | 5 | 0 | 0 | 0 |
@@ -110,7 +109,7 @@
 | `tests/integration/test_profile_template.py` | 4 | 0 | 0 | 0 |
 | `tests/integration/test_stop_reaper.py` | 1 | 0 | 0 | 0 |
 | `tests/integration/test_twitter_crawler.py` | 19 | 0 | 0 | 0 |
-| `tests/integration/test_ui_layout.py` | 79 | 0 | 0 | 0 |
+| `tests/integration/test_ui_layout.py` | 71 | 0 | 0 | 0 |
 | `tests/integration/test_wechat_crawler.py` | 5 | 0 | 0 | 0 |
 | `tests/integration/test_weibo_crawler.py` | 49 | 0 | 0 | 0 |
 | `tests/integration/test_youtube_crawler.py` | 32 | 0 | 0 | 0 |
@@ -354,8 +353,6 @@
 | `tests/unit/frontend/test_ai2_host.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_style.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_accounts.py` | 20 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_ai_boundary.py` | 7 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_ai_js.py` | 85 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_analysis_badge_js.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_app_state_js.py` | 46 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_async_panels_js.py` | 16 | 0 | 0 | 0 |
@@ -384,7 +381,7 @@
 | `tests/unit/frontend/test_frontend_handlers_exist.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_i18n_js.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_js.py` | 102 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_js_budget.py` | 15 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_js_budget.py` | 14 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_label_layout_js.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_menu_js.py` | 28 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_missing_assets_js.py` | 11 | 0 | 0 | 0 |

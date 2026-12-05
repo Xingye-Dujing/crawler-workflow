@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ApiError, json, post, streamGet, streamPost, type WireEvent } from './api'
 import { t } from './i18n'
-import { loadPrefs, savePrefs, setKey } from './prefs'
+import { loadPrefs, modelFor, savePrefs, setKey } from './prefs'
 import {
   applyEvent,
   assistantItem,
@@ -412,7 +412,7 @@ export function useAiSession() {
           }
         }
         payload.providers = providers
-        const model = prefs.models[provider] || providerRow?.models?.[0]?.id || ''
+        const model = modelFor(providerRow?.models, prefs.models[provider] || '')
         if (providerRow && model && !(providerRow.models || []).some((row) => row.id === model)) {
           providerRow.models = [{ id: model, label: model }, ...(providerRow.models || [])]
         }

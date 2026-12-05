@@ -4,7 +4,7 @@
  * calls. It carries commands only: opening, asking about one object, switching the composer's
  * provider/model/skill, mounting an artifact group. Nothing here reaches into React state.
  */
-import { runAiCommand } from './commands'
+import { aiBusy, runAiCommand } from './commands'
 
 export type AskTarget = { prompt?: string; dataset_id?: string; run_id?: string }
 
@@ -18,20 +18,33 @@ export type AiPanelHandle = {
   setSkills: (skills: string[]) => void
   /** A demo deep link widens the dock for one recording; transient, never written to prefs. */
   setWidth: (px: number) => void
+  open: () => void
+  close: () => void
+  toggle: () => void
+  isBusy: () => boolean
 }
 
 export function installAiPanel(): AiPanelHandle {
+  const reveal = () => globalThis.dispatchEvent(new CustomEvent('cixi:ai-open'))
   const handle: AiPanelHandle = {
     command: (command) => runAiCommand(command),
-    askAbout: (target) =>
+    askAbout: (target) => {
+      reveal()
       runAiCommand({
         type: 'ask',
         prompt: String(target?.prompt || ''),
         dataset_id: target?.dataset_id ? String(target.dataset_id) : undefined,
         run_id: target?.run_id ? String(target.run_id) : undefined,
-      }),
-    openStudio: (tab) => runAiCommand({ type: 'studio', tab: tab || 'skills' }),
-    mountArtifactGroup: (groupId) => runAiCommand({ type: 'mount-group', id: String(groupId || '') }),
+      })
+    },
+    openStudio: (tab) => {
+      reveal()
+      runAiCommand({ type: 'studio', tab: tab || 'skills' })
+    },
+    mountArtifactGroup: (groupId) => {
+      reveal()
+      runAiCommand({ type: 'mount-group', id: String(groupId || '') })
+    },
     setProvider: (provider) => runAiCommand({ type: 'provider', id: String(provider || '') }),
     setModel: (model) => runAiCommand({ type: 'model', id: String(model || '') }),
     setSkills: (skills) => runAiCommand({ type: 'skills', ids: (skills || []).map(String) }),
@@ -39,6 +52,10 @@ export function installAiPanel(): AiPanelHandle {
       const width = Math.max(360, Math.min(900, Number(px) || 0))
       globalThis.dispatchEvent(new CustomEvent('cixi:ai-width', { detail: width }))
     },
+    open: reveal,
+    close: () => globalThis.dispatchEvent(new CustomEvent('cixi:ai-close')),
+    toggle: () => globalThis.dispatchEvent(new CustomEvent('cixi:ai-toggle')),
+    isBusy: aiBusy,
   }
   ;(globalThis as { CixiAiPanel?: AiPanelHandle }).CixiAiPanel = handle
   return handle

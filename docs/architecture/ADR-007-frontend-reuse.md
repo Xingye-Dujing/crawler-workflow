@@ -25,8 +25,8 @@
    WebView2 承载。**Node 只在构建期存在**，运行时仍是单 Python 进程。Tailwind 也只在这个构建期存在，
    且只 emit 工具类（不装 reset），shadcn 变量映射到 OMM-ZEN tokens。
 4. **不全量重写**。按 strangler 推进：先 `/ai2` 预览覆盖 parity 清单（流式、工具卡、审批/提问、附件、
-   产物、断线续传、多会话），再替换现有 `#ai-chat` 并删除旧 `ai/*.js`；画布若迁移，用 **React Flow**
-   （MIT，39.3k★）而不是继续手写拖拽/连线/命中测试。
+   产物、断线续传、多会话），再替换现有 `#ai-chat` 并删除旧 `ai/*.js`（已完成，2026-12-05）；画布若迁移，
+   用 **React Flow**（MIT，39.3k★）而不是继续手写拖拽/连线/命中测试。
 5. **不采用 OpenBot 作为依赖**（见下），只把它作为能力对标与“云端团队版”的备选。
 6. **岛与页面只通过一个宿主桥合作**。经典脚本的 `workflow`/`canvas`/`LayoutStrategy` 是顶层 `const`，
    不是 `window` 属性；`app.js` 用 getter 暴露 `window.__cixiHost`，岛据此装载/运行工作流、复用页面的
@@ -63,7 +63,7 @@
 - 桌面包必须携带 `backend/static/ai2/`；`pywebview`/WebView2 对现代 React 无兼容问题。当前产物
   1.18 MB（gzip 363 KB），低于 1.5 MB 目标。
 - 前端测试栈从“无”变为 Vitest + Playwright（只覆盖 AI 面板与关键路径），不追求全量覆盖。
-- 旧 `ai/*.js` 在 parity 绿后删除；其余前端保持原样，直到各自的迁移批次。
+- 旧 `ai/*.js` 已在 parity 绿后删除（2026-12-05）；其余前端保持原样，直到各自的迁移批次。
 
 ## 2026-12 复核（取代最初的 AG-UI 决定）
 
@@ -79,7 +79,8 @@
   Open WebUI / TinyWebUI 是独立产品（进程 + 数据库），不能作为右侧面板嵌入，也保不住 OMM-ZEN。
 
 因此：**保留 assistant-ui，改用 Elements 源码，去掉 AG-UI**。这次复核的产物是 `/ai2` 预览：
-`ai_ui/` 构建到 `backend/static/ai2/`，Flask 一条路由服务；经典面板仍是默认，parity 清单走完后一次性切换。
+`ai_ui/` 构建到 `backend/static/ai2/`，Flask 用 `/assistant/island.js|css` 挂进首页 `#ai-root`；
+`/ai2` 保留为预览页。
 
 ## OpenBot 复核（2026-12-04）
 
@@ -101,4 +102,5 @@
   浏览器测量断言主色与圆角，而不是“看起来差不多”。
 - 断网/重启后从 `seq` 续传不缺不重；审批在刷新后仍可答（与 ADR-003 同一套断言）。
 - 构建产物可由 Flask 直接服务，桌面三系统启动无 Node 依赖。
-- 迁移在 `/ai2` 预览内完成；parity 全绿后一次性切换并删除旧 `ai/*.js`，不长期并存两套 AI 前端。
+- 迁移在 `/ai2` 预览内完成；parity 全绿后一次性切换并删除旧 `ai/*.js`（已完成，2026-12-05），
+  不长期并存两套 AI 前端。

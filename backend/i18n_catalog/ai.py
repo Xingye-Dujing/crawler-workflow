@@ -38,9 +38,6 @@ ZH = {
     ),
     'ai.providerNote.openrouter': '现有 OpenAI 兼容通道；免费模型可用，但没有服务端联网与文件能力。',
     'ai.providerNote.ollama': '本机守护进程；云端模式无法使用。',
-    'ai.runtime.desktop': '桌面版',
-    'ai.runtime.local_web': '本地网页版',
-    'ai.runtime.cloud': '云端网页版',
     # Artifact change previews: the server describes what an apply would do, by named source.
     'ai.preview.title': '变更预览',
     'ai.preview.add': '新增',
@@ -57,9 +54,6 @@ ZH = {
     'ai.preview.chartItem': '一张图表',
     'ai.preview.noColumns': '未指定列名',
     'ai.preview.mergeNote': '未勾选的节点保持原样；指向未勾选节点的连线会被丢弃。',
-    'ai.preview.button': '预览变更',
-    'ai.preview.apply': '应用所选',
-    'ai.preview.none': '请至少勾选一项',
     'ai.preview.unknown': '工件类型 {kind_name} 没有可预览的变更',
     'ai.preview.refused': '草稿未通过校验：{detail}',
     'ai.unknownProvider': '未知的 AI 供应商：{provider}',
@@ -101,7 +95,6 @@ ZH = {
     'ai.memoryDraftRefused': '记忆提案需要一段非空的 text，且不超过 {limit} 字；请改短后重新提议。',
     'ai.datasetTooBig': '数据超过单表上限，未导入：{detail}',
     'ai.workspaceCloud': '云端模式没有用户本机文件系统，工作文件夹、导入和命令都不可用。',
-    'ai.approvalDenied': '你拒绝了这次操作，它没有被执行。',
     'ai.rerunArgs': '重跑需要 run_id、workflow_name 和 node_id 三个参数。',
     'ai.rerunNoWorkflow': '找不到这次运行对应的已保存工作流：{name}。它可能从未保存，或文件已被删除、改名。',
     'ai.rerunUnsaved': '这条运行没有对应的已保存工作流，无法从文件重跑；请先保存画布。',
@@ -128,8 +121,6 @@ ZH = {
     'ai.pickTimeout': '系统文件夹窗口超过 {seconds} 秒没有返回，已放弃；需要的话再点一次。',
     'ai.localCloud': '云端模式没有本机模型守护进程，{provider} 不可用；请改用 DeepSeek、OpenCode Go 或 OpenRouter。',
     'ai.noKey': '这个供应商需要 API Key，先在 AI 设置里填写。',
-    'ai.toolFailed': '工具执行失败：{detail}',
-    'ai.artifact': '产物',
     'ai.monitorEvent': '监控事件“{event}”不存在；可用：run.started、node.finished、run.finished、run.log。',
     'ai.monitorStatus': '监控状态“{status}”不存在；可用：done、restored、partial、failed、skipped。',
     'ai.monitorOutcome': '运行结果“{outcome}”不存在；可用：completed、failed、interrupted。',
@@ -232,9 +223,6 @@ EN = {
         'The existing OpenAI-compatible route; free models work, but there is no server-side web or file capability.'
     ),
     'ai.providerNote.ollama': 'The local daemon; unavailable in cloud mode.',
-    'ai.runtime.desktop': 'Desktop app',
-    'ai.runtime.local_web': 'Local web app',
-    'ai.runtime.cloud': 'Cloud web app',
     # Artifact change previews: the server describes what an apply would do, by named source.
     'ai.preview.title': 'Changes to apply',
     'ai.preview.add': 'Add',
@@ -253,9 +241,6 @@ EN = {
     'ai.preview.chartItem': 'One chart',
     'ai.preview.noColumns': 'No columns named',
     'ai.preview.mergeNote': 'Unselected nodes stay as they are; connections to them are dropped.',
-    'ai.preview.button': 'Preview changes',
-    'ai.preview.apply': 'Apply selected',
-    'ai.preview.none': 'Select at least one item',
     'ai.preview.unknown': 'Artifact kind {kind_name} has no preview',
     'ai.preview.refused': 'The draft failed validation: {detail}',
     'ai.unknownProvider': 'Unknown AI provider: {provider}',
@@ -304,7 +289,6 @@ EN = {
     'ai.workspaceCloud': (
         'A cloud host has no user filesystem, so the working folder, local imports and commands are unavailable.'
     ),
-    'ai.approvalDenied': 'You denied this call; nothing ran.',
     'ai.rerunArgs': 'A rerun needs all three: run_id, workflow_name and node_id.',
     'ai.rerunNoWorkflow': (
         'No saved workflow matches this run: {name}. It may never have been saved, or the file was deleted or renamed.'
@@ -335,8 +319,6 @@ EN = {
         'A cloud host has no local model daemon, so {provider} is unavailable. Use DeepSeek, OpenCode Go or OpenRouter.'
     ),
     'ai.noKey': 'This provider needs an API key. Fill it in under AI settings first.',
-    'ai.toolFailed': 'The tool failed: {detail}',
-    'ai.artifact': 'Artifact',
     'ai.monitorEvent': 'Unknown monitor event “{event}”; use run.started, node.finished, run.finished or run.log.',
     'ai.monitorStatus': 'Unknown node status “{status}”; use done, restored, partial, failed or skipped.',
     'ai.monitorOutcome': 'Unknown run outcome “{outcome}”; use completed, failed or interrupted.',

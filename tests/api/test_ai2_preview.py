@@ -1,4 +1,4 @@
-"""The assistant-ui panel preview is served from the built bundle, next to the classic panel."""
+"""The assistant-ui island is the page's AI panel, served from the built bundle through stable routes."""
 
 from __future__ import annotations
 
@@ -24,8 +24,19 @@ def test_ai2_serves_the_built_panel_and_its_assets(client):
     assert 'javascript' in served.content_type
 
 
-def test_the_classic_panel_is_still_the_default_until_parity(client):
-    """The switch is one batch: /ai2 must not quietly become the page's AI panel."""
+def test_the_page_mounts_the_island_through_the_manifest_routes(client):
+    """`index.html` holds no AI panel of its own: the bundle names come from the build manifest, so a
+    rebuild can never leave the page pointing at a hash that no longer exists."""
     html = client.get('/').get_data(as_text=True)
-    assert 'js/ai/features/chat.js' in html
-    assert 'ai2/assets/' not in html
+    assert 'id="ai-root"' in html
+    assert '/assistant/island.js' in html
+    assert '/assistant/island.css' in html
+    assert 'js/ai/' not in html
+    assert 'js/ai-workspace.js' not in html
+
+    script = client.get('/assistant/island.js')
+    assert script.status_code == 200
+    assert 'javascript' in script.content_type
+    style = client.get('/assistant/island.css')
+    assert style.status_code == 200
+    assert 'css' in style.content_type

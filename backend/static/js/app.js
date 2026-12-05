@@ -600,29 +600,6 @@ const PrivacyNotice = {
     },
 };
 
-/* The AI island (an ES module) cannot see this page's classic-script `const`s as window
-   properties: `workflow`, `canvas` and `LayoutStrategy` are global LEXICAL bindings, not globals.
-   This bridge is the one place the page lends its canvas, its dialog and its chart viewer to the
-   island, which therefore keeps no second writer. Getters, because `app.js` runs last and the
-   bindings it names are declared by earlier scripts; `typeof` keeps a page that lost one honest. */
-window.__cixiHost = {
-    get workflow() {
-        return typeof workflow === 'undefined' ? null : workflow;
-    },
-    get canvas() {
-        return typeof canvas === 'undefined' ? null : canvas;
-    },
-    get LayoutStrategy() {
-        return typeof LayoutStrategy === 'undefined' ? null : LayoutStrategy;
-    },
-    get showDialog() {
-        return typeof showDialog === 'function' ? showDialog : null;
-    },
-    get renderChartPreview() {
-        return typeof renderChartPreview === 'function' ? renderChartPreview : null;
-    },
-};
-
 document.addEventListener('DOMContentLoaded', () => {
     /* Each start-up step is allowed to fail on its own. This body used to run
        straight through, so ONE throwing module took every later step with it —
@@ -683,10 +660,6 @@ document.addEventListener('DOMContentLoaded', () => {
        — datasets, palette, outline, dirtyGuard, resumeBar, the console reconnect, the
        locks and the autosave — and the partial-boot message never printed either. */
     boot('capabilities', () => Capabilities.load());
-    boot('aiWorkspace', () => {
-        /* The workspace is optional work: a page that boots without its scripts still runs. */
-        if (typeof AIWorkspace !== 'undefined') AIWorkspace.restore();
-    });
     /* Registered fine-tuned models (the 网暴模型 etc.) are fetched the same way, so
        the bert-mode picker can name them instead of the user typing a path. */
     boot('bertModels', () => BertModels.load());

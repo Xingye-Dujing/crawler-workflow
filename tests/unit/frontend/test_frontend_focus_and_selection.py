@@ -8,7 +8,7 @@ still pin at the single place that owns each request.
 import re
 from pathlib import Path
 
-from static_assets import JS_DIR, css_text
+from static_assets import css_text
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -42,15 +42,14 @@ def test_the_batch_checkbox_is_small_and_centred_on_the_text():
 
 
 def test_usage_asks_the_registered_query_route():
-    source = (JS_DIR / 'ai' / 'kernel' / 'http.js').read_text(encoding='utf-8')
-    assert "'/usage?conversation_id='" in source
-    assert "'/conversations/' + encodeURIComponent(this._conversationId) + '/usage'" not in source
+    source = (ROOT / 'ai_ui' / 'src' / 'Settings.tsx').read_text(encoding='utf-8')
+    assert '/usage?conversation_id=' in source
 
 
 def test_a_stale_saved_model_falls_back_to_the_catalogue():
-    source = (JS_DIR / 'ai' / 'settings.js').read_text(encoding='utf-8')
-    assert 'models.some((item) => item.id === chosen)' in source
-    assert 'return models.length ? models[0].id : chosen;' in source
+    source = (ROOT / 'ai_ui' / 'src' / 'prefs.ts').read_text(encoding='utf-8')
+    assert 'models.some((row) => row.id === stored)' in source
+    assert 'return models?.[0]?.id || stored ||' in source
 
 
 def test_the_export_arrow_has_no_button_border():
@@ -60,14 +59,16 @@ def test_the_export_arrow_has_no_button_border():
 
 
 def test_an_empty_failed_turn_says_why_instead_of_showing_a_blank_card():
-    source = (JS_DIR / 'ai' / 'features' / 'chat.js').read_text(encoding='utf-8')
-    assert "I18n.t('ai.emptyAnswer')" in source
-    assert "turn.status === 'error' || turn.status === 'interrupted'" in source
+    model = (ROOT / 'ai_ui' / 'src' / 'model.ts').read_text(encoding='utf-8')
+    assert "reason: 'error'" in model
+    assert 'error: item.error ||' in model
+    app = (ROOT / 'ai_ui' / 'src' / 'App.tsx').read_text(encoding='utf-8')
+    assert '{session.error ?' in app, 'a stream failure is printed above the transcript'
 
 
 def test_a_new_chat_gets_a_readable_alias():
-    composer = (JS_DIR / 'ai' / 'features' / 'composer.js').read_text(encoding='utf-8')
-    stream = (JS_DIR / 'ai' / 'kernel' / 'sse.js').read_text(encoding='utf-8')
-    assert '_titleFromFirstTurn' in composer
-    assert '{ title: alias }' in composer
-    assert 'this._titleFromFirstTurn(this._pendingTurnText' in stream
+    """The alias is now the server's: `/conversations` repairs an id-only title on read."""
+    source = (ROOT / 'backend' / 'ai_host' / 'conversation_view.py').read_text(encoding='utf-8')
+    assert 'def repair_conversation_title' in source
+    assert "title.startswith('conv_')" in source
+    assert "alias = ' '.join(texts).strip()[:28]" in source

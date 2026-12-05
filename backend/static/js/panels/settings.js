@@ -544,7 +544,7 @@ function askAINode(nodeId) {
     var node = canvas.nodes[nodeId];
     if (!node) return;
     var title = node.title || I18n.t('node.' + node.type);
-    AIWorkspace.askAbout({ prompt: I18n.t('ai.askNodePrompt', { title: title, id: nodeId }) });
+    window.CixiAiPanel?.askAbout({ prompt: I18n.t('ai.askNodePrompt', { title: title, id: nodeId }) });
 }
 
 /* ── Settings renderers: the manifest picks the form ──────────────────────────

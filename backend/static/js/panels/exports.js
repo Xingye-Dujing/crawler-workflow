@@ -145,8 +145,8 @@ var exportsManager = {
     },
 
     mountGroup(id) {
-        if (typeof AIWorkspace === 'undefined' || !AIWorkspace.mountArtifactGroup) return;
-        AIWorkspace.mountArtifactGroup(id);
+        if (!window.CixiAiPanel) return;
+        window.CixiAiPanel.mountArtifactGroup(id);
     },
 
     _when(epoch) {

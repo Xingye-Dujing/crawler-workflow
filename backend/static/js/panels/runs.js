@@ -217,7 +217,7 @@ var runsManager = {
     /* Hand the run id to the workspace as manual context; it re-reads status, nodes and console
        from its own stores. The question is prefilled, not sent — the user can change it. */
     askAI(runId) {
-        AIWorkspace.askAbout({ run_id: runId, prompt: I18n.t('ai.askRunPrompt', { id: runId }) });
+        window.CixiAiPanel?.askAbout({ run_id: runId, prompt: I18n.t('ai.askRunPrompt', { id: runId }) });
     },
 
     toggle() {

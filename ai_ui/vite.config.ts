@@ -32,9 +32,13 @@ function buildManifest(): Plugin {
         digest.update(file)
         digest.update(readFileSync(path.join(root, file)))
       }
+      // The classic page mounts the island through stable Flask routes; they read these names.
+      const html = readFileSync(path.join(outDir, 'index.html'), 'utf8')
+      const entry = /src="\/ai2\/([^"]+\.js)"/.exec(html)?.[1] || ''
+      const style = /href="\/ai2\/([^"]+\.css)"/.exec(html)?.[1] || ''
       writeFileSync(
         path.join(outDir, 'build.json'),
-        JSON.stringify({ hash: digest.digest('hex'), files: files.length }, null, 2) + '\n',
+        JSON.stringify({ hash: digest.digest('hex'), files: files.length, entry, style }, null, 2) + '\n',
       )
     },
   }

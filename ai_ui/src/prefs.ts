@@ -18,6 +18,7 @@ export type Prefs = {
   width: number
   full: boolean
   pinned: boolean
+  open: boolean
 }
 
 const STORAGE_KEY = 'crawler_ai_workspace'
@@ -36,6 +37,7 @@ const DEFAULTS: Prefs = {
   width: 520,
   full: false,
   pinned: false,
+  open: false,
 }
 
 export function loadPrefs(): Prefs {
@@ -76,6 +78,13 @@ export function savePrefs(patch: Partial<Prefs>): Prefs {
 
 export function keyFor(provider: string): string {
   return loadPrefs().keys[provider] || ''
+}
+
+/** A stored model the catalogue no longer serves is replaced by its first row: a `<select>` whose
+ *  value is not among its options shows blank and the next send names a model that is gone. */
+export function modelFor(models: { id: string }[] | undefined, stored: string): string {
+  if (stored && (!models?.length || models.some((row) => row.id === stored))) return stored
+  return models?.[0]?.id || stored || ''
 }
 
 export function setKey(provider: string, key: string) {

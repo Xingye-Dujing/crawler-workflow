@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 
 import { has, t } from './i18n'
-import { loadPrefs } from './prefs'
+import { loadPrefs, modelFor } from './prefs'
 import { toThreadMessage, type Conversation } from './model'
 import { useAiSession, type Provider, type Skill } from './useAiSession'
 import { attachmentAdapter } from './attachments'
@@ -374,7 +374,7 @@ function ComposerControls({
             const prefs = loadPrefs()
             session.updateConfig({
               provider: next,
-              model: prefs.models[next] || row?.models?.[0]?.id || '',
+              model: modelFor(row?.models, prefs.models[next] || ''),
             })
             if (row?.local_only) void session.loadModels(next)
           }}

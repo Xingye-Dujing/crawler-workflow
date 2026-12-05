@@ -30,7 +30,7 @@ function renderPythonSettings(nodeId, p) {
         _pythonSelectOptions([], current) +
         '</select>' +
         '<div style="display:flex;gap:6px;margin-top:4px;">' +
-        '<button class="menu-btn" onclick="AIWorkspace.openStudio(\'python\')">' +
+        '<button class="menu-btn" onclick="window.CixiAiPanel && window.CixiAiPanel.openStudio(\'python\')">' +
         I18n.t('settings.pythonManage') + '</button>' +
         '<span class="settings-hint" id="python-status-' + nodeId + '">' + I18n.t('settings.pythonChecking') + '</span>' +
         '</div></div>';

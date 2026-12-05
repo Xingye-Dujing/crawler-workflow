@@ -16,6 +16,17 @@ const check = (condition, message) => {
     if (!condition) failures.push(message);
 };
 
+/* Node's global object has no DOM event target; the facade dispatches CustomEvents for open/close. */
+globalThis.dispatchEvent = () => true;
+if (typeof globalThis.CustomEvent !== 'function') {
+    globalThis.CustomEvent = class CustomEvent {
+        constructor(type, init) {
+            this.type = type;
+            this.detail = init ? init.detail : undefined;
+        }
+    };
+}
+
 const embed = path.join(root, 'ai_ui/src/embed.ts').replace(/\\/g, '/');
 const commands = path.join(root, 'ai_ui/src/commands.ts').replace(/\\/g, '/');
 const built = await esbuild.build({

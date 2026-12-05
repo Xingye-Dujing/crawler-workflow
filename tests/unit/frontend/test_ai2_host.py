@@ -36,10 +36,12 @@ def test_the_island_applies_artifacts_through_the_host_page():
 def test_the_classic_page_lends_the_island_its_writers():
     """`workflow`/`canvas` are top-level `const`s in classic scripts: lexical bindings, not window
     properties. The page therefore publishes one getter bridge, and the island reads it; a missing
-    getter would make applying a workflow refuse on the embedded page."""
-    source = (ROOT / 'backend' / 'static' / 'js' / 'app.js').read_text(encoding='utf-8')
+    getter would make applying a workflow refuse on the product page."""
+    source = (ROOT / 'backend' / 'static' / 'js' / 'ai-bridge.js').read_text(encoding='utf-8')
     assert 'window.__cixiHost = {' in source
     for name in ('workflow', 'canvas', 'LayoutStrategy', 'showDialog', 'renderChartPreview'):
         assert f'get {name}()' in source, f'the host bridge does not lend {name}'
     host = (ROOT / 'ai_ui' / 'src' / 'host.ts').read_text(encoding='utf-8')
     assert '__cixiHost' in host
+    page = (ROOT / 'backend' / 'static' / 'index.html').read_text(encoding='utf-8')
+    assert 'js/ai-bridge.js' in page, 'the product page must load the bridge before the island'

@@ -54,7 +54,7 @@ MCP/CLI/OpenAPI、项目目录）见 [ADR-009](architecture/ADR-009-operation-fi
 | `canvas.js` | `canvas` 对象（图模型、节点 CRUD、选择、连线、绘制、序列化）；**一个全局由多文件 `Object.assign`**：`canvas-view.js`（相机）、`canvas-snapshot.js`（`getState`/`restoreState`/撤销）、`canvas-visuals.js`、`canvas-auto-layout.js`。 |
 | `workflow.js` | 工作流控制器（文件生命周期、运行前闸门、`execute`/`stop`、控制台重连）与跨面板工具；停靠面板在 `panels/*.js`，排布在 `workflow-layout.js`。 |
 | `app.js` | 入口：`X-Lang` fetch 补丁、`I18n`/`_mergeCatalogues`、`RunState`、`Settings`、主题、`CloudMode`、`boot()`；切片为 `llm-settings.js`/`app-settings.js`/`floating-panels.js`。 |
-| `ai-workspace.js` + `ai/*.js` | 右侧智能体工作台（经典面板）：`kernel/`（store/dom/http/sse）、`render/`（安全 Markdown/提问/产物/工具卡）、`features/`（chat/composer/sidebar/mentions/answers/studio/watch…）。<br>`ai_ui/` + `static/ai2/` 是 assistant-ui Elements 迁移预览（自有 SSE + 外部存储运行时），parity 后取代这一行。 |
+| `ai-bridge.js` + `ai_ui/` | 右侧智能体工作台是 assistant-ui 岛：`ai_ui/`（Vite + React + TS）构建到 `backend/static/ai2/`，首页经 `/assistant/island.js|css` 挂进 `#ai-root`，`/ai2` 为预览页；`ai-bridge.js` 只提供 `window.__cixiHost`（画布/对话框/图表查看器）与顶栏开关，外部入口统一走 `window.CixiAiPanel` 命令。旧的 `js/ai/*.js` 已删除。 |
 | `zenviz-page.js` | Chart Studio 页应用，刻意不拆；`zenviz.html` 只是标记，页面另加载 `zenviz-bridge.js`。 |
 | 其他 | `reusable.js`、`schedules.js`（不算时间）、`node-types.js`、`custom-select.js`/`menu.js`/`stats.js`、`panels/*.js`。 |
 | CSS | 按域一张表：`base`/`menu`/`canvas`/`panels`/`controls`/`console`/`reusable`/`workspace`/`dialog`/`overlays`，另有 `zenviz.css`。 |

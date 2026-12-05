@@ -137,8 +137,8 @@ const workflow = {
         }
         /* A demo can widen the AI workspace for one recording — transient, not saved. */
         const aiWidth = Number(params.get('ai_width'));
-        if (aiWidth && typeof AIWorkspace !== 'undefined' && AIWorkspace.setRunWidth) {
-            AIWorkspace.setRunWidth(aiWidth);
+        if (aiWidth && window.CixiAiPanel) {
+            window.CixiAiPanel.setWidth(aiWidth);
         }
         /* Consume the query now so a refresh (or a reload after the run) cannot silently re-run. */
         if (typeof history !== 'undefined' && history.replaceState) {
@@ -178,7 +178,7 @@ const workflow = {
        matched a traditional node (its only message before settlement is the intro). Use the
        backend's per-run trace route, keyed by the run id execute() already received. */
     async _revealRunTrace(runId) {
-        if (typeof AIWorkspace === 'undefined' || !runId) return;
+        if (!window.CixiAiPanel || !runId) return;
         const deadline = Date.now() + 60000;
         let conv = null;
         while (Date.now() < deadline) {
@@ -198,11 +198,9 @@ const workflow = {
         if (!conv) return;
         /* A live chat turn owns the transcript. Do not repaint it out from under the user; the
            trace stays in the session list and can be opened when the turn settles. */
-        if (AIWorkspace._sending) return;
-        AIWorkspace.open({ conversation: conv.id });
-        await AIWorkspace.selectConversation(conv.id);
-        /* Follow token deltas in place; pumpTraceStream stops on this run's closing row. */
-        if (typeof AIWorkspace.pumpTraceStream === 'function') AIWorkspace.pumpTraceStream(conv.id);
+        if (window.CixiAiPanel.isBusy()) return;
+        /* The island follows the trace's own rows until the run's closing row lands. */
+        window.CixiAiPanel.command({ type: 'open-conversation', id: conv.id, follow: true });
     },
 
     restoreOpenFile() {

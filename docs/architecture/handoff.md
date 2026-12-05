@@ -21,16 +21,15 @@
   仍属于账号，AI 会话按项目过滤但保存在账号 `ai.db`（决策 16）。绑定
   （`runtime/project_context.py` 的指针文件）是账号级、调用时解析，画布、CLI、MCP 走同一个
   `services.projects.store.bind/unbind`。运行中或排队时切换按名拒绝（`project.busy`）。
-- **AI 前端**：经典面板仍是默认（`backend/static/js/ai/` 的 24 个手写模块、约 6,165 行）。
-  **`ai_ui/` 的 assistant-ui Elements 预览已构建到 `backend/static/ai2/`，由 `/ai2` 服务**：
-  自有 SSE + `useExternalStoreRuntime`，主回路、流式、思考、工具卡/工具组、审批/提问、计划、会话列表、
-  `@` 引用、附件上传、停止/重试/断线续传、刷新后产物卡匹配、运行监控与配方条、工作室
-  （技能/记忆/插件/Python 脚本）、产物应用（工作流装载/运行、图表渲染、技能/插件进编辑器）、
-  设置（供应商/模型/Key/本地-only/范围/余额用量/测试）、停靠外壳（拖动改宽、全屏、固定、
-  关闭/启动器，`/ai2?chrome=dock` 预览）、入口 facade（`window.CixiAiPanel`：askAbout/会话与轨迹/
-  工作室/产物分组/供应商模型技能）、工作目录选择、产物分组挂载已可用。
-  **切换前还差**：把 `index.html` 的启动器与外部调用点改到 facade，然后删除旧 `ai/*.js`
-  （ADR-007 修订）。
+- **AI 前端**：assistant-ui 岛已是首页的 AI 面板。`ai_ui/` 构建到 `backend/static/ai2/`，首页经
+  `/assistant/island.js|css` 挂载到 `#ai-root`（文件名读 `build.json`，重建不会留下过期哈希），
+  顶栏 **AI 工作区** 走 `window.CixiAiPanel`。自有 SSE + `useExternalStoreRuntime`，主回路、流式、
+  思考、工具卡/工具组、审批/提问、计划、会话列表、`@` 引用、附件上传、停止/重试/断线续传、
+  刷新后产物卡匹配、运行监控与配方条、工作室（技能/记忆/插件/Python 脚本）、产物应用
+  （工作流装载/运行、图表渲染、技能/插件进编辑器）、设置（供应商/模型/Key/本地-only/范围/余额用量/
+  测试）、停靠外壳（拖动改宽、全屏、固定、关闭）、入口 facade（askAbout/会话与轨迹/工作室/产物分组/
+  供应商模型技能）、工作目录选择、产物分组挂载。旧的 `js/ai/*.js`（24 个模块）与 `css/ai.css` 已删除，
+  `/ai2` 是同一份产物的预览页（ADR-007 修订）。
 - **回合开关**：`/api/ai/ws/chat` 的 `thinking`（映射思考强度，模型不支持按名拒绝）、`web_search`
   （本轮指向 `web_search`/`fetch_url` 工具，走 DeepSeek 独立检索 API）、`agent_mode`（只接受 build，
   plan 按名拒绝）都已消费。
@@ -118,9 +117,8 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
   `capabilities` 改名 `capability_catalog`；`project_facts` 从名单移除（它本来就在系统提示里）。
   `tests/unit/gates/test_skill_tools.py` 的债务表为空：任何技能再写一个不存在的工具都会失败。
 - **并发回合**：`turn_inbox` 存储存在但 `HarnessService.turn` 未接线；第二条消息会直接开新一轮。
-- **AI 面板**：`/ai2` 预览已可用（Elements + 自有 SSE），外部入口经 `window.CixiAiPanel` 命令；
-  **未完成的**：`index.html` 挂载与旧 `ai/*.js` 删除本身。经典面板
-  仍是默认；切换前列出这些缺口，不做“半套 AI 前端并存”。
+- **AI 面板**：assistant-ui 岛是首页面板（`#ai-root` + `/assistant/island.js|css`），外部入口经
+  `window.CixiAiPanel` 命令，旧 `js/ai/*.js` 与 `css/ai.css` 已删除；`/ai2` 保留为预览页。
 - **断线续传的服务端半边**：`/turns/<id>/events` 能重放已写入的事件，但一次运行的生成器绑在发起请求的
   线程上；读者断开后 turn 可能停在 `streaming`，`/conversations` 的 `settle_streams` 又只在没有 active turn
   时执行。面板重连会显示“运行中”而没有新事件。修法是把 run 与请求解耦，或让 settle 能证明没有写者。
@@ -137,9 +135,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
 2. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
-3. **切换 AI 面板**：`index.html` 的启动器与外部调用点改到 `window.CixiAiPanel`，
-   挂载岛并删除旧 `ai/*.js` 与其 harness/splits（ADR-007 修订）。
-4. **10 题任务评测**、**桌面打包实测**（各自独立批次）。
+3. **10 题任务评测**、**桌面打包实测**、**宿主实测**（各自独立批次）。
 
 ## 6. 关键命令
 
