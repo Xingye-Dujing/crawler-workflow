@@ -92,6 +92,7 @@ BODY_ROUTES = [
     '/api/browser/profiles/template',
     '/api/cookies/delete',
     '/api/mcp',
+    '/api/operations/<group>/<verb>',
     '/api/cookies/generate',
     '/api/cookies/preflight',
     '/api/cookies/rename',

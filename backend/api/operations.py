@@ -70,15 +70,15 @@ def call(group: str, verb: str):
     """Run one operation; an unknown id, a boundary or a missing grant is a named refusal."""
     if not external_token_ok():
         return refuse_unauthorized()
+    args = _json_body()
+    if args is None:
+        return _bad_body()
     registry = _registry()
     operation = registry.get(f'{group}.{verb}')
     if operation is None or 'openapi' not in operation.surface:
         return jsonify(
             {'ok': False, 'error': {'code': 'operation.unknown', 'message': f'no operation {group}.{verb}'}}
         ), 404
-    args = _json_body()
-    if args is None:
-        return _bad_body()
     try:
         result = registry.run(operation, args, _caller())
     except OperationError as exc:
