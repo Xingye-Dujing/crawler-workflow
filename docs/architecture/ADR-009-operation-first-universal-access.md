@@ -58,7 +58,7 @@ Skills，DeepSeek Harness 用 MCP 客户端插件。CLI 也被 WorkBuddy/Codex/K
   一种 kind，不另起一套。
 - 新目录：`backend/capabilities_kernel/operations/`（或 `operations.py` 注册表）、`backend/surfaces/`
   （mcp/cli/openapi/bundles）。Flask 路由与内置 Agent 工具都改为调用同一服务层。
-- 工具数量收敛：外部面按“用户任务”分组（约 25 个），而不是把 45 个内部工具原样暴露；内部工具仍可
+- 工具数量收敛：外部面按“用户任务”分组（约 25 个），而不是把 57 个内部工具原样暴露；内部工具仍可
   全量存在，操作清单决定哪些投影到外部。
 - 每个操作必须有：只读/写入标注、稳定的错误码、分页/上限、`--dry-run`（写入类）、示例。
 - 画布仍是人用的第一界面，但它是项目文件的编辑器/查看器；保存时使用 revision 做乐观并发。
