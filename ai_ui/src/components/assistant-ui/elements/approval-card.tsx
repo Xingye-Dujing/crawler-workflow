@@ -82,7 +82,7 @@ export function ApprovalCard({
       aria-describedby={description ? descriptionId : undefined}
       className={cn(
         paper,
-        "flex w-full max-w-sm flex-col gap-3.5 rounded-lg p-4",
+        "aui-enter flex w-full max-w-sm flex-col gap-3.5 rounded-lg p-4",
         className,
       )}
     >
@@ -151,7 +151,7 @@ export function ApprovalCard({
                 onClick={onDeny}
                 className={cn(
                   ghostButton,
-                  "h-8 px-3.5 text-xs font-medium whitespace-nowrap",
+                  "aui-press h-8 px-3.5 text-xs font-medium whitespace-nowrap",
                 )}
               >
                 {denyLabel}
@@ -164,7 +164,7 @@ export function ApprovalCard({
                 onClick={onAlwaysAllow}
                 className={cn(
                   ghostButton,
-                  "h-8 px-3.5 text-xs font-medium whitespace-nowrap",
+                  "aui-press h-8 px-3.5 text-xs font-medium whitespace-nowrap",
                 )}
               >
                 {alwaysAllowLabel}
@@ -179,7 +179,7 @@ export function ApprovalCard({
                   variant === "destructive"
                     ? "text-background bg-red-600 transition-[background-color,scale] duration-150 hover:bg-red-600/90 active:scale-[0.96] motion-reduce:transition-none dark:bg-red-400 dark:text-red-950 dark:hover:bg-red-400/90"
                     : inkButton,
-                  "flex h-8 items-center rounded-sm px-3.5 text-xs font-medium whitespace-nowrap",
+                  "aui-press flex h-8 items-center rounded-sm px-3.5 text-xs font-medium whitespace-nowrap",
                 )}
               >
                 {allowOnceLabel}
@@ -192,7 +192,7 @@ export function ApprovalCard({
             ref={receiptRef}
             tabIndex={-1}
             role="status"
-            className="fade-in animate-in text-muted-foreground flex items-center gap-2 text-xs duration-300 motion-reduce:animate-none"
+            className="aui-enter-soft text-muted-foreground flex items-center gap-2 text-xs"
           >
             {state === "running" ? (
               <>

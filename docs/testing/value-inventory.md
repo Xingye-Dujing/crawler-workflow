@@ -3,10 +3,10 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**506**
-- 用例（定义数，参数化会展开成更多次运行）：**9030**
+- 文件：**507**
+- 用例（定义数，参数化会展开成更多次运行）：**9038**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
-- 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
+- 带 skip/skipif 标记的用例：**11**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
 
 ## 无断言的用例
@@ -356,6 +356,7 @@
 | `tests/unit/frontend/test_ai2_dock.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_embed.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_host.py` | 2 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_ai2_motion.py` | 8 | 0 | 1 | 0 |
 | `tests/unit/frontend/test_ai2_style.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_transcript.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_accounts.py` | 20 | 0 | 0 | 0 |

@@ -1,8 +1,23 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { cn } from "@/lib/utils";
-import { mono, ShimmerLabel } from "./surfaces";
+import { elapsedLabel } from "@/motion";
+import { mono } from "./surfaces";
+
+/** A wait is easier to sit through when it is measured. Nothing is invented: the number is the
+ *  time since this indicator mounted, and it only appears once the wait is longer than a blink. */
+function useElapsed(): string {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, []);
+  return elapsedLabel(seconds);
+}
 
 export function ThinkingIndicator({
   label,
@@ -13,9 +28,14 @@ export function ThinkingIndicator({
   label: string;
   elapsed?: string;
 }) {
+  const measured = useElapsed();
+  const time = elapsed ?? measured;
+
   return (
     <div
       data-slot="thinking-indicator"
+      role="status"
+      aria-live="polite"
       className={cn(
         "text-muted-foreground flex items-center gap-2.5 text-sm",
         className,
@@ -23,23 +43,24 @@ export function ThinkingIndicator({
 
       {...props}
     >
+      <span aria-hidden className="aui-trace text-foreground/55" />
       <span
-        aria-hidden
-        className="bg-muted-foreground/60 size-1.5 shrink-0 animate-pulse rounded-full motion-reduce:animate-none"
-      />
-      <ShimmerLabel
         key={label}
-        className="fade-in slide-in-from-bottom-1 animate-in relative inline-block min-w-0 truncate leading-tight duration-300"
+        className="aui-enter-soft shimmer relative inline-block min-w-0 truncate leading-tight text-foreground/70 [--shimmer-speed:90]"
       >
         {label}
-      </ShimmerLabel>
-      {elapsed !== undefined && (
+      </span>
+      {time ? (
         <span
-          className={cn(mono, "text-muted-foreground shrink-0 tabular-nums")}
+          aria-hidden
+          className={cn(
+            mono,
+            "text-muted-foreground/70 shrink-0 tabular-nums",
+          )}
         >
-          {elapsed}
+          {time}
         </span>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -257,6 +257,11 @@ repository root.
   (`/api/workflow/validate` → one `WorkflowEngine` body); the panel asks `Capabilities` only to render, and refuses to
   guess when the matrix has not loaded. A stored value off the option list shows as itself
   (`selectOptionTags`/`boolParam`), never option #0.
+- **A chat animates four moments, not every token**: send, wait, stream, settle. The wait is one moving ink trace plus a
+  real elapsed number (no spinner stacked with dots); the caret follows the last text part and disappears when a tool
+  card follows; completion stops the ambient motion before the action bar enters. Curves, durations and stagger come
+  from `ai_ui/src/styles.css` (`--motion-*`), and `prefers-reduced-motion` keeps only the fade. `shimmer` is a
+  `tw-shimmer` utility: without its `@import` the class exists and the effect does not.
 - **Six frontend rules, each costing a feature:** (1) `if (window.X)` can't see a top-level `const X` — guard or export it;
   (2) the DOM stub's matcher is real — never fabricate a child a query finds nothing for; (3) a wrapper must forward its
   arguments (an empty list acts on the *previous* selection); (4) `onclick="fn('…')"` spans two grammars — `attrJsArg`

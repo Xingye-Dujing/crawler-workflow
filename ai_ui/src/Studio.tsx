@@ -177,9 +177,9 @@ export function Studio({
       role="dialog"
       aria-modal="true"
       aria-label={t('ai.studioTitle')}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
+      className="aui-fade-in fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
     >
-      <div className="border-border bg-card flex max-h-[88vh] w-[min(94vw,760px)] flex-col rounded-lg border shadow-(--shadow)">
+      <div className="border-border bg-card aui-enter flex max-h-[88vh] w-[min(94vw,760px)] flex-col rounded-lg border shadow-(--shadow)">
         <div className="border-border flex shrink-0 items-center gap-2 border-b px-3 py-2">
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-medium">{t('ai.studioTitle')}</div>

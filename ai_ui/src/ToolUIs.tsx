@@ -51,7 +51,7 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
       text: question.prompt ?? question.question ?? '',
     }))
     return (
-      <div className="border-border bg-card overflow-hidden rounded-lg border">
+      <div className="border-border bg-card aui-enter overflow-hidden rounded-lg border">
         {prompts.map((prompt, index) => (
           <div key={index} className="px-3 py-2">
             {prompt.header ? <div className="text-muted-foreground text-[11px]">{prompt.header}</div> : null}
@@ -82,7 +82,7 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
   }
 
   return (
-    <div data-slot="question-card" className="border-border bg-card flex w-full max-w-md flex-col gap-3 rounded-lg border p-3">
+    <div data-slot="question-card" className="border-border bg-card aui-enter flex w-full max-w-md flex-col gap-3 rounded-lg border p-3">
       {questions.map((question) => {
         const answer = answers[question.id] || {}
         const chosen = new Set(answer.optionIds || [])
@@ -91,15 +91,15 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
           <div key={question.id} className="flex flex-col gap-2">
             {question.header ? <div className="text-muted-foreground text-xs">{question.header}</div> : null}
             <div className="text-[13px] leading-5">{prompt}</div>
-            <div className="flex flex-col gap-1">
+            <div className="aui-stagger flex flex-col gap-1">
               {(question.options || []).map((option) => (
                 <button
                   key={option.id}
                   type="button"
                   className={
-                    'rounded-md border px-2.5 py-1.5 text-start text-[13px] transition-colors ' +
+                    'aui-press rounded-md border px-2.5 py-1.5 text-start text-[13px] transition-[background-color,border-color,box-shadow,transform] duration-150 ' +
                     (chosen.has(option.id)
-                      ? 'border-foreground/40 bg-foreground/[0.06]'
+                      ? 'border-foreground/40 bg-foreground/[0.06] shadow-[inset_2px_0_0_var(--ink)]'
                       : 'border-border hover:bg-foreground/[0.04]')
                   }
                   onClick={() => {
@@ -143,7 +143,7 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
       })}
       <button
         type="button"
-        className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] self-end rounded-md border px-3 py-1 text-[12px] disabled:opacity-40"
+        className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] aui-press self-end rounded-md border px-3 py-1 text-[12px] disabled:opacity-40"
         disabled={!ready || busy}
         onClick={() => void submit()}
       >
@@ -269,13 +269,13 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
     }
   }
   return (
-    <div className="my-2 flex w-full max-w-sm flex-col gap-2">
+    <div className="aui-enter-soft my-2 flex w-full max-w-sm flex-col gap-2">
       <ArtifactCard
         title={title}
         meta={has(`ai.artifactKind.${kind}`) ? t(`ai.artifactKind.${kind}`) : has(`ai.ref.${kind}`) ? t(`ai.ref.${kind}`) : kind}
       />
       {/* One line: each action keeps its own words, and the row spends the rest on the status. */}
-      <div className="flex items-center gap-2 overflow-hidden [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+      <div className="aui-stagger flex items-center gap-2 overflow-hidden [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <button
           type="button"
           className="border-border text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs"

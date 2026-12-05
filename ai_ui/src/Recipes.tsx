@@ -59,20 +59,20 @@ export function RecipeStrip({ session }: { session: Session }) {
   return (
     <div
       data-slot="recipe-strip"
-      className="border-border bg-card flex flex-col gap-1 rounded-sm border px-2 py-1.5"
+      className="border-border bg-card aui-enter-soft flex flex-col gap-1 rounded-sm border px-2 py-1.5"
     >
       <div className="flex items-center gap-2 text-[11px]">
         <span className="font-medium">{recipe.title}</span>
         <span className="text-muted-foreground">{t('ai.recipe.progress', { index, total })}</span>
         <button
           type="button"
-          className="border-border hover:bg-foreground/[0.06] ms-auto rounded-sm border px-2 py-0.5"
+          className="border-border hover:bg-foreground/[0.06] aui-press ms-auto rounded-sm border px-2 py-0.5"
           onClick={() => void skip()}
         >
           {t('ai.recipe.skip')}
         </button>
       </div>
-      <div className="flex flex-wrap gap-1">
+      <div className="aui-stagger flex flex-wrap gap-1">
         {recipe.steps.map((step, position) => {
           const status = String(step.status || 'pending')
           const tone =

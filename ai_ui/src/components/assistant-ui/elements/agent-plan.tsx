@@ -31,7 +31,7 @@ export function AgentPlan({
   return (
     <div
       data-slot="agent-plan"
-      className={cn("flex w-full max-w-sm flex-col gap-3 rounded-sm border border-border/60 p-3", className)}
+      className={cn("aui-enter flex w-full max-w-sm flex-col gap-3 rounded-sm border border-border/60 p-3", className)}
 
       {...props}
     >
@@ -52,11 +52,11 @@ export function AgentPlan({
       >
         <span
           aria-hidden
-          className="bg-(--accent) block h-full rounded-full transition-[width] duration-500 forced-color-adjust-none motion-reduce:transition-none"
+          className="bg-(--accent) block h-full rounded-full transition-[width] duration-[var(--motion-dur-space)] ease-[var(--motion-ease-out)] forced-color-adjust-none motion-reduce:transition-none"
           style={{ width: `${progress}%` }}
         />
       </div>
-      <ul className="flex flex-col gap-2.5">
+      <ul className="aui-stagger flex flex-col gap-2.5">
         {steps.map((step, i) => {
           const item = typeof step === "string" ? { label: step } : step;
           const done = allDone || i < completed;

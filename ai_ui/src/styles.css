@@ -8,6 +8,9 @@
  * island's own classes, this only decides the panel's own markup.
  */
 @import 'tailwindcss/theme.css';
+/* The one shimmer implementation the elements name. It was a dependency without an import, so
+ * every `shimmer` label rendered as static text; the utility is now actually emitted. */
+@import 'tw-shimmer';
 
 @tailwind utilities important;
 
@@ -69,6 +72,284 @@
   --aui-border: var(--line);
   --aui-muted: var(--text-dim);
   --aui-surface: var(--panel);
+}
+
+/* ─── Motion ───────────────────────────────────────────────────────────────
+ * Four moments, one treatment each: send, wait, stream, settle. The curves are the product's
+ * own, not a second motion language: a spring for anything that responds to a hand (press,
+ * card, chip) and an ease-out for anything that only arrives (a message, a row). Durations are
+ * short on purpose; a chat is read, not watched. The curves and durations live here once, so a
+ * later surface reuses an existing token instead of inventing another bounce.
+ */
+:root {
+  --motion-spring: cubic-bezier(0.2, 1.2, 0.3, 1);
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --motion-dur-micro: 140ms;
+  --motion-dur-enter: 240ms;
+  --motion-dur-space: 360ms;
+  --motion-stagger: 32ms;
+}
+
+@keyframes aui-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.997);
+    filter: blur(2px);
+  }
+  60% {
+    filter: blur(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes aui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes aui-enter-soft {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes aui-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes aui-rule {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes aui-caret {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  46%,
+  100% {
+    opacity: 0.12;
+  }
+}
+
+@keyframes aui-trace {
+  0% {
+    transform: translateX(-120%) scaleX(0.35);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(220%) scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes aui-badge-pop {
+  0% {
+    transform: scale(0.5);
+  }
+  65% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.aui-enter {
+  animation: aui-enter var(--motion-dur-enter) var(--motion-spring) both;
+}
+
+.aui-enter-soft {
+  animation: aui-enter-soft var(--motion-dur-enter) var(--motion-ease-out) both;
+}
+
+.aui-fade-in {
+  animation: aui-fade-in var(--motion-dur-enter) var(--motion-ease-out) both;
+}
+
+.aui-slide-in {
+  animation: aui-slide-in var(--motion-dur-enter) var(--motion-ease-out) both;
+}
+
+.aui-rule {
+  animation: aui-rule 260ms var(--motion-ease-out) both;
+  transform-origin: top;
+}
+
+/* Staggered children arrive in reading order. Only mount-time; a later token does not replay it
+ * because React keeps the node. */
+.aui-stagger > * {
+  animation: aui-enter-soft var(--motion-dur-enter) var(--motion-ease-out) both;
+}
+.aui-stagger > :nth-child(2) {
+  animation-delay: calc(var(--motion-stagger) * 1);
+}
+.aui-stagger > :nth-child(3) {
+  animation-delay: calc(var(--motion-stagger) * 2);
+}
+.aui-stagger > :nth-child(4) {
+  animation-delay: calc(var(--motion-stagger) * 3);
+}
+.aui-stagger > :nth-child(5) {
+  animation-delay: calc(var(--motion-stagger) * 4);
+}
+.aui-stagger > :nth-child(n + 6) {
+  animation-delay: calc(var(--motion-stagger) * 5);
+}
+
+/* Press feedback: one spring for the controls that opt in, never a bounce loop. */
+.aui-press {
+  transition:
+    transform var(--motion-dur-micro) var(--motion-spring),
+    background-color var(--motion-dur-micro) ease,
+    border-color var(--motion-dur-micro) ease,
+    color var(--motion-dur-micro) ease,
+    opacity var(--motion-dur-micro) ease;
+}
+.aui-press:active {
+  transform: scale(0.94);
+}
+
+/* The composer's one moving line: a hairline that draws under the field on focus, so the
+ * eyedrop of attention is not a glow around the whole panel. */
+[data-slot='aui_composer-shell'] {
+  position: relative;
+}
+[data-slot='aui_composer-shell']::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--composer-padding);
+  bottom: -1px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.55;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-dur-enter) var(--motion-ease-out);
+  pointer-events: none;
+}
+[data-slot='aui_composer-shell']:focus-within::after {
+  transform: scaleX(1);
+}
+
+/* The stream's caret is the only moving mark inside the answer; it stops the instant the turn
+ * settles. It reaches the last paragraph of the last text part, never a tool card below it. */
+[data-streaming='true'] > .aui-md:last-child > :is(p, li, h1, h2, h3, h4, h5, h6):last-child::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-inline-start: 2px;
+  vertical-align: -0.14em;
+  background: currentColor;
+  opacity: 0.65;
+  animation: aui-caret 1s steps(2, jump-none) infinite;
+}
+
+/* The waiting mark: a short ink stroke with a dot travelling through it. One indicator, not a
+ * spinner plus dots plus a shimmer. The width is fixed so the label never shifts. */
+.aui-trace {
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 2px;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: color-mix(in oklab, currentColor 18%, transparent);
+}
+.aui-trace::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 8px;
+  background: currentColor;
+  border-radius: inherit;
+  animation: aui-trace 1.5s var(--motion-ease-in-out) infinite;
+}
+
+/* A new count on a bell pops once, then rests. */
+.aui-badge {
+  animation: aui-badge-pop 320ms var(--motion-spring) both;
+}
+
+/* Headline buttons answer a press with the same small give as the composer. */
+.cixi-ai-root header button {
+  transition:
+    transform var(--motion-dur-micro) var(--motion-spring),
+    background-color var(--motion-dur-micro) ease,
+    color var(--motion-dur-micro) ease;
+}
+.cixi-ai-root header button:active {
+  transform: scale(0.92);
+}
+
+/* The transcript's scroll follows the live edge only when the reader has not taken it away.
+ * Smooth scrolling is a motion too, and reduced motion turns it off. */
+[data-slot='aui_thread-viewport'] {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aui-enter,
+  .aui-enter-soft,
+  .aui-fade-in,
+  .aui-slide-in,
+  .aui-rule,
+  .aui-stagger > *,
+  .aui-badge,
+  .aui-trace::after,
+  [data-streaming='true'] > .aui-md:last-child > :is(p, li, h1, h2, h3, h4, h5, h6):last-child::after {
+    animation: none !important;
+  }
+
+  .aui-enter,
+  .aui-enter-soft,
+  .aui-fade-in,
+  .aui-slide-in,
+  .aui-stagger > * {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  [data-slot='aui_thread-viewport'] {
+    scroll-behavior: auto;
+  }
+
+  [data-slot='aui_composer-shell']::after {
+    transition: none;
+  }
 }
 
 html,

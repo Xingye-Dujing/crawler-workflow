@@ -16,7 +16,6 @@ import {
   HistoryIcon,
   KeyRoundIcon,
   LayoutGridIcon,
-  Loader2Icon,
   Maximize2Icon,
   Minimize2Icon,
   PinIcon,
@@ -172,16 +171,16 @@ export default function App() {
 
   const Welcome = useMemo(
     () => () => (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-10 text-center">
+      <div className="aui-stagger mx-auto flex max-w-md flex-col items-center gap-3 py-10 text-center">
         <SparklesIcon className="text-muted-foreground size-6" strokeWidth={1.2} />
         <div className="text-base font-medium">{t('ai.welcomeTitle')}</div>
         <p className="text-muted-foreground text-[13px] leading-6">{t('ai.welcomeBody')}</p>
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="aui-stagger flex flex-wrap justify-center gap-2">
           {(session.bootstrap?.skills || []).slice(0, 4).map((skill) => (
             <button
               key={skill.id}
               type="button"
-              className="border-border text-muted-foreground hover:text-foreground rounded-sm border px-3 py-1 text-xs"
+              className="border-border text-muted-foreground hover:text-foreground aui-press rounded-sm border px-3 py-1 text-xs"
               onClick={() => session.updateConfig({ skills: [skill.id] })}
             >
               {skillName(skill)}
@@ -230,7 +229,7 @@ export default function App() {
           >
             <BellIcon className="size-4" strokeWidth={1.4} />
             {monitors.events.length ? (
-              <span className="bg-(--accent) text-background absolute -end-0.5 -top-0.5 min-w-3 rounded-full px-0.5 text-center text-[9px] leading-3">
+              <span className="aui-badge bg-(--accent) text-background absolute -end-0.5 -top-0.5 min-w-3 rounded-full px-0.5 text-center text-[9px] leading-3">
                 {monitors.events.length}
               </span>
             ) : null}
@@ -310,9 +309,10 @@ export default function App() {
         </header>
 
         {session.error ? (
-          <div className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 border-b px-3 py-2 text-xs">
+          <div className="border-destructive/40 bg-destructive/5 text-destructive aui-enter relative flex items-start gap-2 overflow-hidden border-b px-3 py-2 text-xs">
+            <span aria-hidden className="aui-rule pointer-events-none absolute inset-y-0 start-0 w-0.5 bg-current opacity-60" />
             <span className="flex-1 whitespace-pre-wrap">{session.error}</span>
-            <button type="button" onClick={() => session.clearError()} aria-label="dismiss">
+            <button type="button" className="aui-press" onClick={() => session.clearError()} aria-label="dismiss">
               <XIcon className="size-3.5" />
             </button>
           </div>
@@ -320,7 +320,10 @@ export default function App() {
 
         <div className="cixi-ai-body">
           {sessionsOpen ? (
-            <aside className="border-border bg-card flex w-56 shrink-0 flex-col overflow-y-auto border-e p-2">
+            <aside
+              data-slot="ai-sessions"
+              className="aui-slide-in border-border bg-card flex w-56 shrink-0 flex-col overflow-y-auto border-e p-2"
+            >
               <ThreadList />
               <ArchivedSessions />
             </aside>
@@ -494,9 +497,9 @@ function ComposerControls({
         </button>
       ) : null}
       {session.running ? (
-        <span className="text-muted-foreground ms-auto inline-flex items-center gap-1 text-[11px]">
-          <Loader2Icon className="size-3 animate-spin" />
-          {session.stopping ? t('ai.stopping') : t('ai.answering')}
+        <span role="status" className="text-muted-foreground ms-auto inline-flex items-center gap-1.5 text-[11px]">
+          <span aria-hidden className="aui-trace text-foreground/45" />
+          <span className="shimmer [--shimmer-speed:90]">{session.stopping ? t('ai.stopping') : t('ai.answering')}</span>
         </span>
       ) : null}
       </div>

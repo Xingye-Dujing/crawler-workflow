@@ -138,7 +138,7 @@ const AttachmentUI: FC = () => {
           className={cn(
             "aui-attachment-root relative",
             isComposer &&
-              "animate-in fade-in-0 zoom-in-95 duration-200 motion-reduce:animate-none",
+              "aui-enter-soft",
             isImage &&
               !isComposer &&
               "aui-attachment-root-message only:*:first:size-24",
@@ -255,7 +255,7 @@ export const ComposerAddAttachment: FC = () => {
           side="bottom"
           variant="ghost"
           size="icon"
-          className="aui-composer-add-attachment text-muted-foreground hover:text-foreground hover:bg-muted-foreground/15 dark:border-muted-foreground/15 dark:hover:bg-muted-foreground/30 size-7 rounded-sm active:scale-[0.96] motion-reduce:transition-none"
+          className="aui-composer-add-attachment aui-press text-muted-foreground hover:text-foreground hover:bg-muted-foreground/15 dark:border-muted-foreground/15 dark:hover:bg-muted-foreground/30 size-7 rounded-sm"
           aria-label={t("ai.attach")}
         />
       }

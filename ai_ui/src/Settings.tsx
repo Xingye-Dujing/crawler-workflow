@@ -95,9 +95,9 @@ export function SettingsPanel({ session, onClose }: { session: Session; onClose:
       data-slot="settings-panel"
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
+      className="aui-fade-in fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
     >
-      <div className="border-border bg-card flex max-h-[88vh] w-[min(94vw,460px)] flex-col gap-3 overflow-y-auto rounded-lg border p-4 shadow-(--shadow)">
+      <div className="border-border bg-card aui-enter flex max-h-[88vh] w-[min(94vw,460px)] flex-col gap-3 overflow-y-auto rounded-lg border p-4 shadow-(--shadow)">
         <div className="flex items-center justify-between">
           <div>
             <div className="text-sm font-medium">{t('ai.settingsTitle')}</div>
