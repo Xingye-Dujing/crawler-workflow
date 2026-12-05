@@ -281,12 +281,21 @@ export function fromStored(messages: StoredMessage[]): Item[] {
         .filter((block) => block.type === 'text')
         .map((block) => String(block.text || ''))
         .join('')
-      const files = ((message.meta?.attachments as { name?: string }[]) || []).map((file) => String(file.name || ''))
+      // The engine writes an attachment as its own block (`{name, file_id, image, text}`) in the
+      // turn's user row; an older shape kept the names in `meta.attachments`. Read both, or a
+      // reloaded turn looks like it was sent without the file the model received.
+      const blockFiles = blocks
+        .filter((block) => !block.type && typeof block.name === 'string')
+        .map((block) => String(block.name || ''))
+      const metaFiles = ((message.meta?.attachments as { name?: string }[]) || []).map((file) =>
+        String(file.name || ''),
+      )
+      const files = [...blockFiles, ...metaFiles].filter(Boolean)
       items.push({
         kind: 'user',
         id: String(message.id),
         text,
-        files: files.filter(Boolean),
+        files: [...new Set(files)],
         monitorEvent: String(message.meta?.monitor_event || ''),
       })
       continue

@@ -124,6 +124,22 @@ check(legacyTools[0].id === 'call-4', 'the folded card keeps the id the answer a
 check(legacyTools[0].pendingId === 'ask_12', 'the folded card carries the pending call');
 check(legacyTools[0].result !== undefined, 'the answer read from an old transcript still shows');
 
+/* 4. A turn's user row writes each attachment as its own block, not in meta: the bubble must
+   still name what was sent after a reload. */
+const withFile = fromStored([
+    {
+        id: 'u3',
+        role: 'user',
+        blocks: [
+            { type: 'text', text: '看看这份文件' },
+            { name: 'README.md', text: '# 采析绘', image: '', file_id: 'file_1' },
+        ],
+    },
+]);
+check(withFile[0].kind === 'user', 'the user row is one item');
+check(withFile[0].files.length === 1, 'the file the model received is one attachment');
+check(withFile[0].files[0] === 'README.md', 'the bubble names the sent file');
+
 if (failures.length) {
     console.error(JSON.stringify({ ok: false, failures }, null, 2));
     process.exit(1);

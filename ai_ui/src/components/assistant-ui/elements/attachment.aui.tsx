@@ -126,6 +126,11 @@ const AttachmentUI: FC = () => {
     errorMessage,
   } = useAttachmentState();
 
+  // A sent document shows its name, not just an anonymous icon: the message bubble must say what
+  // travelled with the turn, and a tooltip is not visible until the pointer finds it. Images stay
+  // thumbnails; a composer attachment stays the removable tile the composer's row expects.
+  const showFileChip = !isComposer && !isImage;
+
   return (
     <TooltipProvider>
       <Tooltip>
@@ -144,7 +149,10 @@ const AttachmentUI: FC = () => {
               render={
                 <div
                   className={cn(
-                    "aui-attachment-tile bg-muted hover:after:bg-foreground/10 focus-visible:ring-ring/50 relative size-14 overflow-hidden rounded-sm transition-transform outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:transition-colors after:ring-inset focus-visible:ring-1 motion-reduce:transition-none dark:after:ring-white/10",
+                    "aui-attachment-tile bg-muted hover:after:bg-foreground/10 focus-visible:ring-ring/50 relative overflow-hidden rounded-sm transition-transform outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:transition-colors after:ring-inset focus-visible:ring-1 motion-reduce:transition-none dark:after:ring-white/10",
+                    showFileChip
+                      ? "flex h-8 w-fit max-w-[16rem] items-center gap-2 px-2.5"
+                      : "size-14",
                     src
                       ? "cursor-zoom-in active:scale-[0.96]"
                       : "cursor-default",
@@ -163,7 +171,14 @@ const AttachmentUI: FC = () => {
                 />
               }
             >
-              <AttachmentThumb src={src} />
+              {showFileChip ? (
+                <>
+                  <FileText className="aui-attachment-tile-fallback-icon text-muted-foreground size-3.5 shrink-0 stroke-[1.5]" />
+                  <span className="truncate text-xs">{name}</span>
+                </>
+              ) : (
+                <AttachmentThumb src={src} />
+              )}
               {isUploading && (
                 <div
                   aria-hidden="true"
