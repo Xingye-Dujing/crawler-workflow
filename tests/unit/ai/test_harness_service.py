@@ -233,6 +233,58 @@ def test_a_second_turn_is_refused_while_one_is_running(tmp_path):
     assert service.turn('第三句') is not None
 
 
+def test_a_tool_can_report_progress_into_the_turn_stream(tmp_path):
+    from ai.types import ToolSpec
+    from ai_host.harness.progress import reporter_for
+    from ai_host.harness.tools import build_all
+
+    assert reporter_for('outside') is None, 'no graph run means no writer'
+
+    def working(args, ctx):
+        ctx['report'](stage='working', done=1, total=2, note='一行输出')
+        return {'ok': True}
+
+    tool = build_all(
+        {
+            'working_note': ToolSpec(
+                'working_note',
+                'report while working',
+                {'type': 'object', 'properties': {'x': {'type': 'string'}}},
+                handler=working,
+            )
+        }
+    )
+    replies = [
+        AIMessage(content='', tool_calls=[{'name': 'working_note', 'args': {'x': '1'}, 'id': 'c1'}]),
+        AIMessage(content='完成'),
+    ]
+    service, _store = _stack(tmp_path, replies, tool)
+    events = list(service.turn('开始'))
+    progress = [event for event in events if event['type'] == 'tool_progress']
+    assert progress and progress[0]['tool'] == 'working_note'
+    assert progress[0]['done'] == 1 and progress[0]['total'] == 2
+    assert progress[0]['note'] == '一行输出'
+    assert events[-1]['type'] == 'done'
+
+
+def test_a_turn_reports_its_token_usage(tmp_path):
+    replies = [
+        AIMessage(
+            content='完成',
+            usage_metadata={'input_tokens': 10, 'output_tokens': 5, 'total_tokens': 15},
+        )
+    ]
+    service, store = _stack(tmp_path, replies, [])
+    events = list(service.turn('hello'))
+    usage = next(event for event in events if event['type'] == 'usage')['usage']
+    assert usage['prompt_tokens'] == 10 and usage['completion_tokens'] == 5
+    assert usage['total_tokens'] == 15
+    totals = store.token_usage(account='default', conversation_id=service.conversation_id)
+    assert totals['tokens'] == 15
+    message = store.list_messages(service.conversation_id)[-1]
+    assert message['meta']['usage']['total_tokens'] == 15, 'the receipt survives a reload'
+
+
 def test_a_failed_model_call_settles_the_turn_instead_of_crashing_the_stream(tmp_path):
     """The gateway's 401 used to escape as HTTP 500 with no event; the turn must end interrupted
     and keep the catalogue's sentence, so the panel can show what the provider said."""

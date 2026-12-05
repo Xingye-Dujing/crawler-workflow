@@ -67,6 +67,7 @@ class HarnessService:
         model: str = '',
         title: str = '',
         max_tool_result_chars: int = 0,
+        context_window: int = 0,
         bind_account=None,
         lang: str = '',
     ):
@@ -79,6 +80,7 @@ class HarnessService:
         self.title = str(title or '')
         self.runner = None
         self.max_tool_result_chars = int(max_tool_result_chars or 0)
+        self.context_window = int(context_window or 0)
         #: A turn is driven on its own thread; that thread does not inherit the request's account
         #: or language, so whoever starts it passes the host's binder here.
         self._bind_account = bind_account
@@ -90,6 +92,7 @@ class HarnessService:
             self.graph,
             self.thread_id,
             max_tool_result_chars=self.max_tool_result_chars,
+            context_window=self.context_window,
             guidance=(self.store, projector.turn_id),
             turn_id=projector.turn_id,
             tool_context=tool_context,

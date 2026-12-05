@@ -54,6 +54,7 @@ class Projector:
         self.title = str(title or '')
         self.provider = str(provider or '')
         self.model = str(model or '')
+        self._usage: dict | None = None
         #: ``None`` means "this caller has no opinion" (a retry or a resumed card): the conversation
         #: keeps the project it was opened in. A string is the tag a NEW conversation gets, and the
         #: tag an existing one must already have.
@@ -179,6 +180,19 @@ class Projector:
                         'pending_id': call_id,
                     }
                 )
+        elif kind == 'usage':
+            usage = dict(event.get('usage') or {})
+            self._usage = usage
+            self.store.record_usage(
+                self.account,
+                self.conversation_id,
+                self.provider,
+                self.model,
+                prompt=int(usage.get('prompt_tokens') or 0),
+                completion=int(usage.get('completion_tokens') or 0),
+                cached=int(usage.get('cached_tokens') or 0),
+                reasoning=int(usage.get('reasoning_tokens') or 0),
+            )
         elif kind == 'paused':
             self._write_message()
             self.store.set_turn_state(self.turn_id, 'awaiting_user')
@@ -242,6 +256,7 @@ class Projector:
             self.turn_id,
             'assistant',
             self._blocks,
+            meta={'usage': self._usage} if self._usage else None,
             status='done',
         )
         self._message_written = True

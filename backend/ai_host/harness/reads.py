@@ -47,7 +47,10 @@ class WorkspaceReads:
         return store.steps(turn_id) if store.get_turn(turn_id, account or self._account) else []
 
     def pending(self, conversation_id: str, account: str = '') -> list[dict]:
-        return self._store_for_reads().pending_calls(conversation_id, account or self._account)
+        store = self._store_for_reads()
+        if not conversation_id:
+            return store.pending_calls_all(account or self._account)
+        return store.pending_calls(conversation_id, account or self._account)
 
     def inbox(self, conversation_id: str, account: str = '') -> list[dict]:
         return self._store_for_reads().inbox(conversation_id, account or self._account)

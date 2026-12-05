@@ -32,6 +32,7 @@ import {
 } from "@assistant-ui/react";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
+import type { ToolProgress } from "@/model";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import {
   CollapsibleRoot as Collapsible,
@@ -145,6 +146,7 @@ function ToolFallbackTrigger({
   status,
   isError,
   responseDeliveryStatus,
+  progress,
   className,
   ...props
 }: React.ComponentProps<typeof CollapsibleTrigger> & {
@@ -152,6 +154,7 @@ function ToolFallbackTrigger({
   status?: ToolCallMessagePartStatus;
   isError?: ToolCallMessagePart["isError"];
   responseDeliveryStatus?: ToolCallMessagePart["responseDeliveryStatus"];
+  progress?: ToolProgress;
 }) {
   const reportedType = status?.type ?? "complete";
   const statusType =
@@ -201,6 +204,29 @@ function ToolFallbackTrigger({
       >
         {label}: <b>{toolName}</b>
       </span>
+      {isRunning && progress ? (
+        <span
+          data-slot="tool-progress"
+          className="text-muted-foreground/75 flex max-w-48 min-w-0 items-center gap-1.5 text-[10.5px]"
+        >
+          {typeof progress.total === "number" && progress.total > 0 ? (
+            <span className="bg-foreground/10 relative h-0.5 w-12 overflow-hidden rounded-full">
+              <span
+                className="bg-foreground/45 absolute inset-y-0 start-0 transition-[width] duration-(--motion-dur-space) ease-[var(--motion-ease-out)] motion-reduce:transition-none"
+                style={{
+                  width: `${Math.min(100, Math.round(((progress.done || 0) / progress.total) * 100))}%`,
+                }}
+              />
+            </span>
+          ) : null}
+          {progress.stage && progress.stage !== "stdout" ? (
+            <span className="shrink-0">{progress.stage}</span>
+          ) : null}
+          {progress.note ? (
+            <span className="min-w-0 truncate">{progress.note}</span>
+          ) : null}
+        </span>
+      ) : null}
       <ToolFallbackDuration />
       <ChevronDownIcon
         data-slot="tool-fallback-trigger-chevron"
@@ -1239,19 +1265,22 @@ function ToolFallbackApprovalImpl({
   );
 }
 
-const ToolFallbackImpl: ToolCallMessagePartComponent = ({
-  toolName,
-  argsText,
-  result,
-  isError,
-  status,
-  responseDeliveryStatus,
-  addResult,
-  resume,
-  interrupt,
-  approval,
-  respondToApproval,
-}) => {
+const ToolFallbackImpl: ToolCallMessagePartComponent = (part) => {
+  const {
+    toolName,
+    argsText,
+    result,
+    isError,
+    status,
+    responseDeliveryStatus,
+    addResult,
+    resume,
+    interrupt,
+    approval,
+    respondToApproval,
+  } = part;
+  const progress = (part as ToolCallMessagePartProps & { progress?: ToolProgress })
+    .progress;
   const isCancelled =
     status?.type === "incomplete" && status.reason === "cancelled";
   const isRequiresAction = status?.type === "requires-action";
@@ -1299,6 +1328,7 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
         status={status}
         isError={isError}
         responseDeliveryStatus={responseDeliveryStatus}
+        progress={progress}
       />
       <ToolFallbackContent>
         <ToolFallbackError status={status} />

@@ -20,6 +20,7 @@ export type Block =
       endedAt?: number
       questions?: unknown[]
       pending?: boolean
+      progress?: ToolProgress
       //: The pending call the answer is addressed to. The card's block keeps the model's tool-call
       //: id (that is the id its tool_result carries), while the answer names the interrupted call.
       pendingId?: string
@@ -30,6 +31,12 @@ export type Block =
   | { type: 'error'; text: string }
 
 export type PlanStep = { title?: string; status?: string }
+export type ToolProgress = {
+  stage?: string
+  done?: number
+  total?: number
+  note?: string
+}
 export type Artifact = {
   id?: string
   kind?: string
@@ -56,6 +63,7 @@ export type Item =
       status: 'running' | 'paused' | 'done' | 'error' | 'interrupted'
       error?: string
       usage?: Record<string, number>
+      contextWindow?: number
       model?: string
       skills?: string[]
       stopReason?: string
@@ -94,6 +102,8 @@ export type PendingQuestion = {
   call_id?: string
   turn_id?: string
   message_id?: string
+  conversation_id?: string
+  conversation_title?: string
   questions: Question[]
 }
 
@@ -178,6 +188,23 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
     block.endedAt = Date.now()
     return
   }
+  if (type === 'tool_progress') {
+    const tool = String(event.tool || '')
+    const block = [...item.blocks]
+      .reverse()
+      .find(
+        (row): row is Extract<Block, { type: 'tool' }> =>
+          row.type === 'tool' && row.name === tool && row.status === 'running',
+      )
+    if (!block) return
+    block.progress = {
+      stage: String(event.stage || '') || undefined,
+      done: typeof event.done === 'number' ? event.done : undefined,
+      total: typeof event.total === 'number' ? event.total : undefined,
+      note: String(event.note || '') || undefined,
+    }
+    return
+  }
   if (type === 'question') {
     const callId = String(event.call_id || event.question_id || '')
     const toolCallId = String(event.tool_call_id || '')
@@ -243,6 +270,7 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
   }
   if (type === 'usage') {
     item.usage = (event.usage as Record<string, number>) || {}
+    item.contextWindow = Number(item.usage.context_window || 0) || undefined
     return
   }
   if (type === 'paused') {
@@ -411,7 +439,9 @@ export function fromStored(messages: StoredMessage[]): Item[] {
     }
     const stopReason = String(message.meta?.stop_reason || '')
     if (stopReason) turn.stopReason = stopReason
-    if (message.usage) turn.usage = message.usage
+    if (message.usage || message.meta?.usage) {
+      turn.usage = (message.usage || message.meta?.usage) as Record<string, number>
+    }
   }
   // One tool_result row belongs to the tool call that asked, wherever the turn stored it.
   for (const [turnId, results] of turnResults) {
@@ -521,6 +551,7 @@ export function toThreadMessage(item: Item): ThreadMessageLike {
         result: block.result,
         isError: block.status === 'failed',
         approval: approvalFor(block),
+        progress: block.progress,
       })
     }
   }

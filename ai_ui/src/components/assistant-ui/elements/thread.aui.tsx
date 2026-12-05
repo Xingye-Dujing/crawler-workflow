@@ -984,6 +984,8 @@ const TurnReceipt: FC<{ messageId: string }> = ({ messageId }) => {
       Number(item.usage?.prompt_tokens || 0) +
         Number(item.usage?.completion_tokens || 0),
   );
+  const window = Number(item.contextWindow || item.usage?.context_window || 0);
+  const context = window > 0 ? Math.round((Number(item.usage?.prompt_tokens || 0) / window) * 100) : 0;
   return (
     <span
       data-slot="turn-receipt"
@@ -1000,6 +1002,7 @@ const TurnReceipt: FC<{ messageId: string }> = ({ messageId }) => {
       {tokens ? (
         <span>{t("ai.tokensUsed", { n: formatTokenCount(tokens) })}</span>
       ) : null}
+      {context ? <span>{t("ai.contextUsed", { n: context })}</span> : null}
     </span>
   );
 };

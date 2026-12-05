@@ -29,6 +29,7 @@ def build(
     use_skills: bool = True,
     permissions: list | None = None,
     middleware: list | None = None,
+    memory: list | None = None,
 ):
     """Compile the harness for one account."""
     root = Path(workspace_dir)
@@ -37,6 +38,8 @@ def build(
 
     rules = list(permissions or [])
     rules.append(FilesystemPermission(operations=['write'], paths=['/skills/**'], mode='deny'))
+    # The store owns memories; the generated file is read-only to the agent.
+    rules.append(FilesystemPermission(operations=['write'], paths=['/memory.md'], mode='deny'))
 
     kwargs = {
         'model': model,
@@ -50,4 +53,6 @@ def build(
     }
     if use_skills:
         kwargs['skills'] = ['./skills/']
+    if memory:
+        kwargs['memory'] = list(memory)
     return create_deep_agent(**kwargs)

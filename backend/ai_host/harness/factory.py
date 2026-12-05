@@ -15,6 +15,7 @@ engine's, and the caller already holds the account-scoped instance.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import sqlite3
 import threading
@@ -27,7 +28,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from runtime import paths
 from surfaces.agent import internal_tools
 
-from ai_host.harness import control, plugins
+from ai_host.harness import control, memory_files, plugins
 from ai_host.harness import skills as skill_files
 from ai_host.harness.errors import HarnessError
 from ai_host.harness.graph import build as build_graph
@@ -126,6 +127,8 @@ def _key_mark(api_key: str) -> str:
 def _graph(account: str, provider_id: str, model: str, model_factory, policy: HarnessPolicy, api_key: str = ''):
     store = store_for(account)
     plugin_tools = plugins.tool_overlay(store, account)
+    memories = store.list_memories(account)
+    memory_digest = hashlib.sha256(memory_files.render(memories).encode('utf-8')).hexdigest()[:16]
     key = (
         account,
         provider_id,
@@ -137,6 +140,7 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
         policy.max_context_chars,
         policy.reasoning_effort,
         policy.thinking,
+        memory_digest,
         # An installed or disabled pack changes the tool list, so it must rebuild the graph; the
         # names are the signature, because a pack cannot change a tool's schema without a reinstall.
         tuple(sorted(plugin_tools)),
@@ -150,6 +154,7 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
     declared = dict(product_skills.all_skills())
     declared.update(plugins.skill_overlay(store, account))
     skill_files.sync(root, declared)
+    memory_path = memory_files.sync(root, memories)
     tools = build_all({**internal_tools(), **plugin_tools}) + control.control_tools()
     graph = build_graph(
         model=model_factory(provider, model),
@@ -160,6 +165,7 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
         interrupt_on={},
         use_skills=True,
         middleware=[GuidanceMiddleware()],
+        memory=[memory_path] if memory_path else None,
     )
     with _LOCK:
         _GRAPHS[key] = graph
@@ -217,6 +223,10 @@ def service(
         )
     )
     graph = _graph(str(account or 'default'), str(provider_id or ''), str(model or ''), factory, policy, api_key)
+    context_window = 0
+    if provider_id:
+        with contextlib.suppress(Exception):
+            context_window = _provider(store_for(account), provider_id, str(account or 'default')).context_window(model)
     return HarnessService(
         store_for(str(account or 'default')),
         graph,
@@ -226,6 +236,7 @@ def service(
         model=model,
         title=title,
         max_tool_result_chars=policy.max_tool_result_chars,
+        context_window=context_window,
         bind_account=bind_account,
         lang=lang,
     )

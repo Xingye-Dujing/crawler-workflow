@@ -38,7 +38,13 @@ def to_tool(spec) -> StructuredTool | None:
         return None
 
     def run(**kwargs):
-        return spec.handler(kwargs, context())
+        from ai_host.harness.progress import reporter_for
+
+        ctx = context()
+        report = reporter_for(spec.name)
+        if report is not None:
+            ctx = {**ctx, 'report': report}
+        return spec.handler(kwargs, ctx)
 
     return StructuredTool.from_function(
         func=run,

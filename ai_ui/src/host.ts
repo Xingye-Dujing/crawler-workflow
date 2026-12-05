@@ -25,7 +25,10 @@ type Page = typeof globalThis & {
     loadFromJSON?: (payload: Record<string, unknown>, options?: { detachFile?: boolean }) => boolean | void
     execute?: () => Promise<unknown>
   }
-  canvas?: { dirty?: boolean }
+  canvas?: {
+    dirty?: boolean
+    serializeDraft?: () => { nodes?: Record<string, unknown>[]; connections?: Record<string, unknown>[] }
+  }
   LayoutStrategy?: { reset?: () => void }
   showDialog?: (options: DialogOptions) => Promise<unknown>
   renderChartPreview?: (result: unknown) => unknown
@@ -52,16 +55,55 @@ function isWorkflow(kind: string): boolean {
   return kind === 'workflow' || kind === 'workflow_draft'
 }
 
-function confirm(host: ArtifactHost): Promise<unknown> {
+function confirm(host: ArtifactHost, message = t('ai.confirmReplaceCanvas')): Promise<unknown> {
   const dialog = host.confirm ?? page().showDialog
   if (!dialog) return Promise.resolve(false)
   return dialog({
-    message: t('ai.confirmReplaceCanvas'),
+    message,
     buttons: [
       { label: t('dialog.cancel'), value: false },
       { label: t('dialog.confirm'), value: true, primary: true },
     ],
   })
+}
+
+/** What applying this workflow would change, from the page's own draft; empty when it cannot tell. */
+function previewWorkflow(payload: Record<string, unknown>): string {
+  const canvas = page().canvas
+  if (!canvas || typeof canvas.serializeDraft !== 'function') return ''
+  let before: { nodes?: Record<string, unknown>[]; connections?: Record<string, unknown>[] }
+  try {
+    before = canvas.serializeDraft() || {}
+  } catch {
+    return ''
+  }
+  const beforeNodes = new Map((before.nodes || []).map((node) => [String(node.id || ''), node]))
+  const afterNodes = new Map(
+    (payload.nodes as Record<string, unknown>[] | undefined || []).map((node) => [String(node.id || ''), node]),
+  )
+  let added = 0
+  let changed = 0
+  for (const [id, node] of afterNodes) {
+    const old = beforeNodes.get(id)
+    if (!old) {
+      added += 1
+      continue
+    }
+    const shape = (row: Record<string, unknown>) =>
+      JSON.stringify({ type: row.type, title: row.title, params: row.params || {} })
+    if (shape(old) !== shape(node)) changed += 1
+  }
+  let removed = 0
+  for (const id of beforeNodes.keys()) if (!afterNodes.has(id)) removed += 1
+  const wireKey = (row: Record<string, unknown>) => `${String(row.from || '')}->${String(row.to || '')}`
+  const beforeWires = new Set((before.connections || []).map(wireKey))
+  const afterWires = new Set(
+    ((payload.connections as Record<string, unknown>[] | undefined) || []).map(wireKey),
+  )
+  let wires = 0
+  for (const key of afterWires) if (!beforeWires.has(key)) wires += 1
+  if (!added && !changed && !removed && !wires) return t('ai.canvasPreviewNone')
+  return t('ai.canvasPreview', { added, changed, removed, wires })
 }
 
 async function applyWorkflow(
@@ -73,7 +115,10 @@ async function applyWorkflow(
   const target = page()
   const workflow = target.workflow
   if (!workflow || typeof workflow.loadFromJSON !== 'function') throw new Error(t('ai.artifactNeedsCanvas'))
-  if (target.canvas?.dirty && !(await confirm(host))) return ''
+  const preview = previewWorkflow(payload)
+  if ((preview || target.canvas?.dirty) && !(await confirm(host, preview || t('ai.confirmReplaceCanvas')))) {
+    return ''
+  }
   let loaded = false
   try {
     loaded = workflow.loadFromJSON(payload, { detachFile: true }) !== false

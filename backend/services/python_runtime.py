@@ -247,7 +247,7 @@ def _decode(data: bytes) -> str:
     return text[:MAX_STDOUT] + t('ai.pythonOutputTruncated')
 
 
-def _pump(stream, sink: dict) -> None:
+def _pump(stream, sink: dict, on_output=None) -> None:
     """Drain one pipe into ``sink``; never let the child block on a full pipe.
 
     A child that writes more than the OS pipe buffer (~64 KB on POSIX, a few KB on Windows)
@@ -263,6 +263,11 @@ def _pump(stream, sink: dict) -> None:
             chunk = stream.read(8192)
             if not chunk:
                 break
+            if on_output is not None:
+                for line in chunk.decode('utf-8', 'replace').splitlines():
+                    line = line.strip()
+                    if line:
+                        on_output(line)
             if size < MAX_CAPTURE_BYTES:
                 take = chunk[: MAX_CAPTURE_BYTES - size]
                 kept.append(take)
@@ -283,6 +288,7 @@ def run_code(
     max_rows: int = MAX_OUTPUT_ROWS,
     label: str = 'script',
     scope: str = '',
+    on_output=None,
 ) -> dict:
     """Run *code* against *rows*; return ``{rows, stdout, stderr, duration_ms, ...}``."""
     from ai.errors import AIError
@@ -339,7 +345,7 @@ def run_code(
         # conversation that asked for it owns it (a chat that ends takes it down).
         process_id = processes.register('python', ' '.join(command), proc, scope=scope)
         readers = [
-            threading.Thread(target=_pump, args=(proc.stdout, sinks[0]), daemon=True),
+            threading.Thread(target=_pump, args=(proc.stdout, sinks[0], on_output), daemon=True),
             threading.Thread(target=_pump, args=(proc.stderr, sinks[1]), daemon=True),
         ]
         for reader in readers:
@@ -417,6 +423,7 @@ def run_script(
     timeout: int = 120,
     cancel_event=None,
     max_rows: int = MAX_OUTPUT_ROWS,
+    on_output=None,
 ) -> dict:
     return run_code(
         str(script.get('code') or ''),
@@ -426,6 +433,7 @@ def run_script(
         cancel_event=cancel_event,
         max_rows=max_rows,
         label=str(script.get('name') or script.get('id') or 'script'),
+        on_output=on_output,
     )
 
 

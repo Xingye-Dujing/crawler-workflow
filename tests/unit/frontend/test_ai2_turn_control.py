@@ -72,3 +72,17 @@ def test_scrolled_up_shows_how_much_arrived():
     assert 'data-slot="aui-new-count"' in thread
     assert 'aui_thread-viewport' in thread, 'the count reads the real viewport'
     assert 'setUnread' in thread and 'seen.current' in thread
+
+
+def test_a_long_tool_reports_bounded_progress():
+    runner = (ROOT / 'backend' / 'ai_host' / 'harness' / 'runner.py').read_text(encoding='utf-8')
+    progress = (ROOT / 'backend' / 'ai_host' / 'harness' / 'progress.py').read_text(encoding='utf-8')
+    model = MODEL.read_text(encoding='utf-8')
+    tool = (SRC / 'components' / 'assistant-ui' / 'elements' / 'tool-fallback.aui.tsx').read_text(encoding='utf-8')
+    assert "'custom'" in runner, 'the runner consumes LangGraph custom events'
+    assert 'tool_progress' in progress and '0.25' in progress, 'progress is throttled, not a token stream'
+    assert "type === 'tool_progress'" in model, 'the panel folds progress into the running tool'
+    assert 'data-slot="tool-progress"' in tool, 'the card draws the stage and the tail'
+    assert 'progress={progress}' in tool
+    py = (ROOT / 'backend' / 'ai' / 'tools' / 'python.py').read_text(encoding='utf-8')
+    assert 'on_output=on_output' in py, 'python_run streams its stdout lines'

@@ -12,6 +12,7 @@ import {
   BellIcon,
   BrainIcon,
   ChevronDownIcon,
+  CircleHelpIcon,
   GlobeIcon,
   HistoryIcon,
   KeyRoundIcon,
@@ -221,6 +222,26 @@ export default function App() {
           >
             <HistoryIcon className="size-4" strokeWidth={1.4} />
           </button>
+          {session.otherPending.length ? (
+            <button
+              type="button"
+              className="hover:bg-foreground/[0.06] relative rounded-md p-1.5"
+              aria-label={t('ai.questionTray')}
+              title={
+                session.otherPending[0]?.conversation_title ||
+                t('ai.questionTray')
+              }
+              onClick={() => {
+                const first = session.otherPending[0]?.conversation_id
+                if (first) void session.openConversation(first)
+              }}
+            >
+              <CircleHelpIcon className="size-4" strokeWidth={1.4} />
+              <span className="aui-badge bg-(--accent) text-background absolute -end-0.5 -top-0.5 min-w-3 rounded-full px-0.5 text-center text-[9px] leading-3">
+                {session.otherPending.length}
+              </span>
+            </button>
+          ) : null}
           <button
             type="button"
             className="hover:bg-foreground/[0.06] relative rounded-md p-1.5"

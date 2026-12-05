@@ -105,6 +105,46 @@ const declined = await applyArtifact({ kind: 'workflow', payload: { nodes: [] },
 check(asked === 1, 'a dirty canvas asks before replacing');
 check(declined === '' && loads === 1, 'a declined confirmation writes nothing');
 
+/* 4b. A clean canvas still shows what the workflow would change, from the page's own draft. */
+let previewMessage = '';
+globalThis.canvas = {
+    dirty: false,
+    serializeDraft: () => ({
+        nodes: [{ id: 'a', type: 'source', title: 'old', params: {} }],
+        connections: [],
+    }),
+};
+await applyArtifact(
+    {
+        kind: 'workflow',
+        payload: {
+            nodes: [
+                { id: 'a', type: 'source', title: 'new', params: {} },
+                { id: 'b', type: 'source', title: 'b', params: {} },
+            ],
+            connections: [{ from: 'b', to: 'a' }],
+        },
+        title: 'P',
+    },
+    {
+        ...noCanvas,
+        confirm: async (options) => {
+            previewMessage = options.message;
+            return true;
+        },
+    },
+);
+check(
+    previewMessage ===
+        catalogue['ai.canvasPreview']
+            .replace('{added}', '1')
+            .replace('{changed}', '1')
+            .replace('{removed}', '0')
+            .replace('{wires}', '1'),
+    'the review names the node and wire changes: ' + previewMessage,
+);
+delete globalThis.canvas;
+
 /* 5. A chart is validated by the server, rendered by the page's own painter. */
 const calls = [];
 globalThis.fetch = async (url) => {

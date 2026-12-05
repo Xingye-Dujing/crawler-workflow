@@ -103,6 +103,14 @@ def tool_python_run(args: dict, ctx: dict) -> dict:
     if not found:
         raise _unknown(reference)
     rows = args.get('rows') if isinstance(args.get('rows'), list) else []
+    report = (ctx or {}).get('report')
+    on_output = None
+    if callable(report):
+        report(stage='start', note=str(found.get('name') or 'script'))
+
+        def on_output(line: str) -> None:
+            report(stage='stdout', note=line)
+
     result = runtime.run_script(
         found,
         rows[:RUN_ROWS],
@@ -110,8 +118,11 @@ def tool_python_run(args: dict, ctx: dict) -> dict:
         timeout=_int_arg(args.get('timeout'), 120, 1, 600),
         cancel_event=(ctx or {}).get('cancel_event'),
         max_rows=_int_arg(args.get('max_rows'), 50, 1, 500),
+        on_output=on_output,
     )
     produced = result.get('rows') or []
+    if callable(report):
+        report(stage='done', done=len(produced), total=len(produced), note=str(found.get('name') or ''))
     return {
         'ok': True,
         'script': {'id': found.get('id'), 'name': found.get('name')},

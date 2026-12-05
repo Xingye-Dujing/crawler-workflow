@@ -461,6 +461,19 @@ class TranscriptMixin:
             rows = self._db.execute(sql, args).fetchall()
         return [self._decode_pending(row) for row in rows]
 
+    def pending_calls_all(self, account: str) -> list[dict]:
+        """Every card waiting on this account, with its conversation's title for the tray."""
+        if not account:
+            return []
+        with self._lock:
+            rows = self._db.execute(
+                """SELECT p.*, c.title AS conversation_title
+                   FROM pending_calls p LEFT JOIN conversations c ON c.id=p.conversation_id
+                   WHERE p.account=? ORDER BY p.created_at""",
+                (account,),
+            ).fetchall()
+        return [self._decode_pending(row) for row in rows]
+
     def claim_pending_call(self, call_id: str, account: str = '') -> dict:
         """Take an interrupt exactly once. A second answer for the same call gets nothing.
 

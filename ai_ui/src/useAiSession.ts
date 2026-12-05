@@ -110,6 +110,7 @@ export function useAiSession() {
   const [error, setError] = useState('')
   const [references, setReferences] = useState<Reference[]>([])
   const [pending, setPending] = useState<PendingDecision[]>([])
+  const [otherPending, setOtherPending] = useState<PendingQuestion[]>([])
   const [queued, setQueued] = useState<QueuedMessage[]>([])
   const [queueHold, setQueueHold] = useState(false)
   const [config, setConfig] = useState<ComposerConfig>(() => {
@@ -158,6 +159,26 @@ export function useAiSession() {
       // a list refresh is a convenience; the open conversation stays usable
     }
   }, [])
+
+  /** Cards waiting in conversations the reader is not looking at: the header badge's source. */
+  const refreshPending = useCallback(async () => {
+    try {
+      const payload = await json<{ pending?: PendingQuestion[] }>('/pending')
+      setOtherPending(
+        (payload.pending || []).filter(
+          (row) => row.conversation_id && row.conversation_id !== activeRef.current,
+        ),
+      )
+    } catch {
+      // the badge is a convenience; a failed poll keeps the last answer
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshPending()
+    const timer = window.setInterval(() => void refreshPending(), 20_000)
+    return () => window.clearInterval(timer)
+  }, [refreshPending])
 
   /** The conversation this turn belongs to, creating one only when the composer had none. */
   const ensureConversation = useCallback(async () => {
@@ -293,6 +314,7 @@ export function useAiSession() {
       setError('')
       setReferences([])
       setPending([])
+      setOtherPending((previous) => previous.filter((row) => row.conversation_id !== id))
       setActiveId(id)
       activeRef.current = id
       savePrefs({ conversation: id })
@@ -436,6 +458,7 @@ export function useAiSession() {
       setError('')
       setReferences([])
       setPending([])
+      setOtherPending((previous) => previous.filter((row) => row.conversation_id !== id))
       setActiveId(id)
       activeRef.current = id
       savePrefs({ conversation: id })
@@ -813,6 +836,7 @@ export function useAiSession() {
     config,
     references,
     pending,
+    otherPending,
     queued,
     queueHold,
     send,

@@ -116,6 +116,7 @@ class HarnessRunner:
         thread_id: str,
         *,
         max_tool_result_chars: int = 0,
+        context_window: int = 0,
         guidance=None,
         turn_id: str = '',
         tool_context: dict | None = None,
@@ -124,6 +125,7 @@ class HarnessRunner:
         self.guidance = guidance
         self.turn_id = str(turn_id or '')
         self.max_tool_result_chars = int(max_tool_result_chars or 0)
+        self.context_window = int(context_window or 0)
         self.thread_id = str(thread_id)
         self.tool_context = dict(tool_context or {})
         self._pending: dict[str, dict] = {}
@@ -192,12 +194,22 @@ class HarnessRunner:
 
     def _stream(self, payload):
         self._stopped = False
+        self._usage = {'prompt': 0, 'completion': 0, 'cached': 0, 'reasoning': 0}
         paused = False
         seen_calls: set[str] = set()
-        for mode, chunk in self.graph.stream(payload, config=self.config, stream_mode=['messages', 'updates']):
+        for mode, chunk in self.graph.stream(
+            payload, config=self.config, stream_mode=['messages', 'updates', 'custom']
+        ):
             if self._stopped:
+                usage = self._usage_event()
+                if usage:
+                    yield usage
                 yield {'type': 'paused', 'reason': 'stopped'}
                 return
+            if mode == 'custom':
+                if isinstance(chunk, dict) and chunk.get('type'):
+                    yield chunk
+                continue
             if mode == 'messages':
                 token, _meta = chunk
                 # The `messages` stream also yields each ToolMessage. Its content is the tool's
@@ -206,6 +218,7 @@ class HarnessRunner:
                 # a raw paragraph under it.
                 if isinstance(token, ToolMessage):
                     continue
+                self._collect_usage(token)
                 # The chain of thought rides the chunk's extra kwargs, not its content: `ChatOpenAI`
                 # drops a gateway's `reasoning_content` unless the transport rescues it, and
                 # `ChatOllama` puts its `thinking` field there by design.
@@ -224,8 +237,51 @@ class HarnessRunner:
                 if event.get('type') == 'paused':
                     paused = True
                 yield event
+        usage = self._usage_event()
+        if usage:
+            yield usage
         if not paused:
             yield {'type': 'done'}
+
+    def _collect_usage(self, token) -> None:
+        """Read the provider's token counts off a chunk; the last cumulative answer wins."""
+        meta = getattr(token, 'usage_metadata', None) or {}
+        response = getattr(token, 'response_metadata', None) or {}
+        usage = response.get('token_usage') or response.get('usage') or response.get('usage_metadata') or {}
+        prompt = int(meta.get('input_tokens') or usage.get('prompt_tokens') or usage.get('input_tokens') or 0)
+        completion = int(meta.get('output_tokens') or usage.get('completion_tokens') or usage.get('output_tokens') or 0)
+        cached = int(
+            (meta.get('input_token_details') or {}).get('cache_read')
+            or usage.get('cached_tokens')
+            or usage.get('cache_read_input_tokens')
+            or 0
+        )
+        reasoning = int((meta.get('output_token_details') or {}).get('reasoning') or usage.get('reasoning_tokens') or 0)
+        for key, value in (
+            ('prompt', prompt),
+            ('completion', completion),
+            ('cached', cached),
+            ('reasoning', reasoning),
+        ):
+            if value:
+                self._usage[key] = max(self._usage[key], value)
+
+    def _usage_event(self) -> dict | None:
+        prompt = self._usage['prompt']
+        completion = self._usage['completion']
+        if not prompt and not completion:
+            return None
+        return {
+            'type': 'usage',
+            'usage': {
+                'prompt_tokens': prompt,
+                'completion_tokens': completion,
+                'total_tokens': prompt + completion,
+                'cached_tokens': self._usage['cached'],
+                'reasoning_tokens': self._usage['reasoning'],
+                'context_window': self.context_window,
+            },
+        }
 
     def _updates(self, chunk: dict, seen_calls: set[str]):
         interrupts = chunk.get('__interrupt__')

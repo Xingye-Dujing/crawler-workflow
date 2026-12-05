@@ -4,7 +4,7 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**508**
-- 用例（定义数，参数化会展开成更多次运行）：**9045**
+- 用例（定义数，参数化会展开成更多次运行）：**9049**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**11**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -162,7 +162,7 @@
 | `tests/unit/ai/test_dataset_query.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_file_text.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_engine.py` | 12 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_factory.py` | 1 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_factory.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_guidance.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_models.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_monitors.py` | 4 | 0 | 0 | 0 |
@@ -173,7 +173,7 @@
 | `tests/unit/ai/test_harness_projection.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_recipes.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_request_fields.py` | 3 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_service.py` | 6 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_service.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_workspace.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/ai/test_internal_tools.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_knowledge_tools.py` | 9 | 0 | 0 | 0 |
@@ -359,7 +359,7 @@
 | `tests/unit/frontend/test_ai2_motion.py` | 8 | 0 | 1 | 0 |
 | `tests/unit/frontend/test_ai2_style.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_transcript.py` | 1 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_ai2_turn_control.py` | 5 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_ai2_turn_control.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_accounts.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_analysis_badge_js.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_app_state_js.py` | 46 | 0 | 0 | 0 |
