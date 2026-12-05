@@ -15,6 +15,7 @@ import {
   cutStream,
   fromStored,
   type Conversation,
+  type Artifact,
   type Item,
   type PendingQuestion,
   type Question,
@@ -240,6 +241,30 @@ export function useAiSession() {
           }
           block.questions = question.questions as Question[]
           block.pending = true
+        }
+        // A reloaded turn must keep its artifact card. The artifact row is the durable object; the
+        // stored tool call only carries the proposed payload, so match the two by that payload.
+        try {
+          const saved = await json<{ artifacts?: Artifact[] }>(`/artifacts?conversation_id=${encodeURIComponent(id)}`)
+          for (const artifact of saved.artifacts || []) {
+            const key = JSON.stringify(artifact.payload || {})
+            for (const item of stored) {
+              if (item.kind !== 'assistant') continue
+              const block = item.blocks.find(
+                (entry) => entry.type === 'tool' && entry.name === 'present_artifact' && entry.result === undefined,
+              )
+              if (!block || block.type !== 'tool') continue
+              const proposed =
+                (block.input as { artifact?: { payload?: unknown }; payload?: unknown }).artifact?.payload ??
+                (block.input as { payload?: unknown }).payload
+              if (JSON.stringify(proposed || {}) !== key) continue
+              block.result = { artifact }
+              block.status = 'done'
+              break
+            }
+          }
+        } catch {
+          // an artifact list that cannot be read leaves the proposal card's payload copy usable
         }
         setItems(stored)
         const active = payload.active_turn?.id ? String(payload.active_turn.id) : ''

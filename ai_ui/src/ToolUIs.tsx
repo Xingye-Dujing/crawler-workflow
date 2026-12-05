@@ -178,11 +178,21 @@ export const PlanToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
 }
 
 function parseArtifact(part: { args?: unknown; result?: unknown }) {
-  const fromArgs = (part.args as { artifact?: { id?: string; kind?: string; summary?: string; payload?: unknown } })
-    ?.artifact
-  const fromResult = (part.result as { artifact?: { id?: string; kind?: string; summary?: string; payload?: unknown } })
-    ?.artifact
-  return fromResult || fromArgs || {}
+  const fromResult = (
+    part.result as { artifact?: { id?: string; kind?: string; summary?: string; payload?: unknown } }
+  )?.artifact
+  if (fromResult) return fromResult
+  const args = part.args as {
+    artifact?: { id?: string; kind?: string; summary?: string; payload?: unknown }
+    kind?: string
+    payload?: unknown
+    summary?: string
+  }
+  if (args?.artifact) return args.artifact
+  // The model calls present_artifact(kind, payload, summary); the live `artifact` event is the
+  // other shape. Both must render the same card.
+  if (args?.kind) return { kind: args.kind, payload: args.payload || {}, summary: args.summary || '' }
+  return {}
 }
 
 export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
@@ -195,6 +205,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   const title = String(
     (payload as { title?: string; name?: string; text?: string }).title ||
       (payload as { name?: string }).name ||
+      (kind === 'memory' ? (payload as { text?: string }).text : '') ||
       artifact.summary ||
       kind ||
       'artifact',
@@ -246,7 +257,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
             className="border-foreground/30 bg-foreground text-background rounded-md border px-2 py-1 text-xs"
             onClick={() => void apply()}
           >
-            {t('ai.preview.apply')}
+            {t('ai.apply')}
           </button>
         ) : null}
         <span className="text-muted-foreground truncate text-xs">{status}</span>

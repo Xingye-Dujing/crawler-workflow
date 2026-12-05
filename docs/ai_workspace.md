@@ -78,7 +78,9 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 - **审批**：`request_approval` 是控制工具，暂停经 LangGraph `interrupt`，卡片只给“允许一次 / 拒绝”，
   答案作为同一次调用的结果返回；引擎不记忆授权，每次重新问。审批卡的 `detail` 显示目标/参数。
 - **产物**：工作流、分析计划、图表规格、报告、技能草稿、插件清单、监控都由 `present_artifact`
-  提议，用户点“应用”才落库；工作流草案先过结构检查与 `WorkflowEngine.validate()`。
+  提议，用户点“应用”才落库；工作流草案先过结构检查与 `WorkflowEngine.validate()`。刷新后，产物卡按
+  提议的 payload 与 `/artifacts` 行匹配，仍带持久 id 与应用按钮；记忆可直接应用，工作流/图表仍由画布
+  自己的写入路径落库。
 - **记忆**：`memories` 表由工作室维护；助手只能 `present_artifact(kind="memory")` 提议。2000 字或 200 条
   按名拒绝，不截断、不淘汰。
 - **配方**：`recipe_runs`/`recipe_evidence` 记录步骤与证据；配方只记录进度，不裁剪工具表。

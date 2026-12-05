@@ -24,7 +24,7 @@
 - **AI 前端**：经典面板仍是默认（`backend/static/js/ai/` 的 24 个手写模块、约 6,165 行）。
   **`ai_ui/` 的 assistant-ui Elements 预览已构建到 `backend/static/ai2/`，由 `/ai2` 服务**：
   自有 SSE + `useExternalStoreRuntime`，主回路、流式、思考、工具卡/工具组、审批/提问、计划、会话列表、
-  `@` 引用、附件上传、停止/重试/断线续传已可用；工作室、监控、画布产物应用仍是缺口。parity 后一次性替换
+  `@` 引用、附件上传、停止/重试/断线续传、刷新后产物卡匹配已可用；工作室、监控、画布产物应用仍是缺口。parity 后一次性替换
   `#ai-chat` 并删除旧 `ai/*.js`（ADR-007 修订）。
 - **回合开关**：`/api/ai/ws/chat` 的 `thinking`（映射思考强度，模型不支持按名拒绝）、`web_search`
   （本轮指向 `web_search`/`fetch_url` 工具，走 DeepSeek 独立检索 API）、`agent_mode`（只接受 build，
