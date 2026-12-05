@@ -54,3 +54,14 @@ def test_archived_conversations_have_a_management_surface():
     assert 'del(`/conversations/${encodeURIComponent(id)}`)' in panel, 'an archived chat can be deleted'
     app = (SRC / 'App.tsx').read_text(encoding='utf-8')
     assert '<ArchivedSessions />' in app, 'the sidebar offers the archived panel'
+
+
+def test_artifact_actions_keep_one_line_and_reasoning_is_compact():
+    """A squeezed dock wrapped every action label onto two lines ("复制" / "JSON"), and the muted
+    reasoning panel turned a small label into a section of the answer."""
+    ui = (SRC / 'ToolUIs.tsx').read_text(encoding='utf-8')
+    assert '[&>button]:shrink-0 [&>button]:whitespace-nowrap' in ui, 'an action label must stay on one line'
+    assert 'className="my-2 flex w-full max-w-sm flex-col gap-2"' in ui, 'the artifact keeps outer spacing'
+    thread = (SRC / 'components' / 'assistant-ui' / 'elements' / 'thread.aui.tsx').read_text(encoding='utf-8')
+    assert 'variant="ghost"' in thread, 'reasoning is a chip, not a full-width panel'
+    assert 'text-[11px] leading-none hover:bg-muted/70 [&_svg]:size-3.5' in thread, 'the chip is small'

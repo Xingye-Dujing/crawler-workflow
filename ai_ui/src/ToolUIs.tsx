@@ -269,12 +269,13 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
     }
   }
   return (
-    <div className="flex w-full max-w-sm flex-col gap-2">
+    <div className="my-2 flex w-full max-w-sm flex-col gap-2">
       <ArtifactCard
         title={title}
         meta={has(`ai.artifactKind.${kind}`) ? t(`ai.artifactKind.${kind}`) : has(`ai.ref.${kind}`) ? t(`ai.ref.${kind}`) : kind}
       />
-      <div className="flex items-center gap-2">
+      {/* One line: each action keeps its own words, and the row spends the rest on the status. */}
+      <div className="flex items-center gap-2 overflow-hidden [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <button
           type="button"
           className="border-border text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs"

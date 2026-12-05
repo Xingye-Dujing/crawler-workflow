@@ -736,10 +736,17 @@ const AssistantMessage: FC = () => {
                 }
                 const running = part.status.type === "running";
                 return (
-                  <ReasoningRoot streaming={running} variant="muted">
+                  // A compact chip, not a full-width panel: reasoning is a secondary note, and the
+                  // padded `muted` box made a small label look like a section of the answer.
+                  <ReasoningRoot
+                    streaming={running}
+                    variant="ghost"
+                    className="mb-1.5 w-full"
+                  >
                     <ReasoningTrigger
                       active={running}
                       duration={reasoningDuration(part.timing)}
+                      className="max-w-full rounded-md border-s-0 bg-muted/40 px-2 py-1 text-[11px] leading-none hover:bg-muted/70 [&_svg]:size-3.5"
                     />
                     <ReasoningContent aria-busy={running}>
                       <ReasoningText>{children}</ReasoningText>
