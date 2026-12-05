@@ -50,12 +50,20 @@ def island_js():
     The bundle is split into chunks, and the entry imports them with paths relative to ITS OWN url
     (``./npm-react-<hash>.js``). Served from ``/assistant/island.js`` those would resolve under
     ``/assistant/`` and 404. The shim keeps the entry at ``/ai2/assets/``, where they resolve, and
-    the classic page still has one stable, cacheable URL to mount.
+    the classic page still has one stable URL to mount.
+
+    The shim is a POINTER to the build, so it must not be cached: after a rebuild the old copy
+    imported a deleted hash and the panel mounted nowhere (an empty ``#ai-root``) until the reader
+    hard-refreshed. The hashed entry it names is content-addressed and stays cacheable.
     """
     name = str(_manifest().get('entry') or '')
     if not name.startswith('assets/') or '..' in name:
         abort(404)
-    return Response(f'import "/ai2/{name}";\n', mimetype='application/javascript')
+    return Response(
+        f'import "/ai2/{name}";\n',
+        mimetype='application/javascript',
+        headers={'Cache-Control': 'no-cache'},
+    )
 
 
 @bp.get('/assistant/island.css')

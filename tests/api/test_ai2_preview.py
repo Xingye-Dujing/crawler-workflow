@@ -37,6 +37,9 @@ def test_the_page_mounts_the_island_through_the_manifest_routes(client):
     script = client.get('/assistant/island.js')
     assert script.status_code == 200
     assert 'javascript' in script.content_type
+    # The shim is a pointer to the build, not content: a cached copy after a rebuild imported the
+    # deleted hash and the panel mounted nowhere (an empty #ai-root) until a hard refresh.
+    assert script.headers['Cache-Control'] == 'no-cache'
     # The shim imports the hashed entry by its absolute path: the entry's chunk imports are
     # relative (``from"./npm-react-<hash>.js"``), which only resolve under /ai2/assets/.
     shim = script.get_data(as_text=True).strip()
