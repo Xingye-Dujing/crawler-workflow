@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import json
 
+from ai.errors import AIError as HostError
 from ai_host.conversation_view import pending_questions, public_conversation, repair_conversation_title
 from ai_host.harness.errors import HarnessError, register_errors
 from ai_host.harness.request import ChatRequest
@@ -21,7 +22,7 @@ from core.refs import as_bool
 from flask import Blueprint, Response, abort, jsonify, request
 from runtime import account_context
 
-from i18n import get_lang
+from i18n import get_lang, t
 
 
 def _sse(events):
@@ -103,6 +104,15 @@ def create_blueprint(manager):
     @blueprint.post('/chat')
     def chat():
         payload = body()
+        provider_id = str(payload.get('provider') or '')
+        if provider_id:
+            from ai.providers import registry
+
+            provider = registry.PROVIDERS.get(provider_id)
+            # A missing key must answer before the SSE response starts: the provider call happens while
+            # the generator is consumed, where a raise can no longer become a JSON envelope.
+            if provider and provider.spec.requires_key and not provider_key():
+                return jsonify({'ok': False, 'error': t('ai.keyMissing'), 'key': 'ai.keyMissing'}), 400
         context = context_payload(payload.get('context'))
         for key in ('attachments', 'references'):
             if key in payload:
@@ -612,7 +622,6 @@ def create_blueprint(manager):
                 image = 'data:' + (mime or 'image/png') + ';base64,' + base64.b64encode(data).decode()
             else:
                 from ai import file_text
-                from ai.errors import AIError as HostError
 
                 try:
                     extracted = file_text.extract(name, data)
@@ -811,7 +820,6 @@ def create_blueprint(manager):
     @blueprint.get('/workspace/browse')
     def workspace_browse():
         from ai import workspace as folders
-        from ai.errors import AIError as HostError
 
         space = manager.workspace(account()).workspace(account())
         try:
@@ -823,7 +831,6 @@ def create_blueprint(manager):
     @blueprint.post('/workspace/pick')
     def workspace_pick():
         from ai import workspace as folders
-        from ai.errors import AIError as HostError
 
         space = manager.workspace(account()).workspace(account())
         try:
@@ -835,7 +842,6 @@ def create_blueprint(manager):
     @blueprint.post('/artifacts/preview')
     def artifact_preview():
         from ai import previews, validators
-        from ai.errors import AIError as HostError
 
         payload = body()
         kind = str(payload.get('kind') or '').strip()
@@ -855,7 +861,6 @@ def create_blueprint(manager):
 
     @blueprint.post('/chart/preview')
     def chart_preview():
-        from ai.errors import AIError as HostError
         from runtime.stores import get_dataset_store
 
         from services.charts.registry import spec_for
@@ -961,7 +966,6 @@ def create_blueprint(manager):
     @blueprint.post('/workflow/validate')
     def workflow_validate():
         from ai import workflow_draft
-        from ai.errors import AIError as HostError
 
         payload = body()
         candidate = payload.get('workflow') if isinstance(payload.get('workflow'), dict) else payload
@@ -971,11 +975,9 @@ def create_blueprint(manager):
 
     @blueprint.post('/rerun')
     def rerun():
-        from ai.errors import AIError as HostError
         from runtime.stores import get_workflow_manager
 
         from engine.workflow_rerun import RerunRefusalError, rerun_node
-        from i18n import t
 
         payload = body()
         conversation_id = str(payload.get('conversation_id') or '')

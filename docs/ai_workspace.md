@@ -44,7 +44,8 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 
 模型清单是供应商自己的事实：列表由供应商端点实时返回，不在代码里硬编码。Key 只存浏览器
 `localStorage`，随请求体发送（拉模型列表走 `X-Provider-Key` 请求头，绝不进 URL），服务端仅在本次调用
-持有；`ai.db` 与日志绝不写入 Key。供应商不支持的能力按名字拒绝，不静默降级。
+持有；`ai.db` 与日志绝不写入 Key。供应商不支持的能力按名字拒绝，不静默降级。缺少 Key 的付费供应商
+在 SSE 打开前就按名拒绝（`ai.keyMissing`），不会等到响应生成器里才抛出 500。
 
 ## 3. 技能
 

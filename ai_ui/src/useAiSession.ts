@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ApiError, json, post, streamGet, streamPost, type WireEvent } from './api'
+import { t } from './i18n'
 import { loadPrefs, savePrefs, setKey } from './prefs'
 import {
   applyEvent,
@@ -17,6 +18,7 @@ import {
   type Item,
   type PendingQuestion,
   type Question,
+  type Reference,
 } from './model'
 
 export type Provider = {
@@ -70,6 +72,7 @@ export function useAiSession() {
   const [running, setRunning] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [references, setReferences] = useState<Reference[]>([])
   const [config, setConfig] = useState<ComposerConfig>(() => {
     const prefs = loadPrefs()
     return {
@@ -199,6 +202,7 @@ export function useAiSession() {
       if (!id) return
       stopStream()
       setError('')
+      setReferences([])
       setActiveId(id)
       activeRef.current = id
       savePrefs({ conversation: id })
@@ -271,9 +275,23 @@ export function useAiSession() {
     activeRef.current = ''
     savePrefs({ conversation: '' })
     setItems([])
+    setReferences([])
     setError('')
     setRunning(false)
   }, [stopStream])
+
+  const addReference = useCallback((row: Reference) => {
+    if (!row.kind || !row.id) return
+    setReferences((previous) =>
+      previous.some((item) => item.kind === row.kind && item.id === row.id) ? previous : [...previous, row],
+    )
+  }, [])
+
+  const removeReference = useCallback((kind: string, id: string) => {
+    setReferences((previous) => previous.filter((row) => !(row.kind === kind && row.id === id)))
+  }, [])
+
+  const clearError = useCallback(() => setError(''), [])
 
   useEffect(() => {
     if (loadedRef.current) return
@@ -317,6 +335,16 @@ export function useAiSession() {
     async (text: string, files: { id: string; name: string }[] = []) => {
       const trimmed = text.trim()
       if ((!trimmed && !files.length) || runningRef.current) return
+      const prefs = loadPrefs()
+      const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
+      if (provider?.requires_key && !prefs.keys[config.provider]) {
+        setError(t('ai.keyMissing'))
+        return
+      }
+      if (!config.model) {
+        setError(t('ai.modelMissing'))
+        return
+      }
       const stamp = Date.now()
       const userItem: Item = { kind: 'user', id: `u-${stamp}`, text: trimmed, files: files.map((file) => file.name) }
       const reply = assistantItem(`a-${stamp}`)
@@ -347,8 +375,6 @@ export function useAiSession() {
         setError((failure as Error).message)
         return
       }
-      const prefs = loadPrefs()
-      const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
       const body = {
         text: trimmed,
         conversation_id: conversation,
@@ -360,11 +386,13 @@ export function useAiSession() {
         agent_mode: 'build',
         skills: config.skills,
         context: {},
+        references: references.map((row) => ({ kind: row.kind, id: row.id })),
         attachments: files.map((file) => file.id),
       }
+      setReferences([])
       await startStream('/chat', body, reply.id)
     },
-    [bootstrap, config, patchAssistant, startStream],
+    [bootstrap, config, patchAssistant, references, startStream],
   )
 
   const answer = useCallback(
@@ -376,6 +404,12 @@ export function useAiSession() {
     }) => {
       const conversation = activeRef.current
       if (!conversation) return
+      const prefs = loadPrefs()
+      const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
+      if (provider?.requires_key && !prefs.keys[config.provider]) {
+        setError(t('ai.keyMissing'))
+        return
+      }
       let answers: Record<string, unknown> = {}
       if (payload.answers) {
         const rows = Object.entries(payload.answers).map(([id, value]) => ({
@@ -402,7 +436,7 @@ export function useAiSession() {
       setRunning(true)
       await startStream('/answer', { conversation_id: conversation, call_id: payload.callId, answers }, findOwner(payload.callId))
     },
-    [patchAssistant, startStream],
+    [bootstrap, config, patchAssistant, startStream],
   )
 
   function findOwner(callId: string): string {
@@ -424,6 +458,11 @@ export function useAiSession() {
   const retry = useCallback(async () => {
     if (!activeRef.current) return
     const prefs = loadPrefs()
+    const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
+    if (provider?.requires_key && !prefs.keys[config.provider]) {
+      setError(t('ai.keyMissing'))
+      return
+    }
     const reply = assistantItem(`a-${Date.now()}`)
     setItems((previous) => [...previous, reply])
     await startStream(
@@ -431,7 +470,7 @@ export function useAiSession() {
       { conversation_id: activeRef.current, api_key: prefs.keys[config.provider] || '' },
       reply.id,
     )
-  }, [config.provider, startStream])
+  }, [bootstrap, config.provider, startStream])
 
   const updateConfig = useCallback((patch: Partial<ComposerConfig>) => {
     setConfig((previous) => {
@@ -461,6 +500,7 @@ export function useAiSession() {
     loading,
     error,
     config,
+    references,
     send,
     answer,
     stop,
@@ -471,5 +511,8 @@ export function useAiSession() {
     saveProviderKey,
     refreshConversations,
     loadModels,
+    addReference,
+    removeReference,
+    clearError,
   }
 }

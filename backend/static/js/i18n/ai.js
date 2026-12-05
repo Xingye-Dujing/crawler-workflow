@@ -103,6 +103,7 @@
         'ai.contextSource.code': 'Source',
         /* `@` references: the composer names what this account already has. */
         'ai.refsTitle': 'Reference',
+        'ai.remove': 'Remove',
         'ai.refsEmpty': 'Nothing to reference yet',
         'ai.recipe.progress': 'Step {index}/{total}',
         'ai.recipe.skip': 'Skip this step',
@@ -577,6 +578,7 @@
         'ai.contextSource.docs': '文档',
         'ai.contextSource.code': '源码',
         'ai.refsTitle': '引用',
+        'ai.remove': '移除',
         'ai.refsEmpty': '还没有可引用的对象',
         'ai.recipe.progress': '第 {index}/{total} 步',
         'ai.recipe.skip': '跳过此步',

@@ -51,12 +51,13 @@ def build(
     # The product catalog stores the full endpoint for some transports; ChatOpenAI appends the path.
     if base.endswith('/chat/completions'):
         base = base[: -len('/chat/completions')]
-    extra = {'reasoning_effort': reasoning_effort} if reasoning_effort else {}
     return ChatOpenAI(
         model=model,
         base_url=base,
         api_key=api_key or 'not-needed',
         temperature=temperature,
         timeout=int(timeout or 120),
-        model_kwargs=extra,
+        # An explicit field, not a model_kwargs entry: LangChain 1.x warns (and may drop it) when a
+        # known parameter travels as an opaque extra body field.
+        reasoning_effort=reasoning_effort or None,
     )

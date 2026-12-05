@@ -17,6 +17,18 @@ def test_the_workspace_bootstrap_answers_in_the_real_app(client):
     assert isinstance(data['conversations'], list)
 
 
+def test_a_missing_provider_key_refuses_before_the_sse_opens(client):
+    """A keyless paid provider used to raise while the response generator ran, which is a 500."""
+    response = client.post(
+        '/api/ai/ws/chat',
+        json={'text': 'hi', 'provider': 'deepseek', 'model': 'deepseek-flash', 'stream': True},
+    )
+    assert response.status_code == 400
+    payload = response.get_json()
+    assert payload['ok'] is False
+    assert payload['key'] == 'ai.keyMissing'
+
+
 def test_the_reference_picker_answers_under_the_wire_key_the_panel_reads(client):
     response = client.get('/api/ai/ws/references')
     assert response.status_code == 200, response.get_data(as_text=True)

@@ -70,6 +70,9 @@ export type Conversation = {
   model?: string
 }
 
+/** One `@` reference the composer carries into the next turn. */
+export type Reference = { kind: string; id: string; label?: string }
+
 export type StoredMessage = {
   id: string
   role: string

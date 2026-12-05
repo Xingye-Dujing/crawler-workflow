@@ -26,6 +26,7 @@ import { loadPrefs } from './prefs'
 import { toThreadMessage, type Conversation } from './model'
 import { useAiSession, type Provider, type Skill } from './useAiSession'
 import { attachmentAdapter } from './attachments'
+import { ReferenceChips, ReferencePicker } from './References'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
 import { ApprovalToolUI, ArtifactToolUI, PlanToolUI, QuestionToolUI } from './ToolUIs'
@@ -167,7 +168,7 @@ export default function App() {
 
   const ComposerBar = useMemo(
     () => () => <ComposerControls session={session} needsKey={needsKey} onOpenSettings={openSettings} />,
-    [session.bootstrap, session.config, session.running, needsKey, openSettings],
+    [session.bootstrap, session.config, session.running, session.references, needsKey, openSettings],
   )
 
   return (
@@ -217,7 +218,7 @@ export default function App() {
         {session.error ? (
           <div className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 border-b px-3 py-2 text-xs">
             <span className="flex-1 whitespace-pre-wrap">{session.error}</span>
-            <button type="button" onClick={() => session.newChat()} aria-label="dismiss">
+            <button type="button" onClick={() => session.clearError()} aria-label="dismiss">
               <XIcon className="size-3.5" />
             </button>
           </div>
@@ -261,36 +262,39 @@ function ComposerControls({
   const [skillsOpen, setSkillsOpen] = useState(false)
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-1">
-      <select
-        className="border-border bg-background text-muted-foreground hover:text-foreground max-w-28 rounded-md border px-1.5 py-0.5 text-[11px] outline-none"
-        value={session.config.provider}
-        onChange={(event) => {
-          const next = event.target.value
-          const row = providers.find((item) => item.id === next)
-          const prefs = loadPrefs()
-          session.updateConfig({
-            provider: next,
-            model: prefs.models[next] || row?.models?.[0]?.id || '',
-          })
-          if (row?.local_only) void session.loadModels(next)
-        }}
-      >
-        {providers.map((row) => (
-          <option key={row.id} value={row.id}>
-            {providerName(row)}
-          </option>
-        ))}
-      </select>
-      <select
-        className="border-border bg-background text-muted-foreground hover:text-foreground max-w-36 rounded-md border px-1.5 py-0.5 text-[11px] outline-none"
-        value={session.config.model}
-        onChange={(event) => session.updateConfig({ model: event.target.value })}
-      >
-        {!models.some((row) => row.id === session.config.model) && session.config.model ? (
-          <option value={session.config.model}>{session.config.model}</option>
-        ) : null}
-        {models.map((row) => (
+    <div className="relative flex flex-col gap-1 px-1">
+      <ReferencePicker onPick={session.addReference} />
+      <ReferenceChips rows={session.references} onRemove={session.removeReference} />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <select
+          className="border-border bg-background text-muted-foreground hover:text-foreground max-w-28 rounded-md border px-1.5 py-0.5 text-[11px] outline-none"
+          value={session.config.provider}
+          onChange={(event) => {
+            const next = event.target.value
+            const row = providers.find((item) => item.id === next)
+            const prefs = loadPrefs()
+            session.updateConfig({
+              provider: next,
+              model: prefs.models[next] || row?.models?.[0]?.id || '',
+            })
+            if (row?.local_only) void session.loadModels(next)
+          }}
+        >
+          {providers.map((row) => (
+            <option key={row.id} value={row.id}>
+              {providerName(row)}
+            </option>
+          ))}
+        </select>
+        <select
+          className="border-border bg-background text-muted-foreground hover:text-foreground max-w-36 rounded-md border px-1.5 py-0.5 text-[11px] outline-none"
+          value={session.config.model}
+          onChange={(event) => session.updateConfig({ model: event.target.value })}
+        >
+          {!models.some((row) => row.id === session.config.model) && session.config.model ? (
+            <option value={session.config.model}>{session.config.model}</option>
+          ) : null}
+          {models.map((row) => (
           <option key={row.id} value={row.id}>
             {row.label || row.id}
           </option>
@@ -386,6 +390,7 @@ function ComposerControls({
           {t('ai.stopping')}
         </button>
       ) : null}
+      </div>
     </div>
   )
 }
