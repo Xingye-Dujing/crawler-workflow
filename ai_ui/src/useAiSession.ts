@@ -30,6 +30,8 @@ export type Provider = {
   notes?: string
   requires_key?: boolean
   local_only?: boolean
+  /** The gateway publishes this catalogue itself; the panel refreshes it after the first paint. */
+  public_models?: boolean
   capabilities?: string[]
   models?: { id: string; label?: string; label_key?: string; capabilities?: string[] }[]
 }
@@ -149,7 +151,7 @@ export function useAiSession() {
     return id
   }, [config])
 
-  /** A local daemon's real model list replaces the catalog's static row. */
+  /** A provider's own live catalogue replaces the static row (a daemon, or a public gateway list). */
   const loadModels = useCallback(async (providerId: string) => {
     try {
       const payload = await json<{ models?: Provider['models'] }>(`/providers/${encodeURIComponent(providerId)}/models`)
@@ -164,6 +166,11 @@ export function useAiSession() {
           ),
         }
       })
+      // The chosen model may be one the static row named and this list does not: a <select> whose
+      // value is missing shows blank and the next send names a model that is gone.
+      setConfig((previous) =>
+        previous.provider === providerId ? { ...previous, model: modelFor(models, previous.model) } : previous,
+      )
     } catch {
       // an unavailable daemon keeps the catalog row; the send names the failure
     }
@@ -414,14 +421,6 @@ export function useAiSession() {
         const known = providers.some((row) => row.id === prefs.provider)
         const provider = known ? prefs.provider : providers[0]?.id || prefs.provider
         const providerRow = providers.find((row) => row.id === provider)
-        if (providerRow?.local_only) {
-          try {
-            const live = await json<{ models?: Provider['models'] }>(`/providers/${encodeURIComponent(provider)}/models`)
-            if (live.models?.length) providerRow.models = live.models
-          } catch {
-            // the daemon may be down; the catalog row is still shown and the send explains it
-          }
-        }
         payload.providers = providers
         const model = modelFor(providerRow?.models, prefs.models[provider] || '')
         if (providerRow && model && !(providerRow.models || []).some((row) => row.id === model)) {
@@ -430,6 +429,11 @@ export function useAiSession() {
         setBootstrap(payload)
         setConversations(payload.conversations || [])
         setConfig((previous) => ({ ...previous, provider, model }))
+        // A provider's own list (a local daemon, or a gateway that publishes one) arrives AFTER
+        // the first paint: awaiting it here made the panel wait seconds before drawing.
+        for (const row of providers) {
+          if (row.local_only || row.public_models) void loadModels(row.id)
+        }
         if (prefs.conversation) await openConversation(prefs.conversation)
       } catch (failure) {
         setError(failure instanceof ApiError ? failure.message : (failure as Error).message)

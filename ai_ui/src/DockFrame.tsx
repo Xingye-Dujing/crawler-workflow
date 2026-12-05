@@ -115,10 +115,17 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
       // the click could land: 更多 opened, then “Rename” did nothing.
       if (target.closest('[data-radix-popper-content-wrapper], [data-base-ui-portal]')) return
       if (target.closest('[data-slot$="-content"]')) return
+      if (target.closest('[data-slot="dialog-overlay"], [data-slot="dialog-content"]')) return
+      // A native <select> opens a list the browser owns: the option click arrives at page
+      // coordinates outside the dock even though the picker belongs to the panel, so choosing a
+      // provider closed the whole workspace.
+      if (document.activeElement instanceof HTMLSelectElement) return
+      if (target.closest('select')) return
       // Dismissing a layer closes ONE layer: while a popup is open, an outside click belongs to it,
       // not to the dock. Otherwise opening 导出为 Markdown and clicking anywhere made the whole
       // workspace vanish instead of just the menu.
       if (document.querySelector('[data-radix-popper-content-wrapper], [data-base-ui-portal]')) return
+      if (document.querySelector('[data-slot="dialog-content"]')) return
       close()
     }
     document.addEventListener('pointerdown', onDown, true)

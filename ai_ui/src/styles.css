@@ -145,6 +145,13 @@ body > [data-radix-popper-content-wrapper] {
   z-index: 7001 !important;
 }
 
+/* A dialog the panel opens is portaled to <body> too; it must sit above the dock (7000) or the
+   panel covers it, and below the page's own dialog overlay. */
+[data-slot='dialog-overlay'],
+[data-slot='dialog-content'] {
+  z-index: 7001 !important;
+}
+
 .cixi-ai-dock.full {
   inset: 0;
   width: auto;

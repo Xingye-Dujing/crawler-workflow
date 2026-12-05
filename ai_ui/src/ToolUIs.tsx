@@ -34,10 +34,24 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
     const values = Array.isArray(result) ? result : Object.values(result || {})
     const rows = values.flatMap((value) => (Array.isArray(value) ? value : [value])) as { selected?: string[] }[]
     const chosen = rows.flatMap((row) => row?.selected || []).filter(Boolean)
+    // The answered card reads like the question it was: the prompt on top, the reader's choice
+    // below. It used to print “已回答” twice, the upper line carrying no question at all.
+    const prompts = questions.map((question) => ({
+      header: question.header,
+      text: question.prompt ?? question.question ?? '',
+    }))
     return (
-      <div className="border-border bg-card text-muted-foreground rounded-lg border px-3 py-2 text-xs">
-        {t('ai.questionAnswered')}
-        {chosen.length ? `: ${chosen.join(', ')}` : ''}
+      <div className="border-border bg-card overflow-hidden rounded-lg border">
+        {prompts.map((prompt, index) => (
+          <div key={index} className="px-3 py-2">
+            {prompt.header ? <div className="text-muted-foreground text-[11px]">{prompt.header}</div> : null}
+            <div className="text-[13px] leading-5">{prompt.text}</div>
+          </div>
+        ))}
+        <div className="border-border text-muted-foreground border-t px-3 py-2 text-xs">
+          {t('ai.questionAnswered')}
+          {chosen.length ? `: ${chosen.join('、')}` : ''}
+        </div>
       </div>
     )
   }

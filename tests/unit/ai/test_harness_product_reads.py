@@ -79,8 +79,9 @@ def test_providers_and_models_are_the_product_catalog(facade, monkeypatch):
     assert space.models('ollama') == [{'id': 'm1'}]
 
 
-def test_bootstrap_adopts_the_live_catalogue_of_a_public_models_provider(boot_facade, monkeypatch):
-    """The picker is painted from bootstrap, so the gateway's own list must replace the fallback."""
+def test_bootstrap_paints_without_waiting_on_a_gateway_catalogue(boot_facade, monkeypatch):
+    """Two HTTP calls on the bootstrap path delayed the panel's first paint by seconds; the panel
+    asks for the selected provider's list after it has drawn, and that read adopts the rows."""
     from ai.providers import registry
 
     space = boot_facade
@@ -90,15 +91,16 @@ def test_bootstrap_adopts_the_live_catalogue_of_a_public_models_provider(boot_fa
         {'id': 'glm-5.4', 'label': 'GLM-5.4', 'max_context': 1_000_000, 'capabilities': ['tools', 'thinking']},
         {'id': 'fresh-free', 'label': 'Fresh Free', 'max_context': 262_144, 'capabilities': ['tools']},
     ]
-    # Every provider that publishes its catalogue is read; pin the other one so this measures Go.
-    others = [item for item in registry.PROVIDERS.values() if item.spec.public_models and item is not provider]
-    for item in others:
-        monkeypatch.setattr(item, 'list_models', lambda api_key='', host='', timeout=0: [])
-    monkeypatch.setattr(provider, 'list_models', lambda api_key='', host='', timeout=0: live)
+    calls: list[str] = []
+    monkeypatch.setattr(provider, 'list_models', lambda api_key='', host='', timeout=0: calls.append('go') or live)
     try:
         answer = space.bootstrap('a1')
+        assert calls == [], 'bootstrap must not call the gateway'
         row = next(item for item in answer['providers'] if item['id'] == 'opencode_go')
-        assert [model['id'] for model in row['models']] == ['glm-5.4', 'fresh-free']
+        assert 'fresh-free' not in [model['id'] for model in row['models']], 'the declared fallback paints'
+
+        models = space.models('opencode_go')
+        assert [model['id'] for model in models] == ['glm-5.4', 'fresh-free']
         assert provider.spec.model('fresh-free').max_context == 262_144
     finally:
         provider.spec = declared
@@ -117,10 +119,10 @@ def test_a_catalogue_that_cannot_be_read_keeps_the_declared_list(boot_facade, mo
     for item in registry.PROVIDERS.values():
         if item.spec.public_models:
             monkeypatch.setattr(item, 'list_models', offline)
-    answer = space.bootstrap('a1')
+    space.bootstrap('a1')
 
-    row = next(item for item in answer['providers'] if item['id'] == 'opencode_go')
-    assert any(model['id'] == 'deepseek-v4.1-flash' for model in row['models']), 'the fallback paints'
+    models = space.models('opencode_go')
+    assert any(model['id'] == 'deepseek-v4.1-flash' for model in models), 'the declared list answers'
     assert provider.spec is declared, 'a failed read must not touch the declared catalogue'
 
 

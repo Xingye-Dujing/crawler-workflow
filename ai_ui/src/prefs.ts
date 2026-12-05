@@ -19,6 +19,8 @@ export type Prefs = {
   full: boolean
   pinned: boolean
   open: boolean
+  /* The conversation drawer: open on first use, then whatever the reader last chose. */
+  sessions: boolean
 }
 
 const STORAGE_KEY = 'crawler_ai_workspace'
@@ -38,6 +40,7 @@ const DEFAULTS: Prefs = {
   full: false,
   pinned: false,
   open: false,
+  sessions: true,
 }
 
 export function loadPrefs(): Prefs {

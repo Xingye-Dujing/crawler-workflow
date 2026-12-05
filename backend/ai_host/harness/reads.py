@@ -144,24 +144,26 @@ class WorkspaceReads:
         """The composer's ``@`` picker: the host owns dataset/run/skill/file candidates."""
         return self._host.reference_candidates(account or self._account, query)
 
-    def _adopt_live_models(self) -> None:
-        """Ask every provider that publishes its catalogue, without a credential, for the live list.
+    @staticmethod
+    def _adopt_live_models(provider_id: str) -> list:
+        """This provider's own catalogue when it publishes one without a credential, else its rows.
 
-        The panel paints the picker from this payload, so a fallback table that drifts from the
-        gateway hides models that exist — Go's free tier changes far faster than a release. One
-        bounded read per such provider; a failure keeps the declared list, and the per-provider
-        ``/providers/<id>/models`` route still refreshes on demand.
+        A gateway that ships models faster than this product releases (Go, Zen) is read live — but
+        NOT on the bootstrap path: two HTTP calls there delayed the panel's first paint by seconds.
+        The panel asks for the selected provider's list after it has painted, and the picked rows
+        are adopted so the capability gate reads the same table the picker shows.
         """
         from ai.providers import registry
 
-        for provider in registry.PROVIDERS.values():
-            if not provider.spec.public_models:
-                continue
-            try:
-                rows = provider.list_models(timeout=4)
-            except Exception:  # the live list is an enrichment, never a boot failure
-                continue
-            provider.adopt_models(rows)
+        provider = registry.PROVIDERS.get(str(provider_id or '').strip())
+        if provider is None or not provider.spec.public_models:
+            return registry.list_models(provider_id)
+        try:
+            rows = provider.list_models(timeout=4)
+        except Exception:  # a catalogue read is an enrichment; the declared list still answers
+            rows = []
+        provider.adopt_models(rows)
+        return rows or [model.to_dict() for model in provider.spec.models]
 
     def bootstrap(self, account: str = 'default', provider_id: str = '') -> dict:
         """Everything the panel paints on load, assembled from product sources and this store."""
@@ -172,7 +174,6 @@ class WorkspaceReads:
         from services import python_runtime
 
         owner = account or self._account
-        self._adopt_live_models()
         provider_id = provider_id or registry.ORDER[0]
         provider = registry.get_provider(provider_id)
         store = self._store_for_reads()
@@ -303,14 +304,13 @@ class WorkspaceReads:
             return None
 
     def models(self, provider_id: str, api_key: str = '') -> list[dict]:
-        from ai.providers import registry
 
         from ai_host.harness import plugins
 
         provider = plugins.provider_for(self._store_for_reads(), provider_id, self._account)
         if provider is not None:
             return provider.list_models(api_key, '')
-        return registry.list_models(provider_id, api_key, '')
+        return self._adopt_live_models(provider_id)
 
     def balance(self, provider_id: str, api_key: str = '') -> dict:
         from ai.providers import registry

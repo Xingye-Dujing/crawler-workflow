@@ -23,12 +23,11 @@ import {
   PlusIcon,
   SettingsIcon,
   SparklesIcon,
-  SquareIcon,
   XIcon,
 } from 'lucide-react'
 
 import { has, t } from './i18n'
-import { loadPrefs, modelFor } from './prefs'
+import { loadPrefs, modelFor, savePrefs } from './prefs'
 import { toThreadMessage, type Conversation } from './model'
 import { useAiSession, type Provider, type Skill } from './useAiSession'
 import { attachmentAdapter } from './attachments'
@@ -76,7 +75,7 @@ export default function App() {
   const session = useAiSession()
   const monitors = useMonitors(session)
   const shell = useShell()
-  const [sessionsOpen, setSessionsOpen] = useState(false)
+  const [sessionsOpen, setSessionsOpen] = useState(() => loadPrefs().sessions)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [monitorsOpen, setMonitorsOpen] = useState(false)
   const [studioOpen, setStudioOpen] = useState(false)
@@ -213,7 +212,12 @@ export default function App() {
             }
             aria-label={t('ai.sessions')}
             aria-pressed={sessionsOpen}
-            onClick={() => setSessionsOpen((open) => !open)}
+            onClick={() =>
+              setSessionsOpen((open) => {
+                savePrefs({ sessions: !open })
+                return !open
+              })
+            }
           >
             <HistoryIcon className="size-4" strokeWidth={1.4} />
           </button>
@@ -487,21 +491,10 @@ function ComposerControls({
         </button>
       ) : null}
       {session.running ? (
-        session.stopping ? (
-          <span className="text-muted-foreground ms-auto inline-flex items-center gap-1 text-[11px]">
-            <Loader2Icon className="size-3 animate-spin" />
-            {t('ai.stopping')}
-          </span>
-        ) : (
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-foreground ms-auto inline-flex items-center gap-1 text-[11px]"
-            onClick={() => void session.stop()}
-          >
-            <SquareIcon className="size-3 fill-current" />
-            {t('ai.stop')}
-          </button>
-        )
+        <span className="text-muted-foreground ms-auto inline-flex items-center gap-1 text-[11px]">
+          <Loader2Icon className="size-3 animate-spin" />
+          {session.stopping ? t('ai.stopping') : t('ai.answering')}
+        </span>
       ) : null}
       </div>
     </div>
