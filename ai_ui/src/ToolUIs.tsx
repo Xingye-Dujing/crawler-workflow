@@ -7,7 +7,7 @@ import { CheckIcon, CopyIcon } from 'lucide-react'
 import { AgentPlan } from '@/components/assistant-ui/elements/agent-plan'
 import { ApprovalCard } from '@/components/assistant-ui/elements/approval-card'
 import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
-import { applyArtifact } from './host'
+import { applyArtifact, undoArtifact } from './host'
 import type { Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
 import { useSession, useStudio } from './session-context'
@@ -226,6 +226,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   const artifact = parseArtifact({ args, result })
   const [copied, setCopied] = useState(false)
   const [status, setStatus] = useState('')
+  const [applied, setApplied] = useState(false)
   const kind = String(artifact.kind || '')
   const payload = artifact.payload || {}
   const title = String(
@@ -253,6 +254,15 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
         { run },
       )
       setStatus(message)
+      if (message && (kind === 'workflow' || kind === 'workflow_draft')) setApplied(true)
+    } catch (failure) {
+      setStatus((failure as Error).message)
+    }
+  }
+  const undo = () => {
+    try {
+      setStatus(undoArtifact())
+      setApplied(false)
     } catch (failure) {
       setStatus((failure as Error).message)
     }
@@ -360,6 +370,15 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
           </button>
         )}
         <span className="text-muted-foreground truncate text-xs">{status}</span>
+        {applied ? (
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground shrink-0 border-0 bg-transparent text-xs underline-offset-2 hover:underline"
+            onClick={undo}
+          >
+            {t('ai.undoApply')}
+          </button>
+        ) : null}
       </div>
     </div>
   )

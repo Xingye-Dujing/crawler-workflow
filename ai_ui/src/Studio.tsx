@@ -10,9 +10,10 @@ import { Loader2Icon, XIcon } from 'lucide-react'
 import { del, json, post } from './api'
 import { has, t } from './i18n'
 import type { Session } from './useAiSession'
+import type { Artifact } from './model'
 import type { StudioPreset } from './session-context'
 
-type Tab = 'skills' | 'memory' | 'python' | 'plugins'
+type Tab = 'skills' | 'memory' | 'python' | 'plugins' | 'artifacts'
 
 type StudioSkill = {
   id: string
@@ -114,6 +115,7 @@ export function Studio({
   const [plugins, setPlugins] = useState<Plugin[]>([])
   const [scripts, setScripts] = useState<Script[]>([])
   const [python, setPython] = useState<PythonStatus | null>(null)
+  const [artifacts, setArtifacts] = useState<(Artifact & { status?: string })[]>([])
   const [error, setError] = useState('')
 
   const loadSkills = useCallback(async () => {
@@ -157,18 +159,32 @@ export function Studio({
     }
   }, [])
 
+  const loadArtifacts = useCallback(async () => {
+    try {
+      const query = session.activeId
+        ? `?conversation_id=${encodeURIComponent(session.activeId)}`
+        : ''
+      const payload = await json<{ artifacts?: (Artifact & { status?: string })[] }>(`/artifacts${query}`)
+      setArtifacts(payload.artifacts || [])
+    } catch (failure) {
+      setError((failure as Error).message)
+    }
+  }, [session.activeId])
+
   useEffect(() => {
     if (tab === 'skills') void loadSkills()
     if (tab === 'memory') void loadMemories()
     if (tab === 'plugins') void loadPlugins()
     if (tab === 'python') void loadPython()
-  }, [tab, loadSkills, loadMemories, loadPlugins, loadPython])
+    if (tab === 'artifacts') void loadArtifacts()
+  }, [tab, loadSkills, loadMemories, loadPlugins, loadPython, loadArtifacts])
 
   const tabs: [Tab, string][] = [
     ['skills', t('ai.tabSkills')],
     ['memory', t('ai.tabMemory')],
     ['python', t('ai.tabPython')],
     ['plugins', t('ai.tabPlugins')],
+    ['artifacts', t('ai.tabArtifacts')],
   ]
 
   return (
@@ -240,8 +256,46 @@ export function Studio({
               initialManifest={preset?.manifest}
             />
           ) : null}
+          {tab === 'artifacts' ? <ArtifactsTab rows={artifacts} /> : null}
         </div>
       </div>
+    </div>
+  )
+}
+
+/* ─── Artifacts (the conversation's proposal ledger) ─────────────────────── */
+
+function ArtifactsTab({ rows }: { rows: (Artifact & { status?: string })[] }) {
+  if (!rows.length) {
+    return <p className="text-muted-foreground text-[12px]">{t('ai.artifactsEmpty')}</p>
+  }
+  return (
+    <div data-slot="studio-artifacts" className="flex flex-col gap-2">
+      <p className="text-muted-foreground text-[11px]">{t('ai.artifactApplyInChat')}</p>
+      {rows.map((row, index) => {
+        const kind = String(row.kind || '')
+        const kindKey = `ai.artifactKind.${kind}`
+        const title = String(row.title || row.summary || kind || 'artifact')
+        return (
+          <div
+            key={String(row.id || index)}
+            className="border-border bg-card flex flex-col gap-1 rounded-md border p-2.5"
+          >
+            <div className="flex min-w-0 items-baseline gap-2">
+              <span className="text-muted-foreground shrink-0 font-mono text-[10px] uppercase tracking-wide">
+                {has(kindKey) ? t(kindKey) : kind || 'artifact'}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[12.5px]">{title}</span>
+              <span className="text-muted-foreground shrink-0 text-[10px]">
+                {row.status === 'applied' ? t('ai.artifactApplied') : t('ai.artifactProposed')}
+              </span>
+            </div>
+            {row.summary && row.summary !== title ? (
+              <p className="text-muted-foreground line-clamp-2 text-[11px]">{row.summary}</p>
+            ) : null}
+          </div>
+        )
+      })}
     </div>
   )
 }

@@ -81,6 +81,7 @@ export type Conversation = {
   archived?: boolean
   provider?: string
   model?: string
+  mode?: string
 }
 
 /** One `@` reference the composer carries into the next turn. */

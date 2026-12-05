@@ -117,6 +117,7 @@ class HarnessRunner:
         *,
         max_tool_result_chars: int = 0,
         context_window: int = 0,
+        read_only: bool = False,
         guidance=None,
         turn_id: str = '',
         tool_context: dict | None = None,
@@ -126,6 +127,7 @@ class HarnessRunner:
         self.turn_id = str(turn_id or '')
         self.max_tool_result_chars = int(max_tool_result_chars or 0)
         self.context_window = int(context_window or 0)
+        self.read_only = bool(read_only)
         self.thread_id = str(thread_id)
         self.tool_context = dict(tool_context or {})
         self._pending: dict[str, dict] = {}
@@ -182,7 +184,10 @@ class HarnessRunner:
 
     def _run(self, payload):
         guidance_token = bind_guidance(*self.guidance) if self.guidance and self.turn_id else None
-        context_token = bind_context(self.tool_context)
+        context = dict(self.tool_context)
+        if self.read_only:
+            context['read_only'] = True
+        context_token = bind_context(context)
         try:
             yield from self._stream(payload)
         except Exception as exc:  # one turn's failure is one event, never a 500 under a started stream

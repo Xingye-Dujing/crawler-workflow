@@ -285,9 +285,16 @@ def create_blueprint(manager):
         dataset_access.revoke(conversation_id, dataset_id)
         return jsonify({'ok': True, 'dataset_grants': dataset_access.active(conversation_id)})
 
+    @blueprint.post('/conversations/<conversation_id>/branch')
+    def branch_conversation(conversation_id):
+        result = manager.workspace(account()).branch(conversation_id, str(body().get('message_id') or ''), account())
+        return jsonify({'ok': True, **result})
+
     @blueprint.patch('/conversations/<conversation_id>')
     def patch_conversation(conversation_id):
         payload = body()
+        if 'mode' in payload and str(payload['mode']).strip().lower() not in ('build', 'plan'):
+            return _not_found('ai.agentModeUnsupported', str(payload['mode']))
         fields = {
             key: payload[key]
             for key in (
@@ -297,9 +304,12 @@ def create_blueprint(manager):
                 'provider',
                 'model',
                 'skills',
+                'mode',
             )
             if key in payload
         }
+        if 'mode' in fields:
+            fields['mode'] = str(fields['mode']).strip().lower()
         if 'provider' in fields or 'model' in fields:
             workspace = manager.workspace(account())
             row = workspace.store.get_conversation(conversation_id, account())
@@ -337,10 +347,12 @@ def create_blueprint(manager):
     @blueprint.post('/conversations')
     def create_conversation():
         payload = body()
+        mode = str(payload.get('mode') or 'build').strip().lower()
+        if mode not in ('build', 'plan'):
+            return _not_found('ai.agentModeUnsupported', mode)
         workspace = manager.workspace(account())
-        row = workspace.create_conversation(account(), title=str(payload.get('title') or ''))
-        fields = {key: payload[key] for key in ('provider', 'model', 'skills') if key in payload}
-        if fields:
+        row = workspace.create_conversation(account(), title=str(payload.get('title') or ''), mode=mode)
+        if fields := {key: payload[key] for key in ('provider', 'model', 'skills') if key in payload}:
             row = workspace.store.patch_conversation(row['id'], account(), **fields)
         return jsonify({'ok': True, 'conversation': public_conversation(row)})
 

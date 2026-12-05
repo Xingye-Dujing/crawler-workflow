@@ -42,6 +42,9 @@
     "panels/files.js": [
         "panels/project_dir.js"
     ],
+    "panels/runs.js": [
+        "panels/runs-drag.js"
+    ],
     "panels/settings.js": [
         "panels/node-analysis.js",
         "panels/split-live.js",

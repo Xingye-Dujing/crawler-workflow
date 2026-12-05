@@ -100,6 +100,7 @@ def test_ask_passes_the_request_and_its_attachments():
         'model': 'qwen3.5:4b',
         'api_key': 'k',
         'thinking': False,
+        'agent_mode': 'build',
     }
     assert service.turns == [
         (
@@ -142,9 +143,8 @@ def test_the_composer_switches_reach_the_service():
     assert text.endswith('查一下最新的公开规则')
 
 
-def test_a_plan_mode_request_is_refused_by_name():
-    """The toggle still exists in the old panel; every turn may write, so plan is not honoured."""
-    from ai_host.harness.errors import HarnessError
+def test_a_plan_mode_request_reaches_the_service():
+    """The mode is a conversation setting; plan is honoured by the runner, not refused at the door."""
     from ai_host.harness.workspace import HarnessWorkspace
 
     calls = []
@@ -163,10 +163,8 @@ def test_a_plan_mode_request_is_refused_by_name():
         context_payload={},
         agent_mode='plan',
     )
-    with pytest.raises(HarnessError) as refused:
-        list(facade.ask(request))
-    assert refused.value.key == 'ai.agentModeUnsupported'
-    assert calls == [], 'a refused mode never builds a service'
+    list(facade.ask(request))
+    assert calls and calls[0]['agent_mode'] == 'plan'
 
 
 def test_a_turn_carries_the_open_projects_tag(tmp_path, monkeypatch):

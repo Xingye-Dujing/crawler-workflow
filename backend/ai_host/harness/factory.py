@@ -124,7 +124,16 @@ def _key_mark(api_key: str) -> str:
     return hashlib.sha256(str(api_key or '').encode('utf-8')).hexdigest()[:16]
 
 
-def _graph(account: str, provider_id: str, model: str, model_factory, policy: HarnessPolicy, api_key: str = ''):
+def _graph(
+    account: str,
+    provider_id: str,
+    model: str,
+    model_factory,
+    policy: HarnessPolicy,
+    api_key: str = '',
+    agent_mode: str = 'build',
+):
+    mode = 'plan' if str(agent_mode or '').strip().lower() == 'plan' else 'build'
     store = store_for(account)
     plugin_tools = plugins.tool_overlay(store, account)
     memories = store.list_memories(account)
@@ -141,6 +150,7 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
         policy.reasoning_effort,
         policy.thinking,
         memory_digest,
+        mode,
         # An installed or disabled pack changes the tool list, so it must rebuild the graph; the
         # names are the signature, because a pack cannot change a tool's schema without a reinstall.
         tuple(sorted(plugin_tools)),
@@ -156,16 +166,24 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
     skill_files.sync(root, declared)
     memory_path = memory_files.sync(root, memories)
     tools = build_all({**internal_tools(), **plugin_tools}) + control.control_tools()
+    system_prompt = policy.system_prompt(product_skills.GLOBAL_POLICY)
+    if mode == 'plan':
+        system_prompt += (
+            '\n\n## 计划模式（只读）\n'
+            '本轮只允许读：不要调用 permission 为 write:* 或 exec:* 的工具。'
+            '需要改动时用 present_artifact 提出方案，让用户应用。'
+        )
     graph = build_graph(
         model=model_factory(provider, model),
         tools=tools,
-        system_prompt=policy.system_prompt(product_skills.GLOBAL_POLICY),
+        system_prompt=system_prompt,
         workspace_dir=root,
         checkpointer=_checkpointer(account),
         interrupt_on={},
         use_skills=True,
         middleware=[GuidanceMiddleware()],
         memory=[memory_path] if memory_path else None,
+        read_only=mode == 'plan',
     )
     with _LOCK:
         _GRAPHS[key] = graph
@@ -182,6 +200,7 @@ def service(
     title: str = '',
     model_factory=None,
     thinking: bool | None = None,
+    agent_mode: str = 'build',
     bind_account=None,
     lang: str = '',
 ) -> HarnessService:
@@ -222,7 +241,15 @@ def service(
             thinking=policy.thinking,
         )
     )
-    graph = _graph(str(account or 'default'), str(provider_id or ''), str(model or ''), factory, policy, api_key)
+    graph = _graph(
+        str(account or 'default'),
+        str(provider_id or ''),
+        str(model or ''),
+        factory,
+        policy,
+        api_key,
+        agent_mode=agent_mode,
+    )
     context_window = 0
     if provider_id:
         with contextlib.suppress(Exception):
@@ -237,6 +264,7 @@ def service(
         title=title,
         max_tool_result_chars=policy.max_tool_result_chars,
         context_window=context_window,
+        agent_mode=agent_mode,
         bind_account=bind_account,
         lang=lang,
     )

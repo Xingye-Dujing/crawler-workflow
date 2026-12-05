@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS conversations (
     pinned INTEGER DEFAULT 0, archived INTEGER DEFAULT 0,
     provider TEXT DEFAULT '', model TEXT DEFAULT '',
     skills TEXT NOT NULL DEFAULT '[]',
+    mode TEXT NOT NULL DEFAULT 'build',
     project TEXT DEFAULT '',
     workspace_dir TEXT DEFAULT '', workspace_group TEXT DEFAULT '', workspace_label TEXT DEFAULT ''
 );
@@ -189,6 +190,7 @@ class BaseMixin:
             ('provider', "TEXT DEFAULT ''"),
             ('model', "TEXT DEFAULT ''"),
             ('skills', "TEXT NOT NULL DEFAULT '[]'"),
+            ('mode', "TEXT NOT NULL DEFAULT 'build'"),
             ('project', "TEXT DEFAULT ''"),
             ('workspace_dir', "TEXT DEFAULT ''"),
             ('workspace_group', "TEXT DEFAULT ''"),

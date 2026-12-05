@@ -36,7 +36,7 @@ class ScriptedChat(BaseChatModel):
         return self
 
 
-def _stack(tmp_path, replies, tools, index=0):
+def _stack(tmp_path, replies, tools, index=0, agent_mode='build'):
     from ai_host.harness.graph import build
     from ai_host.harness.service import HarnessService
     from ai_host.manager import WorkspaceManager
@@ -51,7 +51,17 @@ def _stack(tmp_path, replies, tools, index=0):
         interrupt_on={},
         use_skills=False,
     )
-    return HarnessService(store, graph, account='default', provider='ollama', model='qwen3.5:4b'), store
+    return (
+        HarnessService(
+            store,
+            graph,
+            account='default',
+            provider='ollama',
+            model='qwen3.5:4b',
+            agent_mode=agent_mode,
+        ),
+        store,
+    )
 
 
 def test_a_question_turn_and_its_answer_are_one_persisted_conversation(tmp_path):
@@ -283,6 +293,78 @@ def test_a_turn_reports_its_token_usage(tmp_path):
     assert totals['tokens'] == 15
     message = store.list_messages(service.conversation_id)[-1]
     assert message['meta']['usage']['total_tokens'] == 15, 'the receipt survives a reload'
+
+
+def test_a_branch_copies_the_transcript_and_seeds_a_new_thread(tmp_path):
+    replies = [AIMessage(content='答一'), AIMessage(content='答二')]
+    service, store = _stack(tmp_path, replies, [])
+    list(service.turn('问一'))
+    list(service.turn('问二'))
+    messages = store.list_messages(service.conversation_id)
+    branch_point = messages[2]['id']
+    result = service.branch(branch_point)
+    new_id = result['conversation']['id']
+    assert new_id != service.conversation_id
+    copied = store.list_messages(new_id)
+    assert [row['role'] for row in copied] == ['user', 'assistant']
+    config = {'configurable': {'thread_id': f'default:{new_id}'}}
+    seeded = service.graph.get_state(config).values['messages']
+    assert any('问一' in str(getattr(message, 'content', '')) for message in seeded)
+    assert service.store.list_messages(service.conversation_id) == messages, 'the source is untouched'
+
+    branched = type(service)(store, service.graph, account='default', conversation_id=new_id)
+    list(branched.turn('问三'))
+    after = service.graph.get_state(config).values['messages']
+    assert any('问三' in str(getattr(message, 'content', '')) for message in after)
+    assert store.list_messages(new_id)[-2]['role'] == 'user'
+
+
+def test_plan_mode_refuses_a_write_tool_but_keeps_reading(tmp_path):
+    from ai.types import ToolSpec
+    from ai_host.harness.tools import build_all
+
+    writes = []
+    reads = []
+
+    def write(args, ctx):
+        writes.append(args)
+        return {'ok': True}
+
+    def read(args, ctx):
+        reads.append(args)
+        return {'ok': True}
+
+    tools = build_all(
+        {
+            'write_note': ToolSpec(
+                'write_note',
+                'write',
+                {'type': 'object', 'properties': {}},
+                handler=write,
+                permission='write:project',
+            ),
+            'read_note': ToolSpec(
+                'read_note',
+                'read',
+                {'type': 'object', 'properties': {}},
+                handler=read,
+                permission='read:project',
+            ),
+        }
+    )
+    replies = [
+        AIMessage(content='', tool_calls=[{'name': 'write_note', 'args': {}, 'id': 'w1'}]),
+        AIMessage(content='', tool_calls=[{'name': 'read_note', 'args': {}, 'id': 'r1'}]),
+        AIMessage(content='完成'),
+    ]
+    service, _store = _stack(tmp_path, replies, tools, agent_mode='plan')
+    events = list(service.turn('开始'))
+    results = [event for event in events if event['type'] == 'tool_result']
+    assert not writes, 'the write handler never runs in plan mode'
+    assert reads, 'reading stays available'
+    refused = next(event for event in results if event.get('tool') == 'write_note')
+    assert refused['ok'] is True and '计划模式' in str(refused.get('content'))
+    assert 'refused' in str(refused.get('content'))
 
 
 def test_a_failed_model_call_settles_the_turn_instead_of_crashing_the_stream(tmp_path):

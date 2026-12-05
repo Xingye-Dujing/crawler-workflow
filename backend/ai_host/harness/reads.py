@@ -71,9 +71,9 @@ class WorkspaceReads:
 
         return active_root()
 
-    def create_conversation(self, account: str, title: str = '') -> dict:
+    def create_conversation(self, account: str, title: str = '', mode: str = 'build') -> dict:
         store = self._store_for_reads()
-        row = store.create_conversation(account or self._account, title=title, project=self._project_root())
+        row = store.create_conversation(account or self._account, title=title, project=self._project_root(), mode=mode)
         # A host without a local data dir (or a synthetic account in a test) still gets the row;
         # the folder is optional and a later ``/workspace`` request can bind one explicitly.
         with contextlib.suppress(HarnessError, ValueError):

@@ -290,6 +290,12 @@
   直接执行，但真正删之前走域服务（`WorkflowManager.delete` / `delete_export_file`），日志里留 `ai.auditLog` 的账号+会话记录；
   模型想让用户确认时显式调 `request_approval`（审批只对这一次调用有效）。停止与 HTTP 的 停止 按钮共用
   `engine.run.stop_run`，不写第二套“正在停止哪个运行”的判断。
+- **计划模式是执行器的硬门，不是提示词。** 会话带 `mode='plan'` 时用单独的图，`to_tool` 对 `write:*`/`exec:*` 直接返回
+  `ai.planReadOnly` 并指向 `present_artifact`；工具仍然全部下发（没有 allowlist），所以“每轮全量工具”的规则没有被破坏。
+  回答与重试读会话自己的 mode，计划回合暂停后再答也不会偷偷变成可写。
+- **分支是复制，不是回退。** `POST /conversations/<id>/branch` 把所选消息之前的转录复制进新会话，并用文本前缀播种新
+  checkpoint；源会话、checkpoint 与产物都不动。播种失败就删掉半成品分支，绝不留下一个“看起来有历史、模型却没看到”的会话。
+  选区引用与拖拽引用走同一条 reference 通道；工作流产物应用后的撤销只能是页面自己的 `canvas.undo`，不另造一套历史。
 - **行读取要人授权，预览不用。** `dataset_peek` 的 5 行是用户已经在界面上看到的预览；`dataset_page`/
   `dataset_sample`/筛选查询读的是用户爬来的内容，必须由一个**人**在当前会话里给出“最多读多少行”的授权。
   `request_dataset_access` 复用 `ask_user_question` 的暂停/恢复通道（与 `request_approval` 同一机制），

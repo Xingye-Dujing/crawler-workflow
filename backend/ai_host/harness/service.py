@@ -17,9 +17,12 @@ from __future__ import annotations
 import contextlib
 import threading
 
+from langchain_core.messages import AIMessage, HumanMessage
+
 from ai_host.harness.errors import HarnessError
 from ai_host.harness.projector import Projector
 from ai_host.harness.runner import HarnessRunner
+from ai_host.store._compat import block_text, new_id
 
 #: One conversation may have one live turn. The check and the row that claims it are one section,
 #: so two tabs sending at the same moment cannot both start a turn.
@@ -68,6 +71,7 @@ class HarnessService:
         title: str = '',
         max_tool_result_chars: int = 0,
         context_window: int = 0,
+        agent_mode: str = 'build',
         bind_account=None,
         lang: str = '',
     ):
@@ -81,6 +85,7 @@ class HarnessService:
         self.runner = None
         self.max_tool_result_chars = int(max_tool_result_chars or 0)
         self.context_window = int(context_window or 0)
+        self.agent_mode = 'plan' if str(agent_mode or '').strip().lower() == 'plan' else 'build'
         #: A turn is driven on its own thread; that thread does not inherit the request's account
         #: or language, so whoever starts it passes the host's binder here.
         self._bind_account = bind_account
@@ -93,6 +98,7 @@ class HarnessService:
             self.thread_id,
             max_tool_result_chars=self.max_tool_result_chars,
             context_window=self.context_window,
+            read_only=self.agent_mode == 'plan',
             guidance=(self.store, projector.turn_id),
             turn_id=projector.turn_id,
             tool_context=tool_context,
@@ -190,6 +196,80 @@ class HarnessService:
         after = self.store.last_turn_event_seq(turn_id)
         runner = self._runner(projector)
         return self._start(runner.answer(call_id, value), projector, runner, after=after)
+
+    def _edit(self, cut: int, rows: list[dict], message_id: str) -> dict:
+        source = self.store.get_conversation(self.conversation_id, self.account) or {}
+        title = f'{source.get("title") or "会话"}（分支）'
+        new = self.store.create_conversation(
+            self.account,
+            title=title,
+            project=str(source.get('project') or ''),
+            mode=str(source.get('mode') or 'build'),
+        )
+        self.store.patch_conversation(
+            new['id'],
+            self.account,
+            provider=str(source.get('provider') or self.provider or ''),
+            model=str(source.get('model') or self.model or ''),
+            skills=source.get('skills') or [],
+            workspace_dir=str(source.get('workspace_dir') or ''),
+            workspace_group=str(source.get('workspace_group') or ''),
+            workspace_label=str(source.get('workspace_label') or ''),
+        )
+        turns: dict[str, str] = {}
+        prefix = rows[:cut]
+        for row in prefix:
+            old_turn = str(row.get('turn_id') or '')
+            new_turn = turns.get(old_turn)
+            if not new_turn:
+                new_turn = new_id('turn')
+                turns[old_turn] = new_turn
+                self.store.create_turn(
+                    new_turn,
+                    new['id'],
+                    self.account,
+                    provider=str(source.get('provider') or ''),
+                    model=str(source.get('model') or ''),
+                )
+                self.store.set_turn_state(new_turn, 'settled')
+            self.store.append_message(
+                new['id'],
+                new_turn,
+                str(row.get('role') or ''),
+                row.get('blocks') or [],
+                meta=row.get('meta') or None,
+                status=str(row.get('status') or 'done'),
+            )
+        messages = []
+        for row in prefix:
+            text = block_text(row.get('blocks') or [])
+            if not text.strip():
+                continue
+            messages.append(HumanMessage(content=text) if row.get('role') == 'user' else AIMessage(content=text))
+        try:
+            self.graph.update_state(
+                {'configurable': {'thread_id': f'{self.account}:{new["id"]}'}}, {'messages': messages}
+            )
+        except Exception as exc:
+            self.store.delete_conversation(new['id'], self.account)
+            from i18n import t
+
+            raise HarnessError(t('ai.branchFailed', detail=str(exc)[:200]), key='ai.branchFailed') from exc
+        return {
+            'conversation': self.store.get_conversation(new['id'], self.account),
+            'branched_from': self.conversation_id,
+            'message_id': message_id,
+        }
+
+    def branch(self, message_id: str) -> dict:
+        """Copy the transcript before ``message_id`` into a new thread, leaving the source intact."""
+        rows = self.store.list_messages(self.conversation_id)
+        cut = next((index for index, row in enumerate(rows) if str(row.get('id') or '') == str(message_id or '')), None)
+        if cut is None:
+            from i18n import t
+
+            raise HarnessError(t('ai.branchUnknown'), key='ai.branchUnknown', status=404)
+        return self._edit(cut, rows, message_id)
 
     def _start(self, events, projector: Projector, runner, after: int = 0):
         """Drive the turn on its own thread and return a reader over its durable event log.

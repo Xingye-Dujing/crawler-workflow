@@ -90,10 +90,13 @@ ZH = {
         'operation={operation} caller={caller} account={account} dry_run={dry_run} result={result} args=[{args}]'
     ),
     'ai.auditLedgerFailed': '审计账本写入失败，本次操作本身已经执行。',
-    'ai.agentModeUnsupported': '这个版本没有 plan 模式：每一轮都能读写。把模式切回 build 再发送。',
+    'ai.agentModeUnsupported': '未知模式“{detail}”；可用 build（读写）或 plan（只读提案）。',
     'ai.turnRunning': '这个会话还有一轮在运行：等它结束，或先停止再发送。',
     'ai.turnPaused': '这一轮在等你回答上面的问题；回答完再发送新消息。',
     'ai.answerStale': '这个问题已经回答过了，或这一轮已经结束。',
+    'ai.branchUnknown': '找不到要分支的消息。',
+    'ai.branchFailed': '分支没有建立：{detail}',
+    'ai.planReadOnly': '本轮是计划模式（只读）：写文件和执行命令被拒绝；请用 present_artifact 提出方案。',
     'ai.thinkingUnsupported': '当前供应商/模型不支持深度思考（{detail}）。关掉“深度思考”再发送。',
     'ai.commandEmpty': '命令为空。',
     'ai.commandShell': '命令里不能有 shell 字符（{char}）：这里没有 shell，只接受一个程序和它的参数。',
@@ -294,10 +297,15 @@ EN = {
         'operation={operation} caller={caller} account={account} dry_run={dry_run} result={result} args=[{args}]'
     ),
     'ai.auditLedgerFailed': 'The audit ledger could not be written; the operation itself already ran.',
-    'ai.agentModeUnsupported': 'This build has no plan mode: every turn may read and write. Switch back to build.',
+    'ai.agentModeUnsupported': 'Unknown mode “{detail}”; use build (read/write) or plan (read-only proposals).',
     'ai.turnRunning': 'This conversation already has a turn running: wait for it, or stop it and send again.',
     'ai.turnPaused': 'This turn is waiting for your answer above; answer it before sending another message.',
     'ai.answerStale': 'This question was already answered, or the turn has ended.',
+    'ai.branchUnknown': 'That message is no longer in this conversation.',
+    'ai.branchFailed': 'The branch could not be created: {detail}',
+    'ai.planReadOnly': (
+        'This turn is plan mode (read-only): writes and commands are refused; propose an artifact instead.'
+    ),
     'ai.thinkingUnsupported': (
         'The selected provider/model does not support deep thinking ({detail}). Turn it off and send again.'
     ),

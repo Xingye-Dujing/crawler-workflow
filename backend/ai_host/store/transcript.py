@@ -17,13 +17,16 @@ from .base import row_dict
 class TranscriptMixin:
     # ── conversations ──────────────────────────────────────────────────────────
 
-    def create_conversation(self, account: str, title: str = '', conversation_id: str = '', project: str = '') -> dict:
+    def create_conversation(
+        self, account: str, title: str = '', conversation_id: str = '', project: str = '', mode: str = 'build'
+    ) -> dict:
         """Open one conversation, tagged with the project it started in (``''`` = no project)."""
         conversation_id = conversation_id or new_id('conv')
         now = utc_now()
         self._run(
-            'INSERT INTO conversations (id, account, title, project, created_at, updated_at) VALUES (?,?,?,?,?,?)',
-            (conversation_id, account, title, str(project or ''), now, now),
+            'INSERT INTO conversations (id, account, title, project, mode, created_at, updated_at)'
+            ' VALUES (?,?,?,?,?,?,?)',
+            (conversation_id, account, title, str(project or ''), str(mode or 'build'), now, now),
         )
         return self.get_conversation(conversation_id, account)
 
@@ -85,6 +88,7 @@ class TranscriptMixin:
             'provider',
             'model',
             'skills',
+            'mode',
             'workspace_dir',
             'workspace_group',
             'workspace_label',

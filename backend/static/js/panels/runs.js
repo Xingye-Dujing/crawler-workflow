@@ -572,7 +572,7 @@ var runsManager = {
             var tags = runsManager.tags(r).map(function (text) {
                 return '<span class="runs-mgr-tag">' + escapeHtml(text) + '</span>';
             }).join('');
-            return '<tr data-run-id="' + escapeHtml(r.run_id) + '" data-run-name="' + escapeHtml(r.workflow_name || '') + '">' +
+            return '<tr draggable="true" ondragstart="runsManager.dragStart(event)" data-run-id="' + escapeHtml(r.run_id) + '" data-run-name="' + escapeHtml(r.workflow_name || '') + '">' +
                 '<td class="runs-mgr-wf">' + escapeHtml(r.workflow_name || I18n.t('name.unnamed')) + tags +
                 (isLoaded ? '<span class="runs-mgr-tag loaded">' + I18n.t('runsMgr.loaded') + '</span>' : '') +
                 '</td>' +

@@ -41,6 +41,10 @@ def to_tool(spec) -> StructuredTool | None:
         from ai_host.harness.progress import reporter_for
 
         ctx = context()
+        if ctx.get('read_only') and str(getattr(spec, 'permission', '') or '').split(':', 1)[0] in ('write', 'exec'):
+            from i18n import t
+
+            return {'ok': False, 'error': t('ai.planReadOnly'), 'refused': 'plan'}
         report = reporter_for(spec.name)
         if report is not None:
             ctx = {**ctx, 'report': report}

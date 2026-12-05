@@ -137,12 +137,11 @@ class HarnessWorkspace(WorkspaceReads):
         payload = getattr(request, 'context_payload', None) or {}
         self._require_key(str(getattr(request, 'provider', '') or ''), str(getattr(request, 'api_key', '') or ''))
         mode = str(getattr(request, 'agent_mode', '') or 'build').strip().lower()
-        if mode != 'build':
-            # Every turn may read and write now; a "plan" mode would be a promise nothing keeps.
+        if mode not in ('build', 'plan'):
             from i18n import t
 
             raise HarnessError(
-                t('ai.agentModeUnsupported'),
+                t('ai.agentModeUnsupported', detail=mode),
                 kind='refused',
                 key='ai.agentModeUnsupported',
                 detail=mode,
@@ -154,6 +153,7 @@ class HarnessWorkspace(WorkspaceReads):
             model=str(getattr(request, 'model', '') or ''),
             api_key=str(getattr(request, 'api_key', '') or ''),
             thinking=bool(getattr(request, 'thinking', False)),
+            agent_mode=mode,
         )
         text = str(getattr(request, 'text', '') or '')
         if bool(getattr(request, 'web_search', False)):
@@ -161,6 +161,11 @@ class HarnessWorkspace(WorkspaceReads):
         block = self._reference_block(payload.get('references'))
         if block:
             text = f'本轮引用（用户用 @ 指定）：\n\n{block}\n\n---\n\n{text}'
+        selection = str(payload.get('selection') or '').strip()
+        if selection:
+            if len(selection) > 4000:
+                selection = selection[:4000] + '\n…（选中内容已截断）'
+            text = f'本轮用户选中的原文（只针对这段回答/引用）：\n\n{selection}\n\n---\n\n{text}'
         attachments = payload.get('attachments') or []
         events = service.turn(
             text,
@@ -208,6 +213,21 @@ class HarnessWorkspace(WorkspaceReads):
                 context[key] = str(payload[key])
         return context
 
+    def branch(self, conversation_id, message_id, account: str = ''):
+        """Copy the transcript before a message into a new conversation; the source is untouched."""
+        store = self._store_for_reads()
+        row = store.get_conversation(str(conversation_id or ''), account or self._account)
+        if not row:
+            from i18n import t
+
+            raise HarnessError(t('ai.branchUnknown'), key='ai.branchUnknown', status=404)
+        service = self._service(
+            conversation_id=str(conversation_id or ''),
+            provider_id=str(row.get('provider') or ''),
+            model=str(row.get('model') or ''),
+        )
+        return service.branch(str(message_id or ''))
+
     def answer(self, conversation_id, call_id, answers, *, custom: str = '', api_key: str = '', **_kwargs):
         row = self._store_for_reads().get_conversation(str(conversation_id or ''), self._account) or {}
         self._require_key(str(row.get('provider') or ''), str(api_key or ''))
@@ -216,6 +236,7 @@ class HarnessWorkspace(WorkspaceReads):
             provider_id=str(row.get('provider') or ''),
             model=str(row.get('model') or ''),
             api_key=str(api_key or ''),
+            agent_mode=str(row.get('mode') or 'build'),
         )
         value = _answer_value(answers, str(custom or ''), str(call_id or ''))
         events = service.answer(str(call_id or ''), value)
@@ -295,11 +316,13 @@ class HarnessWorkspace(WorkspaceReads):
             return _empty()
         origin = store.get_turn(str(last.get('turn_id') or ''), account or self._account) or {}
         self._require_key(str(origin.get('provider') or ''), str(api_key or ''))
+        conversation = store.get_conversation(str(conversation_id or ''), account or self._account) or {}
         service = self._service(
             conversation_id=conversation_id,
             provider_id=str(origin.get('provider') or ''),
             model=str(origin.get('model') or ''),
             api_key=api_key,
+            agent_mode=str(conversation.get('mode') or 'build'),
         )
         events = service.retry_turn(message_text(last))
         _track(service.conversation_id, service)

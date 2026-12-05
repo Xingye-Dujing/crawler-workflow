@@ -40,7 +40,7 @@ const built = await esbuild.build({
     logLevel: 'silent',
 });
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64');
-const { applyArtifact } = await import(moduleUrl);
+const { applyArtifact, undoArtifact } = await import(moduleUrl);
 
 const noCanvas = { openStudio: () => {}, implement: async () => {} };
 
@@ -143,6 +143,13 @@ check(
             .replace('{wires}', '1'),
     'the review names the node and wire changes: ' + previewMessage,
 );
+delete globalThis.canvas;
+
+/* 4c. The last apply is undoable through the page's own canvas history. */
+let undone = 0;
+globalThis.canvas = { undo: () => (undone += 1) };
+check(undoArtifact() === (catalogue['ai.workflowUndone'] || ''), 'undo reports the catalogue sentence');
+check(undone === 1, 'undo is the page canvas undo, not a second history');
 delete globalThis.canvas;
 
 /* 5. A chart is validated by the server, rendered by the page's own painter. */

@@ -474,6 +474,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
         </div>
       </ThreadPrimitive.Viewport>
       <ThreadQuestionRail />
+      <SelectionQuote />
     </ThreadPrimitive.Root>
   );
 };
@@ -720,6 +721,71 @@ const ThreadQuestionRail: FC = () => {
         />
       ))}
     </div>
+  );
+};
+
+/** Select text in the transcript, then attach it to the next turn as a quote. */
+const SelectionQuote: FC = () => {
+  const session = useSession();
+  const [spot, setSpot] = useState<{ text: string; x: number; y: number } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const onUp = () => {
+      const selection = window.getSelection();
+      const text = selection?.toString().trim() || "";
+      if (!text || text.length > 2000) {
+        setSpot(null);
+        return;
+      }
+      const anchor = selection?.anchorNode;
+      const element =
+        anchor instanceof Element ? anchor : anchor?.parentElement;
+      if (
+        !element?.closest(".cixi-ai-root") ||
+        element.closest(
+          ".aui-composer-root, [role='dialog'], [data-slot='ai-command-palette']",
+        )
+      ) {
+        setSpot(null);
+        return;
+      }
+      const rect = selection?.getRangeAt(0).getBoundingClientRect();
+      if (!rect) return;
+      setSpot({ text, x: rect.left + rect.width / 2, y: rect.top - 36 });
+    };
+    const onDown = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement)?.closest('[data-slot="ai-selection-quote"]')) {
+        setSpot(null);
+      }
+    };
+    const onScroll = () => setSpot(null);
+    document.addEventListener("mouseup", onUp);
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("mouseup", onUp);
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, []);
+
+  if (!spot) return null;
+  return (
+    <button
+      type="button"
+      data-slot="ai-selection-quote"
+      style={{ left: spot.x, top: spot.y }}
+      className="aui-enter-soft border-border bg-card text-foreground fixed z-40 -translate-x-1/2 rounded-md border px-2.5 py-1 text-[11px] shadow-(--shadow)"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => {
+        session.setQuote(spot.text);
+        setSpot(null);
+      }}
+    >
+      {t("ai.quote")}
+    </button>
   );
 };
 
@@ -1308,10 +1374,12 @@ const UserImagePart: ImageMessagePartComponent = (part) => (
 );
 
 const UserMessage: FC = () => {
+  const session = useSession();
+  const messageId = useAuiState((s) => s.message.id);
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
-      className="aui-enter-soft grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2"
+      className="aui-enter-soft group grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2"
       data-role="user"
     >
       <UserMessageAttachments />
@@ -1336,10 +1404,18 @@ const UserMessage: FC = () => {
 };
 
 const UserActionBar: FC = () => {
-  // The transcript is immutable server-side (no message-edit route, and a turn's later steps were
-  // addressed to what it said), so there is no edit action to offer: the stock pencil opened an
-  // editor whose send could only be discarded. Retry re-runs the last turn instead.
-  return null;
+  const session = useSession();
+  const messageId = useAuiState((s) => s.message.id);
+  return (
+    <button
+      type="button"
+      data-slot="ai-user-branch"
+      className="text-muted-foreground hover:text-foreground border-0 bg-transparent text-[11px] opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none"
+      onClick={() => void session.branch(messageId)}
+    >
+      {t("ai.branch")}
+    </button>
+  );
 };
 
 const EditComposer: FC = () => {

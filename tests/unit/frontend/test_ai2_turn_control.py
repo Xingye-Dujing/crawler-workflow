@@ -97,3 +97,45 @@ def test_the_palette_and_image_paste_are_keyboard_first():
     assert "event.key === 'Escape'" in palette and "event.key === 'Enter'" in palette
     assert 'aria-selected={index === active}' in palette, 'the active row is announced'
     assert 'clipboardData.files' in thread and 'composer.addAttachment(file)' in thread
+
+
+def test_a_user_message_can_branch_without_rewriting_the_source():
+    session = SESSION.read_text(encoding='utf-8')
+    service = SERVICE.read_text(encoding='utf-8')
+    thread = THREAD.read_text(encoding='utf-8')
+    assert '/branch' in session and 'session.branch(messageId)' in thread
+    assert 'def branch(' in service and 'update_state(' in service
+    assert 'delete_conversation(new' in service, 'a failed seed must not leave a half branch'
+
+
+def test_a_selection_becomes_a_quote_on_the_next_turn():
+    thread = THREAD.read_text(encoding='utf-8')
+    session = SESSION.read_text(encoding='utf-8')
+    workspace = WORKSPACE.read_text(encoding='utf-8')
+    assert 'data-slot="ai-selection-quote"' in thread and 'session.setQuote(spot.text)' in thread
+    assert 'selection: quote' in session
+    assert "payload.get('selection')" in workspace, 'the selected text is bounded and prepended'
+
+
+def test_plan_mode_is_read_only_and_the_ledger_is_visible():
+    session = SESSION.read_text(encoding='utf-8')
+    runner = (ROOT / 'backend' / 'ai_host' / 'harness' / 'runner.py').read_text(encoding='utf-8')
+    tools = (ROOT / 'backend' / 'ai_host' / 'harness' / 'tools.py').read_text(encoding='utf-8')
+    studio = (SRC / 'Studio.tsx').read_text(encoding='utf-8')
+    assert 'agent_mode: config.mode' in session and 'setMode' in session
+    assert "read_only=self.agent_mode == 'plan'" in (SERVICE.read_text(encoding='utf-8'))
+    assert "context['read_only'] = True" in runner
+    assert "split(':', 1)[0] in ('write', 'exec')" in tools
+    assert 'ai.tabArtifacts' in studio and 'loadArtifacts' in studio
+
+
+def test_dataset_and_run_rows_can_be_dragged_into_the_panel():
+    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
+    datasets = (ROOT / 'backend' / 'static' / 'js' / 'panels' / 'datasets.js').read_text(encoding='utf-8')
+    runs = (ROOT / 'backend' / 'static' / 'js' / 'panels' / 'runs.js').read_text(encoding='utf-8')
+    runs_drag = (ROOT / 'backend' / 'static' / 'js' / 'panels' / 'runs-drag.js').read_text(encoding='utf-8')
+    assert 'application/x-cixi-ref' in app and 'session.addReference' in app
+    assert 'ondragstart="datasetManager.dragStart(event)"' in datasets
+    assert 'ondragstart="runsManager.dragStart(event)"' in runs
+    assert "setData('application/x-cixi-ref'" in datasets
+    assert "setData('application/x-cixi-ref'" in runs_drag

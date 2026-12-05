@@ -81,6 +81,7 @@ type ComposerConfig = {
   thinking: boolean
   search: boolean
   localOnly: boolean
+  mode: 'build' | 'plan'
 }
 
 type ConversationPayload = {
@@ -113,6 +114,7 @@ export function useAiSession() {
   const [otherPending, setOtherPending] = useState<PendingQuestion[]>([])
   const [queued, setQueued] = useState<QueuedMessage[]>([])
   const [queueHold, setQueueHold] = useState(false)
+  const [quote, setQuote] = useState<string>('')
   const [config, setConfig] = useState<ComposerConfig>(() => {
     const prefs = loadPrefs()
     return {
@@ -122,6 +124,7 @@ export function useAiSession() {
       thinking: prefs.thinking,
       search: prefs.search,
       localOnly: prefs.localOnly,
+      mode: 'build',
     }
   })
 
@@ -187,6 +190,7 @@ export function useAiSession() {
       provider: config.provider,
       model: config.model,
       skills: config.skills,
+      mode: config.mode,
     })
     const id = String(created.conversation?.id || '')
     if (!id) throw new Error('conversation failed')
@@ -322,6 +326,10 @@ export function useAiSession() {
       try {
         const payload = await json<ConversationPayload>(`/conversations/${encodeURIComponent(id)}`)
         const conversation = payload.conversation || { id }
+        setConfig((previous) => ({
+          ...previous,
+          mode: conversation.mode === 'plan' ? 'plan' : 'build',
+        }))
         setConversations((previous) => {
           const rest = previous.filter((row) => row.id !== id)
           return [conversation, ...rest]
@@ -418,6 +426,26 @@ export function useAiSession() {
       }
     },
     [patchAssistant, startStream, stopStream],
+  )
+
+  const branch = useCallback(
+    async (messageId: string) => {
+      if (!activeRef.current) return false
+      try {
+        const payload = await post<{ conversation?: Conversation }>(
+          `/conversations/${encodeURIComponent(activeRef.current)}/branch`,
+          { message_id: messageId },
+        )
+        const id = String(payload.conversation?.id || '')
+        if (!id) return false
+        await openConversation(id)
+        return true
+      } catch (failure) {
+        setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
+        return false
+      }
+    },
+    [openConversation],
   )
 
   const newChat = useCallback(() => {
@@ -594,17 +622,18 @@ export function useAiSession() {
         api_key: prefs.keys[config.provider] || '',
         thinking: config.thinking && thinkingCapable(provider, config.model),
         web_search: config.search && (provider?.capabilities || []).includes('web_search'),
-        agent_mode: 'build',
+        agent_mode: config.mode,
         skills: config.skills,
-        context: {},
+        context: quote ? { selection: quote } : {},
         references: references.map((row) => ({ kind: row.kind, id: row.id })),
         attachments: files.map((file) => file.id),
       }
       setReferences([])
+      setQuote('')
       await startStream('/chat', body, reply.id)
       return true
     },
-    [bootstrap, config, ensureConversation, patchAssistant, pending, references, startStream],
+    [bootstrap, config, ensureConversation, patchAssistant, pending, quote, references, startStream],
   )
 
   const answer = useCallback(
@@ -805,6 +834,22 @@ export function useAiSession() {
     })
   }, [])
 
+  /** Plan mode is a conversation setting: it survives a reload and applies to answer/retry too. */
+  const setMode = useCallback(async (mode: 'build' | 'plan') => {
+    setConfig((previous) => ({ ...previous, mode }))
+    if (!activeRef.current) return true
+    try {
+      await json(`/conversations/${encodeURIComponent(activeRef.current)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ mode }),
+      })
+      return true
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
+      return false
+    }
+  }, [])
+
   const saveProviderKey = useCallback((provider: string, key: string) => {
     setKey(provider, key)
   }, [])
@@ -835,6 +880,8 @@ export function useAiSession() {
     error,
     config,
     references,
+    quote,
+    setQuote,
     pending,
     otherPending,
     queued,
@@ -842,6 +889,7 @@ export function useAiSession() {
     send,
     answer,
     stop,
+    branch,
     steer,
     queueMessage,
     removeQueued,
@@ -851,6 +899,7 @@ export function useAiSession() {
     newChat,
     openConversation,
     updateConfig,
+    setMode,
     saveProviderKey,
     refreshConversations,
     refreshSkills,

@@ -16,6 +16,7 @@ from pathlib import Path
 
 from deepagents import FilesystemPermission, create_deep_agent
 from deepagents.backends.filesystem import FilesystemBackend
+from deepagents.middleware.summarization import create_summarization_tool_middleware
 
 
 def build(
@@ -30,6 +31,7 @@ def build(
     permissions: list | None = None,
     middleware: list | None = None,
     memory: list | None = None,
+    read_only: bool = False,
 ):
     """Compile the harness for one account."""
     root = Path(workspace_dir)
@@ -40,16 +42,19 @@ def build(
     rules.append(FilesystemPermission(operations=['write'], paths=['/skills/**'], mode='deny'))
     # The store owns memories; the generated file is read-only to the agent.
     rules.append(FilesystemPermission(operations=['write'], paths=['/memory.md'], mode='deny'))
+    if read_only:
+        rules.append(FilesystemPermission(operations=['write'], paths=['/**'], mode='deny'))
 
+    backend = FilesystemBackend(root_dir=str(root), virtual_mode=True)
     kwargs = {
         'model': model,
         'tools': list(tools),
         'system_prompt': str(system_prompt or ''),
-        'backend': FilesystemBackend(root_dir=str(root), virtual_mode=True),
+        'backend': backend,
         'checkpointer': checkpointer,
         'interrupt_on': dict(interrupt_on or {}),
         'permissions': rules,
-        'middleware': list(middleware or []),
+        'middleware': [*list(middleware or []), create_summarization_tool_middleware(model, backend)],
     }
     if use_skills:
         kwargs['skills'] = ['./skills/']

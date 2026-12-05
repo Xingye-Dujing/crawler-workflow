@@ -27,6 +27,7 @@ type Page = typeof globalThis & {
   }
   canvas?: {
     dirty?: boolean
+    undo?: () => void
     serializeDraft?: () => { nodes?: Record<string, unknown>[]; connections?: Record<string, unknown>[] }
   }
   LayoutStrategy?: { reset?: () => void }
@@ -143,6 +144,14 @@ async function renderChart(payload: Record<string, unknown>): Promise<string> {
 async function remember(text: string): Promise<string> {
   const payload = await post<{ duplicate?: boolean }>('/memories', { text })
   return t(payload.duplicate ? 'ai.memoryDuplicate' : 'ai.memorySaved')
+}
+
+/** Undo the canvas step the last workflow apply created; the page's history is the only writer. */
+export function undoArtifact(): string {
+  const canvas = page().canvas
+  if (!canvas || typeof canvas.undo !== 'function') throw new Error(t('ai.undoUnavailable'))
+  canvas.undo()
+  return t('ai.workflowUndone')
 }
 
 /** Returns the sentence the card shows; an empty string means the action was handed elsewhere. */

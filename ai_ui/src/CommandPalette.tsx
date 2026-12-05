@@ -34,6 +34,12 @@ export function CommandPalette({ open, onClose, onSessions, onSettings, onMonito
       { id: 'settings', label: t('ai.settings'), hint: '', run: onSettings },
       { id: 'monitors', label: t('ai.monitor.heading'), hint: '', run: onMonitors },
       {
+        id: 'compact',
+        label: t('ai.compact'),
+        hint: t('ai.compactHint'),
+        run: () => void session.send(t('ai.compactPrompt')),
+      },
+      {
         id: 'summarize',
         label: t('ai.summarize'),
         hint: t('ai.summarizeHint'),

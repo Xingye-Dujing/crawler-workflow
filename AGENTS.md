@@ -457,6 +457,12 @@ repository root.
   on desktop/local web and are refused by name on cloud. Every registered tool is offered every turn, and nothing
   auto-approves: a mutating call the model judges needs human consent pauses through `request_approval` (interrupt;
   the answer comes back as `{approved}`), and `interrupt_on` stays empty.
+- **Plan mode is a hard read-only turn, not a prompt**: a conversation with `mode='plan'` compiles its own graph; the
+  tool wrapper refuses `write:*`/`exec:*` by name (`ai.planReadOnly`) and points the model at `present_artifact`.
+  Every tool is still offered (no budget, no allowlist); answer and retry read the conversation's mode.
+- **A branch is a copy, never a rewind**: `POST /conversations/<id>/branch` copies the transcript before a message
+  into a new conversation and seeds that new thread's checkpoint with the text prefix. The source conversation,
+  its checkpoint and its artifacts stay untouched; a failed seed deletes the half branch.
 - **Context is generated and capped in one place**: `HarnessPolicy` reads the persisted knobs (a deliberate
   `0` keeps its meaning — temperature 0, tool-result limit 0 = unlimited), project facts come from the existing
   registries, live data is re-read per account, and `ai_max_context_chars` is the one system-prompt ceiling.

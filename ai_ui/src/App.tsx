@@ -174,6 +174,36 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    const root = document.querySelector<HTMLElement>('.cixi-ai-root')
+    if (!root) return
+    const over = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('application/x-cixi-ref')) {
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'copy'
+      }
+    }
+    const drop = (event: DragEvent) => {
+      const raw = event.dataTransfer?.getData('application/x-cixi-ref')
+      if (!raw) return
+      event.preventDefault()
+      try {
+        const row = JSON.parse(raw) as { kind?: string; id?: string; label?: string }
+        if (row.kind && row.id) {
+          session.addReference({ kind: String(row.kind), id: String(row.id), label: row.label })
+        }
+      } catch {
+        // a drag that is not our reference shape is ignored, not an error
+      }
+    }
+    root.addEventListener('dragover', over)
+    root.addEventListener('drop', drop)
+    return () => {
+      root.removeEventListener('dragover', over)
+      root.removeEventListener('drop', drop)
+    }
+  }, [session.addReference])
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
@@ -210,7 +240,7 @@ export default function App() {
 
   const ComposerBar = useMemo(
     () => () => <ComposerControls session={session} needsKey={needsKey} onOpenSettings={openSettings} />,
-    [session.bootstrap, session.config, session.running, session.references, needsKey, openSettings],
+    [session.bootstrap, session.config, session.running, session.references, session.quote, needsKey, openSettings],
   )
 
   return (
@@ -419,6 +449,25 @@ function ComposerControls({
       <RecipeStrip session={session} />
       <ReferencePicker onPick={session.addReference} />
       <ReferenceChips rows={session.references} onRemove={session.removeReference} />
+      {session.quote ? (
+        <div
+          data-slot="ai-quote-chip"
+          className="border-border bg-card text-muted-foreground flex items-center gap-2 rounded-sm border px-2 py-1 text-[11px]"
+        >
+          <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide">
+            {t('ai.quote')}
+          </span>
+          <span className="text-foreground min-w-0 flex-1 truncate">{session.quote}</span>
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground shrink-0 border-0 bg-transparent"
+            aria-label={t('ai.close')}
+            onClick={() => session.setQuote('')}
+          >
+            <XIcon className="size-3" />
+          </button>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-1.5">
         <select
           className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-28 rounded-sm border px-2 py-1 text-[11px] outline-none"
@@ -454,6 +503,23 @@ function ComposerControls({
           </option>
         ))}
       </select>
+
+      <div className="relative">
+        <button
+          type="button"
+          aria-pressed={session.config.mode === 'plan'}
+          title={t('ai.modeHint')}
+          className={
+            'inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] transition-colors ' +
+            (session.config.mode === 'plan'
+              ? 'border-border bg-foreground/[0.05] text-foreground shadow-[inset_0_-2px_0_var(--ink)]'
+              : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground')
+          }
+          onClick={() => void session.setMode(session.config.mode === 'plan' ? 'build' : 'plan')}
+        >
+          {t('ai.mode')}: {t(session.config.mode === 'plan' ? 'ai.modePlan' : 'ai.modeBuild')}
+        </button>
+      </div>
 
       <div className="relative">
         <button
