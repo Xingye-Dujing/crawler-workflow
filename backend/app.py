@@ -809,6 +809,21 @@ def start_background_services() -> None:
         housekeep_every_account()
     else:
         housekeep(force=True)
+    # A turn cannot outlive the process that streamed it. One left `streaming` makes the panel
+    # reattach to a stream nothing drives: its thread list never finishes loading and 停止 never
+    # answers. Same per-account rule as retention, and the same reason not to open a store that
+    # does not exist yet.
+    try:
+        from ai_host.harness.factory import settle_interrupted_turns
+
+        if accounts_mode():
+            for row in get_account_service().store.list_users():
+                if row['status'] == 'active':
+                    settle_interrupted_turns(row['user_id'])
+        else:
+            settle_interrupted_turns('default')
+    except Exception as exc:  # recovery must never keep the server from starting
+        logger.warning(t('misc.aiSettleFailed', err=exc), exc_info=True)
     # A restart must not silently drop the requests the user already parked.
     restored = load_pending_queue()
     if restored:

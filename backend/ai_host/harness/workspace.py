@@ -11,6 +11,9 @@ deploy.
 
 from __future__ import annotations
 
+import threading
+import weakref
+
 from ai_host.harness.errors import HarnessError
 from ai_host.harness.reads import WorkspaceReads
 
@@ -20,6 +23,26 @@ WEB_SEARCH_DIRECTIVE = (
     '本轮用户开启了联网搜索：答案依赖最新或站外信息时，先调用 web_search 查证，必要时用 fetch_url 读原文；'
     '引用网页时给出链接，并把“页面说的”与“我的推断”分开。'
 )
+
+#: The runner behind each conversation streaming in THIS process.
+#:
+#: One request opens the turn and a later one stops or reattaches to it, and every route asks the
+#: manager for a fresh facade — an instance attribute is empty in exactly the request that needs it,
+#: so 停止 answered "nothing to stop" and a reattach could not tell a live turn from one whose
+#: process died. Weak values keep the registry honest: the entry goes away with the streaming
+#: request that owns the runner, which is the moment the turn stops being driven.
+_ACTIVE: weakref.WeakValueDictionary[str, object] = weakref.WeakValueDictionary()
+_ACTIVE_LOCK = threading.RLock()
+
+
+def _track(conversation_id: str, service) -> None:
+    with _ACTIVE_LOCK:
+        _ACTIVE[str(conversation_id or '')] = service
+
+
+def _tracked(conversation_id: str):
+    with _ACTIVE_LOCK:
+        return _ACTIVE.get(str(conversation_id or ''))
 
 
 def _answer_value(answers, custom: str, call_id: str):
@@ -47,7 +70,6 @@ class HarnessWorkspace(WorkspaceReads):
 
     def __init__(self, host, account: str, service_factory=None, store=None, workspace_base=None):
         super().__init__(host, account, service_factory=service_factory, store=store, workspace_base=workspace_base)
-        self._active: dict[str, object] = {}
 
     @property
     def host(self):
@@ -124,7 +146,7 @@ class HarnessWorkspace(WorkspaceReads):
             tool_context=self._tool_context(request, payload),
             project=self._project_root(),
         )
-        self._active[service.conversation_id] = service
+        _track(service.conversation_id, service)
         return events
 
     def _reference_block(self, rows) -> str:
@@ -173,7 +195,7 @@ class HarnessWorkspace(WorkspaceReads):
         )
         value = _answer_value(answers, str(custom or ''), str(call_id or ''))
         events = service.answer(str(call_id or ''), value)
-        self._active[service.conversation_id] = service
+        _track(service.conversation_id, service)
         return events
 
     def usage(self, conversation_id: str) -> dict:
@@ -225,7 +247,13 @@ class HarnessWorkspace(WorkspaceReads):
         }
 
     def subscribe(self, turn_id: str, after: int = 0):
-        """Replay a turn's durable log from ``after``, then stop when it leaves the running states."""
+        """Replay a turn's durable log from ``after``, then stop when it leaves the running states.
+
+        A turn whose runner died with its process would stay ``streaming`` forever, and this loop
+        with it: the panel then opens the conversation, waits on a stream nothing drives, and its
+        thread list never finishes loading. The reader that finds no live runner settles the turn
+        as ``interrupted`` — once, durably — instead of waiting on a dead process.
+        """
         import time
 
         store = self._store_for_reads()
@@ -242,7 +270,18 @@ class HarnessWorkspace(WorkspaceReads):
                 for item in store.turn_events(turn_id, cursor):
                     yield item
                 return
+            if not self._drives(turn):
+                store.settle_turn(turn_id)
+                for item in store.turn_events(turn_id, cursor):
+                    yield item
+                return
             time.sleep(0.2)
+
+    def _drives(self, turn: dict) -> bool:
+        """Is this turn's runner alive in THIS process? A turn row alone does not prove it is."""
+        service = _tracked(str(turn.get('conversation_id') or ''))
+        runner = getattr(service, 'runner', None)
+        return str(getattr(runner, 'turn_id', '') or '') == str(turn.get('id') or '')
 
     def retry(self, conversation_id: str, account: str = 'default', api_key: str = ''):
         """Re-run the last user text with the provider/model that turn used."""
@@ -264,7 +303,7 @@ class HarnessWorkspace(WorkspaceReads):
             api_key=api_key,
         )
         events = service.retry_turn(message_text(last))
-        self._active[service.conversation_id] = service
+        _track(service.conversation_id, service)
         return events
 
     def steer(self, conversation_id: str, text: str) -> bool:
@@ -276,7 +315,7 @@ class HarnessWorkspace(WorkspaceReads):
         text = str(text or '').strip()
         if not text:
             return False
-        service = self._active.get(str(conversation_id or ''))
+        service = _tracked(str(conversation_id or ''))
         runner = getattr(service, 'runner', None) if service is not None else None
         turn_id = str(getattr(runner, 'turn_id', '') or '')
         if not turn_id:
@@ -285,7 +324,7 @@ class HarnessWorkspace(WorkspaceReads):
         return True
 
     def stop(self, conversation_id) -> bool:
-        service = self._active.get(str(conversation_id or ''))
+        service = _tracked(str(conversation_id or ''))
         runner = getattr(service, 'runner', None) if service is not None else None
         if runner is None:
             return False

@@ -368,13 +368,34 @@ class TranscriptMixin:
 
     def settle_interrupted_turns(self) -> int:
         """Boot recovery: a turn that was mid-flight has no runner any more. A turn ``awaiting_user``
-        is NOT interrupted — its question is the durable interrupt ADR-003 keeps answerable."""
+        is NOT interrupted — its question is the durable interrupt ADR-003 keeps answerable.
+
+        The turn row is only half of the state: its assistant message is still ``streaming`` in the
+        transcript, and the panel paints that status. Both move here, or a settled turn reopens as a
+        half-written answer.
+        """
         cursor = self._run(
             "UPDATE turns SET state='interrupted', updated_at=? "
             "WHERE state NOT IN ('settled','interrupted','awaiting_user')",
             (utc_now(),),
         )
+        self._run("UPDATE messages SET status='interrupted' WHERE status='streaming'", ())
         return cursor.rowcount
+
+    def settle_turn(self, turn_id: str) -> bool:
+        """One turn a reader found without a live runner: interrupt it and its conversation's rows."""
+        with self._lock:
+            row = self._db.execute('SELECT conversation_id FROM turns WHERE id=?', (turn_id,)).fetchone()
+        if row is None:
+            return False
+        cursor = self._run(
+            "UPDATE turns SET state='interrupted', updated_at=? "
+            "WHERE id=? AND state NOT IN ('settled','interrupted','awaiting_user')",
+            (utc_now(), turn_id),
+        )
+        if cursor.rowcount:
+            self.settle_streams(str(row['conversation_id']))
+        return bool(cursor.rowcount)
 
     # ── pending calls (the durable interrupt) ─────────────────────────────────
 

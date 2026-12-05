@@ -70,6 +70,23 @@ def store_for(account: str) -> Store:
         return store
 
 
+def settle_interrupted_turns(account: str) -> int:
+    """Boot recovery: a turn cannot outlive the process that streamed it.
+
+    Opens the account's ``ai.db`` only when it already exists — a boot sweep must not create one
+    for every account (the stores are lazy on purpose) — settles the orphaned turns and closes the
+    handle again. Returns how many turns moved.
+    """
+    path = _data_dir(account) / 'ai_workspace' / 'ai.db'
+    if not path.is_file():
+        return 0
+    store = Store(str(path))
+    try:
+        return store.settle_interrupted_turns()
+    finally:
+        store.close()
+
+
 def _checkpointer(account: str):
     """One SQLite saver per account, shared by every turn of that account."""
     with _LOCK:

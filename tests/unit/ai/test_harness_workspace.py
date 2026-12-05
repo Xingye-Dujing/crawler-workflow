@@ -311,6 +311,69 @@ def test_subscribe_replays_from_the_cursor_and_ends(tmp_path):
     assert [row['text'] for row in facade.subscribe('t1', after=1)] == ['b']
 
 
+def test_subscribe_settles_a_turn_whose_runner_is_gone(tmp_path):
+    """A turn left `streaming` by a dead process must not keep a reattach stream (and the panel's
+    thread list) waiting forever: the reader settles it as interrupted, once, and the stream ends."""
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
+    conversation = facade.create_conversation('a1', '没人驱动')
+    store.create_turn('t9', conversation['id'], 'a1')
+    store.append_turn_event('t9', {'type': 'text', 'text': 'a'})
+    store.append_message(
+        conversation['id'], 't9', 'assistant', [{'type': 'text', 'text': '写在半路'}], status='streaming'
+    )
+    store.set_turn_state('t9', 'streaming')
+
+    assert [row['text'] for row in facade.subscribe('t9')] == ['a']
+    assert store.get_turn('t9')['state'] == 'interrupted'
+    assert [row['status'] for row in store.list_messages(conversation['id'])] == ['interrupted']
+
+
+def test_a_live_runner_keeps_its_turn_open(tmp_path):
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    conversation = store.create_conversation('a1', '还在跑')
+    store.create_turn('t8', conversation['id'], 'a1')
+    store.set_turn_state('t8', 'streaming')
+
+    service = FakeService(conversation['id'])
+    service.runner.turn_id = 't8'
+    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
+    from ai_host.harness.workspace import _track
+
+    _track(conversation['id'], service)
+
+    assert facade._drives(store.get_turn('t8')) is True
+    assert store.get_turn('t8')['state'] == 'streaming'
+
+
+def test_boot_recovery_settles_turns_and_does_not_create_a_store(tmp_path, monkeypatch):
+    from ai_host.harness import factory
+    from ai_host.store import Store
+
+    monkeypatch.setattr(factory, '_data_dir', lambda account: tmp_path)
+    assert factory.settle_interrupted_turns('default') == 0
+    assert not (tmp_path / 'ai_workspace' / 'ai.db').exists(), 'a boot sweep must not create ai.db'
+
+    store = Store(str(tmp_path / 'ai_workspace' / 'ai.db'))
+    conversation = store.create_conversation('default', '崩溃')
+    store.create_turn('t7', conversation['id'], 'default')
+    store.set_turn_state('t7', 'streaming')
+    store.append_message(conversation['id'], 't7', 'assistant', [{'type': 'text', 'text': '半截'}], status='streaming')
+    store.close()
+
+    assert factory.settle_interrupted_turns('default') == 1
+    reopened = Store(str(tmp_path / 'ai_workspace' / 'ai.db'))
+    assert reopened.get_turn('t7')['state'] == 'interrupted'
+    assert [row['status'] for row in reopened.list_messages(conversation['id'])] == ['interrupted']
+    reopened.close()
+
+
 def test_retry_reuses_the_last_turns_provider_and_text(tmp_path):
     from ai_host.harness.workspace import HarnessWorkspace
     from ai_host.store import Store
@@ -369,15 +432,32 @@ def test_create_conversation_binds_a_folder_under_the_workspace_tree(tmp_path):
 
 
 def test_steer_is_accepted_only_while_a_runner_is_live(tmp_path):
-    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.harness.workspace import HarnessWorkspace, _track
     from ai_host.store import Store
 
     store = Store(str(tmp_path / 'ai.db'))
-    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
     service = FakeService()
     service.runner.turn_id = 't1'
-    facade._active['conv_1'] = service
+    _track('conv_1', service)
+    # A steer arrives in its own request, which asks the manager for a fresh facade.
+    other_request = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
 
-    assert facade.steer('conv_1', '改用 ds2') is True
+    assert other_request.steer('conv_1', '改用 ds2') is True
     assert store.take_turn_commands('t1') == [('steer', {'text': '改用 ds2'})]
-    assert facade.steer('unknown', 'x') is False
+    assert other_request.steer('unknown', 'x') is False
+
+
+def test_stop_reaches_the_runner_from_another_request(tmp_path):
+    """停止 used to answer "nothing to stop" whenever it was not the request that started the turn."""
+    from ai_host.harness.workspace import HarnessWorkspace, _track
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    service = FakeService()
+    service.runner.turn_id = 't1'
+    _track('conv_1', service)
+    other_request = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
+
+    assert other_request.stop('conv_1') is True
+    assert service.runner.stopped is True
+    assert other_request.stop('unknown') is False
