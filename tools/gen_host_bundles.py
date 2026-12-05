@@ -100,13 +100,29 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding='utf-8')
 
 
+def _write_skills(root: Path) -> None:
+    """The overview skill plus one page per operation group, both generated from one declaration.
+
+    The overview teaches the contract (approval, smallest evidence, the usual flow); a group page
+    is the argument-level reference for its verbs. Neither is hand-copied: ``surfaces.spec`` renders
+    the same text that ``docs/operations/`` holds, so a new operation reaches a host's skill set in
+    the commit that registers it.
+    """
+    from surfaces import register_all, spec
+
+    register_all()
+    _write(root / 'caixihui' / 'SKILL.md', SKILL)
+    for group, markdown in spec.skill_files().items():
+        _write(root / f'cixi-{group}' / 'SKILL.md', markdown)
+
+
 def _write_json(path: Path, payload: dict) -> None:
     _write(path, json.dumps(payload, ensure_ascii=False, indent=2) + '\n')
 
 
 def codex(out: Path) -> None:
     _write(out / 'AGENTS.md', AGENTS)
-    _write(out / '.agents' / 'skills' / 'caixihui' / 'SKILL.md', SKILL)
+    _write_skills(out / '.agents' / 'skills')
     _write(
         out / 'mcp.toml',
         '[mcp_servers.caixihui]\n'
@@ -133,7 +149,7 @@ def workbuddy(out: Path) -> None:
         },
     )
     _write_json(out / 'mcp.json', {'mcpServers': {'caixihui': _mcp_entry()}})
-    _write(out / 'skills' / 'caixihui' / 'SKILL.md', SKILL)
+    _write_skills(out / 'skills')
     _write(
         out / 'README.md',
         'WorkBuddy connector package. Install via 插件 → 连接器 → 自定义连接器, or submit the folder\n'
@@ -152,13 +168,13 @@ def kimi(out: Path) -> None:
             'mcpServers': {'caixihui': _mcp_entry()},
         },
     )
-    _write(out / 'skills' / 'caixihui' / 'SKILL.md', SKILL)
+    _write_skills(out / 'skills')
     _write(out / 'README.md', 'Kimi plugin package. Install with `/plugins install <this folder>`.\n')
 
 
 def claude(out: Path) -> None:
     _write_json(out / '.mcp.json', {'mcpServers': {'caixihui': _mcp_entry()}})
-    _write(out / 'skills' / 'caixihui' / 'SKILL.md', SKILL)
+    _write_skills(out / 'skills')
     _write(
         out / 'README.md', 'Claude Code bundle: copy `.mcp.json` to the project and `skills/` to `.claude/skills/`.\n'
     )

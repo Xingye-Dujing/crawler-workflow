@@ -1,0 +1,372 @@
+"""Generated from the operation registry by tools/gen_operations.py — do not edit."""
+
+from typing import Any, Literal, TypedDict
+from typing import Required
+
+CixiOperationId = Literal[
+    'analysis.catalog',
+    'app.errors',
+    'canvas.add_node',
+    'canvas.connect',
+    'canvas.disconnect',
+    'canvas.remove_node',
+    'canvas.update_node',
+    'capability.catalog',
+    'capability.list',
+    'capability.load',
+    'catbus.status',
+    'chart.catalog',
+    'code.read',
+    'code.search',
+    'codebook.apply',
+    'coverage.read',
+    'dataset.list',
+    'dataset.page',
+    'dataset.peek',
+    'dataset.preview',
+    'dataset.profile',
+    'dataset.query',
+    'dataset.request_access',
+    'dataset.sample',
+    'docs.search',
+    'export.delete',
+    'export.list',
+    'model.catalog',
+    'model.infer',
+    'model.rerank',
+    'node_result.apply',
+    'operation.audit',
+    'process.catalog',
+    'project.close',
+    'project.init',
+    'project.open',
+    'project.policy',
+    'project.policy_write',
+    'project.status',
+    'project.workflow_list',
+    'project.workflow_read',
+    'project.workflow_write',
+    'python.files',
+    'python.read',
+    'python.run',
+    'python.save_script',
+    'python.script',
+    'python.scripts',
+    'python.write',
+    'run.cmd',
+    'run.console',
+    'run.list',
+    'run.log',
+    'run.rerun_node',
+    'run.status',
+    'web.fetch',
+    'web.search',
+    'workflow.current',
+    'workflow.delete',
+    'workflow.export',
+    'workflow.list',
+    'workflow.node',
+    'workflow.read',
+    'workflow.rename',
+    'workflow.run',
+    'workflow.schema',
+    'workflow.stop',
+    'workflow.update',
+    'workflow.validate',
+    'workspace.import',
+]
+
+class AnalysisCatalogArgs(TypedDict, total=False):
+    pass
+
+class AppErrorsArgs(TypedDict, total=False):
+    lines: int
+
+class CanvasAdd_nodeArgs(TypedDict, total=False):
+    name: Required[str]
+    type: Required[str]
+    title: str
+    params: dict[str, Any]
+    x: int
+    y: int
+
+class CanvasConnectArgs(TypedDict, total=False):
+    name: Required[str]
+    source: Required[str]
+    target: Required[str]
+
+class CanvasDisconnectArgs(TypedDict, total=False):
+    name: Required[str]
+    source: Required[str]
+    target: Required[str]
+
+class CanvasRemove_nodeArgs(TypedDict, total=False):
+    name: Required[str]
+    node_id: Required[str]
+
+class CanvasUpdate_nodeArgs(TypedDict, total=False):
+    name: Required[str]
+    node_id: Required[str]
+    title: str
+    params: dict[str, Any]
+    x: int
+    y: int
+
+class CapabilityCatalogArgs(TypedDict, total=False):
+    kind: str
+    query: str
+    limit: int
+
+class CapabilityListArgs(TypedDict, total=False):
+    kind: Literal['node', 'operator', 'chart', 'platform']
+
+class CapabilityLoadArgs(TypedDict, total=False):
+    skill_id: Required[str]
+
+class CatbusStatusArgs(TypedDict, total=False):
+    pass
+
+class ChartCatalogArgs(TypedDict, total=False):
+    pass
+
+class CodeReadArgs(TypedDict, total=False):
+    path: Required[str]
+    lines: int
+
+class CodeSearchArgs(TypedDict, total=False):
+    query: Required[str]
+
+class CodebookApplyArgs(TypedDict, total=False):
+    codebook: Required[dict[str, Any]]
+
+class CoverageReadArgs(TypedDict, total=False):
+    pass
+
+class DatasetListArgs(TypedDict, total=False):
+    pass
+
+class DatasetPageArgs(TypedDict, total=False):
+    dataset_id: str
+    offset: int
+    limit: int
+    columns: list[str]
+    width: int
+
+class DatasetPeekArgs(TypedDict, total=False):
+    dataset_id: str
+    columns: list[str]
+    rows: int
+    width: int
+
+class DatasetPreviewArgs(TypedDict, total=False):
+    dataset_id: Required[str]
+    rows: int
+
+class DatasetProfileArgs(TypedDict, total=False):
+    dataset_id: str
+
+class DatasetQueryArgs(TypedDict, total=False):
+    dataset_id: str
+    op: Required[Literal['count', 'filter', 'groupby', 'max', 'mean', 'median', 'min', 'nunique', 'std', 'sum', 'value_counts']]
+    columns: list[str]
+    by: list[str]
+    agg: Literal['count', 'max', 'mean', 'median', 'min', 'nunique', 'std', 'sum']
+    where: dict[str, Any]
+    limit: int
+    width: int
+
+class DatasetRequest_accessArgs(TypedDict, total=False):
+    dataset_id: Required[str]
+    rows: int
+    reason: str
+
+class DatasetSampleArgs(TypedDict, total=False):
+    dataset_id: str
+    limit: int
+    columns: list[str]
+    offset: int
+
+class DocsSearchArgs(TypedDict, total=False):
+    query: Required[str]
+    limit: int
+
+class ExportDeleteArgs(TypedDict, total=False):
+    name: Required[str]
+    group: str
+
+class ExportListArgs(TypedDict, total=False):
+    pass
+
+class ModelCatalogArgs(TypedDict, total=False):
+    task: str
+
+class ModelInferArgs(TypedDict, total=False):
+    model_id: Required[str]
+    dataset_id: str
+    rows: list[dict[str, Any]]
+    column: Required[str]
+    limit: int
+    sample_rows: int
+
+class ModelRerankArgs(TypedDict, total=False):
+    query: Required[str]
+    candidates: Required[list[str]]
+    model: str
+    top_k: int
+
+class Node_resultApplyArgs(TypedDict, total=False):
+    run_id: Required[str]
+    node_id: Required[str]
+    result: Required[Any]
+
+class OperationAuditArgs(TypedDict, total=False):
+    limit: int
+    operation: str
+    caller: str
+
+class ProcessCatalogArgs(TypedDict, total=False):
+    pass
+
+class ProjectCloseArgs(TypedDict, total=False):
+    pass
+
+class ProjectInitArgs(TypedDict, total=False):
+    project: Required[str]
+    name: str
+    allowed_groups: list[str]
+
+class ProjectOpenArgs(TypedDict, total=False):
+    project: Required[str]
+
+class ProjectPolicyArgs(TypedDict, total=False):
+    project: str
+
+class ProjectPolicy_writeArgs(TypedDict, total=False):
+    project: Required[str]
+    allowed_groups: Required[list[str]]
+
+class ProjectStatusArgs(TypedDict, total=False):
+    project: str
+
+class ProjectWorkflow_listArgs(TypedDict, total=False):
+    project: Required[str]
+
+class ProjectWorkflow_readArgs(TypedDict, total=False):
+    project: Required[str]
+    name: Required[str]
+
+class ProjectWorkflow_writeArgs(TypedDict, total=False):
+    project: Required[str]
+    name: Required[str]
+    workflow: Required[dict[str, Any]]
+    expected_revision: str
+
+class PythonFilesArgs(TypedDict, total=False):
+    pass
+
+class PythonReadArgs(TypedDict, total=False):
+    name: Required[str]
+    max_bytes: int
+
+class PythonRunArgs(TypedDict, total=False):
+    script_id: Required[str]
+    rows: list[dict[str, Any]]
+    args: dict[str, Any]
+    max_rows: int
+    timeout: int
+
+class PythonSave_scriptArgs(TypedDict, total=False):
+    id: Required[str]
+    name: Required[str]
+    code: Required[str]
+    description: str
+    inputs: list[str]
+    outputs: list[str]
+    tags: list[str]
+
+class PythonScriptArgs(TypedDict, total=False):
+    script_id: Required[str]
+
+class PythonScriptsArgs(TypedDict, total=False):
+    pass
+
+class PythonWriteArgs(TypedDict, total=False):
+    name: Required[str]
+    content: Required[str]
+
+class RunCmdArgs(TypedDict, total=False):
+    command: Required[str]
+    timeout: int
+
+class RunConsoleArgs(TypedDict, total=False):
+    run_id: str
+    limit: int
+
+class RunListArgs(TypedDict, total=False):
+    pass
+
+class RunLogArgs(TypedDict, total=False):
+    run_id: Required[str]
+    limit: int
+    level: Literal['debug', 'info', 'warning', 'error']
+
+class RunRerun_nodeArgs(TypedDict, total=False):
+    run_id: Required[str]
+    workflow_name: Required[str]
+    node_id: Required[str]
+
+class RunStatusArgs(TypedDict, total=False):
+    run_id: str
+
+class WebFetchArgs(TypedDict, total=False):
+    url: Required[str]
+
+class WebSearchArgs(TypedDict, total=False):
+    query: Required[str]
+    limit: int
+
+class WorkflowCurrentArgs(TypedDict, total=False):
+    name: str
+    node_id: str
+
+class WorkflowDeleteArgs(TypedDict, total=False):
+    name: Required[str]
+
+class WorkflowExportArgs(TypedDict, total=False):
+    name: Required[str]
+
+class WorkflowListArgs(TypedDict, total=False):
+    pass
+
+class WorkflowNodeArgs(TypedDict, total=False):
+    node_id: Required[str]
+    name: str
+    run_id: str
+
+class WorkflowReadArgs(TypedDict, total=False):
+    name: Required[str]
+
+class WorkflowRenameArgs(TypedDict, total=False):
+    name: Required[str]
+    new_name: Required[str]
+
+class WorkflowRunArgs(TypedDict, total=False):
+    name: Required[str]
+
+class WorkflowSchemaArgs(TypedDict, total=False):
+    pass
+
+class WorkflowStopArgs(TypedDict, total=False):
+    pass
+
+class WorkflowUpdateArgs(TypedDict, total=False):
+    name: Required[str]
+    workflow: Required[dict[str, Any]]
+    summary: str
+
+class WorkflowValidateArgs(TypedDict, total=False):
+    workflow: Required[dict[str, Any]]
+
+class WorkspaceImportArgs(TypedDict, total=False):
+    path: Required[str]
+    name: str

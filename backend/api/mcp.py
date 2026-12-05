@@ -13,14 +13,12 @@ does not offer; the spec's answer is 405 with ``Allow: POST``, and clients fall 
 
 from __future__ import annotations
 
-import hmac
 import json
-import os
 import uuid
 
 from flask import Blueprint, Response, jsonify, request
 
-from api.http import _bad_body, _json_body
+from api.http import _bad_body, _json_body, external_token_ok, refuse_unauthorized
 from services import mcp
 
 bp = Blueprint('mcp', __name__)
@@ -32,27 +30,6 @@ def _wants_stream() -> bool:
     return 'text/event-stream' in str(request.headers.get('Accept') or '')
 
 
-def _authorized() -> bool:
-    """An unset ``CIXI_MCP_TOKEN`` keeps the historical trust-local behaviour.
-
-    Exposing this endpoint to another machine (a Docker container reaching the host is another
-    machine) is exactly when a token is needed; setting the variable turns every request into a
-    bearer check, and an unset one changes nothing for the local editor that already worked.
-    """
-    expected = str(os.environ.get('CIXI_MCP_TOKEN') or '').strip()
-    if not expected:
-        return True
-    given = str(request.headers.get('Authorization') or '')
-    return hmac.compare_digest(given, f'Bearer {expected}')
-
-
-def _refuse_unauthorized():
-    response = jsonify({'ok': False, 'error': 'mcp.unauthorized'})
-    response.status_code = 401
-    response.headers['WWW-Authenticate'] = 'Bearer'
-    return response
-
-
 @bp.post('/api/mcp')
 def rpc():
     """One JSON-RPC object in, one JSON-RPC answer out (MCP's HTTP transport).
@@ -60,8 +37,8 @@ def rpc():
     JSON-RPC also defines a batch (a list); this surface accepts the single-object form every MCP
     client sends, and a non-object body is the same named 400 every other route answers.
     """
-    if not _authorized():
-        return _refuse_unauthorized()
+    if not external_token_ok():
+        return refuse_unauthorized()
     payload = _json_body()
     if payload is None:
         return _bad_body()
@@ -87,8 +64,8 @@ def rpc():
 
 @bp.get('/api/mcp')
 def no_server_stream():
-    if not _authorized():
-        return _refuse_unauthorized()
+    if not external_token_ok():
+        return refuse_unauthorized()
     response = Response('', status=405, mimetype='text/plain')
     response.headers['Allow'] = 'POST'
     return response

@@ -46,7 +46,9 @@ BUDGETS: dict[str, int] = {
     'nodes/executors/source.py': 883,
     # 2026-12-02: two new surfaces registered here (MCP over HTTP, the AI canvas/usage surface);
     # both live in their own modules, app.py only wires them.
-    'app.py': 863,
+    # 2026-12-05: the operation registry's HTTP projection (`api/operations.py`) is one more
+    # blueprint; app.py only wires it, so the two lines are the whole cost here.
+    'app.py': 865,
     'services/datasets/store.py': 835,
     'services/charts/tikz_console.py': 809,
     'capabilities/registry.py': 789,

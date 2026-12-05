@@ -1,0 +1,449 @@
+// Generated from the operation registry by tools/gen_operations.py — do not edit.
+
+export type CixiOperationId =
+  | 'analysis.catalog'
+  | 'app.errors'
+  | 'canvas.add_node'
+  | 'canvas.connect'
+  | 'canvas.disconnect'
+  | 'canvas.remove_node'
+  | 'canvas.update_node'
+  | 'capability.catalog'
+  | 'capability.list'
+  | 'capability.load'
+  | 'catbus.status'
+  | 'chart.catalog'
+  | 'code.read'
+  | 'code.search'
+  | 'codebook.apply'
+  | 'coverage.read'
+  | 'dataset.list'
+  | 'dataset.page'
+  | 'dataset.peek'
+  | 'dataset.preview'
+  | 'dataset.profile'
+  | 'dataset.query'
+  | 'dataset.request_access'
+  | 'dataset.sample'
+  | 'docs.search'
+  | 'export.delete'
+  | 'export.list'
+  | 'model.catalog'
+  | 'model.infer'
+  | 'model.rerank'
+  | 'node_result.apply'
+  | 'operation.audit'
+  | 'process.catalog'
+  | 'project.close'
+  | 'project.init'
+  | 'project.open'
+  | 'project.policy'
+  | 'project.policy_write'
+  | 'project.status'
+  | 'project.workflow_list'
+  | 'project.workflow_read'
+  | 'project.workflow_write'
+  | 'python.files'
+  | 'python.read'
+  | 'python.run'
+  | 'python.save_script'
+  | 'python.script'
+  | 'python.scripts'
+  | 'python.write'
+  | 'run.cmd'
+  | 'run.console'
+  | 'run.list'
+  | 'run.log'
+  | 'run.rerun_node'
+  | 'run.status'
+  | 'web.fetch'
+  | 'web.search'
+  | 'workflow.current'
+  | 'workflow.delete'
+  | 'workflow.export'
+  | 'workflow.list'
+  | 'workflow.node'
+  | 'workflow.read'
+  | 'workflow.rename'
+  | 'workflow.run'
+  | 'workflow.schema'
+  | 'workflow.stop'
+  | 'workflow.update'
+  | 'workflow.validate'
+  | 'workspace.import'
+;
+
+export interface AnalysisCatalogArgs {
+}
+
+export interface AppErrorsArgs {
+  lines?: number;
+}
+
+export interface CanvasAdd_nodeArgs {
+  name: string;
+  type: string;
+  title?: string;
+  params?: Record<string, unknown>;
+  x?: number;
+  y?: number;
+}
+
+export interface CanvasConnectArgs {
+  name: string;
+  source: string;
+  target: string;
+}
+
+export interface CanvasDisconnectArgs {
+  name: string;
+  source: string;
+  target: string;
+}
+
+export interface CanvasRemove_nodeArgs {
+  name: string;
+  node_id: string;
+}
+
+export interface CanvasUpdate_nodeArgs {
+  name: string;
+  node_id: string;
+  title?: string;
+  params?: Record<string, unknown>;
+  x?: number;
+  y?: number;
+}
+
+export interface CapabilityCatalogArgs {
+  kind?: string;
+  query?: string;
+  limit?: number;
+}
+
+export interface CapabilityListArgs {
+  kind?: "node" | "operator" | "chart" | "platform";
+}
+
+export interface CapabilityLoadArgs {
+  skill_id: string;
+}
+
+export interface CatbusStatusArgs {
+}
+
+export interface ChartCatalogArgs {
+}
+
+export interface CodeReadArgs {
+  path: string;
+  lines?: number;
+}
+
+export interface CodeSearchArgs {
+  query: string;
+}
+
+export interface CodebookApplyArgs {
+  codebook: Record<string, unknown>;
+}
+
+export interface CoverageReadArgs {
+}
+
+export interface DatasetListArgs {
+}
+
+export interface DatasetPageArgs {
+  dataset_id?: string;
+  offset?: number;
+  limit?: number;
+  columns?: Array<string>;
+  width?: number;
+}
+
+export interface DatasetPeekArgs {
+  dataset_id?: string;
+  columns?: Array<string>;
+  rows?: number;
+  width?: number;
+}
+
+export interface DatasetPreviewArgs {
+  dataset_id: string;
+  rows?: number;
+}
+
+export interface DatasetProfileArgs {
+  dataset_id?: string;
+}
+
+export interface DatasetQueryArgs {
+  dataset_id?: string;
+  op: "count" | "filter" | "groupby" | "max" | "mean" | "median" | "min" | "nunique" | "std" | "sum" | "value_counts";
+  columns?: Array<string>;
+  by?: Array<string>;
+  agg?: "count" | "max" | "mean" | "median" | "min" | "nunique" | "std" | "sum";
+  /** Optional filter: {column, op: eq|ne|gt|gte|lt|lte|contains, value}. */
+  where?: { column?: string; op?: string; value?: unknown };
+  limit?: number;
+  width?: number;
+}
+
+export interface DatasetRequest_accessArgs {
+  dataset_id: string;
+  /** Maximum rows to read in this conversation; 0 = all rows. */
+  rows?: number;
+  /** Why the rows are needed. */
+  reason?: string;
+}
+
+export interface DatasetSampleArgs {
+  dataset_id?: string;
+  limit?: number;
+  columns?: Array<string>;
+  offset?: number;
+}
+
+export interface DocsSearchArgs {
+  /** Words or a Chinese phrase to look for. */
+  query: string;
+  limit?: number;
+}
+
+export interface ExportDeleteArgs {
+  name: string;
+  group?: string;
+}
+
+export interface ExportListArgs {
+}
+
+export interface ModelCatalogArgs {
+  /** Optional task or family to narrow the list, e.g. sentiment or embedding. */
+  task?: string;
+}
+
+export interface ModelInferArgs {
+  /** A model id from models_catalog. */
+  model_id: string;
+  dataset_id?: string;
+  rows?: Array<Record<string, unknown>>;
+  /** The text column to read. */
+  column: string;
+  /** Max rows to read; hard cap 200. */
+  limit?: number;
+  sample_rows?: number;
+}
+
+export interface ModelRerankArgs {
+  query: string;
+  candidates: Array<string>;
+  model?: string;
+  top_k?: number;
+}
+
+export interface Node_resultApplyArgs {
+  run_id: string;
+  node_id: string;
+  result: unknown;
+}
+
+export interface OperationAuditArgs {
+  limit?: number;
+  operation?: string;
+  caller?: string;
+}
+
+export interface ProcessCatalogArgs {
+}
+
+export interface ProjectCloseArgs {
+}
+
+export interface ProjectInitArgs {
+  project: string;
+  name?: string;
+  /** Operation groups a host may use, e.g. dataset, run, workflow. Empty = all. */
+  allowed_groups?: Array<string>;
+}
+
+export interface ProjectOpenArgs {
+  project: string;
+}
+
+export interface ProjectPolicyArgs {
+  /** Defaults to the open project. */
+  project?: string;
+}
+
+export interface ProjectPolicy_writeArgs {
+  project: string;
+  /** Groups from project.policy; [] removes the boundary. */
+  allowed_groups: Array<string>;
+}
+
+export interface ProjectStatusArgs {
+  /** Defaults to the open project. */
+  project?: string;
+}
+
+export interface ProjectWorkflow_listArgs {
+  project: string;
+}
+
+export interface ProjectWorkflow_readArgs {
+  project: string;
+  name: string;
+}
+
+export interface ProjectWorkflow_writeArgs {
+  project: string;
+  name: string;
+  workflow: Record<string, unknown>;
+  expected_revision?: string;
+}
+
+export interface PythonFilesArgs {
+}
+
+export interface PythonReadArgs {
+  name: string;
+  max_bytes?: number;
+}
+
+export interface PythonRunArgs {
+  /** Script id or exact name. */
+  script_id: string;
+  rows?: Array<Record<string, unknown>>;
+  args?: Record<string, unknown>;
+  max_rows?: number;
+  timeout?: number;
+}
+
+export interface PythonSave_scriptArgs {
+  /** Lower snake id, e.g. clean_city_column. */
+  id: string;
+  name: string;
+  /** The script body (CIXI_INPUT/CIXI_OUTPUT). */
+  code: string;
+  description?: string;
+  inputs?: Array<string>;
+  outputs?: Array<string>;
+  tags?: Array<string>;
+}
+
+export interface PythonScriptArgs {
+  /** Script id or exact name. */
+  script_id: string;
+}
+
+export interface PythonScriptsArgs {
+}
+
+export interface PythonWriteArgs {
+  name: string;
+  content: string;
+}
+
+export interface RunCmdArgs {
+  /** Program and arguments, e.g. "git status". */
+  command: string;
+  timeout?: number;
+}
+
+export interface RunConsoleArgs {
+  run_id?: string;
+  limit?: number;
+}
+
+export interface RunListArgs {
+}
+
+export interface RunLogArgs {
+  run_id: string;
+  limit?: number;
+  level?: "debug" | "info" | "warning" | "error";
+}
+
+export interface RunRerun_nodeArgs {
+  /** The failed run whose subtree should run again. */
+  run_id: string;
+  /** The SAVED workflow file that produced the run. Never load it onto the canvas; the file must still match the run record. */
+  workflow_name: string;
+  /** The failed node; its downstream runs again too. */
+  node_id: string;
+}
+
+export interface RunStatusArgs {
+  run_id?: string;
+}
+
+export interface WebFetchArgs {
+  /** An http(s) URL to read. */
+  url: string;
+}
+
+export interface WebSearchArgs {
+  /** What to search for, at most 128 characters. */
+  query: string;
+  limit?: number;
+}
+
+export interface WorkflowCurrentArgs {
+  name?: string;
+  node_id?: string;
+}
+
+export interface WorkflowDeleteArgs {
+  name: string;
+}
+
+export interface WorkflowExportArgs {
+  name: string;
+}
+
+export interface WorkflowListArgs {
+}
+
+export interface WorkflowNodeArgs {
+  node_id: string;
+  name?: string;
+  run_id?: string;
+}
+
+export interface WorkflowReadArgs {
+  name: string;
+}
+
+export interface WorkflowRenameArgs {
+  name: string;
+  new_name: string;
+}
+
+export interface WorkflowRunArgs {
+  name: string;
+}
+
+export interface WorkflowSchemaArgs {
+}
+
+export interface WorkflowStopArgs {
+}
+
+export interface WorkflowUpdateArgs {
+  name: string;
+  workflow: Record<string, unknown>;
+  summary?: string;
+}
+
+export interface WorkflowValidateArgs {
+  workflow: Record<string, unknown>;
+}
+
+export interface WorkspaceImportArgs {
+  /** Absolute path to the file. */
+  path: string;
+  /** Dataset name; defaults to the file name. */
+  name?: string;
+}

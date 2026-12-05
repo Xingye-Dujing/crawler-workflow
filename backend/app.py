@@ -26,6 +26,7 @@ from api.llm import bp as llm_bp
 from api.locks import bp as locks_bp
 from api.mcp import bp as mcp_bp
 from api.node_types import bp as node_types_bp
+from api.operations import bp as operations_bp
 from api.phases import bp as phases_bp
 from api.pool import bp as pool_bp
 from api.processes import bp as processes_bp
@@ -691,6 +692,9 @@ ai_workspace_manager = WorkspaceManager()
 app.register_blueprint(create_ai_workspace_blueprint(ai_workspace_manager))
 app.register_blueprint(create_ai_surface_blueprint())
 app.register_blueprint(mcp_bp)
+# The operation registry over HTTP (`/api/operations*`): the third projection of the same
+# declaration, for a client that speaks neither MCP nor the CLI (a GPT Action, a tunnel, a script).
+app.register_blueprint(operations_bp)
 
 # The operation registry is one declaration the CLI, MCP, the built-in assistant and now the web panel
 # call by id (`/api/projects/policy`). Register it once at the composition root; each surface that

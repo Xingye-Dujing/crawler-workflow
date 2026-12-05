@@ -26,6 +26,21 @@
 这条边界是刻意的：**引擎可以换，动词不能跟着换**。MCP 只依赖领域注册表与操作清单，不依赖任何
 Agent 引擎；新增一个工具或操作，MCP 同一次提交里就有它。
 
+## HTTP 与文档投影
+
+同一份操作清单还有第三个投影，给既不说 MCP 也不跑 CLI 的客户端（GPT Actions、企业脚本、隧道）：
+
+| 入口 | 内容 |
+|---|---|
+| `GET /api/operations` | 操作目录（与 `cixi ops --json` 同一个 `public_catalog()`） |
+| `GET /api/operations/openapi.json` | OpenAPI 3.1 文档，按注册表现场渲染 |
+| `POST /api/operations/<group>/<verb>` | 调一个操作；成功 `{"ok":true,"result":…}`，拒绝 `{"ok":false,"error":{"code","message"}}` 并保留 400/403/404/409 |
+
+参数 schema、annotations、审批门与错误码都来自同一条声明，所以三条通道不会各说一套。非浏览器客户端的
+鉴权与 `/api/mcp` 共用 `CIXI_MCP_TOKEN`。生成物在 [`operations/`](operations/README.md)：OpenAPI 文档、
+Python/TypeScript 类型，以及每个操作组一页技能；`python tools/gen_operations.py` 重新渲染，
+`tests/unit/operations/test_operation_projection.py` 拒绝过期页面。
+
 ## 传输
 
 同一个处理器（`backend/services/mcp.py`），三种接入：
@@ -70,7 +85,9 @@ python tools/gen_host_bundles.py --out build/host-bundles
 
 生成 Codex（`AGENTS.md` + `.agents/skills/caixihui` + `mcp.toml`）、WorkBuddy（`connector-meta.json` +
 `mcp.json` + `skills/`）、Kimi（`kimi.plugin.json` + `skills/`）、Claude（`.mcp.json` + `skills/`）与
-ChatGPT（Secure MCP Tunnel 说明）。包里的命令使用本机的 Python 与 `tools/mcp_server.py` 绝对路径，
+ChatGPT（Secure MCP Tunnel 说明）。技能目录里除总览 `caixihui/SKILL.md` 外，每个操作组还有一页
+`cixi-<group>/SKILL.md`，由操作注册表渲染（与 [`operations/skills/`](operations/README.md) 同源），
+参数表不手抄。包里的命令使用本机的 Python 与 `tools/mcp_server.py` 绝对路径，
 所以输出目录不进 git；移动仓库后重新生成。ChatGPT 网页只接受公网 HTTPS，使用 OpenAI Secure MCP Tunnel
 （或用户自己的隧道）把本机 MCP 接进去，不需要采析绘的云服务器。
 

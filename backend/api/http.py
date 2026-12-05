@@ -7,11 +7,41 @@ with no closure over ``app``-only globals.
 
 Numeric readers live in ``core.values``: a service or a node that only needs "what number did
 the human mean" must not import the HTTP layer.
+
+The external-token helpers are here because TWO blueprints serve non-browser clients
+(``/api/mcp`` and ``/api/operations``): the check and its 401 shape are one rule, not two copies.
 """
+
+from __future__ import annotations
+
+import hmac
+import os
 
 from flask import jsonify, request
 
 from i18n import t
+
+
+def external_token_ok() -> bool:
+    """An unset ``CIXI_MCP_TOKEN`` keeps the historical trust-local behaviour.
+
+    Exposing an external surface to another machine (a Docker container reaching the host is
+    another machine) is exactly when a token is needed; setting the variable turns every request
+    into a bearer check, and an unset one changes nothing for the local editor that already worked.
+    """
+    expected = str(os.environ.get('CIXI_MCP_TOKEN') or '').strip()
+    if not expected:
+        return True
+    given = str(request.headers.get('Authorization') or '')
+    return hmac.compare_digest(given, f'Bearer {expected}')
+
+
+def refuse_unauthorized():
+    """The 401 both external surfaces answer, with the header a client needs to retry."""
+    response = jsonify({'ok': False, 'error': {'code': 'auth.tokenRequired', 'message': 'Bearer token required'}})
+    response.status_code = 401
+    response.headers['WWW-Authenticate'] = 'Bearer'
+    return response
 
 
 def _json_body() -> dict | None:

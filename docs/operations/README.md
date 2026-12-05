@@ -1,0 +1,43 @@
+# Operations
+
+Generated from the operation registry by `tools/gen_operations.py` — do not edit by hand.
+One declaration (`backend/capabilities_kernel/operations.py`) is projected here as an HTTP API,
+typed stubs and the teaching pages a host installs. The CLI (`cixi`) and MCP serve the same
+verbs and the same argument schemas.
+
+## Documents
+
+- [OpenAPI 3.1](openapi.json) — every operation as `POST /api/operations/<group>/<verb>`.
+- [Python types](sdk/cixi_operations.pyi) — one `TypedDict` per operation.
+- [TypeScript types](sdk/cixi-operations.d.ts) — one interface per operation.
+
+## Skills by group
+
+| group | operations | page |
+| --- | --- | --- |
+| `analysis` | 1 | [skill](skills/analysis.md) |
+| `app` | 1 | [skill](skills/app.md) |
+| `canvas` | 5 | [skill](skills/canvas.md) |
+| `capability` | 3 | [skill](skills/capability.md) |
+| `catbus` | 1 | [skill](skills/catbus.md) |
+| `chart` | 1 | [skill](skills/chart.md) |
+| `code` | 2 | [skill](skills/code.md) |
+| `codebook` | 1 | [skill](skills/codebook.md) |
+| `coverage` | 1 | [skill](skills/coverage.md) |
+| `dataset` | 8 | [skill](skills/dataset.md) |
+| `docs` | 1 | [skill](skills/docs.md) |
+| `export` | 2 | [skill](skills/export.md) |
+| `model` | 3 | [skill](skills/model.md) |
+| `node_result` | 1 | [skill](skills/node_result.md) |
+| `operation` | 1 | [skill](skills/operation.md) |
+| `process` | 1 | [skill](skills/process.md) |
+| `project` | 9 | [skill](skills/project.md) |
+| `python` | 7 | [skill](skills/python.md) |
+| `run` | 6 | [skill](skills/run.md) |
+| `web` | 2 | [skill](skills/web.md) |
+| `workflow` | 12 | [skill](skills/workflow.md) |
+| `workspace` | 1 | [skill](skills/workspace.md) |
+
+The server answers `GET /api/operations` with the catalogue and
+`GET /api/operations/openapi.json` with the document above, so a hosted client can import it
+directly. A local client can run `cixi ops --json` instead.

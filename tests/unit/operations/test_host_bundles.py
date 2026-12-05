@@ -57,3 +57,19 @@ def test_the_chatgpt_bundle_names_the_tunnel_requirement(tmp_path):
     text = (tmp_path / 'chatgpt' / 'README.md').read_text(encoding='utf-8')
     assert 'Secure MCP Tunnel' in text
     assert '127.0.0.1' in text
+
+
+def test_every_host_skill_set_is_rendered_from_the_operation_registry(tmp_path):
+    """A new group must reach a host's skills without anyone copying its page by hand."""
+    from capabilities_kernel import operations
+    from surfaces import register_all
+
+    register_all()
+    groups = {operation.group for operation in operations.all_operations()}
+    tool = _tool()
+    tool.generate(tmp_path, ('codex', 'claude'))
+    for host, relative in (('codex', '.agents/skills'), ('claude', 'skills')):
+        written = {path.parent.name for path in (tmp_path / host / relative).glob('*/SKILL.md')}
+        assert written == {'caixihui', *(f'cixi-{group}' for group in groups)}
+        page = (tmp_path / host / relative / 'cixi-dataset' / 'SKILL.md').read_text(encoding='utf-8')
+        assert page.startswith('---\nname: cixi-dataset') and '`dataset.preview`' in page
