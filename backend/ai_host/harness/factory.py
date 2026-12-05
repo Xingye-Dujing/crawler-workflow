@@ -85,6 +85,8 @@ def _checkpointer(account: str):
 
 
 def _graph(account: str, provider_id: str, model: str, model_factory, policy: HarnessPolicy):
+    store = store_for(account)
+    plugin_tools = plugins.tool_overlay(store, account)
     key = (
         account,
         provider_id,
@@ -94,6 +96,9 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
         policy.context_scope,
         policy.max_context_chars,
         policy.reasoning_effort,
+        # An installed or disabled pack changes the tool list, so it must rebuild the graph; the
+        # names are the signature, because a pack cannot change a tool's schema without a reinstall.
+        tuple(sorted(plugin_tools)),
     )
     with _LOCK:
         graph = _GRAPHS.get(key)
@@ -102,9 +107,9 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
     provider = registry.get_provider(provider_id)
     root = _root(account)
     declared = dict(product_skills.all_skills())
-    declared.update(plugins.skill_overlay(store_for(account), account))
+    declared.update(plugins.skill_overlay(store, account))
     skill_files.sync(root, declared)
-    tools = build_all(internal_tools()) + control.control_tools()
+    tools = build_all({**internal_tools(), **plugin_tools}) + control.control_tools()
     graph = build_graph(
         model=model_factory(provider, model),
         tools=tools,

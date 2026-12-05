@@ -1,12 +1,25 @@
 ---
 name: plugin-authoring
-description: Write or review a 采析绘 AI plugin manifest — a declarative skill pack, provider pack or HTTP tool pack, or a local code plugin — with the correct id, version, api, kind, permissions and contributions. Use when adding an extension or auditing an install.
+description: Write or review a 采析绘 AI plugin manifest — a declarative skill pack, HTTP tool pack or remote MCP server, or a local code plugin — with the correct id, version, api, kind, permissions and contributions. Use when adding an extension or auditing an install.
 ---
 
 # Plugin authoring
 
-`backend/extensions/manifest.py` validates every install; `backend/ai/plugins.py` registers the
-contributions. A manifest is data unless `kind` is `code`.
+`backend/extensions/manifest.py` validates every install; `backend/ai_host/harness/plugins.py`
+keeps the per-account install ledger and builds the per-turn overlays;
+`backend/ai/plugin_tools.py` turns a declared HTTP tool into a `ToolSpec`;
+`backend/ai/mcp_client.py` speaks to a remote MCP server. A manifest is data unless `kind` is
+`code`.
+
+## Activated kinds (2026-12)
+
+| kind | what it adds | permission |
+|---|---|---|
+| `skill-pack` | skills rendered beside the built-ins | any `read:*` the skill uses |
+| `tool-pack` | declared HTTP tools bound per turn | `net:http` |
+| `mcp-server` | a remote MCP server's tools, discovered at install | `net:http` |
+| `provider-pack` | refused by name (needs per-account provider resolution) | — |
+| `code` | refused by name (local/admin only, needs a code loader) | `code:execute` |
 
 ## Manifest
 
@@ -22,49 +35,95 @@ contributions. A manifest is data unless `kind` is `code`.
   "skills": [
     {
       "id": "acme.research.data",
-      "name_key": "plugin.acme.research.data.name",
-      "description_key": "plugin.acme.research.data.desc",
+      "name": "Acme data",
+      "description": "Answer from the project data only.",
       "prompt": "Answer only from the supplied context; cite the source.",
       "context": ["project", "docs", "dataset"],
-      "tools": ["project_facts", "docs_search", "dataset_profile"],
-      "suggested": ["Summarize the project docs."],
-      "ask_policy": "auto"
+      "tools": ["dataset_profile", "docs_search"],
+      "suggested": ["Summarize the project docs."]
     }
   ]
 }
 ```
 
+A tool pack declares one entry per tool:
+
+```json
+{
+  "id": "acme.tools",
+  "name": "Acme tools",
+  "version": "1.0.0",
+  "api": 1,
+  "kind": "tool-pack",
+  "permissions": ["net:http"],
+  "tools": [
+    {
+      "name": "acme_lookup",
+      "description": "Look up one record by id.",
+      "url": "https://api.acme.com/v1/records",
+      "allowed_hosts": ["api.acme.com"],
+      "method": "GET",
+      "timeout": 20,
+      "headers": {"X-Api-Key": "env:ACME_KEY"},
+      "parameters": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}},
+        "required": ["id"]
+      }
+    }
+  ]
+}
+```
+
+A remote MCP server pack declares one URL:
+
+```json
+{
+  "id": "acme.mcp",
+  "name": "Acme MCP",
+  "version": "1.0.0",
+  "api": 1,
+  "kind": "mcp-server",
+  "permissions": ["net:http"],
+  "url": "https://mcp.acme.com/mcp"
+}
+```
+
 Rules:
 
-- `id` matches `^[a-z][a-z0-9._-]{2,63}$`; `version` is `x.y.z`; `api` is `1`.
-- `kind` is `skill-pack`, `provider-pack`, `tool-pack` or `code`.
-- `permissions` are from `read:project`, `read:canvas`, `read:dataset`, `read:run`, `read:docs`,
-  `read:code`, `net:http`, `provider:custom`, `code:execute`.
-- A skill may only reference a registered read-only tool; control tools are always available and
-  cannot be selected. A skill may not contain code or write actions.
-- A provider pack must request `provider:custom` and declare `base_url`, at least one model and
-  capabilities. Capabilities are promises; an unsupported one is refused by name.
-- A tool pack must request `net:http` and name `allowed_hosts`. The host check blocks any other
-  host and a non-http(s) scheme; responses are truncated.
-- A code plugin needs `kind: "code"`, `permissions: ["code:execute"]`, and `entry: "plugin.py"`
-  inside the account's `ai_plugins/` directory. `plugin.py` exposes `register(registry)` and may
-  call `add_tool`, `add_provider`, `add_skill`. It is local/admin only; cloud mode refuses it.
+- `id` matches `^[a-z][a-z0-9._-]{2,63}$`; `version` is `x.y.z`; `api` is `1`; `kind` is one of the
+  five above.
+- A tool name is `^[a-z][a-z0-9_]{1,63}$` and must not shadow a product tool
+  (`ai.tools.TOOLS`) or another installed pack — that is `plugin.builtinConflict`.
+- A tool URL is `http(s)`, its host must appear in `allowed_hosts`, the method is `GET` or `POST`,
+  and the timeout is 1–60 s. Redirects are not followed, so a pack cannot leave its declared hosts.
+- A header value is `env:NAME` only. The manifest, the ledger and every list call carry the name;
+  the value is read from the process environment at call time and never stored.
+- The answer body is capped at `plugin_tools.MAX_CHARS` and the result says `truncated: true`.
+- An `mcp-server` install performs `initialize` + `tools/list`; an unreachable server is refused by
+  name (`plugin.mcpUnreachable`) and nothing is stored. Tools are cached in the install row —
+  re-install to refresh a changed server. Only the http transport is supported; a local stdio
+  command would be code execution and belongs to `kind: "code"`.
 
 ## Install and lifecycle
 
-1. The UI posts the manifest to `/api/ai/plugins/install`.
-2. The server validates it, checks for a duplicate id, applies contributions, and records the
-   permissions the user approved.
-3. `POST /api/ai/plugins/<id>/enable` toggles it. Disabling unregisters its owner; a disabled plugin
-   is not listed in the skill picker and its declarative skills are removed.
-4. `DELETE /api/ai/plugins/<id>` removes it. Conversations keep their transcript; a future turn that
-   names a removed skill refuses by name.
+1. The panel posts the manifest to `POST /api/ai/ws/plugins`.
+2. The server validates it, refuses a duplicate id, refuses a tool name that collides with a
+   built-in or a sibling pack, discovers a remote MCP server's tools, and writes one ledger row.
+3. `POST /api/ai/ws/plugins/<id>/enable` toggles it; `DELETE /api/ai/ws/plugins/<id>` removes it.
+   Disabling rebuilds the turn without the pack's tools and removes its skills.
+4. The ledger lives in the account's `ai.db` (`__machine__/plugins.installed`), so an install
+   affects only the account that made it. Conversations keep their transcript; a tool that no
+   longer exists is never called by the model.
 
 ## Audit checklist
 
-- Manifest id/version/api/kind/permissions are declared and valid.
-- Every tool is registered; no control or code tool in a user skill.
-- Provider/tool packs request the permission their kind requires.
-- No entry path escapes `ai_plugins_dir`; no zip-slip; no arbitrary HTML/CSS (the host renders UI).
-- A local code plugin is not installed on a cloud host; the refusal is by name.
-- Add a test under `tests/api/` for the install path and a unit test for any new validation branch.
+- Manifest id/version/api/kind/permissions declared and valid; the kind's required permission present.
+- Tool entries: name, description, URL host in `allowed_hosts`, schema is an object, secrets only as
+  `env:NAME`, timeout bounded.
+- No tool name shadows a product tool or another pack (`plugin.builtinConflict`).
+- An `mcp-server` URL is http(s); its tools were discovered at install, not invented by the model.
+- A `provider-pack` or `code` install must answer `plugin.kindUnsupported` (do not pretend it is
+  active).
+- Add a unit test in `tests/unit/ai/test_harness_plugins.py` (lifecycle, collisions) and
+  `tests/unit/ai/test_plugin_tools.py` (host, secret, truncation) for any new branch.

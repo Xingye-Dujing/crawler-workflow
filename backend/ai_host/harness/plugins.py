@@ -3,11 +3,18 @@
 The manifest contract is the product's own (``extensions.manifest``), not a second copy: id, version,
 api and permissions are checked there. What this module adds is the install ledger (one JSON row in
 the machine preferences, exactly where the old engine kept it, so an existing install survives), the
-built-in collision check, and the skill overlay the harness reads.
+built-in collision check, and the overlays the harness reads.
 
-Only ``skill-pack`` is activated here. A tool/provider pack needs a loader that executes or wires
-third-party code at request time; pretending it is active because its row says "enabled" would be a
-silent lie. Those kinds are refused by name until that loader exists.
+Three kinds activate, all without executing code:
+
+* ``skill-pack`` — declarative skills rendered beside the built-ins;
+* ``tool-pack`` — declared HTTP tools bound per turn (``ai.plugin_tools``);
+* ``mcp-server`` — a remote MCP endpoint whose ``tools/list`` is discovered at install and whose
+  tools are called per turn (``ai.mcp_client``).
+
+A ``provider-pack`` still needs the picker and the chat door to resolve a per-account provider; it
+is refused by name until that lands. A ``code`` plugin needs a loader that executes third-party code
+and is local/admin only; it is refused by name too.
 """
 
 from __future__ import annotations
@@ -23,7 +30,7 @@ from extensions.manifest import validate_manifest
 from ai_host.harness.errors import HarnessError
 
 _KEY = ('__machine__', 'plugins.installed')
-ACTIVATABLE = frozenset({'skill-pack'})
+ACTIVATABLE = frozenset({'skill-pack', 'tool-pack', 'mcp-server'})
 
 
 def _read(store) -> dict:
@@ -46,16 +53,28 @@ def _manifest(row: dict) -> dict:
         return {}
 
 
-def _check_conflicts(manifest) -> None:
+def _declared_tools(manifest: dict, row: dict | None = None) -> set[str]:
+    """Every tool name a pack would add: declared HTTP tools plus a server's discovered tools."""
+    names = {str(tool.get('name') or '') for tool in manifest.get('tools') or () if isinstance(tool, dict)}
+    for tool in (row or {}).get('mcp_tools') or ():
+        if isinstance(tool, dict):
+            names.add(str(tool.get('name') or ''))
+    names.discard('')
+    return names
+
+
+def _check_conflicts(manifest: dict, rows: dict, mcp_tools: list | None = None) -> None:
     for skill in manifest.get('skills') or ():
         identifier = str(skill.get('id') or '')
         if identifier in product_skills.BUILTIN:
             raise HarnessError(
                 'plugin.builtinConflict', kind='refused', key='plugin.builtinConflict', detail=identifier
             )
-    for tool in manifest.get('tools') or ():
-        name = str(tool.get('name') or '')
-        if name in TOOLS:
+    taken: set[str] = set(TOOLS)
+    for row in rows.values():
+        taken |= _declared_tools(_manifest(row), row)
+    for name in _declared_tools(manifest, {'mcp_tools': mcp_tools or []}):
+        if name in taken:
             raise HarnessError('plugin.builtinConflict', kind='refused', key='plugin.builtinConflict', detail=name)
     for provider in manifest.get('providers') or ():
         identifier = str(provider.get('id') or '')
@@ -72,6 +91,9 @@ def public(row: dict) -> dict:
         'enabled': bool(row.get('enabled')),
         'account': str(row.get('account') or ''),
         'activation': 'active' if row.get('enabled') else 'disabled',
+        # What a remote server declared when it was installed; empty for every other kind. The panel
+        # shows these names, and a re-install is what refreshes them (the ledger is the cached list).
+        'mcp_tools': list(row.get('mcp_tools') or []),
     }
 
 
@@ -94,15 +116,34 @@ def install(store, payload: dict, account: str) -> dict:
     rows = _read(store)
     if manifest.id in rows:
         raise HarnessError('plugin.duplicate', kind='refused', key='plugin.duplicate', detail=manifest.id)
-    _check_conflicts(manifest.to_dict())
+    discovered: list[dict] = []
+    if manifest.kind == 'mcp-server':
+        discovered = _discover(manifest.raw)
+    _check_conflicts(manifest.to_dict(), rows, discovered)
     rows[manifest.id] = {
         'id': manifest.id,
         'manifest': json.dumps(manifest.raw, ensure_ascii=False),
         'enabled': True,
         'account': str(account or 'default'),
+        **({'mcp_tools': discovered} if manifest.kind == 'mcp-server' else {}),
     }
     _write(store, rows)
     return public(rows[manifest.id])
+
+
+def _discover(manifest: dict) -> list[dict]:
+    """Ask one remote MCP server for its tools; an unreachable or empty server is refused by name."""
+    from ai import mcp_client
+
+    try:
+        tools = mcp_client.list_tools(str(manifest.get('url') or ''))
+    except Exception as exc:  # any handshake failure is one named refusal, never a stored empty pack
+        raise HarnessError(
+            'plugin.mcpUnreachable', kind='network', key='plugin.mcpUnreachable', detail=str(exc)[:200]
+        ) from exc
+    if not tools:
+        raise HarnessError('plugin.mcpEmpty', kind='capability', key='plugin.mcpEmpty', detail=str(manifest.get('url')))
+    return tools
 
 
 def toggle(store, plugin_id: str, account: str, enabled: bool) -> dict:
@@ -153,3 +194,38 @@ def skill_overlay(store, account: str) -> dict:
                 account=str(row.get('account') or account or 'default'),
             )
     return overlay
+
+
+def tool_overlay(store, account: str) -> dict:
+    """Enabled tool packs and remote MCP servers as the ``ToolSpec``s one turn may call.
+
+    Names a built-in or a sibling pack already owns are skipped here as well as refused at install:
+    the ledger is machine preferences, and a hand-edited row must not shadow a product tool.
+    """
+    from ai import plugin_tools
+
+    overlay: dict = {}
+    for row in _read(store).values():
+        if not row.get('enabled'):
+            continue
+        manifest = _manifest(row)
+        kind = str(manifest.get('kind') or '')
+        if kind == 'tool-pack':
+            for entry in manifest.get('tools') or ():
+                name = str((entry or {}).get('name') or '')
+                if not name or name in TOOLS or name in overlay:
+                    continue
+                overlay[name] = plugin_tools.build(entry)
+        elif kind == 'mcp-server':
+            url = str(manifest.get('url') or '')
+            for entry in row.get('mcp_tools') or ():
+                name = str((entry or {}).get('name') or '')
+                if not name or name in TOOLS or name in overlay:
+                    continue
+                overlay[name] = plugin_tools.build_mcp(url, entry)
+    return overlay
+
+
+def tool_signature(store, account: str) -> tuple:
+    """What the tool overlay currently holds, for a graph cache that must notice an install."""
+    return tuple(sorted(tool_overlay(store, account)))

@@ -130,8 +130,14 @@ Key 发起一轮对话，服务端从不自行花钱。
 - Python 脚本库 `services/python_scripts.py` 同时服务 AI 与画布；执行契约是
   `CIXI_INPUT`/`CIXI_OUTPUT`（JSON Lines）+ `CIXI_ARGS`，不是沙箱。解释器顺序：
   `CIXI_PYTHON_BIN`/`AI_PYTHON_BIN` → `ai_python_path` → `.venv` → `sys.executable` → PATH。
-- 本地插件：声明式（skill-pack/provider-pack/tool-pack）是数据；`kind: "code"` 只允许本地/管理员，
-  云端按名拒绝。安装是机器级的，每条贡献在 scopes 里记安装账号，工具/技能/provider 按当前账号过滤。
+- 插件：声明式包是数据，安装/启用/卸载只写当前账号 `ai.db` 的插件记录，并按账号生效：
+  - `skill-pack` → 本轮技能表；
+  - `tool-pack` → 本轮工具表（`builtin=False`），每个工具声明 `url`/`allowed_hosts`/`method`/`parameters`；
+    调用只允许声明的主机、不跟随重定向、密钥只能写 `env:NAME`（值从不入库）、响应截断并标注；
+  - `mcp-server` → 安装时做一次 `initialize` + `tools/list`，工具名与 schema 记在安装行；每轮按记录绑定，
+    调用时重新握手并 `tools/call`（当前只支持 http 传输）。
+  - `provider-pack` 与 `kind:"code"` 仍按名拒绝：前者需要按账号解析供应商目录，后者要执行第三方代码
+    （本地/管理员专用，云端按名拒绝）。
 
 ## 9. HTTP 端点（唯一前缀 `/api/ai/ws`）
 

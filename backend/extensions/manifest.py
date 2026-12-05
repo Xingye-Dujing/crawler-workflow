@@ -11,6 +11,11 @@ API_VERSION = 1
 
 PLUGIN_ID_RE = re.compile(r'^[a-z][a-z0-9._-]{2,63}$')
 VERSION_RE = re.compile(r'^\d+\.\d+\.\d+$')
+#: A contributed tool is a model-facing function name: lowercase snake_case, no dots (a dot would
+#: read as a namespace the product does not have).
+TOOL_NAME_RE = re.compile(r'^[a-z][a-z0-9_]{1,63}$')
+HOST_RE = re.compile(r'^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$')
+ENV_REF = re.compile(r'^env:([A-Z][A-Z0-9_]{1,63})$')
 
 PERMISSIONS = frozenset(
     {
@@ -27,7 +32,7 @@ PERMISSIONS = frozenset(
     }
 )
 
-KINDS = frozenset({'skill-pack', 'provider-pack', 'tool-pack', 'code'})
+KINDS = frozenset({'skill-pack', 'provider-pack', 'tool-pack', 'mcp-server', 'code'})
 
 CONTRIBUTIONS = frozenset({'skills', 'providers', 'tools', 'ui'})
 
@@ -65,6 +70,63 @@ class Manifest:
         }
 
 
+def _url_host(url: str, what: str) -> str:
+    """The lowercased host of an http(s) URL, or a refusal named after the field that carried it."""
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(str(url or ''))
+    if parts.scheme not in ('http', 'https') or not parts.hostname:
+        raise ValueError(f'{what} must be an http(s) URL')
+    return parts.hostname.lower()
+
+
+def _validate_tool(tool: dict, index: int) -> None:
+    """One contributed HTTP tool: a name the model can call, one URL and the hosts it may reach."""
+    label = f'tool {index}'
+    name = str(tool.get('name') or '').strip()
+    if not TOOL_NAME_RE.match(name):
+        raise ValueError(f'{label} needs a snake_case name (got {name or "(empty)"})')
+    if not str(tool.get('description') or '').strip():
+        raise ValueError(f'{label} needs a description the model can choose on')
+    host = _url_host(str(tool.get('url') or ''), f'{label} url')
+    allowed = tool.get('allowed_hosts')
+    if not isinstance(allowed, list) or not allowed:
+        raise ValueError(f'{label} must declare allowed_hosts')
+    hosts = [str(item).strip().lower() for item in allowed]
+    for entry in hosts:
+        if not HOST_RE.match(entry):
+            raise ValueError(f'{label} allowed_hosts entry {entry!r} is not a host')
+    if host not in hosts:
+        raise ValueError(f'{label} url host {host!r} is not in allowed_hosts')
+    method = str(tool.get('method') or 'GET').upper()
+    if method not in ('GET', 'POST'):
+        raise ValueError(f'{label} method must be GET or POST')
+    parameters = tool.get('parameters')
+    if parameters is not None and (not isinstance(parameters, dict) or parameters.get('type') != 'object'):
+        raise ValueError(f'{label} parameters must be a JSON object schema')
+    headers = tool.get('headers') or {}
+    if not isinstance(headers, dict):
+        raise ValueError(f'{label} headers must be an object')
+    for header, value in headers.items():
+        if not re.match(r'^[A-Za-z][A-Za-z0-9-]{1,63}$', str(header)):
+            raise ValueError(f'{label} header name {header!r} is not a header token')
+        # A manifest is data a user pastes; a literal secret in it would be stored in the ledger
+        # and shown by every list call. Only the NAME of an environment variable may appear.
+        if not ENV_REF.match(str(value or '')):
+            raise ValueError(f'{label} header {header} must name a secret as env:NAME')
+    timeout = tool.get('timeout', 20)
+    if not isinstance(timeout, int) or not 1 <= timeout <= 60:
+        raise ValueError(f'{label} timeout must be an integer between 1 and 60')
+
+
+def _validate_mcp(payload: dict) -> None:
+    """A remote MCP server: one http(s) URL. A local command is code execution, not this kind."""
+    transport = str(payload.get('transport') or 'http').strip().lower()
+    if transport != 'http':
+        raise ValueError('an mcp-server pack supports only the http transport')
+    _url_host(str(payload.get('url') or ''), 'mcp server url')
+
+
 def validate_manifest(payload) -> Manifest:
     if not isinstance(payload, dict):
         raise ValueError('manifest must be an object')
@@ -91,6 +153,8 @@ def validate_manifest(payload) -> Manifest:
         raise ValueError('a provider pack must request provider:custom')
     if kind == 'tool-pack' and 'net:http' not in permissions:
         raise ValueError('a tool pack must request net:http')
+    if kind == 'mcp-server' and 'net:http' not in permissions:
+        raise ValueError('an mcp-server pack must request net:http')
     if kind == 'skill-pack' and tuple(payload.get('ui') or ()):
         # A skill pack writes only this account's skill library, which is why the install route
         # lets a non-admin add one. ``ui`` contributions go into the PROCESS-WIDE host registry,
@@ -109,6 +173,13 @@ def validate_manifest(payload) -> Manifest:
                 raise ValueError(f'{list_name} entry {index} must be an object')
             if list_name == 'ui' and not str(item.get('id') or '').strip():
                 raise ValueError(f'ui entry {index} needs an id')
+    if kind == 'tool-pack':
+        if not payload.get('tools'):
+            raise ValueError('a tool pack must declare at least one tool')
+        for index, tool in enumerate(payload.get('tools') or (), 1):
+            _validate_tool(tool, index)
+    if kind == 'mcp-server':
+        _validate_mcp(payload)
     return Manifest(
         id=plugin_id,
         name=name,
