@@ -19,7 +19,7 @@ def tool_workflow_schema(_args: dict, _ctx: dict) -> dict:
     return vocabulary.workflow_schema()
 
 
-def _workflow_manager():
+def workflow_manager():
     from runtime.stores import get_workflow_manager
 
     return get_workflow_manager()
@@ -33,11 +33,11 @@ def _workflow_name(args: dict, tool: str) -> str:
 
 
 def tool_workflow_list(_args: dict, _ctx: dict) -> dict:
-    rows = _workflow_manager().describe()
+    rows = workflow_manager().describe()
     return {'workflows': rows, 'count': len(rows)}
 
 
-def _node_list(payload: dict) -> list:
+def node_list(payload: dict) -> list:
     """Node rows whatever shape the caller stored them in (the canvas keys drafts by id)."""
     raw = (payload or {}).get('nodes') or []
     if isinstance(raw, dict):
@@ -45,7 +45,7 @@ def _node_list(payload: dict) -> list:
     return [node for node in raw if isinstance(node, dict)]
 
 
-def _wire_list(payload: dict) -> list:
+def wire_list(payload: dict) -> list:
     for key in ('connections', 'edges'):
         rows = (payload or {}).get(key)
         if isinstance(rows, list):
@@ -53,7 +53,7 @@ def _wire_list(payload: dict) -> list:
     return []
 
 
-def _active_payload(name: str = '') -> tuple[str, dict, dict]:
+def active_payload(name: str = '') -> tuple[str, dict, dict]:
     """The payload to read nodes from: the browser's open draft first, the saved file second.
 
     A question about a node must see what the user sees. The page reports its draft to
@@ -68,7 +68,7 @@ def _active_payload(name: str = '') -> tuple[str, dict, dict]:
     if draft and (not name or file_name == str(state.get('file') or '')):
         return file_name, draft, state
     if file_name:
-        payload = _workflow_manager().load(file_name)
+        payload = workflow_manager().load(file_name)
         if payload is not None:
             return file_name, payload, state
     if draft:
@@ -79,16 +79,16 @@ def _active_payload(name: str = '') -> tuple[str, dict, dict]:
 def tool_workflow_current(args: dict, _ctx: dict) -> dict:
     """What the user has open right now: the file, the run name and every node on the canvas."""
     name = str((args or {}).get('name') or '')
-    file_name, payload, state = _active_payload(name)
+    file_name, payload, state = active_payload(name)
     if not payload:
         return {
             'open': False,
             'file': '',
             'hint': '没有已打开或已保存的工作流。用 workflow_list 选择，或让用户先打开一个文件。',
         }
-    nodes = _node_list(payload)
+    nodes = node_list(payload)
     selected = str((args or {}).get('node_id') or state.get('selected_node') or '')
-    manager = _workflow_manager()
+    manager = workflow_manager()
     saved = bool(file_name) and manager.exists(file_name)
     # The page reports which of the four canvas states it is in; a record written before that field
     # existed still answers from file + dirty, so an old page is not told a state it never had.
@@ -118,7 +118,7 @@ def tool_workflow_current(args: dict, _ctx: dict) -> dict:
             }
             for node in nodes
         ],
-        'connections': _wire_list(payload),
+        'connections': wire_list(payload),
         'settings': payload.get('settings') or {},
     }
 
@@ -133,12 +133,12 @@ def tool_workflow_node(args: dict, _ctx: dict) -> dict:
     node_id = str((args or {}).get('node_id') or (args or {}).get('id') or '').strip()
     if not node_id:
         raise AIError('ai.toolRefused', kind='bad_request', tool='workflow_node', reason='node_id is missing')
-    file_name, payload, state = _active_payload(str((args or {}).get('name') or ''))
-    nodes = _node_list(payload)
+    file_name, payload, state = active_payload(str((args or {}).get('name') or ''))
+    nodes = node_list(payload)
     node = next((row for row in nodes if str(row.get('id') or '') == node_id), None)
     if node is None:
         raise AIError('ai.workflowNodeNotFound', kind='not_found', node=node_id, name=file_name or '')
-    wires = _wire_list(payload)
+    wires = wire_list(payload)
     upstream = [
         {'id': str(wire.get('from') or ''), 'title': _node_title(nodes, str(wire.get('from') or ''))}
         for wire in wires
@@ -219,7 +219,7 @@ def _node_run_detail(run_id: str, node_id: str) -> dict:
 def tool_workflow_read(args: dict, _ctx: dict) -> dict:
     """One saved file in full: the model needs the exact nodes/connections to edit it."""
     name = _workflow_name(args, 'workflow_read')
-    manager = _workflow_manager()
+    manager = workflow_manager()
     payload = manager.load(name)
     if payload is None:
         raise AIError('ai.workflowNotFound', kind='not_found', name=name)
@@ -249,7 +249,7 @@ def tool_workflow_create(args: dict, ctx: dict) -> dict:
     if not validation.get('ok'):
         problems = list(validation.get('structural') or []) + list(validation.get('engine') or [])
         raise AIError('ai.workflowDraftInvalid', kind='bad_request', detail='; '.join(problems)[:800])
-    manager = _workflow_manager()
+    manager = workflow_manager()
     clean = manager.clean_name(name)
     if manager.exists(clean):
         raise AIError('ai.workflowNameTaken', kind='bad_request', name=clean)
@@ -283,7 +283,7 @@ def tool_workflow_update(args: dict, ctx: dict) -> dict:
     if not validation.get('ok'):
         problems = list(validation.get('structural') or []) + list(validation.get('engine') or [])
         raise AIError('ai.workflowDraftInvalid', kind='bad_request', detail='; '.join(problems)[:800])
-    manager = _workflow_manager()
+    manager = workflow_manager()
     if not manager.exists(name):
         raise AIError('ai.workflowNotFound', kind='not_found', name=name)
     try:
@@ -304,7 +304,7 @@ def tool_workflow_rename(args: dict, ctx: dict) -> dict:
     new = str(args.get('new_name') or '').strip()
     if not new:
         raise AIError('ai.toolRefused', kind='bad_request', tool='workflow_rename', reason='new_name is missing')
-    manager = _workflow_manager()
+    manager = workflow_manager()
     if not manager.exists(old):
         raise AIError('ai.workflowNotFound', kind='not_found', name=old)
     try:
@@ -320,7 +320,7 @@ def tool_workflow_rename(args: dict, ctx: dict) -> dict:
 def tool_workflow_delete(args: dict, ctx: dict) -> dict:
     """Delete one saved workflow; the act is audited."""
     name = _workflow_name(args, 'workflow_delete')
-    manager = _workflow_manager()
+    manager = workflow_manager()
     if not manager.exists(name):
         raise AIError('ai.workflowNotFound', kind='not_found', name=name)
     manager.delete(name)
@@ -336,7 +336,7 @@ def tool_workflow_export(args: dict, ctx: dict) -> dict:
     from services.workflows.bundle import build_bundle
 
     name = _workflow_name(args, 'workflow_export')
-    manager = _workflow_manager()
+    manager = workflow_manager()
     if not manager.exists(name):
         raise AIError('ai.workflowNotFound', kind='not_found', name=name)
     try:
@@ -362,7 +362,7 @@ def tool_workflow_run(args: dict, ctx: dict) -> dict:
     from i18n import get_lang
 
     name = _workflow_name(args, 'workflow_run')
-    manager = _workflow_manager()
+    manager = workflow_manager()
     if not manager.exists(name):
         raise AIError('ai.workflowNotFound', kind='not_found', name=name)
     answer = start_scheduled_run({'workflow': name, 'name': name, 'lang': get_lang()}, manual=True)

@@ -7,12 +7,12 @@ the gate. This module validates what is actually on screen instead.
 """
 
 from ai.errors import AIError
-from ai.tools import workflows as _workflows
+from ai.tools import workflows
 from ai.types import ToolSpec
 
 
 def _node_ids(payload: dict) -> set[str]:
-    return {str(node.get('id') or '') for node in _workflows._node_list(payload) if str(node.get('id') or '')}
+    return {str(node.get('id') or '') for node in workflows.node_list(payload) if str(node.get('id') or '')}
 
 
 def _current_echo(payload: dict, active: dict) -> bool:
@@ -23,9 +23,7 @@ def _current_echo(payload: dict, active: dict) -> bool:
     """
     if not active or _node_ids(payload) != _node_ids(active):
         return False
-    return not any(
-        node.get('params') for node in _workflows._node_list(payload) if isinstance(node.get('params'), dict)
-    )
+    return not any(node.get('params') for node in workflows.node_list(payload) if isinstance(node.get('params'), dict))
 
 
 def _canvas_answer(payload: dict, file_name: str, substituted: bool) -> dict:
@@ -61,17 +59,17 @@ def tool_workflow_validate(args: dict, _ctx: dict) -> dict:
     payload = body if isinstance(body, dict) and body else None
     substituted = False
     if payload is not None and not name:
-        _file, active, _state = _workflows._active_payload('')
+        _file, active, _state = workflows.active_payload('')
         if _current_echo(payload, active):
             payload, substituted = None, True
         else:
             named = str(payload.get('name') or '').strip()
-            manager = _workflows._workflow_manager()
+            manager = workflows.workflow_manager()
             loaded = manager.load(named) if named and manager.exists(named) else None
             if loaded and _current_echo(payload, loaded):
                 payload, name, substituted = None, named, True
     if payload is None:
-        file_name, payload, _state = _workflows._active_payload(name)
+        file_name, payload, _state = workflows.active_payload(name)
         if not payload:
             if name:
                 raise AIError('ai.workflowNotFound', kind='not_found', name=name)

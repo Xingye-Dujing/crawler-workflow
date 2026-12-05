@@ -302,7 +302,6 @@ class _FailingGraph:
 
     def stream(self, payload, config=None, stream_mode=None):
         raise _AuthenticationRejectedError('Error code: 401 - Invalid credential')
-        yield  # pragma: no cover - a stream that never yields
 
 
 def test_a_provider_rejection_is_one_error_event_not_a_five_hundred():

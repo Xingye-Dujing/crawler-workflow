@@ -8,7 +8,7 @@
 # the exception is written down, with the reason.
 
 [MAIN]
-init-hook="import sys; sys.path.insert(0, 'backend'); sys.path.insert(0, 'tests/unit')"
+init-hook="import sys; sys.path.insert(0, 'backend'); sys.path.insert(0, 'tests/unit'); sys.path.insert(0, 'tools')"
 
 [MESSAGES CONTROL]
 # Inherited product list, then the three pytest idioms:

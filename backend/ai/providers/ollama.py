@@ -181,11 +181,11 @@ class OllamaProvider(Provider):
             ]
         return item
 
-    def list_models(self, api_key: str = '', host: str = '') -> list:
+    def list_models(self, api_key: str = '', host: str = '', timeout: float = 0) -> list:
         models = self._catalog(host)
         if models:
             return models
-        return super().list_models(api_key, host)
+        return super().list_models(api_key, host, timeout)
 
     # ─── The request ───
 

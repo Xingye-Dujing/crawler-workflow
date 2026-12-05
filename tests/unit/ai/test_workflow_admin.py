@@ -51,7 +51,7 @@ def manager(tmp_path):
 @pytest.fixture
 def wired(monkeypatch, manager):
 
-    monkeypatch.setattr('ai.tools.workflows._workflow_manager', lambda: manager)
+    monkeypatch.setattr('ai.tools.workflows.workflow_manager', lambda: manager)
     yield manager
 
 

@@ -127,7 +127,7 @@ def load(path: Path, plugin_id: str) -> Registrar:
         if not callable(register):
             raise ValueError('a code plugin must expose register(registry)')
         registrar = Registrar()
-        register(registrar)
+        module.register(registrar)
     except Exception as exc:
         sys.modules.pop(module_name, None)
         raise ValueError(f'{type(exc).__name__}: {exc}') from exc
