@@ -17,6 +17,9 @@ import {
   KeyRoundIcon,
   LayoutGridIcon,
   Loader2Icon,
+  Maximize2Icon,
+  Minimize2Icon,
+  PinIcon,
   PlusIcon,
   SettingsIcon,
   SparklesIcon,
@@ -34,6 +37,7 @@ import { RecipeStrip } from './Recipes'
 import { SessionContext, StudioContext, type StudioPreset } from './session-context'
 import { SettingsPanel } from './Settings'
 import { Studio } from './Studio'
+import { useShell } from './DockFrame'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
 import { ApprovalToolUI, ArtifactToolUI, PlanToolUI, QuestionToolUI } from './ToolUIs'
@@ -67,6 +71,7 @@ function providerName(provider: Provider): string {
 export default function App() {
   const session = useAiSession()
   const monitors = useMonitors(session)
+  const shell = useShell()
   const [sessionsOpen, setSessionsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [monitorsOpen, setMonitorsOpen] = useState(false)
@@ -255,6 +260,42 @@ export default function App() {
           >
             <SettingsIcon className="size-4" strokeWidth={1.4} />
           </button>
+          {shell.mode === 'dock' ? (
+            <>
+              <button
+                type="button"
+                className={
+                  'hover:bg-foreground/[0.06] rounded-md p-1.5 ' + (shell.pinned ? 'bg-foreground/[0.06]' : '')
+                }
+                aria-label={t(shell.pinned ? 'ai.pinOn' : 'ai.pinOff')}
+                aria-pressed={shell.pinned}
+                onClick={shell.togglePin}
+              >
+                <PinIcon className="size-4" strokeWidth={1.4} />
+              </button>
+              <button
+                type="button"
+                className="hover:bg-foreground/[0.06] rounded-md p-1.5"
+                aria-label={t('ai.fullscreen')}
+                aria-pressed={shell.full}
+                onClick={shell.toggleFull}
+              >
+                {shell.full ? (
+                  <Minimize2Icon className="size-4" strokeWidth={1.4} />
+                ) : (
+                  <Maximize2Icon className="size-4" strokeWidth={1.4} />
+                )}
+              </button>
+              <button
+                type="button"
+                className="hover:bg-foreground/[0.06] rounded-md p-1.5"
+                aria-label={t('ai.close')}
+                onClick={shell.close}
+              >
+                <XIcon className="size-4" strokeWidth={1.4} />
+              </button>
+            </>
+          ) : null}
         </header>
 
         {session.error ? (

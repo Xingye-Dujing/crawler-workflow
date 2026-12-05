@@ -117,3 +117,61 @@ body {
 body.cixi-embed {
   background: transparent;
 }
+
+/* ─── The dock ─────────────────────────────────────────────────────────────
+   The island as the right-side surface: a real width, a focus mode and a grip. The tokens are the
+   product's; nothing here repaints a card the panel already styles. */
+.cixi-ai-dock {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 40;
+  display: flex;
+  max-width: calc(100vw - 24px);
+  background: var(--paper);
+  border-inline-start: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.cixi-ai-dock.full {
+  inset: 0;
+  width: auto;
+  max-width: none;
+  border-inline-start: 0;
+  box-shadow: none;
+}
+
+.cixi-ai-resizer {
+  width: 6px;
+  flex: none;
+  cursor: col-resize;
+  background: transparent;
+  touch-action: none;
+}
+
+.cixi-ai-resizer:hover,
+.cixi-ai-resizer:focus-visible {
+  background: var(--line);
+  outline: none;
+}
+
+.cixi-ai-dock-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.cixi-ai-launcher {
+  position: fixed;
+  inset-block-end: 16px;
+  inset-inline-end: 16px;
+  z-index: 40;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  padding: 6px 12px;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}

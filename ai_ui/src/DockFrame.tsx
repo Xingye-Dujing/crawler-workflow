@@ -1,0 +1,143 @@
+/* The dock: the panel is a right-side surface, not a page.
+ *
+ * The same island fills the whole page on `/ai2` and a 520px dock when the classic page mounts it.
+ * Width, full screen and the pin are the browser's choice and live in the same localStorage entry
+ * the classic panel used, so switching between the two never resets a size.
+ */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
+
+import { t } from './i18n'
+import { loadPrefs, savePrefs } from './prefs'
+
+export type Shell = {
+  mode: 'page' | 'dock'
+  pinned: boolean
+  full: boolean
+  togglePin: () => void
+  toggleFull: () => void
+  close: () => void
+}
+
+export const ShellContext = createContext<Shell>({
+  mode: 'page',
+  pinned: false,
+  full: false,
+  togglePin: () => {},
+  toggleFull: () => {},
+  close: () => {},
+})
+
+export function useShell(): Shell {
+  return useContext(ShellContext)
+}
+
+const clampWidth = (value: number) => Math.max(360, Math.min(900, Number(value) || 520))
+
+export function DockFrame({ children }: { children: ReactNode }) {
+  const [width, setWidth] = useState(() => clampWidth(loadPrefs().width))
+  const [full, setFull] = useState(() => Boolean(loadPrefs().full))
+  const [pinned, setPinned] = useState(() => Boolean(loadPrefs().pinned))
+  const [open, setOpen] = useState(true)
+  const widthRef = useRef(width)
+  widthRef.current = width
+
+  const togglePin = useCallback(() => {
+    setPinned((value) => {
+      savePrefs({ pinned: !value })
+      return !value
+    })
+  }, [])
+
+  const toggleFull = useCallback(() => {
+    setFull((value) => {
+      savePrefs({ full: !value })
+      return !value
+    })
+  }, [])
+
+  const close = useCallback(() => setOpen(false), [])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && full) toggleFull()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [full, toggleFull])
+
+  const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    const startX = event.clientX
+    const startWidth = widthRef.current
+    const move = (moveEvent: PointerEvent) => {
+      setWidth(clampWidth(startWidth + (startX - moveEvent.clientX)))
+    }
+    const up = () => {
+      savePrefs({ width: widthRef.current })
+      document.removeEventListener('pointermove', move)
+      document.removeEventListener('pointerup', up)
+    }
+    const grip = event.currentTarget
+    if (grip.setPointerCapture) {
+      try {
+        grip.setPointerCapture(event.pointerId)
+      } catch {
+        // a synthetic or already-released pointer must not abort the drag
+      }
+    }
+    document.addEventListener('pointermove', move)
+    document.addEventListener('pointerup', up)
+  }
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const next = clampWidth(width + (event.key === 'ArrowLeft' ? 20 : -20))
+    setWidth(next)
+    savePrefs({ width: next })
+  }
+
+  const shell: Shell = { mode: 'dock', pinned, full, togglePin, toggleFull, close }
+
+  return (
+    <ShellContext.Provider value={shell}>
+      {open ? (
+        <aside
+          data-slot="ai-dock"
+          className={'cixi-ai-dock' + (full ? ' full' : '')}
+          style={full ? undefined : { width: `${width}px` }}
+          aria-label={t('ai.title')}
+        >
+          <div
+            data-slot="ai-dock-resizer"
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label={t('ai.resize')}
+            aria-valuemin={360}
+            aria-valuemax={900}
+            aria-valuenow={width}
+            className="cixi-ai-resizer"
+            onPointerDown={startDrag}
+            onKeyDown={onKeyDown}
+          />
+          <div className="cixi-ai-dock-body">{children}</div>
+        </aside>
+      ) : (
+        <button type="button" data-slot="ai-dock-launcher" className="cixi-ai-launcher" onClick={() => setOpen(true)}>
+          {t('ai.title')}
+        </button>
+      )}
+    </ShellContext.Provider>
+  )
+}

@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 
 import App from './App'
+import { DockFrame } from './DockFrame'
 import './styles.css'
 
 /** The catalogue lives in the product's own i18n files; the host page has already loaded them,
@@ -25,5 +26,9 @@ function loadCatalogues(): Promise<unknown> {
 
 void loadCatalogues().then(() => {
   const root = document.getElementById('root')
-  if (root) createRoot(root).render(<App />)
+  if (!root) return
+  /* `/ai2` is the page; `/ai2?chrome=dock` is the same island inside the real dock, which is what
+     the classic page will mount after parity. Nothing else differs between the two. */
+  const dock = new URLSearchParams(location.search).get('chrome') === 'dock'
+  createRoot(root).render(dock ? <DockFrame><App /></DockFrame> : <App />)
 })

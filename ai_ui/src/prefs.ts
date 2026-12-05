@@ -14,6 +14,10 @@ export type Prefs = {
   scope: string
   conversation: string
   localOnly: boolean
+  /* The dock chrome, shared with the classic panel: the same browser keeps its width and view. */
+  width: number
+  full: boolean
+  pinned: boolean
 }
 
 const STORAGE_KEY = 'crawler_ai_workspace'
@@ -29,6 +33,9 @@ const DEFAULTS: Prefs = {
   scope: 'summary',
   conversation: '',
   localOnly: false,
+  width: 520,
+  full: false,
+  pinned: false,
 }
 
 export function loadPrefs(): Prefs {

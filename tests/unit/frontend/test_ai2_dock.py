@@ -1,0 +1,36 @@
+"""The island's dock chrome shares the classic panel's browser slots and its dock-only controls.
+
+The behaviour itself is measured in Chrome (`/ai2?chrome=dock`: 520px, ArrowLeft widens and persists,
+full toggles, Escape returns, close shows the launcher). What a unit test can pin cheaply is the
+contract that makes the future `index.html` switch keep a reader's size: the same
+`crawler_ai_workspace` fields and one mode switch that gates pin/full/close.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.unit
+
+ROOT = Path(__file__).resolve().parents[3]
+SRC = ROOT / 'ai_ui' / 'src'
+
+
+def test_the_dock_chrome_reads_the_classic_panel_slots():
+    prefs = (SRC / 'prefs.ts').read_text(encoding='utf-8')
+    for field in ('width: number', 'full: boolean', 'pinned: boolean'):
+        assert field in prefs, f'the shared browser prefs lost {field}'
+    dock = (SRC / 'DockFrame.tsx').read_text(encoding='utf-8')
+    assert 'savePrefs({ width' in dock, 'a dragged width must survive a reload'
+    assert 'ArrowLeft' in dock and 'ArrowRight' in dock, 'the separator is keyboard-resizable'
+
+
+def test_dock_controls_exist_only_in_dock_mode():
+    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
+    assert "shell.mode === 'dock'" in app
+    for key in ('ai.pinOn', 'ai.pinOff', 'ai.fullscreen', 'ai.close'):
+        assert key in app, f'the dock header does not offer {key}'
+    main = (SRC / 'main.tsx').read_text(encoding='utf-8')
+    assert "get('chrome') === 'dock'" in main, 'the preview must be able to render the real dock'
