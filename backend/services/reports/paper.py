@@ -404,3 +404,26 @@ def generate(run_id: str, *, title: str, store, export_dir: str) -> dict:
     if result.get('error'):
         return {'error': result['error'], 'tex_file': tex_name}
     return {'pdf_file': name, 'tex_file': tex_name, 'figures': figures, 'tables': tables}
+
+
+def build_run(run_id: str, *, title: str = '') -> dict:
+    """Assemble and file one run's paper into the run's own export group.
+
+    Shared by ``/api/report/latex`` (a background job) and ``paper.build`` (an operation): the
+    ledger rows are part of the deliverable, so the document appears in the run's file list
+    whichever door asked for it, and neither door can write it to a different folder.
+    """
+    from runtime import paths
+    from runtime.stores import get_run_store
+
+    from services.reports.ledger import export_dirs
+
+    store = get_run_store()
+    export_dir, _manual_dir, group = export_dirs(run_id, store, paths.active().export_dir)
+    result = generate(run_id, title=title, store=store, export_dir=export_dir)
+    produced_tex = str(result.get('tex_file') or '')
+    if produced_tex:
+        store.record_file(run_id, '', os.path.join(export_dir, produced_tex), 'latex_doc', group=group)
+    if not result.get('error'):
+        store.record_file(run_id, '', os.path.join(export_dir, result['pdf_file']), 'report_pdf', group=group)
+    return result

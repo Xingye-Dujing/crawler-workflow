@@ -314,7 +314,7 @@ ChatGPT Plugins 的 URL 与认证说明。它不代替用户开隧道，也不�
 |---|---|---|
 | P0 契约 | `Operation` 数据类、注册表、投影器骨架；把 5 个只读操作（capability/dataset/workflow/run）接上（**进度：注册表 + 70 个操作 + `cixi` CLI + MCP 投影已落地**） | 同一操作在 CLI 与 MCP 的名称/参数/错误一致 || P1 CLI + MCP | `cixi` 命令树、stdio MCP、`--json`、错误码；WorkBuddy/Codex 本地连接跑通（**进度：stdio MCP 已改为操作投影，宿主包生成器已落地；真实宿主安装待做**） | Codex 与 WorkBuddy 各完成一次“导入→预览” |
 | P2 项目目录 | `.cixi/` 布局、revision、运行/产物记录；画布改为读写文件（**进度：`.cixi/` + project 操作 + revision + 画布/运行/数据集/产物绑定已落地；AI 会话按项目过滤但留在账号（决策 16）**） | CLI 改工作流后画布能打开，冲突按名拒绝 |
-| P3 能力覆盖 | 节点/算子/图表/文献/成稿全部操作化；生成 OpenAPI、SDK 类型、技能 | 能力矩阵无空格；OpenAPI 通过校验 |
+| P3 能力覆盖 | 节点/算子/图表/文献/成稿全部操作化；生成 OpenAPI、SDK 类型、技能 | 能力矩阵无空格；OpenAPI 通过校验（**已完成**：节点/算子/图表/平台走目录+执行动词，文献 `biblio.sources`/`biblio.build`（导入复用 `workspace.import`），成稿 `paper.build`/`report.render`；`surfaces/spec.py` 渲染 OpenAPI 3.1、Python/TypeScript 类型、每组技能与 `docs/operations/coverage.md`，`api/operations.py` 提供目录/文档/逐操作调用；freshness 与“无空格”由 `tests/unit/operations/test_operation_projection.py` 守住） |
 | P4 写入与审批 | run/crawl/artifact/paper 写操作、dry-run、审批、审计（**进度：审批三条通道 + 审计账本/查询 + 项目边界（`agents.allowed_groups`）+ 项目写 dry-run 已落地**） | 未审批的写调用按名拒绝；审计行可查 |
 | P5 宿主 bundle | Codex/Kimi/WorkBuddy/Claude 安装包与技能导出；ChatGPT 隧道文档 | 四个宿主各完成一次真实任务 |
 | P6 前端切换 | assistant-ui Elements 源码 + 自有 SSE（不引入 AG-UI）；构建物由 `/assistant/island.js|css` 挂进首页（**已完成：旧 `js/ai/*.js` 已删除，`/ai2` 保留为预览**） | 功能/视觉 parity；旧 AI 模块删除 |

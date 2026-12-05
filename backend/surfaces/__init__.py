@@ -11,8 +11,9 @@ def register_all() -> None:
     keeping its own list: the CLI, the MCP server and the built-in assistant's toolset must see the
     same registry, or the same capability would exist in one surface and not the others.
     """
-    from surfaces import product, project, tool_operations
+    from surfaces import academic, product, project, tool_operations
 
     tool_operations.register_tool_operations()
     project.register_project_operations()
     product.register_product_operations()
+    academic.register_academic_operations()

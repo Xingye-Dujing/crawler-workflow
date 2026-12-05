@@ -39,6 +39,7 @@ def render() -> dict[Path, str]:
     pages: dict[Path, str] = {
         DOCS / 'openapi.json': json.dumps(spec.openapi(), ensure_ascii=False, indent=2, sort_keys=False) + '\n',
         DOCS / 'README.md': spec.docs_index(),
+        DOCS / 'coverage.md': spec.coverage_page(),
         DOCS / 'sdk' / 'cixi_operations.pyi': spec.python_stub(),
         DOCS / 'sdk' / 'cixi-operations.d.ts': spec.typescript(),
     }
@@ -51,7 +52,7 @@ def write() -> list[Path]:
     written = []
     for path, text in render().items():
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding='utf-8')
+        path.write_text(text, encoding='utf-8', newline='\n')
         written.append(path)
     return written
 

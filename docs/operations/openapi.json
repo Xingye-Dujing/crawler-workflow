@@ -150,6 +150,138 @@
         "x-cixi-dry-run": false
       }
     },
+    "/api/operations/analysis/run": {
+      "post": {
+        "operationId": "analysis.run",
+        "summary": "Run analysis steps on a dataset",
+        "description": "Apply a deterministic cleaning/analysis pipeline to a stored dataset and store the result as a new dataset. A model-backed step is refused by name: those need a workflow run.",
+        "tags": [
+          "analysis"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dataset_id": {
+                    "type": "string",
+                    "description": "The table to clean."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Ordered steps, each {op, params}; see analysis.catalog for the ops."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name for the result dataset."
+                  }
+                },
+                "required": [
+                  "dataset_id",
+                  "steps"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [
+          "dataset.unknown",
+          "analysis.stepsInvalid",
+          "analysis.needsWorkflow",
+          "analysis.invalid"
+        ],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
     "/api/operations/app/errors": {
       "post": {
         "operationId": "app.errors",
@@ -169,6 +301,244 @@
                     "type": "integer"
                   }
                 }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "read:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/biblio/build": {
+      "post": {
+        "operationId": "biblio.build",
+        "summary": "Build a bibliometric network",
+        "description": "Turn a bibliographic record table into one row per entity (keywords, authors, documents, journals, …) with its metrics and JSON links, stored as a dataset. `output_shape` chooses the table; `export` also files the CSV/GraphML artifacts under exports/.",
+        "tags": [
+          "biblio"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dataset_id": {
+                    "type": "string",
+                    "description": "The normalized record table."
+                  },
+                  "params": {
+                    "type": "object",
+                    "description": "The biblio node parameters (entity_type, output_shape, top_n, …)."
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "dataset_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [
+          "dataset.unknown",
+          "biblio.invalid",
+          "biblio.exportFailed",
+          "dataset.tooBig"
+        ],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/biblio/sources": {
+      "post": {
+        "operationId": "biblio.sources",
+        "summary": "List the readable bibliographic exports",
+        "description": "One entry per database or citation manager the importer can read, with the file extensions it accepts. Use it before asking the user which export to download.",
+        "tags": [
+          "biblio"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
               }
             }
           }
@@ -1438,6 +1808,155 @@
           "read:project"
         ],
         "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/chart/render": {
+      "post": {
+        "operationId": "chart.render",
+        "summary": "Render a chart from a dataset",
+        "description": "Render one registered chart type from a stored dataset: the ECharts option (or a PNG) plus the optional LaTeX figure/table. Read chart.catalog for the chart keys and the columns each one requires; a missing column is refused by name.",
+        "tags": [
+          "chart"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dataset_id": {
+                    "type": "string"
+                  },
+                  "chart_type": {
+                    "type": "string",
+                    "description": "A key from chart.catalog."
+                  },
+                  "x_field": {
+                    "type": "string"
+                  },
+                  "y_field": {
+                    "type": "string"
+                  },
+                  "value_field": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "engine": {
+                    "type": "string",
+                    "enum": [
+                      "echarts",
+                      "matplotlib"
+                    ]
+                  },
+                  "emit_latex": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "emit_latex_table": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "required": [
+                  "dataset_id",
+                  "chart_type"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [
+          "dataset.unknown",
+          "chart.invalid"
+        ],
         "x-cixi-approval": false,
         "x-cixi-dry-run": false
       }
@@ -3865,6 +4384,126 @@
         "x-cixi-dry-run": false
       }
     },
+    "/api/operations/paper/build": {
+      "post": {
+        "operationId": "paper.build",
+        "summary": "Build the paper for a run",
+        "description": "Assemble and compile one LaTeX/PDF paper from a finished run: its filed figures, its three-line tables and a method section read from the saved canvas. Only what the run filed is included; a chart that filed nothing is named as missing.",
+        "tags": [
+          "paper"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "run_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "run_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [
+          "run.unknown",
+          "paper.failed"
+        ],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
     "/api/operations/process/catalog": {
       "post": {
         "operationId": "process.catalog",
@@ -5866,6 +6505,137 @@
           "write:python"
         ],
         "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/report/render": {
+      "post": {
+        "operationId": "report.render",
+        "summary": "Render the HTML report for a run",
+        "description": "Build the self-contained HTML report for a finished run: its stored node tables, the figures it filed and the optional options the panel offers. The model-written conclusion is refused by name here — it needs a provider key and stays in the panel.",
+        "tags": [
+          "report"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "run_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "options": {
+                    "type": "object",
+                    "description": "The panel’s report options object."
+                  },
+                  "include_conclusion": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Refused by name when true: no model calls from this surface."
+                  }
+                },
+                "required": [
+                  "run_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [
+          "run.unknown",
+          "report.noData",
+          "report.invalid",
+          "report.conclusionUnavailable"
+        ],
         "x-cixi-approval": false,
         "x-cixi-dry-run": false
       }

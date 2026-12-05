@@ -70,7 +70,11 @@
 - [x] P12.2 项目目录：`.cixi/` 布局、workflow revision、运行/产物记录；画布改为读写文件
   （`.cixi/` + project 操作 + revision + 画布/运行台账 `runs/runs.db`/数据集/产物 `exports/` 绑定已落地；
   AI 会话按项目过滤但留在账号，见 P12.8 与决策 16）
-- [ ] P12.3 能力覆盖：节点/算子/图表/文献/成稿全部操作化；OpenAPI + SDK 类型 + 技能生成
+- [x] P12.3 能力覆盖：节点/算子/图表/文献/成稿全部操作化；OpenAPI + SDK 类型 + 技能生成
+  （目录+执行双动词：`analysis.run`/`chart.render`/`biblio.sources`/`biblio.build`/`paper.build`/
+  `report.render`；`surfaces/spec.py` 从同一份清单渲染 OpenAPI 3.1、Python/TypeScript 类型、
+  每组一页技能与 `docs/operations/coverage.md`，`api/operations.py` 是 HTTP 投影；
+  文献导入复用 `workspace.import`（路径解析与上传面板同一解析器））
 - [x] P12.4 写操作与审批：dry-run、annotations、审计、项目边界
   （审批三条通道 + 审计账本/`operation.audit` + `project.json` 的 `agents.allowed_groups` 已落地；
   目录边界是结构性的：没有接受任意路径的写操作）

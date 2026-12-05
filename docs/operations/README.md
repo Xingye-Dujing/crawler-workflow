@@ -10,17 +10,20 @@ verbs and the same argument schemas.
 - [OpenAPI 3.1](openapi.json) — every operation as `POST /api/operations/<group>/<verb>`.
 - [Python types](sdk/cixi_operations.pyi) — one `TypedDict` per operation.
 - [TypeScript types](sdk/cixi-operations.d.ts) — one interface per operation.
+- [Capability coverage](coverage.md) — every declared node, operator, chart, platform and
+  document family, with the operation that reaches it.
 
 ## Skills by group
 
 | group | operations | page |
 | --- | --- | --- |
-| `analysis` | 1 | [skill](skills/analysis.md) |
+| `analysis` | 2 | [skill](skills/analysis.md) |
 | `app` | 1 | [skill](skills/app.md) |
+| `biblio` | 2 | [skill](skills/biblio.md) |
 | `canvas` | 5 | [skill](skills/canvas.md) |
 | `capability` | 3 | [skill](skills/capability.md) |
 | `catbus` | 1 | [skill](skills/catbus.md) |
-| `chart` | 1 | [skill](skills/chart.md) |
+| `chart` | 2 | [skill](skills/chart.md) |
 | `code` | 2 | [skill](skills/code.md) |
 | `codebook` | 1 | [skill](skills/codebook.md) |
 | `coverage` | 1 | [skill](skills/coverage.md) |
@@ -30,9 +33,11 @@ verbs and the same argument schemas.
 | `model` | 3 | [skill](skills/model.md) |
 | `node_result` | 1 | [skill](skills/node_result.md) |
 | `operation` | 1 | [skill](skills/operation.md) |
+| `paper` | 1 | [skill](skills/paper.md) |
 | `process` | 1 | [skill](skills/process.md) |
 | `project` | 9 | [skill](skills/project.md) |
 | `python` | 7 | [skill](skills/python.md) |
+| `report` | 1 | [skill](skills/report.md) |
 | `run` | 6 | [skill](skills/run.md) |
 | `web` | 2 | [skill](skills/web.md) |
 | `workflow` | 12 | [skill](skills/workflow.md) |

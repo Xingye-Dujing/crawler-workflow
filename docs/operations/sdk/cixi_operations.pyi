@@ -5,7 +5,10 @@ from typing import Required
 
 CixiOperationId = Literal[
     'analysis.catalog',
+    'analysis.run',
     'app.errors',
+    'biblio.build',
+    'biblio.sources',
     'canvas.add_node',
     'canvas.connect',
     'canvas.disconnect',
@@ -16,6 +19,7 @@ CixiOperationId = Literal[
     'capability.load',
     'catbus.status',
     'chart.catalog',
+    'chart.render',
     'code.read',
     'code.search',
     'codebook.apply',
@@ -36,6 +40,7 @@ CixiOperationId = Literal[
     'model.rerank',
     'node_result.apply',
     'operation.audit',
+    'paper.build',
     'process.catalog',
     'project.close',
     'project.init',
@@ -53,6 +58,7 @@ CixiOperationId = Literal[
     'python.script',
     'python.scripts',
     'python.write',
+    'report.render',
     'run.cmd',
     'run.console',
     'run.list',
@@ -79,8 +85,22 @@ CixiOperationId = Literal[
 class AnalysisCatalogArgs(TypedDict, total=False):
     pass
 
+class AnalysisRunArgs(TypedDict, total=False):
+    dataset_id: Required[str]
+    steps: Required[list[dict[str, Any]]]
+    name: str
+
 class AppErrorsArgs(TypedDict, total=False):
     lines: int
+
+class BiblioBuildArgs(TypedDict, total=False):
+    dataset_id: Required[str]
+    params: dict[str, Any]
+    title: str
+    export: bool
+
+class BiblioSourcesArgs(TypedDict, total=False):
+    pass
 
 class CanvasAdd_nodeArgs(TypedDict, total=False):
     name: Required[str]
@@ -128,6 +148,17 @@ class CatbusStatusArgs(TypedDict, total=False):
 
 class ChartCatalogArgs(TypedDict, total=False):
     pass
+
+class ChartRenderArgs(TypedDict, total=False):
+    dataset_id: Required[str]
+    chart_type: Required[str]
+    x_field: str
+    y_field: str
+    value_field: str
+    title: str
+    engine: Literal['echarts', 'matplotlib']
+    emit_latex: bool
+    emit_latex_table: bool
 
 class CodeReadArgs(TypedDict, total=False):
     path: Required[str]
@@ -224,6 +255,10 @@ class OperationAuditArgs(TypedDict, total=False):
     operation: str
     caller: str
 
+class PaperBuildArgs(TypedDict, total=False):
+    run_id: Required[str]
+    title: str
+
 class ProcessCatalogArgs(TypedDict, total=False):
     pass
 
@@ -293,6 +328,12 @@ class PythonScriptsArgs(TypedDict, total=False):
 class PythonWriteArgs(TypedDict, total=False):
     name: Required[str]
     content: Required[str]
+
+class ReportRenderArgs(TypedDict, total=False):
+    run_id: Required[str]
+    title: str
+    options: dict[str, Any]
+    include_conclusion: bool
 
 class RunCmdArgs(TypedDict, total=False):
     command: Required[str]

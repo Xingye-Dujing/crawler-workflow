@@ -80,6 +80,13 @@ class TestTheOpenApiDocument:
             post = document['paths'][f'/api/operations/{operation.group}/{operation.verb}']['post']
             assert 'approval.required' in post['description'], operation.id
 
+    def test_the_document_is_served_from_the_registry_not_a_committed_copy(self):
+        """The API route renders ``spec.openapi()``; only readers get the committed JSON."""
+        source = (REPO / 'backend' / 'api' / 'operations.py').read_text(encoding='utf-8')
+        assert 'spec.openapi()' in source
+        committed = json.loads((REPO / 'docs' / 'operations' / 'openapi.json').read_text(encoding='utf-8'))
+        assert committed['openapi'] == '3.1.0'
+
 
 class TestTheTypedStubs:
     def test_the_python_stub_names_every_operation_and_its_required_fields(self):
@@ -115,9 +122,14 @@ class TestTheSkillPages:
         for target in ('openapi.json', 'sdk/cixi_operations.pyi', 'sdk/cixi-operations.d.ts'):
             assert f'({target})' in index
 
-    def test_the_document_is_served_from_the_registry_not_a_committed_copy(self):
-        """The API route renders ``spec.openapi()``; only readers get the committed JSON."""
-        source = (REPO / 'backend' / 'api' / 'operations.py').read_text(encoding='utf-8')
-        assert 'spec.openapi()' in source
-        committed = json.loads((REPO / 'docs' / 'operations' / 'openapi.json').read_text(encoding='utf-8'))
-        assert committed['openapi'] == '3.1.0'
+
+class TestTheCoveragePage:
+    def test_every_declared_capability_names_an_operation_that_reaches_it(self):
+        rows = _spec().coverage()
+        assert rows
+        assert all(row['operations'] for row in rows), 'a capability with no operation is a gap, not a row'
+        kinds = {row['kind'] for row in rows}
+        assert {'node', 'operator', 'chart', 'platform', 'biblio', 'paper', 'report'} <= kinds
+
+    def test_the_index_links_the_coverage_page(self):
+        assert '(coverage.md)' in _spec().docs_index()

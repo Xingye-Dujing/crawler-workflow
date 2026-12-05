@@ -22,7 +22,6 @@ from analyzers import (
 from api.http import _bad_body, _bad_param, _json_body
 from api.resolution import _resolve_payload_dataframe
 from i18n import t
-from services.analysis.pipeline import LLM_OPS, DataAnalysisService
 from services.datasets.frames import json_safe_records as _json_safe_records
 from services.datasets.store import SOURCE_ANALYSIS
 
@@ -57,21 +56,16 @@ def run_analysis():
         return error
 
     steps = data.get('steps', [])
-    # run_pipeline walks the list and calls ``step.get('op')`` on every element,
-    # so a string ("abc" → its characters) or a list holding a bare number is an
-    # AttributeError that no ValueError/TypeError wrapper can catch. Shape first,
-    # with the reason, because "steps" is the one field the caller cannot guess.
-    if not isinstance(steps, list) or any(not isinstance(step, dict) for step in steps):
-        return jsonify({'ok': False, 'error': t('api.stepsMustBeObjects')}), 400
-    # This door is the deterministic cleaning pipeline: it has no transport, no run-level
-    # cancellation and no answer cache to lend. Handing an LLM step ``None`` made it write a
-    # word-join or a table-fact sentence into a column named 主题概括/摘要/簇综述 and answer
-    # ``ok:true``, so the degradation was invisible. Refuse it by name instead.
-    model_steps = [str(step.get('op')) for step in steps if step.get('op') in LLM_OPS]
-    if model_steps:
-        return jsonify({'ok': False, 'error': t('analysis.api_needs_workflow', ops='、'.join(model_steps))}), 400
+    # The two rules that make this door safe (a walkable step list, no model-backed step) live in
+    # ``services.analysis.direct``, because ``analysis.run`` reaches the same door without Flask.
+    from services.analysis import direct
+
     try:
-        cleaned, report = DataAnalysisService.run_pipeline(df, steps)
+        cleaned, report = direct.run_steps(df, steps)
+    except direct.StepsNotObjectsError:
+        return jsonify({'ok': False, 'error': t('api.stepsMustBeObjects')}), 400
+    except direct.StepsNeedWorkflowError as exc:
+        return jsonify({'ok': False, 'error': t('analysis.api_needs_workflow', ops='、'.join(exc.ops))}), 400
     except (ValueError, TypeError) as e:
         # UnknownOperationError (a ValueError), but also the steps whose
         # parameters only the node executor can supply — join_tables without a

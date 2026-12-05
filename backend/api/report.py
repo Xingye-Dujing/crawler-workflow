@@ -42,25 +42,11 @@ def _report_nodes(data: dict, identity: dict | None = None) -> tuple:
     """
     run_id = str(data.get('run_id') or '').strip()
     if run_id:
-        store = get_run_store()
-        run = store.get_run(run_id)
-        if not run:
+        from services.reports.ledger import nodes_for_run
+
+        nodes, meta = nodes_for_run(run_id, get_run_store())
+        if nodes is None:
             return None, t('api.runNotFound', rid=run_id)
-        nodes = [
-            {
-                'id': entry.get('node_id', ''),
-                'title': str(entry.get('title') or entry.get('node_id') or ''),
-                'rows': store.load_rows(run_id, str(entry.get('node_id') or '')),
-            }
-            for entry in run.get('nodes') or []
-        ]
-        meta = {
-            'workflow_name': run.get('workflow_name') or '',
-            'run_id': run_id,
-            'status': run.get('status') or '',
-            'started_at': run.get('started_at') or '',
-            'finished_at': run.get('finished_at') or '',
-        }
         return nodes, meta
 
     if run_is_foreign():
@@ -131,11 +117,9 @@ def _generate_report(data: dict, identity: dict) -> tuple[int, dict]:
     workflow_name = meta.get('workflow_name') or 'workflow'
     run_id = str(meta.get('run_id') or '')
     store = get_run_store()
-    group = str((store.get_run(run_id) or {}).get('export_group') or '') if run_id else ''
-    export_dir = (
-        resolve_group_dir(paths.active().export_dir, group, must_exist=True) if group else ''
-    ) or paths.active().export_dir
-    manual_dir = resolve_group_dir(paths.active().export_dir, MANUAL_GROUP, must_exist=True)
+    from services.reports.ledger import export_dirs
+
+    export_dir, manual_dir, group = export_dirs(run_id, store, paths.active().export_dir)
     report = ReportService(export_dir, image_dirs=[manual_dir] if manual_dir else [])
     name = (title or '').strip() or workflow_name
     markup = report.build(
@@ -253,19 +237,11 @@ def _latex_work(run_id: str, title: str) -> tuple[int, dict]:
     """The slow half: assemble the LaTeX from the run ledger and compile it."""
     from services.reports import paper
 
-    store = get_run_store()
-    group = str((store.get_run(run_id) or {}).get('export_group') or '')
-    export_dir = (
-        resolve_group_dir(paths.active().export_dir, group, must_exist=True) if group else ''
-    ) or paths.active().export_dir
-    result = paper.generate(run_id, title=title, store=store, export_dir=export_dir)
+    result = paper.build_run(run_id, title=title)
     produced_tex = str(result.get('tex_file') or '')
-    if produced_tex:
-        store.record_file(run_id, '', os.path.join(export_dir, produced_tex), 'latex_doc', group=group)
     if result.get('error'):
         add_log(t('run.reportLatexFailed', err=result['error']))
         return 400, {'ok': False, 'error': result['error'], 'tex': produced_tex or None}
-    store.record_file(run_id, '', os.path.join(export_dir, result['pdf_file']), 'report_pdf', group=group)
     add_log(t('run.reportLatexSaved', name=result['pdf_file'], figures=result['figures'], tables=result['tables']))
     return 200, {
         'ok': True,

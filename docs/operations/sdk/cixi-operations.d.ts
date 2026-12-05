@@ -2,7 +2,10 @@
 
 export type CixiOperationId =
   | 'analysis.catalog'
+  | 'analysis.run'
   | 'app.errors'
+  | 'biblio.build'
+  | 'biblio.sources'
   | 'canvas.add_node'
   | 'canvas.connect'
   | 'canvas.disconnect'
@@ -13,6 +16,7 @@ export type CixiOperationId =
   | 'capability.load'
   | 'catbus.status'
   | 'chart.catalog'
+  | 'chart.render'
   | 'code.read'
   | 'code.search'
   | 'codebook.apply'
@@ -33,6 +37,7 @@ export type CixiOperationId =
   | 'model.rerank'
   | 'node_result.apply'
   | 'operation.audit'
+  | 'paper.build'
   | 'process.catalog'
   | 'project.close'
   | 'project.init'
@@ -50,6 +55,7 @@ export type CixiOperationId =
   | 'python.script'
   | 'python.scripts'
   | 'python.write'
+  | 'report.render'
   | 'run.cmd'
   | 'run.console'
   | 'run.list'
@@ -76,8 +82,29 @@ export type CixiOperationId =
 export interface AnalysisCatalogArgs {
 }
 
+export interface AnalysisRunArgs {
+  /** The table to clean. */
+  dataset_id: string;
+  /** Ordered steps, each {op, params}; see analysis.catalog for the ops. */
+  steps: Array<Record<string, unknown>>;
+  /** Name for the result dataset. */
+  name?: string;
+}
+
 export interface AppErrorsArgs {
   lines?: number;
+}
+
+export interface BiblioBuildArgs {
+  /** The normalized record table. */
+  dataset_id: string;
+  /** The biblio node parameters (entity_type, output_shape, top_n, …). */
+  params?: Record<string, unknown>;
+  title?: string;
+  export?: boolean;
+}
+
+export interface BiblioSourcesArgs {
 }
 
 export interface CanvasAdd_nodeArgs {
@@ -133,6 +160,19 @@ export interface CatbusStatusArgs {
 }
 
 export interface ChartCatalogArgs {
+}
+
+export interface ChartRenderArgs {
+  dataset_id: string;
+  /** A key from chart.catalog. */
+  chart_type: string;
+  x_field?: string;
+  y_field?: string;
+  value_field?: string;
+  title?: string;
+  engine?: "echarts" | "matplotlib";
+  emit_latex?: boolean;
+  emit_latex_table?: boolean;
 }
 
 export interface CodeReadArgs {
@@ -255,6 +295,11 @@ export interface OperationAuditArgs {
   caller?: string;
 }
 
+export interface PaperBuildArgs {
+  run_id: string;
+  title?: string;
+}
+
 export interface ProcessCatalogArgs {
 }
 
@@ -344,6 +389,15 @@ export interface PythonScriptsArgs {
 export interface PythonWriteArgs {
   name: string;
   content: string;
+}
+
+export interface ReportRenderArgs {
+  run_id: string;
+  title?: string;
+  /** The panel’s report options object. */
+  options?: Record<string, unknown>;
+  /** Refused by name when true: no model calls from this surface. */
+  include_conclusion?: boolean;
 }
 
 export interface RunCmdArgs {
