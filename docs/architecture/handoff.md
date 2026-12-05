@@ -72,6 +72,7 @@
 | `648e3ac0` | `/ai2` 停靠外壳（拖动/全屏/固定/关闭，`?chrome=dock` 预览） |
 | `82213b59` | `/ai2` 外部入口 facade、工作目录、轨迹跟随、产物分组 |
 | `96b58bbf` | 首页切换 assistant-ui 岛；删除旧 `js/ai`、`ai-workspace.js`、`css/ai.css` |
+| `e4f2c281` | AI 岛设备层浏览器用例（挂载/开关/拖动/全屏/askAbout）；修复顶栏开关不持久化 |
 | `288958c2` | P12.4 操作审计 + 项目写操作 `--dry-run` |
 | `dd4a9ea4` | P12.2 画布/运行绑定 `.cixi` 项目 |
 
