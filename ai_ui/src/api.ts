@@ -32,11 +32,15 @@ async function parse(response: Response): Promise<Json> {
   return payload
 }
 
-export async function json<T = Json>(path: string, init?: RequestInit): Promise<T> {
+async function request(url: string, init?: RequestInit): Promise<Json> {
   const headers = new Headers(init?.headers)
   if (init?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  const response = await fetch(AI_BASE + path, { ...init, headers })
-  return (await parse(response)) as T
+  const response = await fetch(url, { ...init, headers })
+  return parse(response)
+}
+
+export async function json<T = Json>(path: string, init?: RequestInit): Promise<T> {
+  return (await request(AI_BASE + path, init)) as T
 }
 
 export function post<T = Json>(path: string, body?: unknown): Promise<T> {
@@ -45,6 +49,11 @@ export function post<T = Json>(path: string, body?: unknown): Promise<T> {
 
 export function del<T = Json>(path: string): Promise<T> {
   return json<T>(path, { method: 'DELETE' })
+}
+
+/** The product's own routes (a chart render): the same door without the AI prefix. */
+export function productPost<T = Json>(path: string, body?: unknown): Promise<T> {
+  return request(path, { method: 'POST', body: JSON.stringify(body ?? {}) }) as Promise<T>
 }
 
 export type WireEvent = { type: string; [key: string]: unknown }

@@ -28,6 +28,10 @@
    产物、断线续传、多会话），再替换现有 `#ai-chat` 并删除旧 `ai/*.js`；画布若迁移，用 **React Flow**
    （MIT，39.3k★）而不是继续手写拖拽/连线/命中测试。
 5. **不采用 OpenBot 作为依赖**（见下），只把它作为能力对标与“云端团队版”的备选。
+6. **岛与页面只通过一个宿主桥合作**。经典脚本的 `workflow`/`canvas`/`LayoutStrategy` 是顶层 `const`，
+   不是 `window` 属性；`app.js` 用 getter 暴露 `window.__cixiHost`，岛据此装载/运行工作流、复用页面的
+   确认对话框、调用页面自己的图表查看器。缺哪一项就按名拒绝（`ai.artifactNeedsCanvas` /
+   `ai.chartPainterMissing`），岛内不保留第二份画布写入器或图表注册表。
 
 ## 为什么不是更省事的几个选择
 

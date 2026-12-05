@@ -10,6 +10,7 @@ import { Loader2Icon, XIcon } from 'lucide-react'
 import { del, json, post } from './api'
 import { has, t } from './i18n'
 import type { Session } from './useAiSession'
+import type { StudioPreset } from './session-context'
 
 type Tab = 'skills' | 'memory' | 'python' | 'plugins'
 
@@ -97,8 +98,16 @@ function toDraft(skill?: StudioSkill): Draft {
   }
 }
 
-export function Studio({ session, onClose }: { session: Session; onClose: () => void }) {
-  const [tab, setTab] = useState<Tab>('skills')
+export function Studio({
+  session,
+  preset,
+  onClose,
+}: {
+  session: Session
+  preset?: StudioPreset | null
+  onClose: () => void
+}) {
+  const [tab, setTab] = useState<Tab>(preset?.tab ?? 'skills')
   const [skills, setSkills] = useState<StudioSkill[]>([])
   const [memories, setMemories] = useState<Memory[]>([])
   const [memoryLimit, setMemoryLimit] = useState(0)
@@ -209,7 +218,9 @@ export function Studio({ session, onClose }: { session: Session; onClose: () => 
           </div>
         ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          {tab === 'skills' ? <SkillsTab session={session} skills={skills} reload={loadSkills} /> : null}
+          {tab === 'skills' ? (
+            <SkillsTab session={session} skills={skills} reload={loadSkills} initial={preset?.skill} />
+          ) : null}
           {tab === 'memory' ? (
             <MemoryTab
               rows={memories}
@@ -221,7 +232,14 @@ export function Studio({ session, onClose }: { session: Session; onClose: () => 
           {tab === 'python' ? (
             <PythonTab status={python} scripts={scripts} reload={loadPython} onError={setError} />
           ) : null}
-          {tab === 'plugins' ? <PluginsTab rows={plugins} reload={loadPlugins} onError={setError} /> : null}
+          {tab === 'plugins' ? (
+            <PluginsTab
+              rows={plugins}
+              reload={loadPlugins}
+              onError={setError}
+              initialManifest={preset?.manifest}
+            />
+          ) : null}
         </div>
       </div>
     </div>
@@ -234,12 +252,14 @@ function SkillsTab({
   session,
   skills,
   reload,
+  initial,
 }: {
   session: Session
   skills: StudioSkill[]
   reload: () => Promise<void>
+  initial?: Record<string, unknown>
 }) {
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(initial ? toDraft(initial as StudioSkill) : null)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const sources = session.bootstrap?.context_sources || []
@@ -590,12 +610,14 @@ function PluginsTab({
   rows,
   reload,
   onError,
+  initialManifest,
 }: {
   rows: Plugin[]
   reload: () => Promise<void>
   onError: (message: string) => void
+  initialManifest?: string
 }) {
-  const [manifest, setManifest] = useState('')
+  const [manifest, setManifest] = useState(initialManifest ?? '')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
 

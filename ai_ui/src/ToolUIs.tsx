@@ -7,9 +7,10 @@ import { CheckIcon, CopyIcon } from 'lucide-react'
 import { AgentPlan } from '@/components/assistant-ui/elements/agent-plan'
 import { ApprovalCard } from '@/components/assistant-ui/elements/approval-card'
 import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
-import { post } from '@/api'
+import { applyArtifact } from './host'
+import type { Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
-import { useSession } from './session-context'
+import { useSession, useStudio } from './session-context'
 import { has, t } from '@/i18n'
 
 type Answers = Record<string, { optionIds?: string[]; text?: string }>
@@ -179,15 +180,13 @@ export const PlanToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
   )
 }
 
-function parseArtifact(part: { args?: unknown; result?: unknown }) {
-  const fromResult = (
-    part.result as { artifact?: { id?: string; kind?: string; summary?: string; payload?: unknown } }
-  )?.artifact
+function parseArtifact(part: { args?: unknown; result?: unknown }): Artifact {
+  const fromResult = (part.result as { artifact?: Artifact })?.artifact
   if (fromResult) return fromResult
   const args = part.args as {
-    artifact?: { id?: string; kind?: string; summary?: string; payload?: unknown }
+    artifact?: Artifact
     kind?: string
-    payload?: unknown
+    payload?: Record<string, unknown>
     summary?: string
   }
   if (args?.artifact) return args.artifact
@@ -199,10 +198,10 @@ function parseArtifact(part: { args?: unknown; result?: unknown }) {
 
 export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
   const session = useSession()
+  const openStudio = useStudio()
   const artifact = parseArtifact({ args, result })
   const [copied, setCopied] = useState(false)
   const [status, setStatus] = useState('')
-  const id = String(artifact.id || '')
   const kind = String(artifact.kind || '')
   const payload = artifact.payload || {}
   const title = String(
@@ -221,23 +220,15 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
       setCopied(false)
     }
   }
-  const apply = async () => {
+  const apply = async (run = false) => {
     setStatus('')
     try {
-      if (kind === 'memory') {
-        await post('/memories', { text: String((payload as { text?: string }).text || '') })
-        setStatus(t('ai.memorySaved'))
-      } else {
-        // The canvas/chart writers live in the page; the island asks the host bridge when it is there.
-        const bridge = (globalThis as { __cixiApplyArtifact?: (a: unknown) => Promise<boolean> })
-          .__cixiApplyArtifact
-        if (bridge) {
-          const applied = await bridge(artifact)
-          setStatus(applied ? t('ai.workflowApplied', { name: title }) : '')
-        } else {
-          setStatus(t('ai.artifactNeedsCanvas'))
-        }
-      }
+      const message = await applyArtifact(
+        artifact,
+        { openStudio, implement: (text) => session.send(text) },
+        { run },
+      )
+      setStatus(message)
     } catch (failure) {
       setStatus((failure as Error).message)
     }
@@ -285,15 +276,64 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
               {t('ai.monitor.notifyShort')}
             </button>
           </>
-        ) : id ? (
+        ) : kind === 'workflow' || kind === 'workflow_draft' ? (
+          <>
+            <button
+              type="button"
+              className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"
+              onClick={() => void apply()}
+            >
+              {t('ai.workflowLoad')}
+            </button>
+            <button
+              type="button"
+              className="border-border text-muted-foreground hover:text-foreground rounded-md border px-2 py-1 text-xs"
+              onClick={() => void apply(true)}
+            >
+              {t('ai.workflowLoadRun')}
+            </button>
+          </>
+        ) : kind === 'chart_spec' ? (
           <button
             type="button"
             className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"
             onClick={() => void apply()}
           >
-            {t('ai.apply')}
+            {t('ai.chartRender')}
           </button>
-        ) : null}
+        ) : kind === 'memory' ? (
+          <button
+            type="button"
+            className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"
+            onClick={() => void apply()}
+          >
+            {t('ai.remember')}
+          </button>
+        ) : kind === 'skill_draft' ? (
+          <button
+            type="button"
+            className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"
+            onClick={() => void apply()}
+          >
+            {t('ai.openEditor')}
+          </button>
+        ) : kind === 'plugin_manifest' || kind === 'plugin' ? (
+          <button
+            type="button"
+            className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"
+            onClick={() => void apply()}
+          >
+            {t('ai.openInstaller')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"
+            onClick={() => void apply()}
+          >
+            {t('ai.artifactImplement')}
+          </button>
+        )}
         <span className="text-muted-foreground truncate text-xs">{status}</span>
       </div>
     </div>

@@ -32,7 +32,7 @@ import { attachmentAdapter } from './attachments'
 import { ReferenceChips, ReferencePicker } from './References'
 import { MonitorsPanel, useMonitors } from './Monitors'
 import { RecipeStrip } from './Recipes'
-import { SessionContext } from './session-context'
+import { SessionContext, StudioContext, type StudioPreset } from './session-context'
 import { Studio } from './Studio'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
@@ -71,6 +71,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [monitorsOpen, setMonitorsOpen] = useState(false)
   const [studioOpen, setStudioOpen] = useState(false)
+  const [studioPreset, setStudioPreset] = useState<StudioPreset | null>(null)
 
   const messages = useMemo(() => session.items.map(toThreadMessage), [session.items])
 
@@ -151,6 +152,14 @@ export default function App() {
   const needsKey = Boolean(provider?.requires_key) && !loadPrefs().keys[session.config.provider]
 
   const openSettings = useCallback(() => setSettingsOpen(true), [])
+  const openStudio = useCallback((preset: StudioPreset) => {
+    setStudioPreset(preset)
+    setStudioOpen(true)
+  }, [])
+  const closeStudio = useCallback(() => {
+    setStudioOpen(false)
+    setStudioPreset(null)
+  }, [])
 
   const Welcome = useMemo(
     () => () => (
@@ -183,6 +192,7 @@ export default function App() {
 
   return (
     <SessionContext.Provider value={session}>
+      <StudioContext.Provider value={openStudio}>
       <AssistantRuntimeProvider runtime={runtime} config={config}>
         <div className="cixi-ai-root">
         <header className="border-border flex h-11 shrink-0 items-center gap-1.5 border-b px-2">
@@ -271,12 +281,13 @@ export default function App() {
         </div>
 
         {settingsOpen ? <SettingsPanel session={session} onClose={() => setSettingsOpen(false)} /> : null}
-        {studioOpen ? <Studio session={session} onClose={() => setStudioOpen(false)} /> : null}
+        {studioOpen ? <Studio session={session} preset={studioPreset} onClose={closeStudio} /> : null}
         {monitorsOpen ? (
           <MonitorsPanel session={session} controller={monitors} onClose={() => setMonitorsOpen(false)} />
         ) : null}
       </div>
       </AssistantRuntimeProvider>
+      </StudioContext.Provider>
     </SessionContext.Provider>
   )
 }

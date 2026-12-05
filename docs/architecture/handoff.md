@@ -25,7 +25,8 @@
   **`ai_ui/` 的 assistant-ui Elements 预览已构建到 `backend/static/ai2/`，由 `/ai2` 服务**：
   自有 SSE + `useExternalStoreRuntime`，主回路、流式、思考、工具卡/工具组、审批/提问、计划、会话列表、
   `@` 引用、附件上传、停止/重试/断线续传、刷新后产物卡匹配、运行监控与配方条、工作室
-  （技能/记忆/插件/Python 脚本）已可用；画布产物应用、设置页完整字段、面板外壳仍是缺口。parity 后一次性替换
+  （技能/记忆/插件/Python 脚本）、产物应用（工作流装载/运行、图表渲染、技能/插件进编辑器）
+  已可用；设置页完整字段、面板外壳仍是缺口。parity 后一次性替换
   `#ai-chat` 并删除旧 `ai/*.js`（ADR-007 修订）。
 - **回合开关**：`/api/ai/ws/chat` 的 `thinking`（映射思考强度，模型不支持按名拒绝）、`web_search`
   （本轮指向 `web_search`/`fetch_url` 工具，走 DeepSeek 独立检索 API）、`agent_mode`（只接受 build，
@@ -110,7 +111,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
   `capabilities` 改名 `capability_catalog`；`project_facts` 从名单移除（它本来就在系统提示里）。
   `tests/unit/gates/test_skill_tools.py` 的债务表为空：任何技能再写一个不存在的工具都会失败。
 - **并发回合**：`turn_inbox` 存储存在但 `HarnessService.turn` 未接线；第二条消息会直接开新一轮。
-- **AI 面板**：`/ai2` 预览已可用（Elements + 自有 SSE）；**未 parity 的**：画布/图表产物应用、
+- **AI 面板**：`/ai2` 预览已可用（Elements + 自有 SSE）；**未 parity 的**：
   提供商设置页的完整字段、面板拖动/全屏等外壳。经典面板
   仍是默认；切换前列出这些缺口，不做“半套 AI 前端并存”。
 - **断线续传的服务端半边**：`/turns/<id>/events` 能重放已写入的事件，但一次运行的生成器绑在发起请求的
@@ -129,7 +130,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
 2. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
-3. **`/ai2` 到 parity**：画布产物应用/设置页完整字段/面板外壳（拖动、全屏、
+3. **`/ai2` 到 parity**：设置页完整字段/面板外壳（拖动、全屏、
    嵌入现有 `#ai-chat`）；随后切换 `index.html` 并删除旧 `ai/*.js`（ADR-007 修订）。
 4. **10 题任务评测**、**桌面打包实测**（各自独立批次）。
 
