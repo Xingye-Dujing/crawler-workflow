@@ -72,3 +72,10 @@ Skills，DeepSeek Harness 用 MCP 客户端插件。CLI 也被 WorkBuddy/Codex/K
 - ChatGPT 网页通过 Secure MCP Tunnel 连接本机 MCP，只读工具可用；写工具触发审批。
 - 画布保存与 CLI 修改同一工作流时，revision 冲突按名拒绝并可合并。
 - 没有第二份工具描述、第二套项目状态、第二套权限表。
+
+## 修订
+
+- **2026-12：AI 会话不随项目文件走**（[`rewrite-plan.md`](rewrite-plan.md) 决策 16）。决策第 3 条把
+  “agent 会话”列进了 `.cixi/`；实现时改成：`ai.db` 留在账号，会话记下当时的项目根，面板与会话列表按
+  当前项目过滤，跨项目继续按名拒绝（`conversation.otherProject`）。理由：项目目录会被压缩、发给合作者
+  或交给外部 Agent，而聊天记录是个人数据，不应随工作产物一起流出去。

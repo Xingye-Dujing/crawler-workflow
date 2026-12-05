@@ -54,12 +54,23 @@ class WorkspaceReads:
 
     def conversations(self, account: str, *, query: str = '', archived: bool = False, limit: int = 50, offset: int = 0):
         return self._store_for_reads().list_conversations(
-            account or self._account, query=query, archived=archived, limit=limit, offset=offset
+            account or self._account,
+            query=query,
+            archived=archived,
+            limit=limit,
+            offset=offset,
+            project=self._project_root(),
         )
+
+    def _project_root(self) -> str:
+        """The open project's tag, asked at CALL time: the panel may switch while this facade lives."""
+        from services.projects.store import active_root
+
+        return active_root()
 
     def create_conversation(self, account: str, title: str = '') -> dict:
         store = self._store_for_reads()
-        row = store.create_conversation(account or self._account, title=title)
+        row = store.create_conversation(account or self._account, title=title, project=self._project_root())
         # A host without a local data dir (or a synthetic account in a test) still gets the row;
         # the folder is optional and a later ``/workspace`` request can bind one explicitly.
         with contextlib.suppress(HarnessError, ValueError):

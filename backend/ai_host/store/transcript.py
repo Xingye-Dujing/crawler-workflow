@@ -17,12 +17,13 @@ from .base import row_dict
 class TranscriptMixin:
     # ── conversations ──────────────────────────────────────────────────────────
 
-    def create_conversation(self, account: str, title: str = '', conversation_id: str = '') -> dict:
+    def create_conversation(self, account: str, title: str = '', conversation_id: str = '', project: str = '') -> dict:
+        """Open one conversation, tagged with the project it started in (``''`` = no project)."""
         conversation_id = conversation_id or new_id('conv')
         now = utc_now()
         self._run(
-            'INSERT INTO conversations (id, account, title, created_at, updated_at) VALUES (?,?,?,?,?)',
-            (conversation_id, account, title, now, now),
+            'INSERT INTO conversations (id, account, title, project, created_at, updated_at) VALUES (?,?,?,?,?,?)',
+            (conversation_id, account, title, str(project or ''), now, now),
         )
         return self.get_conversation(conversation_id, account)
 
@@ -45,10 +46,27 @@ class TranscriptMixin:
         return self._decode_conversation(self._db.execute(sql, args).fetchone())
 
     def list_conversations(
-        self, account: str, *, query: str = '', archived: bool = False, limit: int = 50, offset: int = 0
+        self,
+        account: str,
+        *,
+        query: str = '',
+        archived: bool = False,
+        limit: int = 50,
+        offset: int = 0,
+        project: str | None = None,
     ) -> list[dict]:
+        """List conversations, optionally scoped to one project tag.
+
+        ``project=None`` means "no opinion" (diagnostics, tests); ``project=''`` means the
+        account-level list, and a root path means that project's conversations — the scope switch a
+        project open/close performs. The tag is a column, not a second database: a transcript is
+        personal data and must not travel inside a folder the user may hand to someone else.
+        """
         sql = 'SELECT * FROM conversations WHERE account=? AND archived=?'
         args: list = [account, 1 if archived else 0]
+        if project is not None:
+            sql += ' AND COALESCE(project, ?)=?'
+            args.extend(['', project or ''])
         if query:
             # Escape LIKE metacharacters so a title search is literal.
             escaped = query.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')

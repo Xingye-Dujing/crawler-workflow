@@ -64,6 +64,7 @@ class HarnessService:
         attachments: list | None = None,
         pinned: list[tuple[str, str]] | None = None,
         tool_context: dict | None = None,
+        project: str | None = None,
     ):
         """Start one turn and return its event iterator (the conversation id is set before returning)."""
         projector = Projector(
@@ -73,6 +74,7 @@ class HarnessService:
             title=self.title or str(text or '')[:40],
             provider=self.provider,
             model=self.model,
+            project=project,
         )
         projector.start_turn(text, attachments)
         self.conversation_id = projector.conversation_id

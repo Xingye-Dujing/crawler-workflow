@@ -27,9 +27,11 @@ class FakeService:
         self.runner = FakeRunner()
         self.turns = []
         self.answers = []
+        self.projects = []
 
-    def turn(self, text, attachments=None, pinned=None, tool_context=None):
+    def turn(self, text, attachments=None, pinned=None, tool_context=None, project=None):
         self.turns.append((text, attachments, pinned, tool_context))
+        self.projects.append(project)
         return iter([{'type': 'text', 'text': 'ok'}])
 
     def answer(self, call_id, value):
@@ -162,6 +164,38 @@ def test_a_plan_mode_request_is_refused_by_name():
         list(facade.ask(request))
     assert refused.value.key == 'ai.agentModeUnsupported'
     assert calls == [], 'a refused mode never builds a service'
+
+
+def test_a_turn_carries_the_open_projects_tag(tmp_path, monkeypatch):
+    """The conversation a turn opens (or continues) belongs to the project that is open then."""
+    from ai_host.harness.workspace import HarnessWorkspace
+    from core.config import Config
+
+    from services.projects.store import Project, bind, unbind
+
+    monkeypatch.setattr(Config, 'DATA_DIR', str(tmp_path / 'data'))
+    project = Project(tmp_path / 'paper')
+    project.init('paper')
+    service = FakeService()
+
+    def factory(*, account, **kwargs):
+        return service
+
+    facade = HarnessWorkspace(Legacy(), 'a1', service_factory=factory, store=Legacy().store)
+    request = SimpleNamespace(
+        text='你好',
+        conversation_id='',
+        provider='ollama',
+        model='qwen3.5:4b',
+        api_key='k',
+        context_payload={},
+    )
+    bind(project.root)
+    try:
+        list(facade.ask(request))
+    finally:
+        unbind()
+    assert service.projects == [str(project.root)]
 
 
 def test_references_are_expanded_and_tool_context_carries_the_composer_choice():

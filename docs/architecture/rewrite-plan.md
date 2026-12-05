@@ -33,6 +33,7 @@
 | 13 | AI 前端 | assistant-ui + AG-UI，构建产物由 Flask 静态服务；只复用行为，外观用 OMM-ZEN tokens（ADR-007） |
 | 14 | 产品形态 | 本地桌面通用学术 Agent（AI for academics）；不做云主机/多端同步/云浏览器/SSH GPU；采析绘能力内置（ADR-008） |
 | 15 | 多宿主接入 | 能力即操作：一份清单投影为 MCP / CLI / OpenAPI / SDK / 技能；ChatGPT/Codex/WorkBuddy/Kimi/DSH/Claude 共用；本机优先，ChatGPT 网页经用户隧道（ADR-009） |
+| 16 | 项目里的 AI 会话 | `ai.db` 留在账号，会话记项目根并按当前项目过滤；**不随项目文件走**——项目目录会被分享/交给外部 Agent，聊天记录是个人数据（修正 ADR-009 第 3 条里“agent 会话落进 `.cixi/`”那一句） |
 
 ## P11：Agent 引擎替换与前端切换（进行中）
 
@@ -78,6 +79,6 @@
   `request_approval`、操作层审批门只对外部调用方）
 - [ ] P12.7 插件生态：能力包、远程 MCP 提供者、注册表
 - [x] P12.8 项目状态收尾：datasets 落进 `.cixi/datasets/datasets.db`（按“只切作用域”：项目内只看项目库，
-  关闭回账号库，不复制不回退）；agent 会话仍在 `ai.db`，作为剩余项
+  关闭回账号库，不复制不回退）；AI 会话按项目过滤但不落进项目目录（决策 16）
 - **DoD**：同一操作在 CLI/MCP/OpenAPI 的名称、参数、错误码一致；四个本机宿主各完成一次真实任务；
   ChatGPT 网页经隧道只读可用、写操作需审批；没有第二份工具描述或项目状态。

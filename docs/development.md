@@ -11,6 +11,8 @@
 - `data/`（gitignore，只有 `workflows/` 入库）：`runs.db`（节点行/指纹/LLM 缓存/运行→文件台账 `run_files`/`run_log`）、
   `datasets.db`（上传数据集与谱系）、`history.db`（趋势）、`lexicon.db`（词表）、`workflow_history.db`（画布快照）、
   `settings.json`、`schedules.json`、`model_registry.json`、`locks.json`、`pool.db`（账号/出口池冷却）；
+  **打开 `.cixi/` 项目后，`runs.db`、`datasets.db` 与 `exports/` 跟随项目**（`runs/`、`datasets/`、`exports/`），
+  关闭项目回到账号树——这是 `paths.active()` 的叠加，不是复制；
   目录 `cookies/`、`exports/`、`models/`、`checkpoints/`、`chrome_profile/<平台>/<账号>/`、`harvest/`；
   账号级状态在 `data/users/<id>/`，系统级文件（`accounts.db`、`settings.json`、`lexicon.db`、`models/`、`logs/`）留在根上。
 - `tools/`：构建/迁移/备份/CI 辅助；`.pylintrc`、`.pylintrc.tests`、`.pylintrc.probes` 是三档 lint 的配置；

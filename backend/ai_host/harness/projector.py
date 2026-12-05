@@ -37,7 +37,15 @@ class Projector:
     """One turn's writer. Build a new one per turn; it carries no state between turns."""
 
     def __init__(
-        self, store, *, account: str, conversation_id: str = '', title: str = '', provider: str = '', model: str = ''
+        self,
+        store,
+        *,
+        account: str,
+        conversation_id: str = '',
+        title: str = '',
+        provider: str = '',
+        model: str = '',
+        project: str | None = None,
     ):
         self.store = store
         self.account = str(account or 'default')
@@ -45,6 +53,10 @@ class Projector:
         self.title = str(title or '')
         self.provider = str(provider or '')
         self.model = str(model or '')
+        #: ``None`` means "this caller has no opinion" (a retry or a resumed card): the conversation
+        #: keeps the project it was opened in. A string is the tag a NEW conversation gets, and the
+        #: tag an existing one must already have.
+        self.project = None if project is None else str(project or '')
         self.turn_id = ''
         self._blocks: list[dict] = []
         self._message_written = False
@@ -52,9 +64,27 @@ class Projector:
     def ensure_conversation(self) -> str:
         if self.conversation_id:
             return self.conversation_id
-        row = self.store.create_conversation(self.account, title=self.title)
+        row = self.store.create_conversation(self.account, title=self.title, project=self.project or '')
         self.conversation_id = str(row.get('id') or '')
         return self.conversation_id
+
+    def _refuse_other_project(self) -> None:
+        """A conversation belongs to the project it was opened in; continuing it elsewhere is a fork.
+
+        The panel cannot list another project's conversations, so this only fires for a stale page
+        or a hand-made request — and a transcript that silently grew under a different project would
+        be the kind of quiet mixing this whole scope switch exists to prevent.
+        """
+        from ai_host.harness.errors import HarnessError
+        from i18n import t
+
+        row = self.store.get_conversation(self.conversation_id, self.account)
+        if row and str(row.get('project') or '') != str(self.project or ''):
+            raise HarnessError(
+                t('conversation.otherProject'),
+                kind='refused',
+                key='conversation.otherProject',
+            )
 
     def resume_turn(self, turn_id: str) -> None:
         """Continue a turn that paused: same turn row, a fresh assistant message for the continuation."""
@@ -64,6 +94,8 @@ class Projector:
 
     def start_turn(self, text: str, attachments: list | None = None, *, record_user: bool = True) -> str:
         """Open the turn, record the user's message, and mark the turn streaming."""
+        if self.conversation_id and self.project is not None:
+            self._refuse_other_project()
         conversation = self.ensure_conversation()
         self.turn_id = _new('turn')
         self.store.create_turn(

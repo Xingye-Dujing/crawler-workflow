@@ -232,7 +232,7 @@ def create_blueprint(manager):
     @blueprint.get('/conversations')
     def conversations():
         workspace = manager.workspace(account())
-        rows = workspace.store.list_conversations(
+        rows = workspace.conversations(
             account(),
             query=str(request.args.get('q') or ''),
             archived=str(request.args.get('archived') or '') in ('1', 'true'),

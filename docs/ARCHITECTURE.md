@@ -7,8 +7,9 @@ MCP/CLI/OpenAPI、项目目录）见 [ADR-009](architecture/ADR-009-operation-fi
 ## 运行模型
 - 单进程 Flask，**从 `backend/` 启动**（`python app.py` → `:5000`）。`backend/` 是 `sys.path` 根，导入一律顶层
   （`from config import Config`，从不写 `backend.`）。
-- 单服务进程：运行态全在 gitignore 的 `data/`（SQLite `runs.db`/`datasets.db`/`history.db`）与 `logs/`，
-  `data/workflows/` 是唯一入库的例外。账号级状态在 `data/users/<id>/`，路径在调用时由 `runtime.paths.active()` 解析。
+- 单服务进程：运行态默认在 gitignore 的 `data/`（SQLite `history.db`/`ai.db`/`lexicon.db` 等）与 `logs/`，
+  `data/workflows/` 是唯一入库的例外。**打开 `.cixi/` 项目后 `runs.db`、`datasets.db` 与 `exports/` 落在项目里**
+  （`paths.active()` 叠加）；账号级状态在 `data/users/<id>/`，路径在调用时解析。
 - `CRAWLER_DATA_ROOT` 给一个进程独立的 `data/`+`logs/`；同一份 `data/` 只应有一个服务进程。
 - 一次只跑一个运行，第二次“执行”进内存队列；队列整表镜像进 `runs.db` 的 `run_queue`，重启按位置回填。
 

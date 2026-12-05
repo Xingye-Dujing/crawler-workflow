@@ -300,9 +300,10 @@ repository root.
 
 ### Data root, single-run ownership, module scope
 
-- Runtime state lives in gitignored `data/` (`runs.db`/`datasets.db`/`history.db`) and `logs/`, always the checkout-level
-  pair, never beside code. `data/workflows/` is the ONE versioned exception but references datasets **by id**. Do not
-  delete `data/` casually.
+- Runtime state lives in gitignored `data/` (`history.db`, cookies, schedules, `ai.db`) and `logs/`, always the
+  checkout-level pair, never beside code. **An open `.cixi/` project moves `runs.db`, `datasets.db` and the export
+  folder** into itself (`paths.active()`): state is per scope, resolved at call time, never a module constant.
+  `data/workflows/` is the ONE versioned exception but references datasets **by id**. Do not delete `data/` casually.
 - **One server per data root, by design.** `promote_stale_runs()` kills a same-`data/` rival's live run;
   `CRAWLER_DATA_ROOT` gives a process its own `data/`+`logs/` (`/smoke-verify` and the UI tier). Without it, **ask before
   booting a second server, and never kill a process on 5000.**

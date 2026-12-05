@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS conversations (
     pinned INTEGER DEFAULT 0, archived INTEGER DEFAULT 0,
     provider TEXT DEFAULT '', model TEXT DEFAULT '',
     skills TEXT NOT NULL DEFAULT '[]',
+    project TEXT DEFAULT '',
     workspace_dir TEXT DEFAULT '', workspace_group TEXT DEFAULT '', workspace_label TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_conv_account ON conversations(account, updated_at DESC);
@@ -188,6 +189,7 @@ class BaseMixin:
             ('provider', "TEXT DEFAULT ''"),
             ('model', "TEXT DEFAULT ''"),
             ('skills', "TEXT NOT NULL DEFAULT '[]'"),
+            ('project', "TEXT DEFAULT ''"),
             ('workspace_dir', "TEXT DEFAULT ''"),
             ('workspace_group', "TEXT DEFAULT ''"),
             ('workspace_label', "TEXT DEFAULT ''"),

@@ -242,6 +242,14 @@ def active_project() -> Project | None:
     return Project(opened) if opened is not None else None
 
 
+def active_root() -> str:
+    """The open project's root as a STRING tag (``''`` when none) — the scope a new conversation or a
+    listing belongs to. Light on purpose: the AI store, the engine's projector and the panel all ask
+    this per call, and none of them needs a ``Project`` object to answer."""
+    project = active_project()
+    return str(project.root) if project is not None else ''
+
+
 #: Callers that are NOT the machine's owner: a host (or an HTTP client) holding the project's
 #: operations. The CLI and the panel are the owner's own hands and are never limited by a boundary.
 EXTERNAL_CALLERS = frozenset({'mcp', 'http'})

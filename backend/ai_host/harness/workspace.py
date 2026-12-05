@@ -122,6 +122,7 @@ class HarnessWorkspace(WorkspaceReads):
             attachments,
             pinned=pinned,
             tool_context=self._tool_context(request, payload),
+            project=self._project_root(),
         )
         self._active[service.conversation_id] = service
         return events

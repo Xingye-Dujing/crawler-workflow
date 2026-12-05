@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**492**
-- 用例（定义数，参数化会展开成更多次运行）：**9021**
+- 文件：**493**
+- 用例（定义数，参数化会展开成更多次运行）：**9027**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -154,6 +154,7 @@
 | `tests/unit/ai/test_canvas_tools.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_catbus_skill.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_chat_stream.py` | 2 | 0 | 0 | 0 |
+| `tests/unit/ai/test_conversation_scope.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/ai/test_dataset_access.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_dataset_query.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_file_text.py` | 15 | 0 | 0 | 0 |
@@ -168,7 +169,7 @@
 | `tests/unit/ai/test_harness_recipes.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_request_fields.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_service.py` | 2 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_workspace.py` | 14 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_workspace.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/ai/test_internal_tools.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_knowledge_tools.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_llm_trace_store.py` | 5 | 0 | 0 | 0 |

@@ -17,9 +17,10 @@
 - **领域层**：`backend/ai/`（工具、技能、产物、校验、供应商、上下文）；HTTP/SSE 是
   `backend/api/ai_workspace.py`（`/api/ai/ws`）。域层不 import 引擎。
 - **项目目录**：`.cixi/` 由 `services/projects/` 管理。打开后画布（`workflows/`）、运行台账
-  （`runs/runs.db`）、数据集库（`datasets/datasets.db`）与产物（`exports/`）都写进项目；cookies、AI 会话、
-  计划任务仍属于账号。绑定（`runtime/project_context.py` 的指针文件）是账号级、调用时解析，画布、CLI、MCP
-  走同一个 `services.projects.store.bind/unbind`。运行中或排队时切换按名拒绝（`project.busy`）。
+  （`runs/runs.db`）、数据集库（`datasets/datasets.db`）与产物（`exports/`）都写进项目；cookies、计划任务
+  仍属于账号，AI 会话按项目过滤但保存在账号 `ai.db`（决策 16）。绑定
+  （`runtime/project_context.py` 的指针文件）是账号级、调用时解析，画布、CLI、MCP 走同一个
+  `services.projects.store.bind/unbind`。运行中或排队时切换按名拒绝（`project.busy`）。
 - **AI 前端**：仍是 `backend/static/js/ai/` 的 24 个手写模块、约 6,165 行；assistant-ui 切换未开始。
 - **回合开关**：`/api/ai/ws/chat` 的 `thinking`（映射思考强度，模型不支持按名拒绝）、`web_search`
   （本轮指向 `web_search`/`fetch_url` 工具，走 DeepSeek 独立检索 API）、`agent_mode`（只接受 build，
@@ -74,8 +75,9 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
 
 ## 3. 已知接缝与缺口
 
-- **项目里缺的只剩 agent 会话/产物**：数据集库已随项目（`datasets/datasets.db`，按你选的“只切作用域”：
-  打开项目后只看见项目的表，关闭回来；不复制、不回退）。`ai.db` 仍在账号。
+- **项目里缺的只剩产物/记忆**：数据集库已随项目（`datasets/datasets.db`，按你选的“只切作用域”：
+  打开项目后只看见项目的表，关闭回来；不复制、不回退）。AI 会话按项目过滤但不落进项目目录（决策 16）；
+  `ai.db` 与记忆仍在账号。
 - **项目数据集是隔离而非合并**：打开项目后账号库里已有的数据集在项目内不可见（按名拒绝），这是一个
   有意选择；需要它们进项目时，重新导入或（以后）给一个显式的“复制进项目”动作。
 - **项目台账的保留期**：启动清扫只处理“当前打开”的项目台账；关闭着的项目要等下次打开才清（没有项目
@@ -85,7 +87,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
   开启账号系统后，它们打开的项目与某个账号在页面里打开的项目不是同一个指针。要多账号共用，得先给
   CLI/MCP 一个账号身份（登录令牌或 `--user`），这是宿主实测阶段要一起定的。
 - **项目边界只在外部调用方生效**：`agents.allowed_groups` 不约束 `cli` 与面板；想连本机主人也锁住，需要
-  另一层（目前没有需求）。边界由人编辑 `project.json` 修改，还没有 CLI/面板入口。
+  另一层（目前没有需求）。读写边界用 `cixi project policy` / `policy_write`，**面板还没有入口**。
 - **宿主实测**：五种包已生成，但没有在真实 Codex/WorkBuddy/Kimi 里安装验收；ChatGPT 网页的
   Secure MCP Tunnel 只写了步骤，未做过端到端。
 - **请求字段**：`references`、`thinking`、`web_search`、`agent_mode` 都已逐项消费（前两个生效，`plan` 按名
@@ -109,9 +111,7 @@ P12.4 之后又加了 25 条用例（审批/审计 13、请求字段与 web 工�
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，用它验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
 2. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
-3. **项目的 datasets**：把内容寻址库落进 `.cixi/datasets/`（工作流按 id 引用，需一起解决引用边界）。
-4. **P12.6 操作注册表**：内置 Agent 改用操作注册表，删除重复的工具/操作描述（宿主工具债务已清零）。
-5. **10 题任务评测**、**assistant-ui 面板切换**、**桌面打包实测**（各自独立批次）。
+3. **10 题任务评测**、**assistant-ui 面板切换**、**桌面打包实测**（各自独立批次）。
 
 ## 6. 关键命令
 

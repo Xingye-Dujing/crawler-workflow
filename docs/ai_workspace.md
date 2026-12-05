@@ -13,8 +13,9 @@ backend/api/ai_workspace.py     HTTP/SSE 表面，唯一前缀 /api/ai/ws
 backend/ai/                     领域层：providers、tools、skills、validators/previews、
                                 monitors、reference_text、workflow_draft、python 桥
 backend/ai_host/harness/        唯一 Agent 引擎适配层（LangGraph 1.2 + Deep Agents 0.7）
-backend/ai_host/store/          内联 MIT 存储，沿用 <account>/ai_workspace/ai.db
-backend/surfaces/               操作投影：cli.py（python tools/cixi.py）、product.py（注册操作）
+backend/ai_host/store/          内联 MIT 存储，沿用 <account>/ai_workspace/ai.db（会话按项目打标，不随项目文件走）
+backend/surfaces/               操作投影：cli.py、product.py/project.py/tool_operations.py、
+                                agent.py（内置助手工具面）
 backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 ```
 
@@ -112,9 +113,10 @@ Key 发起一轮对话，服务端从不自行花钱。
 
 ## 8. 工作文件夹、命令与 Python
 
-- `ai/workspace.py` 把每个账号的工作文件夹存在 `ai.db` 的 `prefs` 表；路径解析后必须留在根内，
-  `..`/绝对路径/越界符号链接按名拒绝。`/workspace/browse` 列出本机磁盘/挂载点，`/workspace/pick`
-  调系统文件夹对话框；云端不提供。
+- `ai_host/harness/files.py` 的 `WorkspaceView` 把一个会话的工作文件夹记在会话行（`workspace_dir`），
+  没绑定时回落到账号偏好 `workspace.root`；路径解析后必须留在根内，`..`/绝对路径/越界符号链接按名拒绝。
+  `ai/workspace.py` 只管本机磁盘/挂载点浏览、系统文件夹对话框与表文件导入。
+  `/workspace/browse` 列出本机磁盘/挂载点，`/workspace/pick` 调系统文件夹对话框；云端不提供。
 - `workspace_import` 走上传面板同一套解析器；`run_cmd` 不是 shell，只接受白名单可执行文件、无管道/重定向、
   超时与输出上限。
 - Python 脚本库 `services/python_scripts.py` 同时服务 AI 与画布；执行契约是
