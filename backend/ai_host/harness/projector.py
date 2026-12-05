@@ -122,7 +122,12 @@ class Projector:
         if kind == 'text' and event.get('text'):
             self._text(str(event['text']))
         elif kind == 'thinking' and event.get('text'):
-            self._blocks.append({'type': _THINKING, 'text': str(event['text'])})
+            # A reasoning chain arrives one token at a time; one block per token would bloat the
+            # stored message, exactly like text does, so consecutive deltas are one block.
+            if self._blocks and self._blocks[-1].get('type') == _THINKING:
+                self._blocks[-1]['text'] = str(self._blocks[-1].get('text') or '') + str(event['text'])
+            else:
+                self._blocks.append({'type': _THINKING, 'text': str(event['text'])})
         elif kind == 'tool_start':
             self._blocks.append(
                 {

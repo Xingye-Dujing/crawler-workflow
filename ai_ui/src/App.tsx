@@ -29,7 +29,7 @@ import {
 import { has, t } from './i18n'
 import { loadPrefs, modelFor, savePrefs } from './prefs'
 import { toThreadMessage, type Conversation } from './model'
-import { useAiSession, type Provider, type Skill } from './useAiSession'
+import { thinkingCapable, useAiSession, type Provider, type Skill } from './useAiSession'
 import { attachmentAdapter } from './attachments'
 import { ReferenceChips, ReferencePicker } from './References'
 import { MonitorsPanel, useMonitors } from './Monitors'
@@ -361,9 +361,10 @@ function ComposerControls({
   const models = provider?.models || []
   const skills = session.bootstrap?.skills || []
   const capabilities = provider?.capabilities || []
-  /* A local model never thinks here (the server forces it off), and a provider without the
-     capability must not offer a switch that does nothing. */
-  const thinkingOn = session.config.thinking && !provider?.local_only && capabilities.includes('thinking')
+  /* A provider without the capability must not offer a switch that would be refused by the server;
+     a local model thinks too when its daemon says the model can. */
+  const thinkingSupported = thinkingCapable(provider, session.config.model)
+  const thinkingOn = session.config.thinking && thinkingSupported
   const searchOn = session.config.search && capabilities.includes('web_search')
   const [skillsOpen, setSkillsOpen] = useState(false)
 
@@ -461,7 +462,7 @@ function ComposerControls({
             : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground')
         }
         aria-pressed={thinkingOn}
-        disabled={Boolean(provider?.local_only) || !capabilities.includes('thinking')}
+        disabled={!thinkingSupported}
         onClick={() => session.updateConfig({ thinking: !session.config.thinking })}
       >
         <BrainIcon className="size-3" />

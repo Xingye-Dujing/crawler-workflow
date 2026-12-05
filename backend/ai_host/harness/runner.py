@@ -206,6 +206,15 @@ class HarnessRunner:
                 # a raw paragraph under it.
                 if isinstance(token, ToolMessage):
                     continue
+                # The chain of thought rides the chunk's extra kwargs, not its content: `ChatOpenAI`
+                # drops a gateway's `reasoning_content` unless the transport rescues it, and
+                # `ChatOllama` puts its `thinking` field there by design.
+                extra = getattr(token, 'additional_kwargs', None) or {}
+                reasoning = extra.get('reasoning_content') or extra.get('reasoning') or ''
+                if isinstance(reasoning, list):
+                    reasoning = ''.join(str(part.get('text') or '') for part in reasoning if isinstance(part, dict))
+                if reasoning:
+                    yield {'type': 'thinking', 'text': str(reasoning)}
                 for kind, text in _blocks(getattr(token, 'content', '')):
                     yield {'type': kind, 'text': text}
                 continue

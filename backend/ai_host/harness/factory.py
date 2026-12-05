@@ -123,6 +123,7 @@ def _graph(account: str, provider_id: str, model: str, model_factory, policy: Ha
         policy.context_scope,
         policy.max_context_chars,
         policy.reasoning_effort,
+        policy.thinking,
         # An installed or disabled pack changes the tool list, so it must rebuild the graph; the
         # names are the signature, because a pack cannot change a tool's schema without a reinstall.
         tuple(sorted(plugin_tools)),
@@ -185,10 +186,10 @@ def service(
                     key='ai.thinkingUnsupported',
                     detail=where,
                 )
-        policy = replace(policy, reasoning_effort=policy.reasoning_effort or 'medium')
+        policy = replace(policy, reasoning_effort=policy.reasoning_effort or 'medium', thinking=True)
     elif thinking is False:
         # The switch is off: answer directly, even though a previous turn left an effort configured.
-        policy = replace(policy, reasoning_effort='')
+        policy = replace(policy, reasoning_effort='', thinking=False)
     factory = model_factory or (
         lambda provider, name: build_model(
             provider,
@@ -197,6 +198,7 @@ def service(
             temperature=policy.temperature,
             timeout=policy.timeout,
             reasoning_effort=policy.reasoning_effort,
+            thinking=policy.thinking,
         )
     )
     graph = _graph(str(account or 'default'), str(provider_id or ''), str(model or ''), factory, policy)

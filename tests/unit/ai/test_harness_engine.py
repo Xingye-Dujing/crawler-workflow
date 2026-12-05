@@ -315,3 +315,25 @@ def test_a_provider_rejection_is_one_error_event_not_a_five_hundred():
     assert events[-1]['key'] == 'ai.unauthorized'
     assert events[-1]['status'] == 401
     assert events[-1]['message'] and events[-1]['message'] != 'ai.unauthorized', 'the sentence is localized'
+
+
+class _ThinkingGraph:
+    """The shape the engine streams for a reasoning turn: a chain chunk, then its answer."""
+
+    def stream(self, payload, config=None, stream_mode=None):
+        from langchain_core.messages import AIMessageChunk
+
+        yield 'messages', (AIMessageChunk(content='', additional_kwargs={'reasoning_content': '先算一下'}), {})
+        yield 'messages', (AIMessageChunk(content='答案'), {})
+        yield 'updates', {}
+
+
+def test_the_chain_of_thought_is_its_own_event():
+    """Providers put the chain in the chunk's extra kwargs, not in its content; reading only the
+    content is why the panel never showed a reasoning block."""
+    from ai_host.harness.runner import HarnessRunner
+
+    events = list(HarnessRunner(_ThinkingGraph(), 'thread-think').ask('你好'))
+    assert [event['type'] for event in events] == ['thinking', 'text', 'done']
+    assert events[0]['text'] == '先算一下'
+    assert events[1]['text'] == '答案'

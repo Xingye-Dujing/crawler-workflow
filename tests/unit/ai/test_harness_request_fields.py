@@ -33,9 +33,11 @@ def test_thinking_asks_for_reasoning_and_off_sends_none(monkeypatch):
 
     factory.service(account='', provider_id='deepseek', model='deepseek-flash', thinking=True)
     assert seen['policy'].reasoning_effort == 'medium'
+    assert seen['policy'].thinking is True, 'the switch reaches the provider dialect'
 
     factory.service(account='', provider_id='deepseek', model='deepseek-flash', thinking=False)
     assert seen['policy'].reasoning_effort == '', 'the switch off must not claim a thinking turn'
+    assert seen['policy'].thinking is False
 
 
 def test_the_configured_effort_wins_over_the_fallback(monkeypatch):

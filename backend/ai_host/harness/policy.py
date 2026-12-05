@@ -34,6 +34,10 @@ class HarnessPolicy:
     max_context_chars: int = 500000
     max_tool_result_chars: int = 0
     reasoning_effort: str = ''
+    #: The composer's 深度思考 switch as this turn asked it: ``True``/``False`` are the user's
+    #: choice, ``None`` means "no opinion" (a resume or a retry). A provider's own dialect reads it;
+    #: it is not a persisted setting, so ``load()`` leaves it unset.
+    thinking: bool | None = None
 
     @classmethod
     def load(cls) -> HarnessPolicy:

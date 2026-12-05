@@ -38,6 +38,15 @@ export type Provider = {
 
 export type Skill = { id: string; name?: string; name_key?: string; description?: string; local_only?: boolean }
 
+/** Whether the chosen model declares a chain of thought. The catalogue answers per model when it
+ *  can (a local daemon and a live gateway both publish it); the provider row is the fallback for a
+ *  catalogue that predates per-model capabilities. */
+export function thinkingCapable(provider: Provider | undefined, model: string): boolean {
+  const declared = provider?.models?.find((row) => row.id === model)?.capabilities
+  const capabilities = declared?.length ? declared : provider?.capabilities || []
+  return capabilities.includes('thinking')
+}
+
 export type Bootstrap = {
   providers?: Provider[]
   default_provider?: string
@@ -493,7 +502,7 @@ export function useAiSession() {
         provider: config.provider,
         model: config.model,
         api_key: prefs.keys[config.provider] || '',
-        thinking: config.thinking && !provider?.local_only && (provider?.capabilities || []).includes('thinking'),
+        thinking: config.thinking && thinkingCapable(provider, config.model),
         web_search: config.search && (provider?.capabilities || []).includes('web_search'),
         agent_mode: 'build',
         skills: config.skills,

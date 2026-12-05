@@ -148,3 +148,32 @@ def test_a_failed_model_call_settles_the_turn_instead_of_crashing_the_stream(tmp
     assert turn['error'], 'the failure is recorded on the turn'
     assert [row['role'] for row in store.list_messages(service.conversation_id)] == ['user', 'assistant']
     assert service.runner is None, 'the ended generator must stop claiming the turn as its driver'
+
+
+class _ThinkingGraph:
+    """The engine's shape for a reasoning turn: the chain rides the chunk's extra kwargs."""
+
+    def stream(self, payload, config=None, stream_mode=None):
+        from langchain_core.messages import AIMessageChunk
+
+        yield 'messages', (AIMessageChunk(content='', additional_kwargs={'reasoning_content': '先想'}), {})
+        yield 'messages', (AIMessageChunk(content='', additional_kwargs={'reasoning_content': '再想'}), {})
+        yield 'messages', (AIMessageChunk(content='答案'), {})
+        yield 'updates', {}
+
+
+def test_the_reasoning_chain_is_stored_once_and_shown(tmp_path):
+    """The chain must persist as ONE reasoning block (a reload shows it collapsed under 深度思考),
+    not one block per token and not only in the live stream."""
+    from ai_host.harness.service import HarnessService
+    from ai_host.manager import WorkspaceManager
+
+    store = WorkspaceManager(str(tmp_path)).workspace('default').store
+    service = HarnessService(store, _ThinkingGraph(), account='default', provider='deepseek', model='probe')
+    events = list(service.turn('hello'))
+    assert [event['type'] for event in events][:3] == ['thinking', 'thinking', 'text']
+    blocks = store.list_messages(service.conversation_id)[-1]['blocks']
+    reasoning = [block for block in blocks if block.get('type') == 'thinking']
+    assert len(reasoning) == 1, 'consecutive reasoning deltas are one block'
+    assert reasoning[0]['text'] == '先想再想'
+    assert blocks[-1]['type'] == 'text' and blocks[-1]['text'] == '答案'
