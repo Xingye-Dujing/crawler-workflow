@@ -16,6 +16,7 @@ import {
   ReasoningText,
   ReasoningTrigger,
 } from "@/components/assistant-ui/elements/reasoning.aui";
+import { ThinkingIndicator } from "@/components/assistant-ui/elements/thinking-indicator";
 import { ToolFallback } from "@/components/assistant-ui/elements/tool-fallback.aui";
 import {
   ToolGroupContent,
@@ -770,13 +771,10 @@ const AssistantMessage: FC = () => {
                 return Indicator ? (
                   <Indicator />
                 ) : (
-                  <span
+                  <ThinkingIndicator
                     data-slot="aui_assistant-message-indicator"
-                    className="animate-pulse font-sans"
-                    aria-label={t("ai.ui.assistantWorking")}
-                  >
-                    {"●"}
-                  </span>
+                    label={t("ai.ui.assistantWorking")}
+                  />
                 );
               default:
                 return null;

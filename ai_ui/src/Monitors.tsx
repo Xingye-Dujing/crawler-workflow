@@ -2,10 +2,11 @@
  * surface the deliveries the server's matcher wrote. A delivery is just a fact; the turn is the
  * user's (or an opted-in auto-analysis) decision, never a server-side model call. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BellIcon, Loader2Icon, XIcon } from 'lucide-react'
+import { BellIcon, Loader2Icon } from 'lucide-react'
 
 import { json, post } from './api'
 import { has, t } from './i18n'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import type { Session } from './useAiSession'
 
 export type MonitorSpec = {
@@ -196,16 +197,6 @@ export function MonitorsPanel({
   const eventsCatalog = catalog?.events || []
   const selectedEvent = event || eventsCatalog[0] || ''
 
-  // A dialog closes on Escape and on the scrim, like every other overlay this product opens; the
-  // card itself must keep the click it received (a select or a text selection is not a dismissal).
-  useEffect(() => {
-    const onKey = (keyEvent: KeyboardEvent) => {
-      if (keyEvent.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   const submit = async () => {
     setBusy(true)
     setError('')
@@ -236,30 +227,17 @@ export function MonitorsPanel({
   }
 
   return (
-    <div
-      data-slot="monitors-panel"
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
-      onPointerDown={(pointerEvent) => {
-        if (pointerEvent.target === pointerEvent.currentTarget) onClose()
-      }}
-    >
-      <div className="border-border bg-card flex max-h-[85vh] w-[min(94vw,560px)] flex-col gap-3 overflow-y-auto rounded-lg border p-4 shadow-(--shadow)">
-        <div className="flex items-center justify-between gap-2">
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent
+        data-slot="monitors-panel"
+        className="flex max-h-[85vh] w-[min(94vw,560px)] flex-col gap-3 overflow-y-auto sm:max-w-none"
+      >
+        <div className="flex items-center justify-between gap-2 pr-8">
           <div className="inline-flex items-center gap-1.5 text-sm font-medium">
             <BellIcon className="size-4" strokeWidth={1.4} />
             {t('ai.monitor.heading')}
             {events.length ? <span className="text-muted-foreground text-xs">· {events.length}</span> : null}
           </div>
-          <button
-            type="button"
-            className="hover:bg-foreground/[0.06] rounded-sm p-1"
-            onClick={onClose}
-            aria-label={t('ai.close')}
-          >
-            <XIcon className="size-4" />
-          </button>
         </div>
 
         {events.length ? (
@@ -410,7 +388,7 @@ export function MonitorsPanel({
             <div className="text-muted-foreground text-xs">{t('ai.monitor.empty')}</div>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
