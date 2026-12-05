@@ -4,7 +4,7 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**503**
-- 用例（定义数，参数化会展开成更多次运行）：**8997**
+- 用例（定义数，参数化会展开成更多次运行）：**8999**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -165,7 +165,7 @@
 | `tests/unit/ai/test_harness_models.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_monitors.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_parity.py` | 5 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_plugins.py` | 11 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_plugins.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_policy.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_product_reads.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_projection.py` | 3 | 0 | 0 | 0 |

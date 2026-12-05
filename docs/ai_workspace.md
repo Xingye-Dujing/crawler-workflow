@@ -137,7 +137,9 @@ Key 发起一轮对话，服务端从不自行花钱。
   - `mcp-server` → 安装时做一次 `initialize` + `tools/list`，工具名与 schema 记在安装行；每轮按记录绑定，
     调用时重新握手并 `tools/call`（当前只支持 http 传输）；
   - `provider-pack` → OpenAI 兼容端点与模型清单，按账号解析（选择器列出、聊天门按 id 取用，密钥照常在面板填）；
-  - `kind:"code"` 仍按名拒绝：要执行第三方代码，属本地/管理员专用，云端按名拒绝。
+  - `kind:"code"` → 账号 `ai_plugins/` 下的本地 Python 文件（`register(registry)` 可加工具/供应商/技能），
+    在本进程执行、不是沙箱：只允许本机/管理员安装，云端按名拒绝；文件按 mtime/大小缓存，出错时该包跳过并
+    在控制台说明。
 
 ## 9. HTTP 端点（唯一前缀 `/api/ai/ws`）
 

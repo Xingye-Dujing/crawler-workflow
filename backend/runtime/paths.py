@@ -204,6 +204,12 @@ def scope() -> DataPaths:
     return for_user(account.user_id) if account is not None else system()
 
 
+def for_account(account: str) -> DataPaths:
+    """One account id's tree, with ``''`` or ``default`` meaning the local owner."""
+    key = str(account or '').strip()
+    return system() if key in ('', 'default') else for_user(key)
+
+
 def active_for(user_id: str) -> DataPaths:
     """One account's tree with ITS open project applied (``''`` is the local owner)."""
     base = for_user(user_id) if user_id else system()

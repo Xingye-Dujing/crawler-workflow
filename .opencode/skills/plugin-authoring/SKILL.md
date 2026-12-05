@@ -19,7 +19,7 @@ keeps the per-account install ledger and builds the per-turn overlays;
 | `tool-pack` | declared HTTP tools bound per turn | `net:http` |
 | `mcp-server` | a remote MCP server's tools, discovered at install | `net:http` |
 | `provider-pack` | an OpenAI-compatible endpoint and its models, offered to the installing account | `provider:custom` |
-| `code` | refused by name (local/admin only, needs a code loader) | `code:execute` |
+| `code` | a local Python file whose `register(registry)` adds tools/providers/skills; local/admin only, cloud refuses it | `code:execute` |
 
 ## Manifest
 
@@ -120,6 +120,32 @@ Every capability must be one the turn can act on (`tools`, `thinking`, `web_sear
 an unknown promise is refused. The provider id must not shadow a built-in (`deepseek`,
 `opencode_go`, `openrouter`, `ollama`) or a sibling pack.
 
+A code plugin points at a file the user placed in the account's `ai_plugins/` directory:
+
+```json
+{
+  "id": "acme.code",
+  "name": "Acme code",
+  "version": "1.0.0",
+  "api": 1,
+  "kind": "code",
+  "permissions": ["code:execute"],
+  "entry": "acme/plugin.py"
+}
+```
+
+```python
+def register(registry):
+    registry.add_tool(
+        'acme_echo',
+        'Echo the arguments back.',
+        {'type': 'object', 'properties': {}},
+        lambda args, ctx: {'ok': True, 'args': args},
+        permission='read:project',
+    )
+    # registry.add_provider(provider) / registry.add_skill(id=..., name=..., prompt=..., tools=[...])
+```
+
 Rules:
 
 - `id` matches `^[a-z][a-z0-9._-]{2,63}$`; `version` is `x.y.z`; `api` is `1`; `kind` is one of the
@@ -157,6 +183,10 @@ Rules:
 - A `provider-pack` is resolved from the account's ledger: the picker lists it and the chat door
   builds its model through the shared OpenAI-compatible transport. The key is entered in the panel
   like any other provider's and is never stored in the manifest.
-- A `code` install must answer `plugin.kindUnsupported` (do not pretend it is active).
+- A `code` plugin's `entry` is a relative `.py` path resolved inside `ai_plugins/` (no `..`, no
+  absolute path, no symlink escape). The file is imported in this process at install (a broken file
+  fails there with `plugin.codeFailed`) and re-loaded when its mtime/size changes. Cloud mode refuses
+  it by name (`plugin.codeCloudRefused`), and the install route refuses a non-administrator when
+  accounts are on. This is not a sandbox.
 - Add a unit test in `tests/unit/ai/test_harness_plugins.py` (lifecycle, collisions) and
   `tests/unit/ai/test_plugin_tools.py` (host, secret, truncation) for any new branch.

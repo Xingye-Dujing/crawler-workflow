@@ -6,6 +6,7 @@ API version it was written for; the host validates all three before a single han
 
 import re
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 
 API_VERSION = 1
 
@@ -178,6 +179,15 @@ def _validate_provider(entry: dict, index: int) -> None:
         raise ValueError(f'{label} requires_key must be a bool')
 
 
+def _validate_code(payload: dict) -> None:
+    """A code entry is a relative ``.py`` path inside the account's plugin directory."""
+    entry = PurePosixPath(str(payload.get('entry') or ''))
+    if not str(payload.get('entry') or '').strip():
+        raise ValueError('a code plugin must declare its entry file')
+    if entry.is_absolute() or '..' in entry.parts or entry.suffix != '.py':
+        raise ValueError('a code plugin entry must be a relative .py path')
+
+
 def validate_manifest(payload) -> Manifest:
     if not isinstance(payload, dict):
         raise ValueError('manifest must be an object')
@@ -236,6 +246,8 @@ def validate_manifest(payload) -> Manifest:
             raise ValueError('a provider pack must declare at least one provider')
         for index, provider in enumerate(payload.get('providers') or (), 1):
             _validate_provider(provider, index)
+    if kind == 'code':
+        _validate_code(payload)
     return Manifest(
         id=plugin_id,
         name=name,

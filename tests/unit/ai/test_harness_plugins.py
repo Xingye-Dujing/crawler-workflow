@@ -62,11 +62,76 @@ def test_a_duplicate_or_a_builtin_collision_is_refused_by_name(store):
     assert 'plugin.builtinConflict' in str(conflict.value)
 
 
-def test_a_code_pack_is_refused_instead_of_pretending_it_is_active(store):
+def _code_entry(root):
+    root.mkdir(parents=True, exist_ok=True)
+    (root / 'plugin.py').write_text(
+        'def register(registry):\n'
+        '    registry.add_tool("code_echo", "Echo the arguments.", {"type": "object", "properties": {}},'
+        ' lambda args, _ctx: {"ok": True, "args": args})\n',
+        encoding='utf-8',
+    )
+
+
+def _code_pack(**overrides):
+    payload = {
+        'id': 'com.acme.code',
+        'name': 'Acme code',
+        'version': '1.0.0',
+        'kind': 'code',
+        'api': 1,
+        'permissions': ['code:execute'],
+        'entry': 'plugin.py',
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_a_local_code_plugin_is_loaded_into_the_overlays_and_reversed(store, tmp_path, monkeypatch):
+    from ai_host.harness import code_plugins
+
+    root = tmp_path / 'ai_plugins'
+    _code_entry(root)
+    monkeypatch.setattr(code_plugins, 'root_for', lambda account: root)
+
+    plugins.install(store, _code_pack(), 'a1')
+    overlay = plugins.tool_overlay(store, 'a1')
+    assert 'code_echo' in overlay and overlay['code_echo'].builtin is False
+    assert overlay['code_echo'].handler({'q': 1}, {}) == {'ok': True, 'args': {'q': 1}}
+
+    plugins.toggle(store, 'com.acme.code', 'a1', False)
+    assert plugins.tool_overlay(store, 'a1') == {}
+
+
+def test_a_code_plugin_is_refused_on_a_cloud_host(store, tmp_path, monkeypatch):
+    from ai_host.harness import code_plugins
+    from core.config import Config
+
+    root = tmp_path / 'ai_plugins'
+    _code_entry(root)
+    monkeypatch.setattr(code_plugins, 'root_for', lambda account: root)
+    monkeypatch.setattr(Config, 'CLOUD_MODE', True)
+
     with pytest.raises(Exception) as refused:
-        plugins.install(store, _manifest(kind='code', permissions=['code:execute'], skills=[]), 'a1')
-    assert 'plugin.kindUnsupported' in str(refused.value)
+        plugins.install(store, _code_pack(), 'a1')
+    assert 'plugin.codeCloudRefused' in str(refused.value)
     assert plugins.list_installed(store) == []
+
+
+def test_a_broken_or_missing_code_entry_is_refused_by_name(store, tmp_path, monkeypatch):
+    from ai_host.harness import code_plugins
+    from extensions.manifest import validate_manifest
+
+    root = tmp_path / 'ai_plugins'
+    root.mkdir()
+    monkeypatch.setattr(code_plugins, 'root_for', lambda account: root)
+
+    with pytest.raises(Exception) as missing:
+        plugins.install(store, _code_pack(), 'a1')
+    assert 'plugin.codeFailed' in str(missing.value)
+
+    with pytest.raises(ValueError) as traversal:
+        validate_manifest(_code_pack(entry='../escape.py'))
+    assert 'entry' in str(traversal.value)
 
 
 def _provider_pack(**overrides):

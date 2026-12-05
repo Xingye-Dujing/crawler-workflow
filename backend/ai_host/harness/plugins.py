@@ -21,6 +21,7 @@ refused by name.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 from ai import skills as product_skills
 from ai.providers.registry import PROVIDERS
@@ -31,7 +32,6 @@ from extensions.manifest import validate_manifest
 from ai_host.harness.errors import HarnessError
 
 _KEY = ('__machine__', 'plugins.installed')
-ACTIVATABLE = frozenset({'skill-pack', 'tool-pack', 'mcp-server', 'provider-pack'})
 
 
 def _read(store) -> dict:
@@ -64,7 +64,14 @@ def _declared_tools(manifest: dict, row: dict | None = None) -> set[str]:
     return names
 
 
-def _check_conflicts(manifest: dict, rows: dict, mcp_tools: list | None = None) -> None:
+def _check_conflicts(manifest: dict, rows: dict, mcp_tools: list | None = None, code=None) -> None:
+    builtin_skills = set(product_skills.BUILTIN)
+    if code is not None:
+        for identifier in code.skills:
+            if identifier in builtin_skills:
+                raise HarnessError(
+                    'plugin.builtinConflict', kind='refused', key='plugin.builtinConflict', detail=identifier
+                )
     for skill in manifest.get('skills') or ():
         identifier = str(skill.get('id') or '')
         if identifier in product_skills.BUILTIN:
@@ -74,6 +81,8 @@ def _check_conflicts(manifest: dict, rows: dict, mcp_tools: list | None = None) 
     taken: set[str] = set(TOOLS)
     for row in rows.values():
         taken |= _declared_tools(_manifest(row), row)
+    if code is not None:
+        taken |= set(code.tools)
     for name in _declared_tools(manifest, {'mcp_tools': mcp_tools or []}):
         if name in taken:
             raise HarnessError('plugin.builtinConflict', kind='refused', key='plugin.builtinConflict', detail=name)
@@ -81,6 +90,8 @@ def _check_conflicts(manifest: dict, rows: dict, mcp_tools: list | None = None) 
     for row in rows.values():
         for provider in _manifest(row).get('providers') or ():
             taken_providers.add(str(provider.get('id') or ''))
+    if code is not None:
+        taken_providers |= set(code.providers)
     for provider in manifest.get('providers') or ():
         identifier = str(provider.get('id') or '')
         if identifier in taken_providers:
@@ -111,20 +122,14 @@ def install(store, payload: dict, account: str) -> dict:
         manifest = validate_manifest(payload)
     except ValueError as exc:
         raise HarnessError(str(exc), kind='refused', key='plugin.invalid', detail=str(exc)) from exc
-    if manifest.kind not in ACTIVATABLE:
-        raise HarnessError(
-            'plugin.kindUnsupported',
-            kind='capability',
-            key='plugin.kindUnsupported',
-            detail=manifest.kind,
-        )
     rows = _read(store)
     if manifest.id in rows:
         raise HarnessError('plugin.duplicate', kind='refused', key='plugin.duplicate', detail=manifest.id)
     discovered: list[dict] = []
     if manifest.kind == 'mcp-server':
         discovered = _discover(manifest.raw)
-    _check_conflicts(manifest.to_dict(), rows, discovered)
+    code = _load_code(manifest, account)
+    _check_conflicts(manifest.to_dict(), rows, discovered, code)
     rows[manifest.id] = {
         'id': manifest.id,
         'manifest': json.dumps(manifest.raw, ensure_ascii=False),
@@ -134,6 +139,29 @@ def install(store, payload: dict, account: str) -> dict:
     }
     _write(store, rows)
     return public(rows[manifest.id])
+
+
+def _load_code(manifest, account: str):
+    """A local code plugin's contributions, loaded once at install so a broken file fails here.
+
+    Cloud mode refuses the kind by name; the route additionally refuses a non-administrator before
+    this is reached, because the file runs in this process with this user's rights.
+    """
+    if manifest.kind != 'code':
+        return None
+    from core.config import Config
+
+    if Config.CLOUD_MODE:
+        raise HarnessError(
+            'plugin.codeCloudRefused', kind='capability', key='plugin.codeCloudRefused', detail=manifest.id
+        )
+    from ai_host.harness import code_plugins
+
+    try:
+        path = code_plugins.resolve(code_plugins.root_for(account), manifest.entry)
+        return code_plugins.load(path, manifest.id)
+    except ValueError as exc:
+        raise HarnessError('plugin.codeFailed', kind='refused', key='plugin.codeFailed', detail=str(exc)) from exc
 
 
 def _discover(manifest: dict) -> list[dict]:
@@ -171,6 +199,23 @@ def uninstall(store, plugin_id: str) -> bool:
     return True
 
 
+def _code_registrars(store, account: str) -> list:
+    """Enabled code plugins as ``(row, Registrar)``; a broken file is skipped with a console line.
+
+    The account's plugin directory is resolved only when a code row is enabled: an account id that
+    has no such tree must not be touched for a declarative pack.
+    """
+    from ai_host.harness import code_plugins
+
+    rows = [
+        row for row in _read(store).values() if row.get('enabled') and str(_manifest(row).get('kind') or '') == 'code'
+    ]
+    if not rows:
+        return []
+    root = code_plugins.root_for(account)
+    return [(row, code_plugins.contributions(root, str(row.get('id') or ''), _manifest(row))) for row in rows]
+
+
 def skill_overlay(store, account: str) -> dict:
     """Enabled skill packs as ``SkillSpec`` objects the harness renders beside the built-ins."""
     overlay: dict[str, SkillSpec] = {}
@@ -198,6 +243,11 @@ def skill_overlay(store, account: str) -> dict:
                 builtin=False,
                 account=str(row.get('account') or account or 'default'),
             )
+    for row, registrar in _code_registrars(store, account):
+        for identifier, skill in registrar.skills.items():
+            if identifier in product_skills.BUILTIN or identifier in overlay:
+                continue
+            overlay[identifier] = replace(skill, account=str(row.get('account') or account or 'default'))
     return overlay
 
 
@@ -228,6 +278,11 @@ def tool_overlay(store, account: str) -> dict:
                 if not name or name in TOOLS or name in overlay:
                     continue
                 overlay[name] = plugin_tools.build_mcp(url, entry)
+    for _row, registrar in _code_registrars(store, account):
+        for name, spec in registrar.tools.items():
+            if name in TOOLS or name in overlay:
+                continue
+            overlay[name] = spec
     return overlay
 
 
@@ -252,6 +307,11 @@ def provider_overlay(store, account: str) -> dict:
             if not identifier or identifier in PROVIDERS or identifier in overlay:
                 continue
             overlay[identifier] = plugin_providers.build(entry)
+    for _row, registrar in _code_registrars(store, account):
+        for identifier, provider in registrar.providers.items():
+            if identifier in PROVIDERS or identifier in overlay:
+                continue
+            overlay[identifier] = provider
     return overlay
 
 

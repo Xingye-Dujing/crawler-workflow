@@ -526,8 +526,15 @@ def create_blueprint(manager):
     def plugins():
         workspace = manager.workspace(account())
         if request.method == 'POST':
+            payload = body()
+            if str(payload.get('kind') or '') == 'code':
+                # A code plugin runs in this process with this user's rights: the local owner (or
+                # an administrator when accounts are on) is the only one who may install one.
+                refusal = _machine_refusal()
+                if refusal is not None:
+                    return refusal
             try:
-                result = workspace.install_plugin(body(), account())
+                result = workspace.install_plugin(payload, account())
                 return jsonify({'ok': True, **result})
             except HarnessError as exc:
                 return _error(exc)

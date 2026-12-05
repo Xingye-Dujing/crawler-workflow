@@ -44,8 +44,7 @@ _STORES: dict[str, object] = {}
 
 
 def _data_dir(account: str) -> Path:
-    active = paths.system() if (not account or account == 'default') else paths.for_user(account)
-    return Path(active.ai_db).parent
+    return Path(paths.for_account(account).ai_db).parent
 
 
 def data_dir_for(account: str) -> Path:
