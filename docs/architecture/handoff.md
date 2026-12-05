@@ -38,8 +38,8 @@
   （`project_status`、`project_policy`、`operation_audit`）；它的同意是 `request_approval` 卡片，
   操作层审批门只对外部调用方。`project.status`/`project.policy` 不带 root 时回答“当前打开的项目”。
 
-**验证基线（最近一次全量 fast tier，2026-12-05）**：`12,717 passed / 7 skipped / 377 deselected`，
-`10:21`（AI 面板切换后读数；旧面板的 integration/live 用例已随切换删除，fast tier 不含它们）。
+**验证基线（最近一次全量 fast tier，2026-12-05）**：`12,724 passed / 7 skipped / 383 deselected`，
+`10:32`（项目边界面板入口后；不含 device tier）。
 
 ## 2. 已提交的 P12 进展
 
@@ -93,7 +93,8 @@
   `cixi approval grant <digest>`（摘要绑定操作+参数，单次、10 分钟）。`cixi approval list` 看未用授权。
 - **项目边界**：`project.json` 的 `agents.allowed_groups` 限定外部宿主可用的操作组，越界按名拒绝
   （`project.forbidden`）；有边界的项目不能由宿主 `project.open/init/close/policy_write`，本机 `cixi` 与
-  面板不受限。读写边界用 `cixi project policy` / `policy_write`；**面板还没有入口**。
+  面板不受限。读写边界用 `cixi project policy` / `policy_write`，面板的文件面板有“Agent 边界…”
+  入口（`/api/projects/policy` 调同一操作，不复制组校验）。
 
 ## 3. 已知接缝与缺口
 
@@ -109,7 +110,7 @@
   开启账号系统后，它们打开的项目与某个账号在页面里打开的项目不是同一个指针。要多账号共用，得先给
   CLI/MCP 一个账号身份（登录令牌或 `--user`），这是宿主实测阶段要一起定的。
 - **项目边界只在外部调用方生效**：`agents.allowed_groups` 不约束 `cli` 与面板；想连本机主人也锁住，需要
-  另一层（目前没有需求）。读写边界用 `cixi project policy` / `policy_write`，**面板还没有入口**。
+  另一层（目前没有需求）。读写边界用 `cixi project policy` / `policy_write`，面板的文件面板也有入口。
 - **宿主实测**：五种包已生成，但没有在真实 Codex/WorkBuddy/Kimi 里安装验收；ChatGPT 网页的
   Secure MCP Tunnel 只写了步骤，未做过端到端。
 - **请求字段**：`references`、`thinking`、`web_search`、`agent_mode` 都已逐项消费（前两个生效，`plan` 按名
@@ -139,8 +140,7 @@
 3. **宿主实测**：本机 Codex + WorkBuddy 安装生成包，跑
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
-4. **项目边界的面板入口**：CLI 已有 `cixi project policy` / `policy_write`；面板还只能手改 `project.json`。
-5. **P12.3 / P12.5 / P12.7**：能力全覆盖 + OpenAPI/SDK 类型；宿主包安装验收与 ChatGPT 隧道自检；
+4. **P12.3 / P12.5 / P12.7**：能力全覆盖 + OpenAPI/SDK 类型；宿主包安装验收与 ChatGPT 隧道自检；
    插件生态（能力包、远程 MCP 提供者）。
 
 ## 6. 关键命令

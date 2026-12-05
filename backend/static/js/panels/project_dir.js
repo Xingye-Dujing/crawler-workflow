@@ -48,8 +48,71 @@ Object.assign(wfFiles, {
         showToast(result && result.key === 'project.busy' ? I18n.t('wfDir.busy') : (result && result.error) || I18n.t('wfDir.failed'));
     },
 
+    /* The owner's boundary editor: the CLI has `cixi project policy[_write]`; without this the
+       panel could only ask the reader to hand-edit project.json. The groups and their legality are
+       the server's answer — this dialog never keeps a second list. */
+    async editProjectPolicy() {
+        var current = await fetchJSON('/api/projects/policy').catch(function () {
+            return null;
+        });
+        if (!current || !current.ok) {
+            showToast((current && current.error) || I18n.t('wfDir.policyFailed'));
+            return;
+        }
+        if (!current.active) {
+            showToast(I18n.t('wfDir.policyNoProject'));
+            return;
+        }
+        var allowed = current.allowed_groups || [];
+        var groups = current.groups || [];
+        var restricted = allowed.length > 0;
+        var answer = await showDialog({
+            message: I18n.t('wfDir.policyHint'),
+            fields: [
+                {
+                    id: 'wf-policy-mode',
+                    type: 'select',
+                    label: I18n.t('wfDir.policyMode'),
+                    value: restricted ? 'allow' : 'all',
+                    options: [
+                        { value: 'all', label: I18n.t('wfDir.policyAll') },
+                        { value: 'allow', label: I18n.t('wfDir.policyAllow') },
+                    ],
+                },
+            ],
+            toggles: groups.map(function (group) {
+                return { id: 'wf-policy-group-' + group, label: group, checked: !restricted || allowed.indexOf(group) >= 0 };
+            }),
+            buttons: [
+                { label: I18n.t('dialog.cancel'), value: null },
+                { label: I18n.t('dialog.confirm'), primary: true, collect: true, value: 'save' },
+            ],
+        });
+        if (!answer || answer.value !== 'save') return;
+        var mode = (answer.fields || {})['wf-policy-mode'] || 'all';
+        var picked = groups.filter(function (group) {
+            return !!(answer.toggles || {})['wf-policy-group-' + group];
+        });
+        if (mode === 'allow' && !picked.length) {
+            showToast(I18n.t('wfDir.policyNeedGroup'));
+            return;
+        }
+        var saved = await fetchJSON('/api/projects/policy', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ allowed_groups: mode === 'allow' ? picked : [] }),
+        }).catch(function () {
+            return null;
+        });
+        if (!saved || !saved.ok) {
+            showToast((saved && saved.error) || I18n.t('wfDir.policyFailed'));
+            return;
+        }
+        showToast(I18n.t('wfDir.policySaved'));
+    },
+
     async refreshProjectDir() {
-        const chip = document.getElementById('wf-project-active');
+        var chip = document.getElementById('wf-project-active');
         if (!chip) return;
         const result = await fetchJSON('/api/projects/status').catch(function () {
             return null;

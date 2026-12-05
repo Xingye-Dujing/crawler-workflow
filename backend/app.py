@@ -57,6 +57,7 @@ from runtime.state import (
     _push_log,
 )
 from scheduling import clock
+from surfaces import register_all
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -690,6 +691,11 @@ ai_workspace_manager = WorkspaceManager()
 app.register_blueprint(create_ai_workspace_blueprint(ai_workspace_manager))
 app.register_blueprint(create_ai_surface_blueprint())
 app.register_blueprint(mcp_bp)
+
+# The operation registry is one declaration the CLI, MCP, the built-in assistant and now the web panel
+# call by id (`/api/projects/policy`). Register it once at the composition root; each surface that
+# used to be the first caller registered it itself, which left a web-only boot with an empty registry.
+register_all()
 
 
 # ─── Execution History API (time-series comparison across runs) ───

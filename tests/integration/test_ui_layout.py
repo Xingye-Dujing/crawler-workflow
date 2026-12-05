@@ -6201,3 +6201,59 @@ def test_ask_about_prefills_the_composer_without_sending(driver, app_url):
         driver.execute_script("return document.querySelector('.cixi-ai-root textarea').value")
         == 'island probe question'
     ), 'the composer cleared the draft without the user sending it'
+
+
+def test_the_project_boundary_editor_saves_the_owners_choice(driver, app_url, tmp_path):
+    """The panel had no boundary entry at all: the CLI could write it, the UI could only point at
+    project.json. This drives the real dialog against a real project and reads the file it wrote."""
+    _set_viewport(driver, 1366, 900)
+    _load_app(driver, app_url)
+    root = tmp_path / 'policy-probe'
+    root.mkdir()
+    for path, payload in (
+        ('/api/projects/init', {'root': str(root), 'name': 'policy-probe'}),
+        ('/api/projects/open', {'root': str(root)}),
+    ):
+        answer = driver.execute_async_script(
+            """
+            const [path, payload, done] = [arguments[0], arguments[1], arguments[arguments.length - 1]];
+            fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload) })
+                .then((response) => response.json()).then(done)
+                .catch((error) => done({ ok: false, error: String(error) }));
+            """,
+            path,
+            payload,
+        )
+        assert answer and answer.get('ok'), f'{path} refused: {answer}'
+    try:
+        driver.execute_script('wfFiles.editProjectPolicy()')
+        assert _wait_js(driver, "document.querySelector('#dialog-overlay').classList.contains('open')"), (
+            'the boundary dialog did not open'
+        )
+        assert driver.execute_script("return document.getElementById('wf-policy-group-dataset') !== null"), (
+            'the dialog does not list the registry’s groups'
+        )
+        driver.execute_script(
+            """
+            document.getElementById('wf-policy-mode').value = 'allow';
+            document.querySelectorAll('#dialog-box input[type=checkbox]').forEach((box) => { box.checked = false; });
+            document.getElementById('wf-policy-group-dataset').checked = true;
+            const primary = document.querySelector('#dialog-box button.menu-btn.toggle-on');
+            if (primary) primary.click();
+            """
+        )
+        project_file = root / '.cixi' / 'project.json'
+        deadline = time.monotonic() + 10
+        meta = {}
+        while time.monotonic() < deadline:
+            with contextlib.suppress(OSError, ValueError):
+                meta = json.loads(project_file.read_text(encoding='utf-8'))
+            if meta.get('agents', {}).get('allowed_groups') == ['dataset']:
+                break
+            time.sleep(0.05)
+        assert meta.get('agents', {}).get('allowed_groups') == ['dataset'], (
+            f'the editor did not write the boundary: {meta}'
+        )
+    finally:
+        driver.execute_script("fetch('/api/projects/close', { method: 'POST' })")

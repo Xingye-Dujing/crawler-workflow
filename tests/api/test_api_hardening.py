@@ -127,6 +127,7 @@ BODY_ROUTES = [
     '/api/pool/exit/save',
     '/api/projects/init',
     '/api/projects/open',
+    '/api/projects/policy',
     '/api/profiles/delete',
     '/api/report/generate',
     '/api/report/latex',

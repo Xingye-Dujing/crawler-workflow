@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**498**
-- 用例（定义数，参数化会展开成更多次运行）：**8945**
+- 文件：**499**
+- 用例（定义数，参数化会展开成更多次运行）：**8949**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**10**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -69,6 +69,7 @@
 | `tests/api/test_processes_api.py` | 12 | 0 | 0 | 0 |
 | `tests/api/test_profile_run_matrix.py` | 10 | 0 | 0 | 0 |
 | `tests/api/test_project_api.py` | 8 | 0 | 0 | 0 |
+| `tests/api/test_project_policy.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_projects_api.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_queue_persistence.py` | 9 | 0 | 0 | 0 |
 | `tests/api/test_report_api.py` | 23 | 0 | 0 | 0 |
@@ -109,7 +110,7 @@
 | `tests/integration/test_profile_template.py` | 4 | 0 | 0 | 0 |
 | `tests/integration/test_stop_reaper.py` | 1 | 0 | 0 | 0 |
 | `tests/integration/test_twitter_crawler.py` | 19 | 0 | 0 | 0 |
-| `tests/integration/test_ui_layout.py` | 76 | 0 | 0 | 0 |
+| `tests/integration/test_ui_layout.py` | 77 | 0 | 0 | 0 |
 | `tests/integration/test_wechat_crawler.py` | 5 | 0 | 0 | 0 |
 | `tests/integration/test_weibo_crawler.py` | 49 | 0 | 0 | 0 |
 | `tests/integration/test_youtube_crawler.py` | 32 | 0 | 0 | 0 |

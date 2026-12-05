@@ -65,7 +65,7 @@ Agent 使用。目标不是“再做一个 Agent”，而是让采析绘的学�
 | 宿主包 | `tools/gen_host_bundles.py` 生成五种 | 真实宿主安装跑通 |
 | CLI | `python tools/cixi.py`（操作生成） | 打包后的 `cixi` 可执行 |
 | 项目状态 | 数据库 + 画布 | `.cixi/` 文件 + revision，画布是编辑器 |
-| 审批 | 7 个花钱/销毁操作带 `approval`：CLI `--yes`、宿主拿本机授权码、`request_approval`；（`project.json` 的 `agents.allowed_groups` 限定外部宿主的操作组） | 管理界面的策略编辑（目前是编辑 `project.json`） |
+| 审批 | 7 个花钱/销毁操作带 `approval`：CLI `--yes`、宿主拿本机授权码、`request_approval`；（`project.json` 的 `agents.allowed_groups` 限定外部宿主的操作组） | 项目边界的面板入口已可用（文件面板“Agent 边界…”） |
 | 审计 | `<账号>/audit.jsonl` + `operation.audit` 查询（脱敏、裁剪） | 保留期设置与导出 |
 
 

@@ -23,6 +23,8 @@ import shutil
 import tempfile
 import threading
 
+from capabilities_kernel import operations
+from capabilities_kernel.operations import OperationError
 from flask import Blueprint, jsonify, request, send_file
 
 from api.http import _bad_body, _json_body
@@ -120,6 +122,38 @@ def project_dir_status():
     if project is None:
         return jsonify({'ok': True, 'active': False})
     return jsonify(_status_payload(project.root))
+
+
+def _run_policy(operation_id: str, args: dict):
+    """The panel's boundary editor calls the OPERATION, not a second validator.
+
+    ``project.policy``/``policy_write`` already own the legal group vocabulary and the write; going
+    through the registry keeps one declaration (ADR-009) and files the same audit row. ``caller`` is
+    the panel, which a project boundary never restricts — it is the owner's own surface.
+    """
+    operation = operations.get(operation_id)
+    if operation is None:
+        return jsonify({'ok': False, 'error': f'operation {operation_id} is not registered'}), 404
+    try:
+        return jsonify(operations.run(operation, args, {'caller': 'panel'}))
+    except OperationError as exc:
+        return jsonify({'ok': False, 'error': exc.message, 'key': exc.code}), exc.status
+
+
+@bp.route('/api/projects/policy', methods=['GET'])
+def project_policy():
+    return _run_policy('project.policy', {})
+
+
+@bp.route('/api/projects/policy', methods=['POST'])
+def project_policy_write():
+    body = _json_body()
+    if body is None:
+        return _bad_body()
+    groups = body.get('allowed_groups')
+    if groups is None or not isinstance(groups, list):
+        return jsonify({'ok': False, 'error': 'allowed_groups must be a list', 'key': 'project.invalid'}), 400
+    return _run_policy('project.policy_write', {'project': '', 'allowed_groups': [str(group) for group in groups]})
 
 
 @bp.route('/api/projects/open', methods=['POST'])
