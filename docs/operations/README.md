@@ -40,6 +40,8 @@ verbs and the same argument schemas.
 | `python` | 7 | [skill](skills/python.md) |
 | `report` | 1 | [skill](skills/report.md) |
 | `run` | 6 | [skill](skills/run.md) |
+| `scholar` | 2 | [skill](skills/scholar.md) |
+| `term` | 1 | [skill](skills/term.md) |
 | `web` | 2 | [skill](skills/web.md) |
 | `workflow` | 13 | [skill](skills/workflow.md) |
 | `workspace` | 1 | [skill](skills/workspace.md) |

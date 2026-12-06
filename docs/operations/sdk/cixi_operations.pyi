@@ -69,6 +69,9 @@ CixiOperationId = Literal[
     'run.log',
     'run.rerun_node',
     'run.status',
+    'scholar.collect',
+    'scholar.search',
+    'term.lookup',
     'web.fetch',
     'web.search',
     'workflow.create',
@@ -382,6 +385,23 @@ class RunRerun_nodeArgs(TypedDict, total=False):
 
 class RunStatusArgs(TypedDict, total=False):
     run_id: str
+
+class ScholarCollectArgs(TypedDict, total=False):
+    query: Required[str]
+    sources: list[str]
+    limit: int
+    year_from: int
+    name: str
+
+class ScholarSearchArgs(TypedDict, total=False):
+    query: Required[str]
+    sources: list[str]
+    limit: int
+    year_from: int
+
+class TermLookupArgs(TypedDict, total=False):
+    term: Required[str]
+    sources: list[str]
 
 class WebFetchArgs(TypedDict, total=False):
     url: Required[str]

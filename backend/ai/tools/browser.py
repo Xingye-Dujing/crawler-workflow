@@ -137,6 +137,82 @@ def tool_browser_screenshot(args: dict, ctx: dict) -> dict:
     }
 
 
+def tool_scholar_search(args: dict, ctx: dict) -> dict:
+    """Search the scholarly indices and answer canonical bibliographic rows."""
+    from services.browser import scholar
+
+    query = str(args.get('query') or '').strip()
+    if not query:
+        raise AIError('ai.toolRefused', kind='bad_request', tool='scholar_search', reason='query is missing')
+    try:
+        return scholar.run(
+            query,
+            sources=args.get('sources') or (),
+            limit=_int_arg(args.get('limit'), 10, 1, 50),
+            year_from=_int_arg(args.get('year_from'), 0, 0, 2100),
+            deadline=_deadline(),
+            account=str((ctx or {}).get('account') or ''),
+        )
+    except BrowserError as exc:
+        raise _refuse(exc) from exc
+
+
+def tool_scholar_collect(args: dict, ctx: dict) -> dict:
+    """Run a literature search again and save the rows as a dataset the canvas can analyse."""
+    from services.browser import scholar
+    from services.datasets.store import SOURCE_BROWSER
+
+    query = str(args.get('query') or '').strip()
+    if not query:
+        raise AIError('ai.toolRefused', kind='bad_request', tool='scholar_collect', reason='query is missing')
+    name = str(args.get('name') or '').strip()[:80] or query[:80]
+    try:
+        found = scholar.run(
+            query,
+            sources=args.get('sources') or (),
+            limit=_int_arg(args.get('limit'), 50, 1, 100),
+            year_from=_int_arg(args.get('year_from'), 0, 0, 2100),
+            deadline=_deadline(),
+            account=str((ctx or {}).get('account') or ''),
+        )
+    except BrowserError as exc:
+        raise _refuse(exc) from exc
+    if not found.get('count'):
+        raise AIError(
+            'ai.browserScholarEmpty', kind='not_found', query=query[:80], tried='; '.join(found['tried']) or '—'
+        )
+    import pandas as pd
+    from runtime.stores import register_dataset_result
+
+    frame = pd.DataFrame(found['results'], columns=found['columns'])
+    dataset_id, _stored = register_dataset_result(frame, name=name, source=SOURCE_BROWSER)
+    return {
+        'ok': True,
+        'dataset_id': dataset_id,
+        'name': name,
+        'rows': int(len(frame)),
+        'columns': found['columns'],
+        'query': query,
+        'tried': found['tried'],
+    }
+
+
+def tool_term_lookup(args: dict, ctx: dict) -> dict:
+    """One term, its definition from each named source, and how close those sentences are."""
+    from services.browser import terms
+
+    term = str(args.get('term') or '').strip()
+    if not term:
+        raise AIError('ai.toolRefused', kind='bad_request', tool='term_lookup', reason='term is missing')
+    deadline = _deadline()
+    session = _session(ctx)
+    with session.lock:
+        try:
+            return terms.run(term, sources=args.get('sources') or (), session=session, deadline=deadline)
+        except BrowserError as exc:
+            raise _refuse(exc) from exc
+
+
 def _shot_url(shot_id: str) -> str:
     return f'/api/ai/ws/browser/shots/{shot_id}'
 
@@ -219,6 +295,75 @@ TOOLS = (
             },
         },
         handler=tool_browser_screenshot,
+        permission='read:web',
+    ),
+    ToolSpec(
+        'scholar_search',
+        'Search the scholarly indices (OpenAlex, Crossref, arXiv, PubMed; 知网 only when you name it '
+        'and the user has a saved login) and return bibliographic rows in this product’s own columns: '
+        'title, authors, venue, year, DOI, abstract, citations. A DOI or a paper title works as the '
+        'query. Metadata only: it never downloads a PDF, and an abstract the index lacks stays blank.',
+        {
+            'type': 'object',
+            'properties': {
+                'query': {'type': 'string', 'description': 'A topic, a title or a DOI, at most 200 characters.'},
+                'sources': {
+                    'type': 'array',
+                    'items': {'type': 'string'},
+                    'description': 'Ids: openalex, crossref, arxiv, pubmed, cnki. Omit for the keyless four.',
+                },
+                'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50, 'default': 10},
+                'year_from': {
+                    'type': 'integer',
+                    'minimum': 0,
+                    'maximum': 2100,
+                    'description': 'Drop known earlier years.',
+                },
+            },
+            'required': ['query'],
+        },
+        handler=tool_scholar_search,
+        permission='read:web',
+    ),
+    ToolSpec(
+        'scholar_collect',
+        'Run a literature search again and SAVE its rows as a dataset (题名/作者/来源期刊/年份/摘要/DOI/格式 …), '
+        'so the bibliometric node and the analysis pipeline can read it. Use it when the user asked for '
+        'a table or a review corpus. It re-runs the query rather than accepting rows, so a repetition '
+        'produces the same table; it writes one dataset and deletes nothing.',
+        {
+            'type': 'object',
+            'properties': {
+                'query': {'type': 'string', 'description': 'A topic, a title or a DOI.'},
+                'sources': {'type': 'array', 'items': {'type': 'string'}},
+                'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100, 'default': 50},
+                'year_from': {'type': 'integer', 'minimum': 0, 'maximum': 2100},
+                'name': {'type': 'string', 'description': 'Dataset name; defaults to the query.'},
+            },
+            'required': ['query'],
+        },
+        handler=tool_scholar_collect,
+        permission='write:web',
+    ),
+    ToolSpec(
+        'term_lookup',
+        'Look a professional term up and return its definition from each source with the URL to cite '
+        '(百度百科 and 中文维基百科 by default; wikipedia_en when the Chinese article is thin). Read both '
+        'before repeating one — similarity measures wording overlap only. Not this project’s own '
+        'vocabulary; use capability_catalog for that.',
+        {
+            'type': 'object',
+            'properties': {
+                'term': {'type': 'string', 'description': 'The term, at most 120 characters.'},
+                'sources': {
+                    'type': 'array',
+                    'items': {'type': 'string'},
+                    'description': 'Ids: baike, wikipedia_zh, wikipedia_en. Omit for the Chinese pair.',
+                },
+            },
+            'required': ['term'],
+        },
+        handler=tool_term_lookup,
         permission='read:web',
     ),
 )

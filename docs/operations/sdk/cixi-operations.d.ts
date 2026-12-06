@@ -66,6 +66,9 @@ export type CixiOperationId =
   | 'run.log'
   | 'run.rerun_node'
   | 'run.status'
+  | 'scholar.collect'
+  | 'scholar.search'
+  | 'term.lookup'
   | 'web.fetch'
   | 'web.search'
   | 'workflow.create'
@@ -466,6 +469,33 @@ export interface RunRerun_nodeArgs {
 
 export interface RunStatusArgs {
   run_id?: string;
+}
+
+export interface ScholarCollectArgs {
+  /** A topic, a title or a DOI. */
+  query: string;
+  sources?: Array<string>;
+  limit?: number;
+  year_from?: number;
+  /** Dataset name; defaults to the query. */
+  name?: string;
+}
+
+export interface ScholarSearchArgs {
+  /** A topic, a title or a DOI, at most 200 characters. */
+  query: string;
+  /** Ids: openalex, crossref, arxiv, pubmed, cnki. Omit for the keyless four. */
+  sources?: Array<string>;
+  limit?: number;
+  /** Drop known earlier years. */
+  year_from?: number;
+}
+
+export interface TermLookupArgs {
+  /** The term, at most 120 characters. */
+  term: string;
+  /** Ids: baike, wikipedia_zh, wikipedia_en. Omit for the Chinese pair. */
+  sources?: Array<string>;
 }
 
 export interface WebFetchArgs {

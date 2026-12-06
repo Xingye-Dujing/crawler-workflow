@@ -250,6 +250,16 @@ ZH = {
     'ai.browserSearchWall': '“{site}”返回的是登录墙或风控页（{verdict}），不是结果页；这不是“没有结果”。',
     'ai.browserSearchLayout': '“{site}”的结果页读不出条目（页面结构可能变了）：{detail}',
     'ai.browserSearchFailed': '所有检索源都没有取到结果：{tried}',
+    'ai.browserScholarQuery': '文献检索词最多 {limit} 个字符。',
+    'ai.browserScholarUnknown': '没有这个文献源：{source}；可用：openalex、crossref、arxiv、pubmed、cnki。',
+    'ai.browserScholarFailed': '所有文献源都没有取到结果：{tried}',
+    'ai.browserScholarBusy': '“{source}”正在限流（HTTP 429），稍后再试或换一个源。',
+    'ai.browserScholarSource': '“{source}”没有返回可用结果：{detail}',
+    'ai.browserScholarLogin': '“{source}”需要先用默认账号保存一次登录（Cookie），再让 AI 检索。',
+    'ai.browserScholarEmpty': '这次检索没有取到任何记录（{query}）：{tried}',
+    'ai.browserTermQuery': '术语最多 {limit} 个字符。',
+    'ai.browserTermUnknown': '没有这个术语源：{source}；可用：baike、wikipedia_zh、wikipedia_en。',
+    'ai.browserTermMissing': '没有查到“{term}”的释义（{tried}）。',
 }
 
 EN = {
@@ -549,4 +559,18 @@ EN = {
         'The result page from “{site}” had no readable entries (its markup may have changed): {detail}'
     ),
     'ai.browserSearchFailed': 'No search source returned results: {tried}',
+    'ai.browserScholarQuery': 'A literature query may be at most {limit} characters.',
+    'ai.browserScholarUnknown': (
+        'There is no such literature source: {source}; use openalex, crossref, arxiv, pubmed or cnki.'
+    ),
+    'ai.browserScholarFailed': 'No literature source returned records: {tried}',
+    'ai.browserScholarBusy': '“{source}” is rate-limiting (HTTP 429); retry later or ask another source.',
+    'ai.browserScholarSource': '“{source}” did not answer with usable records: {detail}',
+    'ai.browserScholarLogin': (
+        '“{source}” needs a saved login (cookie) on the default account before the AI may search it.'
+    ),
+    'ai.browserScholarEmpty': 'This search returned no records ({query}): {tried}',
+    'ai.browserTermQuery': 'A term may be at most {limit} characters.',
+    'ai.browserTermUnknown': 'There is no such term source: {source}; use baike, wikipedia_zh or wikipedia_en.',
+    'ai.browserTermMissing': 'No definition was found for “{term}” ({tried}).',
 }

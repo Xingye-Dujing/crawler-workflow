@@ -115,6 +115,15 @@ GROUP_GUIDANCE: dict[str, tuple[str, str]] = {
         'Inspect, stop or rerun parts of a run, and read its console.',
         "Rerunning a node drops its rows: it spends real work and needs the owner's consent.",
     ),
+    'scholar': (
+        'Search the scholarly indices into this product’s bibliographic table, and save the rows as a dataset.',
+        'Metadata, not full text; 知网 needs the user’s saved login, and a saved table is reproducible only '
+        'because the query is re-run rather than accepted from the caller.',
+    ),
+    'term': (
+        'Look a professional term up and return its definitions with the URL to cite.',
+        'Community definitions, not this project’s own vocabulary; and the overlap number measures wording, not truth.',
+    ),
     'web': (
         'Fetch one page or search the web for material the user asked about.',
         'Do not paste a whole page into the answer; fetch, summarize, cite.',

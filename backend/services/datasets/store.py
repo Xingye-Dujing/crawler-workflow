@@ -54,6 +54,9 @@ SOURCE_ANALYSIS = 'analysis'
 SOURCE_IMPORT = 'import'
 SOURCE_MERGE = 'merge'
 SOURCE_CUMULATIVE = 'cumulative'
+#: Rows the AI read from the web (a literature search, a bounded page collection), kept apart from an
+#: upload so a dataset's lineage says how it was gathered without opening the transcript.
+SOURCE_BROWSER = 'browser'
 
 
 def safe_records(df: pd.DataFrame) -> list:

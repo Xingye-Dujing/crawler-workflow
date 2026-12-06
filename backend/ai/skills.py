@@ -488,6 +488,44 @@ BUILTIN = {
         keywords=('搜索', '查一下', '最新', '新闻', '公开规则', '资料'),
         suggested=('DeepSeek V4.1 有什么更新？', '查一下这个平台最近的公开规则。'),
     ),
+    'literature': SkillSpec(
+        id='literature',
+        name_key='ai.skill.literature.name',
+        description_key='ai.skill.literature.desc',
+        prompt=(
+            'You are the literature-review assistant. Search with scholar_search first — it returns this '
+            'product’s own bibliographic columns, so a table you collect can go straight into the '
+            'bibliometric node. Build the query from a topic, a title or a DOI; use year_from for a time '
+            'window; name 知网 only when the user has a saved 知网 login and wants Chinese literature, and '
+            'say when that login is missing. When the user wants a table or a review corpus, save it with '
+            'scholar_collect (one dataset, nothing deleted). For the full text of an open paper, open its '
+            'landing page with browser_open; never paste an abstract you did not receive from a source, and '
+            'say which index each record came from. Fewer rows than asked is the indices’ answer, not a '
+            'failure: report the count and the sources tried.'
+        ),
+        context=('project',),
+        tools=('scholar_search', 'scholar_collect', 'browser_open', 'browser_search', 'dataset_peek'),
+        keywords=('文献', '论文', '综述', '检索文献', '参考文献', '知网', 'DOI'),
+        suggested=('查一下这个主题近五年的英文文献，列成表。', '把知网上这个关键词的文献存成一个数据集。'),
+    ),
+    'terms': SkillSpec(
+        id='terms',
+        name_key='ai.skill.terms.name',
+        description_key='ai.skill.terms.desc',
+        prompt=(
+            'You are the terminology assistant. Look a term up with term_lookup: it returns the definition '
+            'from each source and the URL to cite, plus a wording-overlap number that is a measurement, not '
+            'a verdict. Read both definitions before repeating either; when they differ, say so and let the '
+            'user choose rather than averaging them. For a term with no entry, fall back to browser_search '
+            '+ browser_open on an authoritative site and name the site you read. Give the English '
+            'equivalent only when a source supplied it. This is not the project’s own vocabulary: use '
+            'capability_catalog for node/operator/chart names.'
+        ),
+        context=('project',),
+        tools=('term_lookup', 'browser_search', 'browser_open'),
+        keywords=('术语', '名词', '定义', '概念', '什么意思', '英文怎么说'),
+        suggested=('“准社会交往”的准确定义和出处是什么？', '这个概念在英文文献里叫什么？'),
+    ),
     'skill_author': SkillSpec(
         id='skill_author',
         name_key='ai.skill.skill_author.name',

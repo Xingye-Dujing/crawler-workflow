@@ -43,6 +43,7 @@ MUTATING = frozenset(
         'request_dataset_access',
         'rerun_node',
         'run_cmd',
+        'scholar_collect',
         'workflow_delete',
         'workflow_export',
         'workflow_rename',
@@ -64,6 +65,7 @@ APPROVAL = frozenset(
         'export_delete',  # deletes deliverables
         'request_dataset_access',  # hands a dataset's rows to the caller
         'rerun_node',  # drops a node's rows and its dedupe claims, then re-runs
+        'scholar_collect',  # writes a new dataset from what the web answered
         'workflow_delete',  # deletes a canvas file
         'workflow_run',  # starts a real crawl/analysis run: accounts, sites, money
     }

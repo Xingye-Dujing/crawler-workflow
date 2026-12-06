@@ -138,6 +138,9 @@
 | `browser_open` | read:web | 打开一个 http/https 页面并读它（标题、最终地址、可见文本、带编号的可点元素）；一次一页。能用 `fetch_url` 读的页面不要用它，它也**不会绕过登录墙** |
 | `browser_act` | write:web | 一次交互：点编号元素、输入、回车、滚动、后退、等待。只有“读不够用”时才用（加载更多、Cookie 横幅、搜索框）；每次读取都会重新编号，不要拿旧编号点 |
 | `browser_screenshot` | read:web | 对当前页面截图（视口/整页/某个编号元素），留成用户能打开的图片证据；文字已经回答了问题就不要截 |
+| `scholar_search` | read:web | 在开放文献库（OpenAlex/Crossref/arXiv/PubMed；知网需点名且有已保存登录）检索，返回本产品自己的文献列；只给元数据、不下全文，缺摘要就是缺 |
+| `scholar_collect` | write:web | 重跑同一次文献检索并存成一个数据集（可直接进文献节点）；写一个数据集、不删任何东西；给人看到用 `scholar_search` |
+| `term_lookup` | read:web | 查一个专业术语的多源释义与出处（默认百度百科 + 中文维基）；`similarity` 只量措辞重叠、不是判定；本产品自己的词汇用 `capability_catalog` |
 
 行为边界是服务端的，不是提示词：只允许 http/https；本机、内网、云元数据地址按名拒绝（重定向后的地址同样判定）；
 每域名有节流；密码框不读不写；验证码打开可见窗口由人处理。云端主机按名拒绝——它没有可驱动的 Chrome。

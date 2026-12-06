@@ -20,6 +20,7 @@ instead of being retried on every page: the first attempt is a fact about the ja
 from __future__ import annotations
 
 import json
+import os
 
 from runtime import paths
 from sessions.cookies import CookieManager
@@ -50,11 +51,8 @@ def platform_for_host(host: str) -> str:
 
 def _jar(platform: str, account: str) -> list:
     """The default login's saved cookies for *platform*, or ``[]`` (a platform with no jar)."""
-    if not CookieManager.is_supported(platform):
-        return []
-    try:
-        path = CookieManager(paths.for_account(account).cookie_dir).path_for(platform, '')
-    except ValueError:
+    path = jar_path(platform, account)
+    if not path:
         return []
     try:
         with open(path, encoding='utf-8') as handle:
@@ -62,6 +60,17 @@ def _jar(platform: str, account: str) -> list:
     except (OSError, ValueError):
         return []
     return rows if isinstance(rows, list) else []
+
+
+def jar_path(platform: str, account: str) -> str:
+    """The saved cookie file for *platform*'s default login, or ``''`` when there is none."""
+    if not CookieManager.is_supported(platform):
+        return ''
+    try:
+        path = CookieManager(paths.for_account(account).cookie_dir).path_for(platform, '')
+    except ValueError:
+        return ''
+    return path if os.path.isfile(path) else ''
 
 
 def plant_for(session, url: str, deadline: float) -> dict:

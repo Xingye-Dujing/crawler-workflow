@@ -95,6 +95,12 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
   `data/users/<id>/ai_browser/shots/`，由 `GET /api/ai/ws/browser/shots/<id>` 按账号提供，只保留最新
   `ai_browser_shots` 张。有已保存的平台登录时按**默认账号**的那份 Cookie 匿名种入（`session_cookies.plant`），
   永不回写 jar；命名账号不猜。
+- **文献与术语**：`scholar_search` / `scholar_collect` 走 `services/browser/scholar/`，一个源一个文件
+  （OpenAlex / Crossref / arXiv / PubMed 走公开接口，知网复用已实测的采集器，需要默认账号的知网登录）。
+  记录归一成 `services.biblio.importer.BASE_COLUMNS`，所以检索结果与上传的 RefWorks 是同一张表，直接进文献节点；
+  `scholar_collect` 是唯一会写数据的那个，写一个数据集（来源记 `browser`），不删任何东西。`term_lookup`
+  走 `services/browser/terms/`：百度百科（读页面自己的 description meta，2026-12-06 实测）与中文维基 API
+  两源并列，`similarity` 只报字符二元组的措辞重叠，不是“哪个对”的结论。
 - **停止与插话**：`stop` 让 runner 在下一个流式块返回 `paused`；`steer` 把指引写进
   `turn_commands`，由 `GuidanceMiddleware` 在下一次模型调用前应用。
 
