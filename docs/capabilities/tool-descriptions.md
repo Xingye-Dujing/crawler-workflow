@@ -85,7 +85,7 @@
 |---|---|---|
 | `workflow_schema` | read:project | 全部合法词汇（节点类型、种子参数、文件形状、规则）；写草稿前读 |
 | `workflow_list` | read:project | 本账号保存的工作流 |
-| `workflow_current` | read:project | 用户此刻打开的画布：文件名、运行名、`state`（`new` 空画布 / `unsaved` 未保存草稿 / `opened` 已打开 / `edited` 已打开且改过）、选中节点、全部节点与连线；用户说“当前/我打开的这个”先调它；**不要拿它校验或改节点**（`workflow_validate` / `canvas_*`） |
+| `workflow_current` | read:project | 用户此刻打开的画布：文件名、运行名、`state`（`new` 空画布 / `unsaved` 未保存草稿 / `opened` 已打开 / `edited` 已打开且改过）、选中节点、全部节点与连线；用户说“当前/我打开的这个”先调它，**每次问当前状态都要重新调**（上一轮的结果只描述当时）；**不要拿它校验或改节点**（`workflow_validate` / `canvas_*`） |
 | `workflow_node` | read:project | 一个节点的全部内容：params、上下游、该类型的参数表，以及最近一次运行的状态/行数/5 行样本 |
 | `workflow_read` | read:project | 读一个文件全文；编辑前读 |
 | `workflow_create` | write:project | 校验后新建一个文件；同名拒绝（不覆盖），画布不自动切换 |

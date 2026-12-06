@@ -177,6 +177,7 @@ for (const sc of scenarios) {
        of the file that draft belongs to; `hasDraft: false` simulates a fresh browser. */
     delete sandbox.__stored.crawler_open_file;
     delete sandbox.__stored.crawler_canvas;
+    delete sandbox.__stored.crawler_clean_state;
     /* Let a writer the previous scenario left queued land BEFORE this scenario seeds; the
        seed below then owns the draft and the scenario's assertions cannot see a stranger's
        save. `settle` is still held at 60 turns for the slower Windows runner. */
@@ -186,9 +187,11 @@ for (const sc of scenarios) {
        draft" cannot be flipped by a save the previous scenario scheduled. */
     delete sandbox.__stored.crawler_open_file;
     delete sandbox.__stored.crawler_canvas;
+    delete sandbox.__stored.crawler_clean_state;
     await new Promise((r) => setTimeout(r, 5));
     delete sandbox.__stored.crawler_open_file;
     delete sandbox.__stored.crawler_canvas;
+    delete sandbox.__stored.crawler_clean_state;
     if (sc.hasDraft !== false) sandbox.__stored.crawler_canvas = JSON.stringify({ nodes: [], view: {} });
     if (sc.storedOpenFile !== undefined) sandbox.__stored.crawler_open_file = sc.storedOpenFile;
     sandbox.__dialogAnswer = sc.dialogAnswer ?? null;

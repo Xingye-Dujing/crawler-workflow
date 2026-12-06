@@ -963,6 +963,35 @@ class TestInitFromDraft:
     def test_a_first_run_has_no_draft_at_all(self, ix):
         assert ix['init']['no_draft'] == {'nodes': []}
 
+    def test_the_clean_baseline_is_kept_beside_the_draft_it_describes(self, ix):
+        """A reload restores the draft but no baseline lives in memory, and 手动保存 does not
+        re-read the open file at boot. Without the baseline every reload called an untouched open
+        file "edited" — the dot lit, the close warning fired and the assistant reported unsaved
+        edits. `markSaved` therefore leaves the baseline beside the draft."""
+        assert ix['clean_baseline']['stored'] is True
+        assert ix['clean_baseline']['dirtyAfterMarkSaved'] is False
+
+    def test_a_reload_of_an_untouched_file_is_opened_not_edited(self, ix):
+        assert ix['clean_baseline']['reload'] == {
+            'dirty': False,
+            'dot': '',
+            'state': 'opened',
+            'file': '已保存的流程',
+        }
+
+    def test_a_reload_that_moved_on_from_the_saved_file_is_edited(self, ix):
+        assert ix['clean_baseline']['edited_reload'] == {'dirty': True, 'state': 'edited'}
+
+    def test_detaching_the_file_forgets_its_baseline_too(self, ix):
+        """载入画布 keeps the graph but drops the file. The old baseline described a file that is
+        no longer open; keeping it would let those nodes read as the saved file."""
+        assert ix['clean_baseline']['forgotten'] == {
+            'dirty': True,
+            'state': 'unsaved',
+            'baselineGone': True,
+            'file': None,
+        }
+
 
 class TestNodeMarkup:
     def test_the_node_carries_icons_and_a_summary(self, ix):

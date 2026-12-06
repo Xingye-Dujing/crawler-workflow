@@ -84,6 +84,52 @@
         },
     });
 
+    /* ─── The clean baseline a reload must not lose ───
+       `markSaved` records the canvas at the point it matched a file on disk, but that baseline lives
+       only in memory while the draft it describes survives in localStorage. Under 手动保存 the boot
+       deliberately does NOT re-read the open file (an autosave-less draft may hold hours of work),
+       so a reload restored the draft and left `_cleanState` null: an untouched open file read as
+       unsaved work — the dirty dot, the beforeunload warning and `workflow_current`'s `state` all
+       said "edited". Keeping the baseline beside the draft answers the truth after the reload:
+       still equal to it → opened, moved on since → edited. */
+    const CLEAN_KEY = 'crawler_clean_state';
+
+    function rememberClean() {
+        try {
+            if (typeof canvas._cleanState === 'string') localStorage.setItem(CLEAN_KEY, canvas._cleanState);
+        } catch (e) {
+            /* storage refused: the reload falls back to treating the draft as unsaved work */
+        }
+    }
+
+    /* A canvas with no file has no saved baseline: whatever it holds is unsaved work (or, for an
+       empty one, the new canvas). Used by 载入画布's detach and by a remembered file that is gone. */
+    function dropClean() {
+        try {
+            localStorage.removeItem(CLEAN_KEY);
+        } catch (e) {
+            /* nothing to drop */
+        }
+        canvas._cleanState = null;
+        canvas._refreshDirty();
+    }
+
+    /* The draft on screen came back from localStorage; `currentFile` says which saved file it
+       belongs to. Only that file can be its baseline, so a named-and-identified canvas adopts the
+       stored one and recomputes the flag from it. */
+    function recallClean() {
+        if (!workflow.currentFile || typeof canvas._cleanState === 'string') return;
+        let clean = null;
+        try {
+            clean = localStorage.getItem(CLEAN_KEY);
+        } catch (e) {
+            clean = null;
+        }
+        if (!clean) return;
+        canvas._cleanState = clean;
+        canvas._refreshDirty();
+    }
+
     function wrap(target, name, after) {
         const original = target[name];
         if (typeof original !== 'function') return;
@@ -95,15 +141,24 @@
     }
 
     wrap(canvas, 'saveState', () => workflow.scheduleActiveReport());
-    wrap(canvas, 'markSaved', () => workflow.reportActive());
+    wrap(canvas, 'markSaved', () => {
+        rememberClean();
+        workflow.reportActive();
+    });
     wrap(canvas, '_notifyOutlineActive', () => workflow.scheduleActiveReport());
     wrap(workflow, '_persistOpenFile', () => workflow.scheduleActiveReport());
-    wrap(workflow, 'forgetOpenFile', () => workflow.reportActive());
-    /* reloadOpenFile is async: the report must wait for the file to land. */
+    wrap(workflow, 'forgetOpenFile', () => {
+        dropClean();
+        workflow.reportActive();
+    });
+    /* reloadOpenFile is async: the report must wait for the file to land. The baseline is recalled
+       BEFORE the report, so the record says "opened" for an untouched file instead of "edited" —
+       which is the answer the assistant gives the user. */
     const reload = workflow.reloadOpenFile;
     if (typeof reload === 'function') {
         workflow.reloadOpenFile = async function () {
             const out = await reload.apply(this, arguments);
+            recallClean();
             workflow.reportActive();
             return out;
         };

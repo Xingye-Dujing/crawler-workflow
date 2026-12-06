@@ -226,6 +226,10 @@ Math.random = () => 0.5;
 function freshWorld() {
     resetWorld(sandbox);
     sandbox.localStorage.removeItem('crawler_canvas');
+    /* The remembered file and the clean baseline belong to the draft just wiped: a scenario that
+       inherits them would start on a canvas claiming to be a saved, untouched file. */
+    sandbox.localStorage.removeItem('crawler_open_file');
+    sandbox.localStorage.removeItem('crawler_clean_state');
     canvas.nodes = {};
     canvas.connections = [];
     canvas.selectedNode = null;
@@ -1184,6 +1188,65 @@ freshWorld();
 sandbox.localStorage.removeItem('crawler_canvas');
 canvas.init();
 out.init.no_draft = { nodes: Object.keys(canvas.nodes) };
+
+/* ── init() + the clean baseline a reload must not lose ──────────────
+   A reload restores the draft from localStorage but no baseline lives in memory, and under 手动保存
+   the boot deliberately does not re-read the open file. Without the baseline markSaved stores beside
+   the draft, an untouched open file read as "edited" after every reload — the status dot lit and the
+   assistant told the user there were unsaved edits. */
+sandbox.AppSettings = { _values: { workflow_save_mode: 'manual' } };
+freshWorld();
+sandbox.localStorage.setItem('crawler_canvas', JSON.stringify(storedDraft));
+sandbox.localStorage.setItem('crawler_open_file', '已保存的流程');
+canvas.init();
+sandbox.__wf.currentFile = '已保存的流程';
+canvas.markSaved();
+const cleanBaseline = sandbox.localStorage.getItem('crawler_clean_state');
+out.clean_baseline = {
+    stored: cleanBaseline === JSON.stringify(canvas.getState()),
+    dirtyAfterMarkSaved: canvas.dirty,
+};
+/* A reload that comes back to exactly what was saved is the saved file, untouched. */
+freshWorld();
+sandbox.localStorage.setItem('crawler_canvas', JSON.stringify(storedDraft));
+sandbox.localStorage.setItem('crawler_open_file', '已保存的流程');
+sandbox.localStorage.setItem('crawler_clean_state', cleanBaseline);
+canvas.init();
+sandbox.__wf.restoreOpenFile();
+await sandbox.__wf.reloadOpenFile();
+out.clean_baseline.reload = {
+    dirty: canvas.dirty,
+    dot: doc.getElementById('dirty-indicator').textContent,
+    state: sandbox.__wf.activeState(),
+    file: sandbox.__wf.currentFile,
+};
+/* The same draft after an edit: it no longer matches the saved baseline, so it is honestly unsaved. */
+freshWorld();
+sandbox.localStorage.setItem('crawler_canvas', JSON.stringify(storedDraft));
+sandbox.localStorage.setItem('crawler_open_file', '已保存的流程');
+sandbox.localStorage.setItem(
+    'crawler_clean_state',
+    JSON.stringify({ nodes: {}, connections: [], nextId: 1, disabledTypes: [] }),
+);
+canvas.init();
+sandbox.__wf.restoreOpenFile();
+await sandbox.__wf.reloadOpenFile();
+out.clean_baseline.edited_reload = { dirty: canvas.dirty, state: sandbox.__wf.activeState() };
+/* 载入画布 detaches the file: no file means no saved baseline, so its nodes are unsaved work. */
+freshWorld();
+sandbox.localStorage.setItem('crawler_canvas', JSON.stringify(storedDraft));
+sandbox.localStorage.setItem('crawler_open_file', '已保存的流程');
+sandbox.localStorage.setItem('crawler_clean_state', cleanBaseline);
+canvas.init();
+sandbox.__wf.currentFile = '已保存的流程';
+canvas.markSaved();
+sandbox.__wf.forgetOpenFile();
+out.clean_baseline.forgotten = {
+    dirty: canvas.dirty,
+    state: sandbox.__wf.activeState(),
+    baselineGone: sandbox.localStorage.getItem('crawler_clean_state') === null,
+    file: sandbox.__wf.currentFile,
+};
 
 /* ── misc lookups ──────────────────────────────────────────────────── */
 freshWorld();
