@@ -113,8 +113,12 @@ def create_blueprint(manager):
             conversation_id=str(payload.get('conversation_id') or ''),
             # An empty list means "let the model choose from the skill index".
             skills=[str(item) for item in (payload.get('skills') or []) if str(item).strip()],
-            provider=str(payload.get('provider') or ''),
-            model=resolve_model(str(payload.get('provider') or ''), str(payload.get('model') or '')),
+            provider='' if str(payload.get('runtime') or '').strip() else str(payload.get('provider') or ''),
+            model=(
+                str(payload.get('model') or '')
+                if str(payload.get('runtime') or '').strip()
+                else resolve_model(str(payload.get('provider') or ''), str(payload.get('model') or ''))
+            ),
             api_key=provider_key(),
             context_payload=context,
             # Read the switches, never compare them: the panel sends real booleans, an older client
@@ -122,6 +126,8 @@ def create_blueprint(manager):
             thinking=as_bool(payload.get('thinking')),
             web_search=as_bool(payload.get('web_search')),
             agent_mode=str(payload.get('agent_mode') or 'build').strip() or 'build',
+            runtime=str(payload.get('runtime') or '').strip(),
+            scope=str(payload.get('scope') or '').strip(),
         )
         workspace = manager.workspace(account())
         try:
@@ -189,6 +195,12 @@ def create_blueprint(manager):
     def bootstrap():
         workspace = manager.workspace(account())
         data = workspace.bootstrap(account(), request.args.get('provider', ''))
+        if isinstance(data, dict):
+            from ai import agents
+
+            # The external agents a turn may run on, each with its own availability answer. The
+            # picker reads this list; it holds no second opinion about what is installed.
+            data['runtimes'] = agents.catalog()
         if isinstance(data, dict) and isinstance(data.get('conversations'), list):
             data['conversations'] = [
                 public_conversation(repair_conversation_title(workspace, row, account()))
@@ -199,6 +211,25 @@ def create_blueprint(manager):
     @blueprint.get('/providers')
     def providers():
         return jsonify({'ok': True, 'providers': manager.workspace(account()).providers()})
+
+    @blueprint.get('/runtimes')
+    def runtimes():
+        from ai import agents
+
+        fresh = str(request.args.get('fresh') or '') in ('1', 'true')
+        return jsonify({'ok': True, 'runtimes': agents.catalog(fresh=fresh)})
+
+    @blueprint.get('/runtimes/<runtime_id>/models')
+    def runtime_models(runtime_id):
+        from ai import agents
+        from ai_host.harness.factory import runtime_root
+
+        try:
+            spec = agents.get(runtime_id)
+            found = agents.models(spec=spec, cwd=runtime_root(account()))
+            return jsonify({'ok': True, 'runtime': spec.id, **found})
+        except HostError as exc:
+            return jsonify({**exc.as_dict(), 'runtime': runtime_id}), 200
 
     @blueprint.get('/providers/<provider_id>/models')
     def provider_models(provider_id):
@@ -261,7 +292,14 @@ def create_blueprint(manager):
         # without settling is repaired here, when the reader asks for the transcript again.
         if not workspace.store.active_turn(conversation_id, account()):
             workspace.store.settle_streams(conversation_id)
-        messages = workspace.store.list_messages(conversation_id)
+        # A long transcript is read in pages: `limit` keeps the latest one and `before` names the
+        # oldest row the reader already holds, so a row written mid-read cannot shift the next page.
+        limit = _int_arg(request.args.get('limit'), 0, 0, 500)
+        before = _int_arg(request.args.get('before'), 0, 0, 2**31)
+        messages = workspace.store.list_messages(conversation_id, limit=limit, before_seq=before)
+        has_earlier = bool(messages) and bool(
+            workspace.store.list_messages(conversation_id, limit=1, before_seq=int(messages[0].get('seq') or 0))
+        )
         from ai import dataset_access
 
         return jsonify(
@@ -269,6 +307,7 @@ def create_blueprint(manager):
                 'ok': True,
                 'conversation': public_conversation(row),
                 'messages': messages,
+                'has_earlier': has_earlier,
                 'pending_questions': pending_questions(workspace, conversation_id, account()),
                 'turns': list(reversed(workspace.store.list_turns(conversation_id, account(), limit=200))),
                 'active_turn': workspace.store.active_turn(conversation_id, account()),
@@ -435,6 +474,9 @@ def create_blueprint(manager):
         data = manager.workspace(account()).store.export_conversation(conversation_id, account(), fmt)
         if fmt == 'md':
             return Response(data, mimetype='text/markdown')
+        if fmt == 'html':
+            # A static page the reader can keep, open offline or print; it never calls back.
+            return Response(data, mimetype='text/html')
         return jsonify({'ok': True, 'data': data})
 
     @blueprint.post('/context')

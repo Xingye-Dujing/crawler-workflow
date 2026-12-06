@@ -24,3 +24,7 @@ class ChatRequest:
     web_search: bool = False
     #: ``build`` is the only mode: every turn may read and write. Anything else is refused by name.
     agent_mode: str = 'build'
+    #: An external agent (``opencode``, ``codebuddy``) runs this turn instead of a provider/model.
+    #: ``scope`` is the owner's pre-turn permission choice (``read``/``project``/``full``).
+    runtime: str = ''
+    scope: str = ''

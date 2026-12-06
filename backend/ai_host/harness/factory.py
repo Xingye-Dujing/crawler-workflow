@@ -17,12 +17,15 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import os
 import sqlite3
 import threading
 from dataclasses import replace
 from pathlib import Path
 
+from ai import agents
 from ai import skills as product_skills
+from ai.errors import AIError
 from ai.providers import registry
 from langgraph.checkpoint.sqlite import SqliteSaver
 from runtime import paths
@@ -32,6 +35,7 @@ from ai_host.harness import control, memory_files, plugins
 from ai_host.harness import skills as skill_files
 from ai_host.harness.errors import HarnessError
 from ai_host.harness.graph import build as build_graph
+from ai_host.harness.graph import build_runtime
 from ai_host.harness.guidance import GuidanceMiddleware
 from ai_host.harness.models import build as build_model
 from ai_host.harness.policy import HarnessPolicy
@@ -124,6 +128,154 @@ def _key_mark(api_key: str) -> str:
     return hashlib.sha256(str(api_key or '').encode('utf-8')).hexdigest()[:16]
 
 
+# ─── external agents ───
+
+
+def runtime_root(account: str) -> str:
+    """Where a runtime starts: the open project, else the account's own data folder.
+
+    The project is the canonical state (a ``.cixi/`` folder the user may hand to someone else), so a
+    delegated agent reads and writes the same files the canvas edits. A shell also starts here.
+    """
+    root = ''
+    with contextlib.suppress(Exception):
+        from services.projects.store import active_root
+
+        root = str(active_root() or '')
+    if root and os.path.isdir(root):
+        return os.path.abspath(root)
+    return os.path.abspath(str(paths.for_account(account).data_dir))
+
+
+def _mcp_url() -> str:
+    """The loopback MCP endpoint the external agent calls; no child Python, so packaging is safe."""
+    port = int(str(os.environ.get('PORT') or '5000'))
+    return f'http://127.0.0.1:{port}/api/mcp'
+
+
+def _mcp_server(turn_id: str) -> dict:
+    headers = [
+        {'name': 'X-Cixi-Turn', 'value': str(turn_id or '')},
+        # The external agent gets the read half of the surface. A write it may not perform is
+        # refused by name, and the built-in assistant keeps the consent flow for real changes.
+        {'name': 'X-Cixi-Profile', 'value': 'read'},
+    ]
+    token = str(os.environ.get('CIXI_MCP_TOKEN') or '')
+    if token:
+        headers.append({'name': 'Authorization', 'value': f'Bearer {token}'})
+    return {'type': 'http', 'name': 'caixihui', 'url': _mcp_url(), 'headers': headers}
+
+
+def _history(store, conversation_id: str, limit: int = 14, chars: int = 8000) -> str:
+    """A compact transcript for a runtime that has no session of its own yet (a branch, a lost one).
+
+    Only the previous turns: the current message is sent as the prompt. Capped, because a long
+    conversation must not turn one prompt into a whole-context replay.
+    """
+    if not conversation_id:
+        return ''
+    from ai_host.store._compat import message_text
+
+    rows = store.list_messages(conversation_id)[-limit:]
+    lines: list[str] = []
+    for row in rows:
+        role = str(row.get('role') or '')
+        if role not in ('user', 'assistant'):
+            continue
+        text = message_text(row).strip()
+        if not text:
+            continue
+        lines.append(f'{"用户" if role == "user" else "助手"}：{text[:1200]}')
+    if len(lines) <= 1:
+        return ''
+    body = '\n\n'.join(lines[:-1])
+    return f'## 之前的对话（本次继续）\n\n{body[-chars:]}'
+
+
+def _runtime_service(
+    *,
+    account: str,
+    conversation_id: str,
+    runtime: str,
+    scope: str,
+    model: str,
+    title: str,
+    agent_mode: str,
+    bind_account=None,
+    lang: str = '',
+) -> HarnessService:
+    """One external-agent turn: the same service, with a one-node graph instead of the deep agent."""
+    from core.config import Config
+
+    from i18n import t
+
+    try:
+        spec = agents.get(runtime)
+    except AIError as exc:
+        raise HarnessError(exc.localized(), kind='refused', key=exc.key, status=400) from exc
+    if spec.local_only and Config.CLOUD_MODE:
+        raise HarnessError(
+            t('ai.runtimeCloud', runtime=spec.id),
+            kind='refused',
+            key='ai.runtimeCloud',
+            status=403,
+        )
+    path = agents.registry.resolve(spec)
+    if not path:
+        raise HarnessError(
+            t('ai.runtimeMissing', runtime=spec.command, env=spec.env_bin),
+            kind='refused',
+            key='ai.runtimeMissing',
+            status=409,
+        )
+    store = store_for(account)
+    key = str(account or 'default')
+    scope = 'read' if agent_mode == 'plan' else (str(scope or 'read') if scope in agents.SCOPES else 'read')
+    session_id = store.last_runtime_session(conversation_id, account, spec.id) if conversation_id else ''
+    cancel_event = threading.Event()
+    cwd = runtime_root(key)
+
+    def events_for(content, turn_id, cancel):
+        prompt = agents.prompt.blocks(content)
+        if not prompt:
+            raise AIError('ai.runtimeEmptyPrompt', kind='bad_request')
+        if not session_id:
+            history = _history(store, conversation_id)
+            if history:
+                prompt.insert(0, {'type': 'text', 'text': history + '\n\n---\n'})
+        yield from agents.run(
+            spec=spec,
+            scope=scope,
+            cwd=cwd,
+            prompt=prompt,
+            model=model,
+            session_id=session_id,
+            mcp=[_mcp_server(turn_id)],
+            turn_id=turn_id,
+            cancel=cancel,
+            on_session=lambda sid: store.set_turn_runtime_session(turn_id, sid),
+        )
+
+    graph = build_runtime(
+        events_for=events_for,
+        cancel_event=cancel_event,
+        checkpointer=_checkpointer(key),
+    )
+    return HarnessService(
+        store,
+        graph,
+        account=account,
+        conversation_id=conversation_id,
+        provider=spec.id,
+        model=model,
+        title=title,
+        agent_mode=agent_mode,
+        bind_account=bind_account,
+        lang=lang,
+        cancel_event=cancel_event,
+    )
+
+
 def _graph(
     account: str,
     provider_id: str,
@@ -196,6 +348,8 @@ def service(
     conversation_id: str = '',
     provider_id: str = '',
     model: str = '',
+    runtime: str = '',
+    scope: str = '',
     api_key: str = '',
     title: str = '',
     model_factory=None,
@@ -211,7 +365,22 @@ def service(
     at all; ``None`` (a resume or a retry, which carry no switch) leaves the configured policy alone.
     A provider/model that does not declare ``thinking`` is refused BY NAME — a turn that quietly
     answered without it would claim a model behaviour it never had.
+
+    ``runtime`` selects an external agent instead of a provider: the model, the tools and the loop
+    belong to that CLI, and only the surface (events, transcript, artifacts) stays this product's.
     """
+    if runtime:
+        return _runtime_service(
+            account=account,
+            conversation_id=conversation_id,
+            runtime=runtime,
+            scope=scope,
+            model=model,
+            title=title,
+            agent_mode=agent_mode,
+            bind_account=bind_account,
+            lang=lang,
+        )
     policy = HarnessPolicy.load()
     if thinking is True:
         if provider_id:

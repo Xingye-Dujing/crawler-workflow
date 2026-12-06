@@ -82,6 +82,9 @@ export type Conversation = {
   provider?: string
   model?: string
   mode?: string
+  /** The external agent this conversation runs on, and the scope it was last sent with. */
+  runtime?: string
+  scope?: string
 }
 
 /** One `@` reference the composer carries into the next turn. */

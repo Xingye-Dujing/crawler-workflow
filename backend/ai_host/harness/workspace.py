@@ -14,6 +14,8 @@ from __future__ import annotations
 import threading
 import weakref
 
+from ai.agents.registry import RUNTIMES as _RUNTIMES
+
 from ai_host.harness.errors import HarnessError
 from ai_host.harness.reads import WorkspaceReads
 
@@ -33,6 +35,17 @@ WEB_SEARCH_DIRECTIVE = (
 #: request that owns the runner, which is the moment the turn stops being driven.
 _ACTIVE: weakref.WeakValueDictionary[str, object] = weakref.WeakValueDictionary()
 _ACTIVE_LOCK = threading.RLock()
+
+#: The external agents a conversation may run on (``ai/agents/registry.py`` is the declaration).
+_RUNTIME_IDS = frozenset(_RUNTIMES)
+
+
+def _runtime_options(row: dict) -> dict:
+    """``{runtime, scope}`` for a conversation whose provider column names an external agent."""
+    provider = str((row or {}).get('provider') or '')
+    if provider not in _RUNTIME_IDS:
+        return {}
+    return {'runtime': provider, 'scope': str((row or {}).get('scope') or '')}
 
 
 def _track(conversation_id: str, service) -> None:
@@ -133,9 +146,35 @@ class HarnessWorkspace(WorkspaceReads):
 
         raise HarnessError(t('ai.keyMissing'), kind='refused', key='ai.keyMissing')
 
+    def _refuse_cooling(self, provider_id: str) -> None:
+        """A provider that failed repeatedly answers one sentence instead of another failed turn.
+
+        The transport already retries inside one request; this is the state across turns, so the
+        reader is not made to discover the same outage once per message.
+        """
+        from ai.providers import circuit
+
+        from i18n import t
+
+        left = circuit.remaining(circuit.scope(self._account, str(provider_id or '')))
+        if left <= 0:
+            return
+        seconds = int(left) + (1 if left % 1 else 0)
+        raise HarnessError(
+            t('ai.providerCoolingDown', seconds=seconds),
+            kind='refused',
+            key='ai.providerCoolingDown',
+            status=429,
+            detail=seconds,
+        )
+
     def ask(self, request):
         payload = getattr(request, 'context_payload', None) or {}
-        self._require_key(str(getattr(request, 'provider', '') or ''), str(getattr(request, 'api_key', '') or ''))
+        runtime = str(getattr(request, 'runtime', '') or '')
+        provider_id = str(getattr(request, 'provider', '') or '')
+        if not runtime:
+            self._require_key(provider_id, str(getattr(request, 'api_key', '') or ''))
+            self._refuse_cooling(provider_id)
         mode = str(getattr(request, 'agent_mode', '') or 'build').strip().lower()
         if mode not in ('build', 'plan'):
             from i18n import t
@@ -146,17 +185,23 @@ class HarnessWorkspace(WorkspaceReads):
                 key='ai.agentModeUnsupported',
                 detail=mode,
             )
-        pinned = self._pinned_skills(getattr(request, 'skills', None))
-        service = self._service(
-            conversation_id=str(getattr(request, 'conversation_id', '') or ''),
-            provider_id=str(getattr(request, 'provider', '') or ''),
-            model=str(getattr(request, 'model', '') or ''),
-            api_key=str(getattr(request, 'api_key', '') or ''),
-            thinking=bool(getattr(request, 'thinking', False)),
-            agent_mode=mode,
-        )
+        # A native skill is this product's teaching text for ITS model; the runtime has its own
+        # skills and its own prompt, so pinning one here would inject a second opinion.
+        pinned = [] if runtime else self._pinned_skills(getattr(request, 'skills', None))
+        options = {
+            'conversation_id': str(getattr(request, 'conversation_id', '') or ''),
+            'provider_id': '' if runtime else str(getattr(request, 'provider', '') or ''),
+            'model': str(getattr(request, 'model', '') or ''),
+            'api_key': str(getattr(request, 'api_key', '') or ''),
+            'thinking': bool(getattr(request, 'thinking', False)),
+            'agent_mode': mode,
+        }
+        if runtime:
+            options['runtime'] = runtime
+            options['scope'] = str(getattr(request, 'scope', '') or '')
+        service = self._service(**options)
         text = str(getattr(request, 'text', '') or '')
-        if bool(getattr(request, 'web_search', False)):
+        if not runtime and bool(getattr(request, 'web_search', False)):
             text = f'{WEB_SEARCH_DIRECTIVE}\n\n---\n\n{text}'
         block = self._reference_block(payload.get('references'))
         if block:
@@ -174,6 +219,11 @@ class HarnessWorkspace(WorkspaceReads):
             tool_context=self._tool_context(request, payload),
             project=self._project_root(),
         )
+        if runtime:
+            # The picker's choice is the conversation's, so reopening it restores the same brain.
+            self._store_for_reads().set_conversation_runtime(
+                service.conversation_id, self._account, runtime, options.get('scope') or ''
+            )
         _track(service.conversation_id, service)
         return events
 
@@ -223,20 +273,26 @@ class HarnessWorkspace(WorkspaceReads):
             raise HarnessError(t('ai.branchUnknown'), key='ai.branchUnknown', status=404)
         service = self._service(
             conversation_id=str(conversation_id or ''),
-            provider_id=str(row.get('provider') or ''),
+            provider_id='' if str(row.get('provider') or '') in _RUNTIME_IDS else str(row.get('provider') or ''),
             model=str(row.get('model') or ''),
+            **_runtime_options(row),
         )
         return service.branch(str(message_id or ''))
 
     def answer(self, conversation_id, call_id, answers, *, custom: str = '', api_key: str = '', **_kwargs):
         row = self._store_for_reads().get_conversation(str(conversation_id or ''), self._account) or {}
-        self._require_key(str(row.get('provider') or ''), str(api_key or ''))
+        provider_id = str(row.get('provider') or '')
+        runtime = provider_id if provider_id in _RUNTIME_IDS else ''
+        if not runtime:
+            self._require_key(provider_id, str(api_key or ''))
+            self._refuse_cooling(provider_id)
         service = self._service(
             conversation_id=str(conversation_id or ''),
-            provider_id=str(row.get('provider') or ''),
+            provider_id='' if runtime else str(row.get('provider') or ''),
             model=str(row.get('model') or ''),
             api_key=str(api_key or ''),
             agent_mode=str(row.get('mode') or 'build'),
+            **_runtime_options(row),
         )
         value = _answer_value(answers, str(custom or ''), str(call_id or ''))
         events = service.answer(str(call_id or ''), value)
@@ -315,15 +371,27 @@ class HarnessWorkspace(WorkspaceReads):
 
             return _empty()
         origin = store.get_turn(str(last.get('turn_id') or ''), account or self._account) or {}
-        self._require_key(str(origin.get('provider') or ''), str(api_key or ''))
+        provider_id = str(origin.get('provider') or '')
+        from ai.agents import RUNTIMES
+
+        runtime = provider_id if provider_id in RUNTIMES else ''
+        if not runtime:
+            self._require_key(provider_id, str(api_key or ''))
+            self._refuse_cooling(provider_id)
         conversation = store.get_conversation(str(conversation_id or ''), account or self._account) or {}
-        service = self._service(
-            conversation_id=conversation_id,
-            provider_id=str(origin.get('provider') or ''),
-            model=str(origin.get('model') or ''),
-            api_key=api_key,
-            agent_mode=str(conversation.get('mode') or 'build'),
-        )
+        options = {
+            'conversation_id': conversation_id,
+            'provider_id': '' if runtime else provider_id,
+            'model': str(origin.get('model') or ''),
+            'api_key': api_key,
+            'agent_mode': str(conversation.get('mode') or 'build'),
+        }
+        if runtime:
+            # A retry is a new turn on the same runtime: the CLI keeps its own session, and the
+            # owner's scope is the one the conversation was last sent with.
+            options['runtime'] = runtime
+            options['scope'] = str(conversation.get('scope') or '')
+        service = self._service(**options)
         events = service.retry_turn(message_text(last))
         _track(service.conversation_id, service)
         return events

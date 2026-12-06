@@ -74,6 +74,7 @@ class HarnessService:
         agent_mode: str = 'build',
         bind_account=None,
         lang: str = '',
+        cancel_event=None,
     ):
         self.store = store
         self.graph = graph
@@ -86,6 +87,9 @@ class HarnessService:
         self.max_tool_result_chars = int(max_tool_result_chars or 0)
         self.context_window = int(context_window or 0)
         self.agent_mode = 'plan' if str(agent_mode or '').strip().lower() == 'plan' else 'build'
+        #: An external-agent turn blocks inside its node; Stop has to reach the child, not just the
+        #: generator, so the event travels from here to the runtime's read loop.
+        self.cancel_event = cancel_event
         #: A turn is driven on its own thread; that thread does not inherit the request's account
         #: or language, so whoever starts it passes the host's binder here.
         self._bind_account = bind_account
@@ -102,6 +106,7 @@ class HarnessService:
             guidance=(self.store, projector.turn_id),
             turn_id=projector.turn_id,
             tool_context=tool_context,
+            cancel_event=self.cancel_event,
         )
 
     @property
@@ -216,6 +221,11 @@ class HarnessService:
             workspace_group=str(source.get('workspace_group') or ''),
             workspace_label=str(source.get('workspace_label') or ''),
         )
+        # A branch of an external-agent conversation keeps the same brain: its provider column names
+        # the runtime, and the scope the owner last chose.
+        self.store.set_conversation_runtime(
+            new['id'], self.account, str(source.get('runtime') or ''), str(source.get('scope') or '')
+        )
         turns: dict[str, str] = {}
         prefix = rows[:cut]
         for row in prefix:
@@ -308,9 +318,16 @@ class HarnessService:
             runner = self.runner
         return str(getattr(runner, 'turn_id', '') or '') == str(turn.get('id') or '')
 
+    def _note_circuit(self, event) -> None:
+        """A finished turn tells the provider circuit what the next turn should assume."""
+        from ai.providers import circuit
+
+        circuit.note_event(self.account, self.provider, event)
+
     def _drive(self, events, projector: Projector) -> None:
         try:
             for event in events:
+                self._note_circuit(event)
                 self._record(event, projector)
         except Exception as exc:
             # A turn that dies without a terminal event would stay `streaming` until a reader

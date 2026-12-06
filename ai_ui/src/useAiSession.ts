@@ -36,6 +36,19 @@ export type Provider = {
   models?: { id: string; label?: string; label_key?: string; capabilities?: string[] }[]
 }
 
+export type Runtime = {
+  id: string
+  label_key?: string
+  notes_key?: string
+  available?: boolean
+  version?: string
+  path?: string
+  why_not_key?: string
+  why_not_text?: string
+  local_available?: boolean
+  scopes?: string[]
+}
+
 export type Skill = { id: string; name?: string; name_key?: string; description?: string; local_only?: boolean }
 
 /** A decision the server is waiting on: the durable card plus what the tray needs. */
@@ -64,6 +77,8 @@ export function thinkingCapable(provider: Provider | undefined, model: string): 
 
 export type Bootstrap = {
   providers?: Provider[]
+  /** External agents a turn may run on; each carries its own availability answer. */
+  runtimes?: Runtime[]
   default_provider?: string
   skills?: Skill[]
   tools?: { name: string; description?: string }[]
@@ -84,6 +99,9 @@ type ComposerConfig = {
   search: boolean
   localOnly: boolean
   mode: 'build' | 'plan'
+  /** An external agent (opencode/codebuddy) runs the turn; ``scope`` is the owner's permission. */
+  runtime: string
+  scope: string
 }
 
 type ConversationPayload = {
@@ -133,8 +151,17 @@ export function useAiSession() {
       search: prefs.search,
       localOnly: prefs.localOnly,
       mode: 'build',
+      runtime: prefs.runtime,
+      scope: prefs.runtimeScope || 'read',
     }
   })
+  /** The chosen runtime's own model list, asked once per pick (it starts the CLI to read it). */
+  const [runtimeModels, setRuntimeModels] = useState<{
+    runtime: string
+    models: { id: string; label?: string }[]
+    current?: string
+    error?: string
+  } | null>(null)
 
   const activeRef = useRef('')
   const itemsRef = useRef<Item[]>([])
@@ -238,6 +265,35 @@ export function useAiSession() {
       // an unavailable daemon keeps the catalog row; the send names the failure
     }
   }, [])
+
+  /** The runtime's model list: one short ACP session, because the CLI is the only source of it. */
+  const loadRuntimeModels = useCallback(async (runtimeId: string) => {
+    if (!runtimeId) {
+      setRuntimeModels(null)
+      return
+    }
+    setRuntimeModels({ runtime: runtimeId, models: [] })
+    try {
+      const payload = await json<{
+        ok?: boolean
+        models?: { id: string; label?: string }[]
+        current?: string
+        error?: string
+      }>(`/runtimes/${encodeURIComponent(runtimeId)}/models`)
+      setRuntimeModels({
+        runtime: runtimeId,
+        models: payload.models || [],
+        current: payload.current || '',
+        error: payload.ok === false ? String(payload.error || '') : '',
+      })
+    } catch (failure) {
+      setRuntimeModels({ runtime: runtimeId, models: [], error: (failure as Error).message })
+    }
+  }, [])
+
+  useEffect(() => {
+    if (config.runtime) void loadRuntimeModels(config.runtime)
+  }, [config.runtime, loadRuntimeModels])
 
   const applyStream = useCallback(
     (id: string) => (event: WireEvent) => {
@@ -346,6 +402,12 @@ export function useAiSession() {
         setConfig((previous) => ({
           ...previous,
           mode: conversation.mode === 'plan' ? 'plan' : 'build',
+          // The conversation's brain follows the conversation: a runtime transcript reopened on a
+          // provider picker would otherwise answer with the wrong model on the next message.
+          runtime: conversation.runtime || '',
+          scope: conversation.scope || previous.scope || 'read',
+          provider: conversation.runtime ? '' : previous.provider || loadPrefs().provider,
+          model: conversation.runtime ? conversation.model || '' : previous.model,
         }))
         setConversations((previous) => {
           const rest = previous.filter((row) => row.id !== id)
@@ -628,17 +690,20 @@ export function useAiSession() {
       }
       const prefs = loadPrefs()
       const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
-      if (config.localOnly && provider && !provider.local_only) {
-        setError(t('ai.localOnlyBlocked'))
-        return false
-      }
-      if (provider?.requires_key && !prefs.keys[config.provider]) {
-        setError(t('ai.keyMissing'))
-        return false
-      }
-      if (!config.model) {
-        setError(t('ai.modelMissing'))
-        return false
+      const runtime = String(config.runtime || '')
+      if (!runtime) {
+        if (config.localOnly && provider && !provider.local_only) {
+          setError(t('ai.localOnlyBlocked'))
+          return false
+        }
+        if (provider?.requires_key && !prefs.keys[config.provider]) {
+          setError(t('ai.keyMissing'))
+          return false
+        }
+        if (!config.model) {
+          setError(t('ai.modelMissing'))
+          return false
+        }
       }
       setQueueHold(false)
       const stamp = Date.now()
@@ -660,13 +725,15 @@ export function useAiSession() {
       const body = {
         text: trimmed,
         conversation_id: conversation,
-        provider: config.provider,
+        provider: runtime ? '' : config.provider,
         model: config.model,
+        runtime,
+        scope: runtime ? config.scope : '',
         api_key: prefs.keys[config.provider] || '',
-        thinking: config.thinking && thinkingCapable(provider, config.model),
-        web_search: config.search && (provider?.capabilities || []).includes('web_search'),
+        thinking: !runtime && config.thinking && thinkingCapable(provider, config.model),
+        web_search: !runtime && config.search && (provider?.capabilities || []).includes('web_search'),
         agent_mode: config.mode,
-        skills: config.skills,
+        skills: runtime ? [] : config.skills,
         context: quote ? { selection: quote } : {},
         references: references.map((row) => ({ kind: row.kind, id: row.id })),
         attachments: files.map((file) => file.id),
@@ -872,6 +939,8 @@ export function useAiSession() {
         thinking: next.thinking,
         search: next.search,
         localOnly: next.localOnly,
+        runtime: next.runtime,
+        runtimeScope: next.scope,
       })
       return next
     })
@@ -951,6 +1020,8 @@ export function useAiSession() {
     refreshSkills,
     setWorkspace,
     loadModels,
+    runtimeModels,
+    loadRuntimeModels,
     addReference,
     removeReference,
     clearError,

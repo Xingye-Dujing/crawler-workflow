@@ -42,7 +42,11 @@ def rpc():
     payload = _json_body()
     if payload is None:
         return _bad_body()
-    answer = mcp.handle(payload)
+    answer = mcp.handle(
+        payload,
+        turn=str(request.headers.get('X-Cixi-Turn') or ''),
+        profile=str(request.headers.get('X-Cixi-Profile') or ''),
+    )
     if answer is None:
         return ('', 202)
     if _wants_stream():

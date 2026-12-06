@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS conversations (
     skills TEXT NOT NULL DEFAULT '[]',
     mode TEXT NOT NULL DEFAULT 'build',
     project TEXT DEFAULT '',
-    workspace_dir TEXT DEFAULT '', workspace_group TEXT DEFAULT '', workspace_label TEXT DEFAULT ''
+    workspace_dir TEXT DEFAULT '', workspace_group TEXT DEFAULT '', workspace_label TEXT DEFAULT '',
+    runtime TEXT DEFAULT '', scope TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_conv_account ON conversations(account, updated_at DESC);
 CREATE TABLE IF NOT EXISTS messages (
@@ -35,7 +36,8 @@ CREATE TABLE IF NOT EXISTS turns (
     id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, account TEXT NOT NULL,
     state TEXT NOT NULL DEFAULT 'new', stop_reason TEXT DEFAULT '', error TEXT DEFAULT '',
     provider TEXT DEFAULT '', model TEXT DEFAULT '', skills TEXT NOT NULL DEFAULT '[]',
-    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+    runtime_session TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_turns_conv ON turns(conversation_id, created_at);
 CREATE TABLE IF NOT EXISTS turn_events (
@@ -166,6 +168,7 @@ class BaseMixin:
                 self.path = target
                 self._migrate_skill_lists()
                 self._ensure_conversation_columns()
+                self._ensure_turn_columns()
             return self._connection
 
     def close(self) -> None:
@@ -195,12 +198,22 @@ class BaseMixin:
             ('workspace_dir', "TEXT DEFAULT ''"),
             ('workspace_group', "TEXT DEFAULT ''"),
             ('workspace_label', "TEXT DEFAULT ''"),
+            ('runtime', "TEXT DEFAULT ''"),
+            ('scope', "TEXT DEFAULT ''"),
         )
         columns = self._columns('conversations')
         with self._lock:
             for name, declaration in wanted:
                 if name not in columns:
                     self._db.execute(f'ALTER TABLE conversations ADD COLUMN {name} {declaration}')
+            self._db.commit()
+
+    def _ensure_turn_columns(self) -> None:
+        """The external-agent session id, added when a turn could run on a runtime."""
+        columns = self._columns('turns')
+        with self._lock:
+            if 'runtime_session' not in columns:
+                self._db.execute("ALTER TABLE turns ADD COLUMN runtime_session TEXT NOT NULL DEFAULT ''")
             self._db.commit()
 
     def _migrate_skill_lists(self) -> None:

@@ -132,6 +132,14 @@
   另一层（目前没有需求）。读写边界用 `cixi project policy` / `policy_write`，面板的文件面板也有入口。
 - **宿主实测**：五种包已生成，但没有在真实 Codex/WorkBuddy/Kimi 里安装验收；ChatGPT 网页的
   Secure MCP Tunnel 只写了步骤，未做过端到端。
+- **外部 Agent 执行一轮（决策 17）**：`ai/agents/`（ACP 客户端 + `opencode`/`codebuddy` 声明）与单节点
+  回合图已落地，`conversations.runtime/scope`、`turns.runtime_session`、只读 MCP 档与 `present_artifact`、
+  面板选择器与权限档都有。OpenCode 真机验证过流式回答、工具调用、停止与同会话复用（**只用免费模型**测）。
+  CodeBuddy CLI 已装（`npm i -g @tencent-ai/codebuddy-code`，2.189.0），但本机未登录：ACP 的 `session/new`
+  返回 `-32000 Authentication required`，需要用户在自己的终端登录一次。边界：外部 Agent 的工具面是只读
+  （写操作与审批仍归内置助手）；权限在发送前选，不能中途暂停；多账号下 MCP 仍是本机主人树；进行中的
+  外部回合不能跨重启续答。覆盖：`tests/unit/ai/test_acp_client.py`（脚本化子进程）、`test_agent_runtimes.py`、
+  `test_runtime_surface.py`。
 - **请求字段**：`references`、`thinking`、`web_search`、`agent_mode` 都已逐项消费（前两个生效，`plan` 按名
   拒绝）。assistant-ui 岛没有 Plan 开关，只发 build。
 - **技能的工具债务：已清零**。`docs_search`、`workspace_import`、`run_cmd`、7 个 `python_*` 都是产品工具；

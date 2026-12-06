@@ -167,6 +167,39 @@ def test_a_plan_mode_request_reaches_the_service():
     assert calls and calls[0]['agent_mode'] == 'plan'
 
 
+def test_a_cooling_provider_refuses_before_a_new_turn_is_built():
+    """The circuit spans turns: the same outage must not be rediscovered once per message."""
+    from ai.providers import circuit
+    from ai_host.harness.errors import HarnessError
+    from ai_host.harness.workspace import HarnessWorkspace
+
+    circuit.reset_for_tests()
+    key = circuit.scope('a1', 'ollama')
+    for _ in range(circuit.THRESHOLD):
+        circuit.record_failure(key, 'ai.rateLimit')
+    built = []
+    facade = HarnessWorkspace(
+        Legacy(), 'a1', service_factory=lambda **kwargs: built.append(kwargs) or FakeService(), store=Legacy().store
+    )
+    request = SimpleNamespace(
+        text='你好',
+        conversation_id='',
+        provider='ollama',
+        model='qwen3.5:4b',
+        api_key='k',
+        context_payload={},
+    )
+    try:
+        with pytest.raises(HarnessError) as refused:
+            facade.ask(request)
+    finally:
+        circuit.reset_for_tests()
+
+    assert refused.value.key == 'ai.providerCoolingDown'
+    assert refused.value.status == 429
+    assert built == [], 'a cooling provider must not pay for building a service'
+
+
 def test_a_turn_carries_the_open_projects_tag(tmp_path, monkeypatch):
     """The conversation a turn opens (or continues) belongs to the project that is open then."""
     from ai_host.harness.workspace import HarnessWorkspace

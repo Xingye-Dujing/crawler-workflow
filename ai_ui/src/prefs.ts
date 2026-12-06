@@ -14,6 +14,9 @@ export type Prefs = {
   scope: string
   conversation: string
   localOnly: boolean
+  /* The external agent a new turn runs on, and the permission scope the owner last chose. */
+  runtime: string
+  runtimeScope: string
   /* The dock chrome, shared with the classic panel: the same browser keeps its width and view. */
   width: number
   full: boolean
@@ -36,6 +39,8 @@ const DEFAULTS: Prefs = {
   scope: 'summary',
   conversation: '',
   localOnly: false,
+  runtime: '',
+  runtimeScope: 'read',
   width: 520,
   full: false,
   pinned: false,

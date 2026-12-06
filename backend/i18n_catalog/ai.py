@@ -215,6 +215,19 @@ ZH = {
         '需要更多请再次调用 request_dataset_access。'
     ),
     'ai.datasetEmpty': '这个数据集没有行可读。',
+    # ── external agent runtimes (a turn can run on a CLI the owner already pays for) ──
+    'ai.runtimeMissing': '找不到外部 Agent 程序“{runtime}”。请先安装，或用环境变量 {env} 指定它的完整路径。',
+    'ai.runtimeCloud': '外部 Agent 只能在本机运行；云端模式不能用“{runtime}”。',
+    'ai.runtimeUnknown': '没有这个外部 Agent：“{runtime}”。',
+    'ai.runtimeAuth': '外部 Agent 还没有登录。先在它自己的终端里登录一次，再回来发送。',
+    'ai.runtimeError': '外部 Agent 报错：{detail}',
+    'ai.runtimeTimeout': '外部 Agent 超时没有回应，已结束。{detail}',
+    'ai.runtimeExited': '外部 Agent 进程提前退出。{detail}',
+    'ai.runtimeProtocol': '外部 Agent 的协议回答不完整：{detail}',
+    'ai.runtimeRefused': '外部 Agent“{runtime}”拒绝继续这一轮。',
+    'ai.runtimeEmptyPrompt': '这一轮没有可发送的内容。',
+    'ai.runtimeUnsupported': '外部 Agent 请求了本客户端不提供的能力：{method}',
+    'ai.mcpReadOnly': '工具 {tool} 会改动数据；外部 Agent 这一轮只拿到只读工具。',
 }
 
 EN = {
@@ -470,4 +483,17 @@ EN = {
         'call request_dataset_access again if more rows are needed.'
     ),
     'ai.datasetEmpty': 'This dataset has no rows to read.',
+    # ── external agent runtimes (a turn can run on a CLI the owner already pays for) ──
+    'ai.runtimeMissing': 'The external agent “{runtime}” is not installed. Install it, or set {env} to its full path.',
+    'ai.runtimeCloud': 'External agents run on this machine only; cloud mode cannot use “{runtime}”.',
+    'ai.runtimeUnknown': 'No such external agent: “{runtime}”.',
+    'ai.runtimeAuth': 'The external agent is not signed in. Sign in once in its own terminal, then send again.',
+    'ai.runtimeError': 'The external agent failed: {detail}',
+    'ai.runtimeTimeout': 'The external agent did not answer in time and was stopped. {detail}',
+    'ai.runtimeExited': 'The external agent exited early. {detail}',
+    'ai.runtimeProtocol': 'The external agent answered an incomplete protocol message: {detail}',
+    'ai.runtimeRefused': 'The external agent “{runtime}” refused to continue this turn.',
+    'ai.runtimeEmptyPrompt': 'This turn has nothing to send.',
+    'ai.runtimeUnsupported': 'The external agent asked for a capability this client does not offer: {method}',
+    'ai.mcpReadOnly': 'The tool {tool} changes data; an external agent has read-only tools in this turn.',
 }

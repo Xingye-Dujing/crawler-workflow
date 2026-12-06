@@ -61,3 +61,47 @@ def build(
     if memory:
         kwargs['memory'] = list(memory)
     return create_deep_agent(**kwargs)
+
+
+def _last_user_content(state) -> object:
+    """The user's content of this turn, as the runtime prompt source."""
+    messages = state.get('messages') if isinstance(state, dict) else None
+    for message in reversed(list(messages or ())):
+        if isinstance(message, dict):
+            if str(message.get('role') or '') == 'user':
+                return message.get('content')
+            continue
+        if str(getattr(message, 'type', '') or '') in ('human', 'user'):
+            return getattr(message, 'content', '')
+    return ''
+
+
+def build_runtime(*, events_for, cancel_event=None, checkpointer=None):
+    """Compile the one-node graph a turn runs on when the owner picked an external agent.
+
+    The node is the runtime, not a model: it starts the CLI, prompts it and emits the product's own
+    events. Keeping it a LangGraph node (rather than a second driver) is what keeps stop, retry,
+    branch, the durable event log and the SSE reattach working unchanged.
+    """
+    from langgraph.graph import END, START, MessagesState, StateGraph
+
+    def runtime_node(state, config):
+        from langgraph.config import get_stream_writer
+
+        try:
+            writer = get_stream_writer()
+        except Exception:  # not inside a streaming run (a direct node call in a test)
+            writer = None
+        configurable = (config or {}).get('configurable') or {}
+        turn_id = str(configurable.get('turn_id') or '')
+        content = _last_user_content(state)
+        for event in events_for(content, turn_id, cancel_event):
+            if writer is not None and isinstance(event, dict):
+                writer(event)
+        return {'messages': []}
+
+    graph = StateGraph(MessagesState)
+    graph.add_node('runtime', runtime_node)
+    graph.add_edge(START, 'runtime')
+    graph.add_edge('runtime', END)
+    return graph.compile(checkpointer=checkpointer)

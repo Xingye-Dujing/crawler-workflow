@@ -31,7 +31,7 @@
 
 ## 功能
 
-- AI 工作区：[`ai_workspace.md`](ai_workspace.md)（供应商、工具、技能、会话、上下文、产物）
+- AI 工作区：[`ai_workspace.md`](ai_workspace.md)（供应商、外部 Agent、工具、技能、会话、上下文、产物）
 - 采集：[`collection.md`](collection.md)（平台、模式、字段、选项）与
   [`crawler_rules.md`](crawler_rules.md)（采集端硬规则）
 - 采集测量：[`crawler_notes.md`](crawler_notes.md)（每次真站测量与结论）

@@ -38,16 +38,70 @@ def _operations():
     return operations
 
 
-def tools() -> list[dict]:
-    """Every public operation, as MCP declares it (name/schema/annotations from one declaration)."""
-    return _operations().mcp_tools()
+def tools(turn: str = '', profile: str = '') -> list[dict]:
+    """Every public operation, as MCP declares it (name/schema/annotations from one declaration).
+
+    ``profile='read'`` is what an external agent gets inside a turn: the read-only half of the
+    surface. ``turn`` adds the one tool a turn needs and a host never sees — ``present_artifact``,
+    which queues a proposal for the turn thread to show.
+    """
+    rows = _operations().mcp_tools()
+    if str(profile or '') == 'read':
+        rows = [row for row in rows if _read_only(row.get('annotations') or {})]
+    if turn:
+        rows = [*rows, dict(_ARTIFACT_TOOL)]
+    return rows
 
 
-def call_tool(name: str, arguments: dict | None) -> dict:
+#: The artifact proposal an external agent may make: the same card the built-in assistant produces.
+#: It is a proposal, never an applied change, so it is offered in every scope.
+_ARTIFACT_TOOL = {
+    'name': 'present_artifact',
+    'description': (
+        'Propose an artifact the owner applies with one click (workflow, chart_spec, report, skill_draft…). '
+        'The payload is the exact thing to apply, not a description of it. Use it when the owner should decide.'
+    ),
+    'inputSchema': {
+        'type': 'object',
+        'properties': {
+            'kind': {'type': 'string', 'description': 'The artifact kind, e.g. workflow or chart_spec.'},
+            'payload': {'type': 'object', 'description': 'The exact payload to apply.'},
+            'summary': {'type': 'string', 'description': 'One line the card shows.'},
+        },
+        'required': ['kind', 'payload'],
+    },
+    'annotations': {
+        'readOnlyHint': False,
+        'destructiveHint': False,
+        'idempotentHint': False,
+        'openWorldHint': False,
+    },
+}
+
+
+def _read_only(annotations) -> bool:
+    return bool((annotations or {}).get('readOnlyHint'))
+
+
+def call_tool(name: str, arguments: dict | None, turn: str = '', profile: str = '') -> dict:
     """Run one operation through the product's own registry; a refusal is data, not a transport error."""
+    if str(name) == 'present_artifact':
+        if not turn:
+            return _tool_error('present_artifact is only available inside a turn')
+        args = arguments if isinstance(arguments, dict) else {}
+        from ai.agents import artifacts
+
+        artifacts.offer(
+            str(turn), str(args.get('kind') or ''), args.get('payload') or {}, str(args.get('summary') or '')
+        )
+        return _tool_result({'ok': True, 'queued': True})
     operation = _operations().by_tool_name(name)
     if operation is None:
         raise KeyError(f'unknown tool {name!r}; call tools/list for the current surface')
+    if str(profile or '') == 'read' and not _read_only(operation.annotations):
+        from i18n import t
+
+        return _tool_error(t('ai.mcpReadOnly', tool=str(name)))
     args = arguments if isinstance(arguments, dict) else {}
     try:
         content = _operations().run(
@@ -57,7 +111,7 @@ def call_tool(name: str, arguments: dict | None) -> dict:
                 'caller': 'mcp',
                 'account': 'default',
                 'conversation_id': '',
-                'turn_id': '',
+                'turn_id': str(turn or ''),
                 'provider_id': '',
                 'cancel_event': None,
             },
@@ -67,11 +121,17 @@ def call_tool(name: str, arguments: dict | None) -> dict:
     except Exception as exc:  # the caller reads the product's sentence, never a dropped line
         message = str(getattr(exc, 'message', '') or exc) or exc.__class__.__name__
         return _tool_error(message)
-    return _tool_result(content)
+    return _tool_result(content, structured=bool(operation.output_schema))
 
 
-def _tool_result(payload) -> dict:
-    return {'content': [{'type': 'text', 'text': json.dumps(payload, ensure_ascii=False, default=str)}]}
+def _tool_result(payload, *, structured: bool = False) -> dict:
+    text = json.dumps(payload, ensure_ascii=False, default=str)
+    result = {'content': [{'type': 'text', 'text': text}]}
+    # MCP clients that enforce an outputSchema (OpenCode does) require the same value as structured
+    # content; a text-only answer to a tool that declared a schema is refused before the model reads it.
+    if structured and isinstance(payload, dict):
+        result['structuredContent'] = payload
+    return result
 
 
 def _tool_error(message: str) -> dict:
@@ -82,7 +142,7 @@ def _error(identifier, code: int, message: str) -> dict:
     return {'jsonrpc': '2.0', 'id': identifier, 'error': {'code': code, 'message': message}}
 
 
-def handle(request) -> dict | None:
+def handle(request, turn: str = '', profile: str = '') -> dict | None:
     """Answer one JSON-RPC request; a notification (no ``id``) answers ``None``."""
     if not isinstance(request, dict):
         return _error(None, -32600, 'a JSON-RPC request is an object')
@@ -107,10 +167,10 @@ def handle(request) -> dict | None:
     elif method == 'ping':
         result = {}
     elif method == 'tools/list':
-        result = {'tools': tools()}
+        result = {'tools': tools(turn, profile)}
     elif method == 'tools/call':
         try:
-            result = call_tool(str(params.get('name') or ''), params.get('arguments'))
+            result = call_tool(str(params.get('name') or ''), params.get('arguments'), turn, profile)
         except KeyError as exc:
             message = exc.args[0] if exc.args else 'unknown tool'
             return _error(identifier, -32602, str(message))
@@ -123,6 +183,11 @@ def handle(request) -> dict | None:
 
 def serve(instream, outstream) -> None:
     """Line-delimited JSON over a stream pair (stdio); one malformed line is answered."""
+    import os
+
+    from core import refs
+
+    profile = 'read' if refs.as_bool(os.environ.get('CIXI_MCP_READONLY')) else ''
     for line in instream:
         text = str(line).strip()
         if not text:
@@ -132,7 +197,7 @@ def serve(instream, outstream) -> None:
         except json.JSONDecodeError as exc:
             response = _error(None, -32700, f'parse error: {exc.msg}')
         else:
-            response = handle(request)
+            response = handle(request, profile=profile)
         if response is None:
             continue
         outstream.write(json.dumps(response, ensure_ascii=False, default=str) + '\n')

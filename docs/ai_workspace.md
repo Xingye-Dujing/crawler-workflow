@@ -10,7 +10,7 @@ ai_ui/                          assistant-ui Elements 面板源码（Vite + Reac
 backend/static/ai2/             构建产物；/ai2 预览页，首页经 /assistant/island.js|css 挂进 #ai-root
 backend/static/js/ai-bridge.js  页面交给岛的宿主桥（__cixiHost）与顶栏 AI 工作区开关
 backend/api/ai_workspace.py     HTTP/SSE 表面，唯一前缀 /api/ai/ws
-backend/ai/                     领域层：providers、tools、skills、validators/previews、
+backend/ai/                     领域层：providers、agents、tools、skills、validators/previews、
                                 monitors、reference_text、workflow_draft、python 桥
 backend/ai_host/harness/        唯一 Agent 引擎适配层（LangGraph 1.2 + Deep Agents 0.7）
 backend/ai_host/store/          内联 MIT 存储，沿用 <account>/ai_workspace/ai.db（会话按项目打标，不随项目文件走）
@@ -155,6 +155,7 @@ Key 发起一轮对话，服务端从不自行花钱。
 | POST | `/conversations/<id>/workspace` · `/context` · `/export` | 绑定工作目录 / 上下文预览 / 导出 |
 | GET | `/bootstrap` · `/health` | 面板首屏 / 健康检查 |
 | GET | `/providers` · `/providers/<id>/models` · `/balance` | 目录、模型列表、余额 |
+| GET | `/runtimes` · `/runtimes/<id>/models` | 外部 Agent 目录（含未安装原因）/ 它自己的模型列表 |
 | POST | `/providers/<id>/test` | 一次最小流式往返 |
 | GET/POST | `/memories` · `/artifacts` · `/files` · `/skills` · `/plugins` · `/monitors` | 各自的列表/新增 |
 | POST | `/artifacts/preview` · `/artifacts/<id>/apply` · `/chart/preview` · `/workflow/validate` | 预览与应用 |
@@ -176,6 +177,28 @@ Key 发起一轮对话，服务端从不自行花钱。
 - `tests/unit/frontend/test_frontend_ai_js.py` + `harness_ai_workspace.mjs`：真实解码器/渲染器、chip、禁用原因。
 - `tests/unit/gates/test_agent_engine_boundary.py`：只有 `ai_host/` 可 import 引擎。
 
-## 11. 未实现
+## 11. 外部 Agent（CodeBuddy / OpenCode）
+
+一轮可以不由本产品的模型执行，而交给用户已经登录的 CLI：`opencode acp` 或 `codebuddy --acp`
+（ACP v1，nd-JSON over stdio）。**模型、工具循环和额度是它的；会话、事件流、工具卡与产物仍是我们的。**
+它仍是一条正常的 LangGraph 回合（一个节点），所以停止、重试、分支、事件续传都不变。
+
+- **声明在 `backend/ai/agents/`**：`spec.py` + `registry.py` + 一条 `opencode.py`/`codebuddy.py`；
+  站点事实（命令、参数、每档权限的启动开关）只在这两个文件里。`ai/agents/` 不 import 引擎。
+- **权限在发送前选**：`read`/`project`/`full`。**不暂停等人点**——外部 prompt 进行中不能跨重启续答，
+  暂停就等于这一轮死掉；需要逐次确认时它自己的权限模式（CodeBuddy 的 `--permission-mode`）与回合答复
+  共同生效。`project` 只允许改项目目录内的文件，执行命令仍拒绝；`full` 才放开。
+- **工具面**：`session/new` 带本机 MCP（`http://127.0.0.1:<PORT>/api/mcp`，请求头
+  `X-Cixi-Profile: read` + `X-Cixi-Turn`）。它只拿到只读操作，外加 `present_artifact`——
+  产物仍由面板“应用”才落库。写操作与审批继续归内置助手。
+- **会话**：ACP 的 session id 记在 `turns.runtime_session`；下一轮 `session/load` 复用（失败则新会话，
+  并把最近对话作为前缀文本）。它自己的 transcript 不是本产品历史的权威。
+- **拒绝按名**：未安装（带 `CIXI_OPENCODE_BIN`/`CIXI_CODEBUDDY_BIN` 与安装提示）、未登录
+  （`ai.runtimeAuth`，去它自己的终端登录一次）、云端（`ai.runtimeCloud`）、超时、协议错误。
+  不读取、不复制任何凭证。
+- **测试**：`tests/unit/ai/test_acp_client.py` 用脚本化子进程覆盖流式/权限/取消/认证；真机只验证
+  “能跑通”，并且**只用免费模型**（`opencode/*-free`）。
+
+## 12. 未实现
 
 语音输入输出、OCR、后台常驻智能体、代码插件沙箱、每轮联网搜索开关。以上能力未声明，不在代码中假装存在。

@@ -121,6 +121,7 @@ class HarnessRunner:
         guidance=None,
         turn_id: str = '',
         tool_context: dict | None = None,
+        cancel_event=None,
     ):
         self.graph = graph
         self.guidance = guidance
@@ -130,8 +131,10 @@ class HarnessRunner:
         self.read_only = bool(read_only)
         self.thread_id = str(thread_id)
         self.tool_context = dict(tool_context or {})
+        self._cancel = cancel_event
         self._pending: dict[str, dict] = {}
         self._stopped = False
+        self._usage = {'prompt': 0, 'completion': 0, 'cached': 0, 'reasoning': 0}
         #: The model's tool-call id of the control tool it just called. The interrupt names its own
         #: pending call, so this is what lets ONE card carry both ids: the block keeps this id (the
         #: id its tool_result arrives under) and remembers the pending one for the answer.
@@ -139,11 +142,18 @@ class HarnessRunner:
 
     @property
     def config(self) -> dict:
-        return {'configurable': {'thread_id': self.thread_id}}
+        return {'configurable': {'thread_id': self.thread_id, 'turn_id': self.turn_id}}
 
     def stop(self) -> None:
-        """Ask the current stream to end at the next chunk. LangGraph has no hard cancel."""
+        """Ask the current stream to end at the next chunk. LangGraph has no hard cancel.
+
+        A runtime turn blocks inside its node while the CLI streams, so the flag alone would not be
+        seen until the prompt ended. The event is what the node's loop polls, and the runtime then
+        cancels the prompt before closing the child.
+        """
         self._stopped = True
+        if self._cancel is not None:
+            self._cancel.set()
 
     def ask(self, text: str, attachments: list | None = None, pinned: list[tuple[str, str]] | None = None):
         content = str(text or '')

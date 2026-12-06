@@ -29,6 +29,7 @@ from .library import LibraryMixin
 from .memory import MemoryMixin
 from .monitors import MonitorMixin
 from .recipes import RecipeMixin
+from .runtime import RuntimeMixin
 from .steps import StepsMixin
 from .transcript import TranscriptMixin
 from .usage import UsageMixin
@@ -45,5 +46,6 @@ class Store(
     LibraryMixin,
     MonitorMixin,
     RecipeMixin,
+    RuntimeMixin,
 ):
     """One SQLite file: transcript, memory, usage, artifacts, monitors, files, scripts, recipes."""

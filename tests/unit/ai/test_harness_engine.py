@@ -155,6 +155,8 @@ def test_a_tool_message_is_not_also_emitted_as_assistant_text():
     runner.graph = Graph()
     runner.max_tool_result_chars = 0
     runner._stopped = False
+    runner._cancel = None
+    runner.turn_id = ''
     runner.thread_id = 't1'
 
     assert list(runner._stream({})) == [{'type': 'done'}]

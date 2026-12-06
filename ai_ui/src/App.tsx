@@ -74,6 +74,12 @@ function providerName(provider: Provider): string {
   return has(key) ? t(key) : provider.id
 }
 
+function runtimeName(runtime: { id: string; label_key?: string }): string {
+  if (runtime.label_key && has(runtime.label_key)) return t(runtime.label_key)
+  const key = `ai.runtime.${runtime.id}`
+  return has(key) ? t(key) : runtime.id
+}
+
 export default function App() {
   const session = useAiSession()
   const monitors = useMonitors(session)
@@ -161,9 +167,16 @@ export default function App() {
 
   const active = session.conversations.find((row) => row.id === session.activeId)
   const provider = session.bootstrap?.providers?.find((row) => row.id === session.config.provider)
+  const runtimeRow = session.bootstrap?.runtimes?.find((row) => row.id === session.config.runtime)
   const model = provider?.models?.find((row) => row.id === session.config.model)
-  const modelLabel = model?.label || model?.id || session.config.model || '—'
-  const needsKey = Boolean(provider?.requires_key) && !loadPrefs().keys[session.config.provider]
+  const runtimeModel = session.runtimeModels?.runtime === session.config.runtime
+    ? session.runtimeModels.models.find((row) => row.id === session.config.model)
+    : undefined
+  const modelLabel = session.config.runtime
+    ? runtimeModel?.label || session.config.model || t('ai.runtimeDefaultModel')
+    : model?.label || model?.id || session.config.model || '—'
+  const needsKey =
+    !session.config.runtime && Boolean(provider?.requires_key) && !loadPrefs().keys[session.config.provider]
 
   const openSettings = useCallback(() => setSettingsOpen(true), [])
   const openStudio = useCallback((preset: StudioPreset) => {
@@ -316,7 +329,11 @@ export default function App() {
           <button
             type="button"
             className="text-muted-foreground hover:text-foreground border-border max-w-40 truncate rounded-md border px-2 py-1 text-xs"
-            title={`${providerName(provider || ({ id: session.config.provider } as Provider))} / ${modelLabel}`}
+            title={
+              session.config.runtime
+                ? `${runtimeName(runtimeRow || { id: session.config.runtime })} / ${modelLabel}`
+                : `${providerName(provider || ({ id: session.config.provider } as Provider))} / ${modelLabel}`
+            }
             onClick={() => setSettingsOpen(true)}
           >
             {modelLabel}
@@ -435,8 +452,13 @@ function ComposerControls({
   onOpenSettings: () => void
 }) {
   const providers = session.bootstrap?.providers || []
+  const runtimes = session.bootstrap?.runtimes || []
   const provider = providers.find((row) => row.id === session.config.provider)
-  const models = provider?.models || []
+  const models = session.config.runtime
+    ? session.runtimeModels?.runtime === session.config.runtime
+      ? session.runtimeModels.models
+      : []
+    : provider?.models || []
   const skills = session.bootstrap?.skills || []
   const capabilities = provider?.capabilities || []
   /* A provider without the capability must not offer a switch that would be refused by the server;
@@ -472,13 +494,23 @@ function ComposerControls({
       ) : null}
       <div className="flex flex-wrap items-center gap-1.5">
         <select
+          data-slot="ai-provider"
           className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-28 rounded-sm border px-2 py-1 text-[11px] outline-none"
-          value={session.config.provider}
+          value={session.config.runtime ? `runtime:${session.config.runtime}` : `provider:${session.config.provider}`}
           onChange={(event) => {
-            const next = event.target.value
-            const row = providers.find((item) => item.id === next)
+            const value = event.target.value
             const prefs = loadPrefs()
+            if (value.startsWith('runtime:')) {
+              const id = value.slice('runtime:'.length)
+              // A runtime owns its model: the picker starts empty and the CLI's own default is
+              // used until the model list arrives.
+              session.updateConfig({ runtime: id, scope: session.config.scope || 'read', provider: '', model: '' })
+              return
+            }
+            const next = value.slice('provider:'.length)
+            const row = providers.find((item) => item.id === next)
             session.updateConfig({
+              runtime: '',
               provider: next,
               model: modelFor(row?.models, prefs.models[next] || ''),
             })
@@ -486,25 +518,61 @@ function ComposerControls({
           }}
         >
           {providers.map((row) => (
-            <option key={row.id} value={row.id}>
+            <option key={row.id} value={`provider:${row.id}`}>
               {providerName(row)}
+            </option>
+          ))}
+          {runtimes.length ? (
+            <option disabled value="runtime:">
+              ── {t('ai.runtime')} ──
+            </option>
+          ) : null}
+          {runtimes.map((row) => (
+            <option key={row.id} value={`runtime:${row.id}`} disabled={!row.available}>
+              {runtimeName(row)}
+              {row.available ? '' : ` · ${t('ai.runtimeNotInstalled')}`}
             </option>
           ))}
         </select>
         <select
+          data-slot="ai-model"
           className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-48 rounded-sm border px-2 py-1 text-[11px] outline-none"
           value={session.config.model}
           onChange={(event) => session.updateConfig({ model: event.target.value })}
         >
+          {session.config.runtime ? <option value="">{t('ai.runtimeDefaultModel')}</option> : null}
+          {session.config.runtime &&
+          session.runtimeModels?.runtime === session.config.runtime &&
+          session.runtimeModels.error ? (
+            <option value="" disabled>
+              {t('ai.runtimeModelsFailed', { detail: session.runtimeModels.error })}
+            </option>
+          ) : null}
           {!models.some((row) => row.id === session.config.model) && session.config.model ? (
             <option value={session.config.model}>{session.config.model}</option>
           ) : null}
           {models.map((row) => (
-          <option key={row.id} value={row.id}>
-            {row.label || row.id}
-          </option>
-        ))}
-      </select>
+            <option key={row.id} value={row.id}>
+              {row.label || row.id}
+            </option>
+          ))}
+        </select>
+        {session.config.runtime ? (
+          <select
+            data-slot="ai-runtime-scope"
+            className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-32 rounded-sm border px-2 py-1 text-[11px] outline-none"
+            value={session.config.scope}
+            title={t(`ai.runtimeScopeHint.${session.config.scope}`)}
+            aria-label={t('ai.runtimeScope')}
+            onChange={(event) => session.updateConfig({ scope: event.target.value })}
+          >
+            {['read', 'project', 'full'].map((scope) => (
+              <option key={scope} value={scope}>
+                {t(`ai.runtimeScope.${scope}`)}
+              </option>
+            ))}
+          </select>
+        ) : null}
 
       <div className="relative">
         <button
@@ -526,7 +594,9 @@ function ComposerControls({
       <div className="relative">
         <button
           type="button"
-          className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px]"
+          className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={Boolean(session.config.runtime)}
+          title={session.config.runtime ? t('ai.runtimeHintSkills') : undefined}
           onClick={() => setSkillsOpen((open) => !open)}
         >
           {t('ai.skill')}

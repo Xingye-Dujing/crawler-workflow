@@ -34,6 +34,7 @@
 | 14 | 产品形态 | 本地桌面通用学术 Agent（AI for academics）；不做云主机/多端同步/云浏览器/SSH GPU；采析绘能力内置（ADR-008） |
 | 15 | 多宿主接入 | 能力即操作：一份清单投影为 MCP / CLI / OpenAPI / SDK / 技能；ChatGPT/Codex/WorkBuddy/Kimi/DSH/Claude 共用；本机优先，ChatGPT 网页经用户隧道（ADR-009） |
 | 16 | 项目里的 AI 会话 | `ai.db` 留在账号，会话记项目根并按当前项目过滤；**不随项目文件走**——项目目录会被分享/交给外部 Agent，聊天记录是个人数据（修正 ADR-009 第 3 条里“agent 会话落进 `.cixi/`”那一句） |
+| 17 | 外部 Agent 执行一轮 | 整轮可以交给用户已登录的 CodeBuddy/OpenCode CLI（ACP）：模型与额度是它的，事件/会话/产物是我们的；权限在发送前选（不暂停，外部 prompt 不能跨重启续答）；工具面只读 + `present_artifact`；session id 记在 turn 行 |
 
 ## P11：Agent 引擎替换与前端切换（进行中）
 
@@ -90,5 +91,8 @@
   code 插件在 `ai_plugins/` 内按 mtime 缓存加载，只允许本机/管理员、云端按名拒绝）
 - [x] P12.8 项目状态收尾：datasets 落进 `.cixi/datasets/datasets.db`（按“只切作用域”：项目内只看项目库，
   关闭回账号库，不复制不回退）；AI 会话按项目过滤但不落进项目目录（决策 16）
+- [x] P12.9 外部 Agent 执行一轮：`ai/agents/`（ACP 客户端 + `opencode`/`codebuddy` 声明）、单节点回合图、
+  `conversations.runtime/scope`、只读 MCP 档 + `present_artifact`、面板选择器与权限档（决策 17；
+  OpenCode 真机验证过流式/工具/停止，CodeBuddy 需用户先在自己的终端登录）
 - **DoD**：同一操作在 CLI/MCP/OpenAPI 的名称、参数、错误码一致；四个本机宿主各完成一次真实任务；
   ChatGPT 网页经隧道只读可用、写操作需审批；没有第二份工具描述或项目状态。
