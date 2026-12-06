@@ -95,6 +95,14 @@
 因此决定不变：**桌面发行版用 assistant-ui；OpenBot 作为云端/团队版的候选外壳**。两者的共同前置是
 “画布抽成 HTTP MCP server”，这条先做，对两条路都不浪费。
 
+## OpenChamber 复核（2026-12-06）
+
+用户提出参考 OpenChamber（OpenCode 的桌面客户端）改进 AI 面板。复核其仓库后的结论：**不引入为依赖，只借模式**。
+
+- **它是整套产品，不是组件**：Electron/Web 外壳 + `@opencode/client` 类型 + Node ≥24 运行时 + 自家主题令牌。`packages/ui` 里的组件与 OpenCode 的 server API、主题、路由耦合，复制过来等于引入第二套运行时与设计语言。
+- **可复用的是交互模式和不绑定宿主的独立包**：声明式 UI 块（模型产出结构化的卡片/表格/指标，由客户端按目录渲染，服务端校验同一棵树）、长会话分页、供应商熔断、会话导出为静态页、改动走查。这些都是“行为”，在自己的契约上重写一遍，语言与框架都与本仓库一致。
+- **落点**（本次实现）：`ai/ui_blocks.py`（块目录 + 校验 + 提示词汇总）、`present_artifact(kind="ui_block")`；`ai_host/store/transcript.py` 的游标分页 + 面板“加载更早”；`ai/providers/circuit.py` 跨回合熔断；`export?format=html` 的自包含静态页；`ai/previews/workflow.py` 的按 DAG 深度的替换走查（载入工作流是整体替换，不是合并）。
+
 ## 验收
 
 - AI 面板功能 parity：流式、工具卡、审批/提问、附件、产物预览、断线续传、多会话，一项不缺。

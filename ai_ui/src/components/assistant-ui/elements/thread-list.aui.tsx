@@ -1,5 +1,6 @@
 "use client";
 
+import { exportPageUrl } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,7 @@ import {
 } from "@assistant-ui/react";
 import {
   ArchiveIcon,
+  FileDownIcon,
   Loader2Icon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -441,6 +443,7 @@ const ThreadListItemRename: FC<{
 };
 
 const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
+  const threadId = useAuiState((s) => s.threadListItem.id);
   return (
     <ThreadListItemMorePrimitive.Root sharedFocusGroup>
       <ThreadListItemMorePrimitive.Trigger asChild>
@@ -468,6 +471,17 @@ const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
         >
           <PencilIcon className="size-4" />
           {t("ai.ui.rename")}
+        </ThreadListItemMorePrimitive.Item>
+        <ThreadListItemMorePrimitive.Item
+          data-slot="aui_thread-list-item-more-item"
+          data-action="export-page"
+          className="hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
+          onSelect={() => {
+            if (threadId) window.open(exportPageUrl(threadId), "_blank", "noopener");
+          }}
+        >
+          <FileDownIcon className="size-4" />
+          {t("ai.exportPage")}
         </ThreadListItemMorePrimitive.Item>
         <ThreadListItemPrimitive.Archive asChild>
           <ThreadListItemMorePrimitive.Item

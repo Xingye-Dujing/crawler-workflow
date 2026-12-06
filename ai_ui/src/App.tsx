@@ -133,6 +133,8 @@ export default function App() {
     convertMessage: (message) => message,
     isRunning: session.running,
     isLoading: session.loading,
+    hasEarlier: session.hasEarlier,
+    onLoadEarlier: session.loadEarlier,
     onNew: async (message: AppendMessage) => {
       const files = (message.attachments ?? []).map((attachment) => ({
         id: attachment.id,

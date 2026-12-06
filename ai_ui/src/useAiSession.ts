@@ -68,6 +68,8 @@ export type Bootstrap = {
   skills?: Skill[]
   tools?: { name: string; description?: string }[]
   context_sources?: string[]
+  /** The artifact kinds the server can describe; a card asks this instead of keeping a list. */
+  preview_kinds?: string[]
   conversations?: Conversation[]
   settings?: Record<string, unknown>
   runtime?: Record<string, unknown>
@@ -87,9 +89,13 @@ type ComposerConfig = {
 type ConversationPayload = {
   conversation?: Conversation
   messages?: Parameters<typeof fromStored>[0]
+  has_earlier?: boolean
   pending_questions?: PendingQuestion[]
   active_turn?: { id?: string }
 }
+
+/** One page of a long transcript; the newest page is what opening a conversation loads. */
+const MESSAGE_PAGE = 200
 
 function clone(item: Extract<Item, { kind: 'assistant' }>): Extract<Item, { kind: 'assistant' }> {
   return {
@@ -108,6 +114,8 @@ export function useAiSession() {
   //: turn streams, and 正在停止 only while a stop is actually in flight.
   const [stopping, setStopping] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [hasEarlier, setHasEarlier] = useState(false)
+  const [loadingEarlier, setLoadingEarlier] = useState(false)
   const [error, setError] = useState('')
   const [references, setReferences] = useState<Reference[]>([])
   const [pending, setPending] = useState<PendingDecision[]>([])
@@ -133,6 +141,9 @@ export function useAiSession() {
   const runningRef = useRef(false)
   const abortRef = useRef<AbortController | null>(null)
   const loadedRef = useRef(false)
+  //: The oldest row the reader holds, and the guard that keeps two scroll events from racing.
+  const earliestSeq = useRef(0)
+  const loadingEarlierRef = useRef(false)
 
   activeRef.current = activeId
   itemsRef.current = items
@@ -323,9 +334,15 @@ export function useAiSession() {
       activeRef.current = id
       savePrefs({ conversation: id })
       setLoading(true)
+      setHasEarlier(false)
+      earliestSeq.current = 0
       try {
-        const payload = await json<ConversationPayload>(`/conversations/${encodeURIComponent(id)}`)
+        const payload = await json<ConversationPayload>(
+          `/conversations/${encodeURIComponent(id)}?limit=${MESSAGE_PAGE}`,
+        )
         const conversation = payload.conversation || { id }
+        setHasEarlier(Boolean(payload.has_earlier))
+        earliestSeq.current = Number(payload.messages?.[0]?.seq || 0)
         setConfig((previous) => ({
           ...previous,
           mode: conversation.mode === 'plan' ? 'plan' : 'build',
@@ -428,6 +445,30 @@ export function useAiSession() {
     [patchAssistant, startStream, stopStream],
   )
 
+  /** Prepend the page before the oldest row the reader holds; the cursor is that row's seq. */
+  const loadEarlier = useCallback(async () => {
+    const id = activeRef.current
+    const before = earliestSeq.current
+    if (!id || !before || loadingEarlierRef.current) return
+    loadingEarlierRef.current = true
+    setLoadingEarlier(true)
+    try {
+      const payload = await json<ConversationPayload>(
+        `/conversations/${encodeURIComponent(id)}?limit=${MESSAGE_PAGE}&before=${before}`,
+      )
+      if (activeRef.current !== id) return
+      const older = fromStored(payload.messages || [])
+      if (older.length) setItems((previous) => [...older, ...previous])
+      setHasEarlier(Boolean(payload.has_earlier))
+      earliestSeq.current = Number(payload.messages?.[0]?.seq || 0)
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
+    } finally {
+      loadingEarlierRef.current = false
+      setLoadingEarlier(false)
+    }
+  }, [])
+
   const branch = useCallback(
     async (messageId: string) => {
       if (!activeRef.current) return false
@@ -457,6 +498,8 @@ export function useAiSession() {
     setReferences([])
     setPending([])
     setError('')
+    setHasEarlier(false)
+    earliestSeq.current = 0
     setRunning(false)
     setStopping(false)
     setLoading(false)
@@ -877,6 +920,9 @@ export function useAiSession() {
     running,
     stopping,
     loading,
+    hasEarlier,
+    loadingEarlier,
+    loadEarlier,
     error,
     config,
     references,

@@ -90,6 +90,8 @@ export type Reference = { kind: string; id: string; label?: string }
 export type StoredMessage = {
   id: string
   role: string
+  /** The row's position in the conversation; a page cursor, never content. */
+  seq?: number
   turn_id?: string
   status?: string
   blocks?: Record<string, unknown>[]

@@ -8,10 +8,79 @@ lock — answering twice must not execute an approved tool twice.
 
 from __future__ import annotations
 
+import html
 import json
 
 from ._compat import TURN, new_id, utc_now
 from .base import row_dict
+
+#: Speaker labels the exported page prints; an unknown role prints itself.
+_SPEAKERS = {'user': 'You', 'assistant': 'Assistant'}
+
+_EXPORT_CSS = """
+:root { color-scheme: light dark; }
+body { margin: 0 auto; max-width: 46rem; padding: 2.5rem 1.25rem 4rem;
+  font: 16px/1.65 ui-sans-serif, system-ui, "Segoe UI", "Noto Sans SC", sans-serif; }
+h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 .35rem; }
+.meta { color: #6b7280; font-size: .8125rem; margin-bottom: 2rem; }
+.turn { border-top: 1px solid #d1d5db; padding-top: 1rem; margin-top: 1.5rem; }
+.turn:first-of-type { border-top: 0; }
+.who { font-size: .8125rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.when { color: #6b7280; font-size: .75rem; margin-left: .5rem; }
+.body p { margin: .5rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note { color: #6b7280; font-size: .8125rem; font-style: italic; }
+@media (prefers-color-scheme: dark) {
+  body { background: #16181d; color: #e5e7eb; }
+  .meta, .when, .note { color: #9ca3af; }
+  .turn { border-color: #303640; }
+}
+""".strip()
+
+
+def _html_text(text) -> str:
+    """Escape one text block and keep its own line breaks, which are part of what the model wrote."""
+    return html.escape(str(text or '')).replace('\n', '<br>')
+
+
+def _html_export(conv: dict, messages: list[dict]) -> str:
+    """One self-contained page: no script, no request, no asset.
+
+    It is what the reader keeps after the conversation is deleted or the workspace moves, so it
+    carries the text verbatim and names every non-text block by kind rather than pretending to
+    render a card whose data only the app could act on.
+    """
+    title = str(conv.get('title') or 'Conversation')
+    from i18n import get_lang, t
+
+    lang = 'en' if get_lang() == 'en' else 'zh'
+    sections = []
+    for message in messages:
+        role = str(message.get('role') or '')
+        speaker = _SPEAKERS.get(role, role or 'Message')
+        body = []
+        for block in message.get('blocks') or ():
+            kind = str(block.get('type') or '')
+            if kind == 'text':
+                body.append(f'<p>{_html_text(block.get("text"))}</p>')
+            elif kind:
+                name = str(block.get('name') or '')
+                body.append(f'<p class="note">{html.escape(f"{kind} · {name}" if name else kind)}</p>')
+        when = html.escape(str(message.get('created_at') or ''))
+        sections.append(
+            '<section class="turn">'
+            f'<div class="who">{html.escape(speaker)}<span class="when">{when}</span></div>'
+            f'<div class="body">{"".join(body)}</div>'
+            '</section>'
+        )
+    return (
+        f'<!doctype html>\n<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f'<title>{html.escape(title)}</title>\n<style>\n{_EXPORT_CSS}\n</style>\n</head>\n<body>\n'
+        f'<h1>{html.escape(title)}</h1>\n'
+        f'<p class="meta">{html.escape(str(conv.get("created_at") or ""))} · '
+        f'{html.escape(t("ai.exportMessages", n=len(messages)))}</p>\n'
+        f'{"".join(sections)}\n</body>\n</html>\n'
+    )
 
 
 class TranscriptMixin:
@@ -139,6 +208,8 @@ class TranscriptMixin:
 
                 lines.extend([f'## {speaker} · {message["created_at"]}', '', message_text(message), ''])
             return '\n'.join(lines)
+        if fmt == 'html':
+            return _html_export(conv, messages)
         return json.dumps({'conversation': conv, 'messages': messages}, ensure_ascii=False, indent=2)
 
     # ── messages ───────────────────────────────────────────────────────────────
@@ -203,18 +274,37 @@ class TranscriptMixin:
         data['meta'] = json.loads(data.get('meta') or '{}')
         return data
 
-    def list_messages(self, conversation_id: str, limit: int = 0) -> list[dict]:
-        sql = 'SELECT * FROM messages WHERE conversation_id=? ORDER BY seq'
+    def list_messages(self, conversation_id: str, limit: int = 0, before_seq: int = 0) -> list[dict]:
+        """Rows in transcript order; ``limit`` keeps the LATEST page and ``before_seq`` pages back.
+
+        A cursor is a position, not a count: ``before_seq`` names the oldest row the reader already
+        holds, so a row written while they read does not shift the next page.
+        """
+        sql = 'SELECT * FROM messages WHERE conversation_id=?'
         args: list = [conversation_id]
+        if before_seq:
+            sql += ' AND seq < ?'
+            args.append(int(before_seq))
+        sql += ' ORDER BY seq DESC'
         if limit:
-            sql = 'SELECT * FROM messages WHERE conversation_id=? ORDER BY seq DESC LIMIT ?'
-            args.append(limit)
-            with self._lock:
-                rows = self._db.execute(sql, args).fetchall()
-            return [self._decode_message(row) for row in reversed(rows)]
+            sql += ' LIMIT ?'
+            args.append(int(limit))
         with self._lock:
             rows = self._db.execute(sql, args).fetchall()
-        return [self._decode_message(row) for row in rows]
+            if limit and rows:
+                # A turn's rows are contiguous: a page that starts mid-turn would fold into two
+                # bubbles, so the oldest picked row's earlier siblings join the page.
+                oldest = rows[-1]
+                turn_id = str(oldest['turn_id'] or '')
+                if turn_id:
+                    extra = self._db.execute(
+                        'SELECT * FROM messages WHERE conversation_id=? AND seq<? AND turn_id=? ORDER BY seq DESC',
+                        (conversation_id, int(oldest['seq']), turn_id),
+                    ).fetchall()
+                    # `rows` is newest-first; the earlier siblings belong at its tail, so the one
+                    # reverse at the end still yields transcript order.
+                    rows = list(rows) + list(extra)
+        return [self._decode_message(row) for row in reversed(rows)]
 
     def last_message(self, conversation_id: str, role: str = '') -> dict:
         sql = 'SELECT * FROM messages WHERE conversation_id=?'
