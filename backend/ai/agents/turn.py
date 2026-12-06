@@ -356,19 +356,20 @@ def run(
         conn.close()
 
 
-def models(*, spec, cwd: str, scope: str = 'read', timeout: float = 60.0) -> dict:
+def models(*, spec, cwd: str, scope: str = 'read', timeout: float = 60.0, fresh: bool = False) -> dict:
     """Ask the runtime for its model list by opening one throwaway session and closing it.
 
     Cached and serialized per ``(runtime, cwd)``: the panel asks once per pick, two tabs ask the
     same question, and two concurrent ``opencode acp`` processes racing on their own state dir can
-    both come back with an empty catalogue. One probe, shared answer.
+    both come back with an empty catalogue. One probe, shared answer. ``fresh`` is the panel's
+    retry after it saw nothing.
     """
     cwd = os.path.abspath(str(cwd or '.'))
     key = (str(spec.id), cwd)
     now = time.monotonic()
     with _MODELS_LOCK:
         hit = _MODELS_CACHE.get(key)
-        if hit is not None and now - hit[0] < MODELS_TTL:
+        if hit is not None and not fresh and now - hit[0] < MODELS_TTL:
             return dict(hit[1])
         result = _probe_models(spec=spec, cwd=cwd, scope=scope, timeout=timeout)
         if result.get('models'):

@@ -459,6 +459,12 @@ function ComposerControls({
       ? session.runtimeModels.models
       : []
     : provider?.models || []
+  const runtimePending = Boolean(
+    session.config.runtime &&
+      (!session.runtimeModels ||
+        session.runtimeModels.runtime !== session.config.runtime ||
+        session.runtimeModels.loading),
+  )
   const skills = session.bootstrap?.skills || []
   const capabilities = provider?.capabilities || []
   /* A provider without the capability must not offer a switch that would be refused by the server;
@@ -539,13 +545,31 @@ function ComposerControls({
           className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-48 rounded-sm border px-2 py-1 text-[11px] outline-none"
           value={session.config.model}
           onChange={(event) => session.updateConfig({ model: event.target.value })}
+          onPointerDown={() => {
+            // Opening the list is the natural retry: a first probe can lose a race with another CLI
+            // process and come back empty, and the panel would otherwise show only "default".
+            const current = session.runtimeModels
+            if (
+              session.config.runtime &&
+              (!current ||
+                current.runtime !== session.config.runtime ||
+                (!current.loading && current.models.length === 0))
+            ) {
+              void session.loadRuntimeModels(session.config.runtime, true)
+            }
+          }}
         >
           {session.config.runtime ? <option value="">{t('ai.runtimeDefaultModel')}</option> : null}
+          {runtimePending ? (
+            <option value="" disabled>
+              {t('ai.runtimeModelsLoading')}
+            </option>
+          ) : null}
           {session.config.runtime &&
           session.runtimeModels?.runtime === session.config.runtime &&
           session.runtimeModels.error ? (
             <option value="" disabled>
-              {t('ai.runtimeModelsFailed', { detail: session.runtimeModels.error })}
+              {session.runtimeModels.error}
             </option>
           ) : null}
           {!models.some((row) => row.id === session.config.model) && session.config.model ? (

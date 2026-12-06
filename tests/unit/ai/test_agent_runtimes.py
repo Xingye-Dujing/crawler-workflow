@@ -133,6 +133,25 @@ def test_an_empty_prompt_is_empty_not_a_guess():
     assert prompt_blocks.blocks([]) == []
 
 
+def test_a_model_list_is_cached_and_a_fresh_probe_skips_the_cache(monkeypatch, tmp_path):
+    from ai.agents import turn as turn_module
+
+    turn_module._MODELS_CACHE.clear()
+    probes = []
+    monkeypatch.setattr(
+        turn_module,
+        '_probe_models',
+        lambda **kwargs: probes.append(kwargs) or {'models': [{'id': 'm1', 'label': 'M1'}], 'current': 'm1'},
+    )
+    spec = registry.RUNTIMES['opencode']
+    first = turn_module.models(spec=spec, cwd=str(tmp_path))
+    second = turn_module.models(spec=spec, cwd=str(tmp_path))
+    third = turn_module.models(spec=spec, cwd=str(tmp_path), fresh=True)
+    turn_module._MODELS_CACHE.clear()
+    assert first == second == third
+    assert len(probes) == 2  # the cached read asked nothing; the fresh one asked again
+
+
 def test_the_factory_builds_a_one_node_service_for_a_runtime(monkeypatch, tmp_path):
     from ai_host.harness import factory
 

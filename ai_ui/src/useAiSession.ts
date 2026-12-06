@@ -161,6 +161,7 @@ export function useAiSession() {
     models: { id: string; label?: string }[]
     current?: string
     error?: string
+    loading?: boolean
   } | null>(null)
 
   const activeRef = useRef('')
@@ -267,27 +268,44 @@ export function useAiSession() {
   }, [])
 
   /** The runtime's model list: one short ACP session, because the CLI is the only source of it. */
-  const loadRuntimeModels = useCallback(async (runtimeId: string) => {
+  const loadRuntimeModels = useCallback(async (runtimeId: string, force = false) => {
     if (!runtimeId) {
       setRuntimeModels(null)
       return
     }
-    setRuntimeModels({ runtime: runtimeId, models: [] })
+    setRuntimeModels((previous) =>
+      previous && previous.runtime === runtimeId && previous.loading
+        ? previous
+        : { runtime: runtimeId, models: [], loading: true },
+    )
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), 25_000)
     try {
+      const query = force ? '?fresh=1' : ''
       const payload = await json<{
         ok?: boolean
         models?: { id: string; label?: string }[]
         current?: string
         error?: string
-      }>(`/runtimes/${encodeURIComponent(runtimeId)}/models`)
+      }>(`/runtimes/${encodeURIComponent(runtimeId)}/models${query}`, { signal: controller.signal })
+      const models = payload.models || []
       setRuntimeModels({
         runtime: runtimeId,
-        models: payload.models || [],
+        models,
         current: payload.current || '',
-        error: payload.ok === false ? String(payload.error || '') : '',
+        error: payload.ok === false ? String(payload.error || '') : models.length ? '' : t('ai.runtimeModelsEmpty'),
+        loading: false,
       })
     } catch (failure) {
-      setRuntimeModels({ runtime: runtimeId, models: [], error: (failure as Error).message })
+      const aborted = failure instanceof DOMException && failure.name === 'AbortError'
+      setRuntimeModels({
+        runtime: runtimeId,
+        models: [],
+        error: aborted ? t('ai.runtimeModelsTimeout') : (failure as Error).message,
+        loading: false,
+      })
+    } finally {
+      window.clearTimeout(timer)
     }
   }, [])
 

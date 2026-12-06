@@ -223,10 +223,15 @@ def create_blueprint(manager):
     def runtime_models(runtime_id):
         from ai import agents
         from ai_host.harness.factory import runtime_root
+        from core.refs import as_bool
 
         try:
             spec = agents.get(runtime_id)
-            found = agents.models(spec=spec, cwd=runtime_root(account()))
+            found = agents.models(
+                spec=spec,
+                cwd=runtime_root(account()),
+                fresh=as_bool(request.args.get('fresh')),
+            )
             return jsonify({'ok': True, 'runtime': spec.id, **found})
         except HostError as exc:
             return jsonify({**exc.as_dict(), 'runtime': runtime_id}), 200

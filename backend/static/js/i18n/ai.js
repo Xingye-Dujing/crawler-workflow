@@ -440,7 +440,9 @@
         'ai.runtime.opencode': 'OpenCode',
         'ai.runtime.codebuddy': 'CodeBuddy',
         'ai.runtimeHintSkills': 'The external agent has its own skills; a pinned product skill does not apply here.',
-        'ai.runtimeModelsFailed': 'Model list unavailable ({detail}); the default model will be used.',
+        'ai.runtimeModelsLoading': 'Reading the model list…',
+        'ai.runtimeModelsEmpty': 'The runtime returned no models; reopen the list to retry.',
+        'ai.runtimeModelsTimeout': 'The model list took too long; reopen the list to retry.',
     },
     zh: {
         'btn.aiWorkspace': 'AI 工作区',
@@ -862,6 +864,8 @@
         'ai.runtime.opencode': 'OpenCode',
         'ai.runtime.codebuddy': 'CodeBuddy',
         'ai.runtimeHintSkills': '外部 Agent 有它自己的技能；这里锁定的产品技能对它不生效。',
-        'ai.runtimeModelsFailed': '读不到模型列表（{detail}），将使用默认模型。',
+        'ai.runtimeModelsLoading': '正在读取模型列表…',
+        'ai.runtimeModelsEmpty': '外部 Agent 没有返回模型列表；点开下拉可重试。',
+        'ai.runtimeModelsTimeout': '读取模型列表超时；点开下拉可重试。',
     },
 });
