@@ -9,6 +9,10 @@ CixiOperationId = Literal[
     'app.errors',
     'biblio.build',
     'biblio.sources',
+    'browser.act',
+    'browser.open',
+    'browser.screenshot',
+    'browser.search',
     'canvas.add_node',
     'canvas.connect',
     'canvas.disconnect',
@@ -102,6 +106,25 @@ class BiblioBuildArgs(TypedDict, total=False):
 
 class BiblioSourcesArgs(TypedDict, total=False):
     pass
+
+class BrowserActArgs(TypedDict, total=False):
+    action: Required[Literal['click', 'type', 'press', 'scroll', 'back', 'wait']]
+    target: str
+    value: str
+
+class BrowserOpenArgs(TypedDict, total=False):
+    url: Required[str]
+    max_chars: int
+    screenshot: bool
+
+class BrowserScreenshotArgs(TypedDict, total=False):
+    full: bool
+    element: int
+
+class BrowserSearchArgs(TypedDict, total=False):
+    query: Required[str]
+    limit: int
+    site: str
 
 class CanvasAdd_nodeArgs(TypedDict, total=False):
     name: Required[str]

@@ -6,6 +6,10 @@ export type CixiOperationId =
   | 'app.errors'
   | 'biblio.build'
   | 'biblio.sources'
+  | 'browser.act'
+  | 'browser.open'
+  | 'browser.screenshot'
+  | 'browser.search'
   | 'canvas.add_node'
   | 'canvas.connect'
   | 'canvas.disconnect'
@@ -106,6 +110,36 @@ export interface BiblioBuildArgs {
 }
 
 export interface BiblioSourcesArgs {
+}
+
+export interface BrowserActArgs {
+  action: "click" | "type" | "press" | "scroll" | "back" | "wait";
+  /** Element number from browser_open (click/type/press). */
+  target?: string;
+  /** Text for type; enter/escape/tab for press; seconds or screens for scroll/wait. */
+  value?: string;
+}
+
+export interface BrowserOpenArgs {
+  /** An http(s) URL to open. */
+  url: string;
+  max_chars?: number;
+  /** Also take one viewport screenshot and return its shot id. */
+  screenshot?: boolean;
+}
+
+export interface BrowserScreenshotArgs {
+  /** Capture the whole page instead of the viewport. */
+  full?: boolean;
+  element?: number;
+}
+
+export interface BrowserSearchArgs {
+  /** What to search for, at most 128 characters. */
+  query: string;
+  limit?: number;
+  /** One source id (bing, baidu, google). Omit to use this language’s order. */
+  site?: string;
 }
 
 export interface CanvasAdd_nodeArgs {

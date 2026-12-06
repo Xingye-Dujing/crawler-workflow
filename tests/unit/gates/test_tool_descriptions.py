@@ -31,6 +31,7 @@ PERMISSIONS = {
     'write:project',
     'read:code',
     'read:web',
+    'write:web',
     'ask',
     'exec:model',
     'exec:command',

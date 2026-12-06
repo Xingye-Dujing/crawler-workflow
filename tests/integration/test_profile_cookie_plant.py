@@ -22,6 +22,7 @@ import time
 import pytest
 from device_policy import REQUIRE_BROWSER_ENV, unavailable
 
+from crawlers.core import session_cookies
 from crawlers.core.crawler import Crawler
 
 pytestmark = [pytest.mark.integration, pytest.mark.enable_socket]
@@ -139,7 +140,7 @@ class TestAPlantedCookieBelongsToTheProfile:
     def test_a_second_browser_on_the_same_directory_reads_it_back(self, local_server, profile):
         first = _open(profile_dir=profile)
         try:
-            accepted, refused = first._plant([_cookie('v1')])
+            accepted, refused = session_cookies.plant(first.driver, [_cookie('v1')])
             assert accepted == 1 and not refused, f'the page host refused the cookie: {refused}'
         finally:
             first.close()
@@ -170,7 +171,7 @@ class TestAPlantedCookieBelongsToTheProfile:
         """
         first = _open(profile_dir=profile)
         try:
-            first._plant([_cookie('v1')])
+            session_cookies.plant(first.driver, [_cookie('v1')])
         finally:
             first.close()
 
@@ -178,7 +179,7 @@ class TestAPlantedCookieBelongsToTheProfile:
         try:
             before = {item['name']: item['value'] for item in refreshed.driver.get_cookies()}
             assert before.get('session_probe') == 'v1', before
-            accepted, refused = refreshed._plant([_cookie('v2')])
+            accepted, refused = session_cookies.plant(refreshed.driver, [_cookie('v2')])
             assert accepted == 1 and not refused, refused
             after = {item['name']: item['value'] for item in refreshed.driver.get_cookies()}
             assert after.get('session_probe') == 'v2', after
@@ -203,7 +204,7 @@ class TestAPlantedCookieBelongsToTheProfile:
         directory = str(tmp_path / 'session-only')
         first = _open(profile_dir=directory)
         try:
-            accepted, refused = first._plant([_cookie('v1', hours=None)])
+            accepted, refused = session_cookies.plant(first.driver, [_cookie('v1', hours=None)])
             assert accepted == 1 and not refused
             assert {item['value'] for item in first.driver.get_cookies()} == {'v1'}, (
                 'the plant itself did not take, so the claim below measures nothing'

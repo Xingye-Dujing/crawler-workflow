@@ -73,6 +73,9 @@ def capabilities() -> dict:
         'declarative_plugins': True,
         'files_api': True,
         'web_search': True,
+        # The real browser: a local Chrome the assistant may drive to search, read and screenshot.
+        # False on a cloud host, where the only network the server has is its own.
+        'browser': local,
         # Host powers.
         'ollama': local,
         'user_files': local,
@@ -107,7 +110,8 @@ def prompt_line() -> str:
             'user enabled it. You can read and cite the source snapshot, but you cannot change the '
             'running program; a reusable Python script is the extension path. A chosen working folder '
             'is read/write; commands run in it or in the install folder, one allow-listed executable '
-            'at a time, never through a shell.'
+            'at a time, never through a shell. A real Chrome is available: the browser_* tools search, '
+            'read a page and take screenshots, and you may say which one you used.'
         )
     if runtime == 'local_web':
         return (
@@ -116,7 +120,8 @@ def prompt_line() -> str:
             'plugins and the repository source. You are a harness for 采析绘: the user can pick a '
             'working folder, and you may list/read/write files there, import a local table as a '
             'dataset, run the saved Python scripts, and run one allow-listed command in that folder '
-            '(no shell, no pip installs of unknown packages). Say what you touched.'
+            '(no shell, no pip installs of unknown packages). Say what you touched. A real Chrome is '
+            'available through the browser_* tools: search, read a page, screenshot it.'
         )
     return (
         'Environment: a shared cloud host. The AI workspace is complete here through the provider '

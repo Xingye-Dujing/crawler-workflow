@@ -228,6 +228,28 @@ ZH = {
     'ai.runtimeEmptyPrompt': '这一轮没有可发送的内容。',
     'ai.runtimeUnsupported': '外部 Agent 请求了本客户端不提供的能力：{method}',
     'ai.mcpScope': '工具 {tool} 超出本轮权限（{scope}）；需要更高权限请在发送前改选权限档。',
+    # ── the real browser (an open-world reader, local/desktop only) ──
+    'ai.browserCloud': '真机浏览器只能在本机/桌面运行；云端主机没有可驱动的 Chrome。',
+    'ai.browserDisabled': 'AI 真机浏览器已在设置里关闭（ai_allow_browser）。',
+    'ai.browserUnavailable': '浏览器没有启动：{detail}',
+    'ai.browserUrlMissing': '没有给出要打开的网址。',
+    'ai.browserUrlScheme': '只能打开 http/https 网址，这里收到的是“{scheme}”。',
+    'ai.browserUrlCredentials': '网址里不能带用户名或密码。',
+    'ai.browserUrlPrivate': '拒绝访问本机/内网地址“{host}”：AI 浏览器不允许请求这台机器自己的服务。',
+    'ai.browserTimeout': '打开“{url}”超时，页面没有在预算内到达。',
+    'ai.browserUnreachable': '打不开“{url}”：{detail}',
+    'ai.browserUnreadable': '页面已打开但读不到内容：{url}（{detail}）',
+    'ai.browserTarget': '第 {index} 号元素不在这一页的可点列表里（序号按最近一次读取重新编号）。',
+    'ai.browserTargetGone': '第 {index} 号元素已经不在了；页面可能已刷新，请重新用 browser_open 读一次。',
+    'ai.browserAction': '不支持的动作“{action}”；可用：click/type/press/scroll/back/wait。',
+    'ai.browserActionFailed': '执行 {action} 失败：{detail}',
+    'ai.browserShotEmpty': '截图是空的，没有保存。',
+    'ai.browserShotUnknown': '截图编号“{shot}”不合法。',
+    'ai.browserShotGone': '截图 {shot} 不在了（可能已被清理或属于别的账号）。',
+    'ai.browserSiteUnknown': '没有这个检索源：“{site}”。',
+    'ai.browserSearchWall': '“{site}”返回的是登录墙或风控页（{verdict}），不是结果页；这不是“没有结果”。',
+    'ai.browserSearchLayout': '“{site}”的结果页读不出条目（页面结构可能变了）：{detail}',
+    'ai.browserSearchFailed': '所有检索源都没有取到结果：{tried}',
 }
 
 EN = {
@@ -496,4 +518,35 @@ EN = {
     'ai.runtimeEmptyPrompt': 'This turn has nothing to send.',
     'ai.runtimeUnsupported': 'The external agent asked for a capability this client does not offer: {method}',
     'ai.mcpScope': 'The tool {tool} is outside this turn’s scope ({scope}); pick a higher scope before sending.',
+    'ai.browserCloud': 'The real browser runs on a local/desktop host only; a cloud host has no Chrome to drive.',
+    'ai.browserDisabled': 'The AI real browser is switched off in settings (ai_allow_browser).',
+    'ai.browserUnavailable': 'The browser did not start: {detail}',
+    'ai.browserUrlMissing': 'No address was given to open.',
+    'ai.browserUrlScheme': 'Only http/https addresses may be opened; this one uses “{scheme}”.',
+    'ai.browserUrlCredentials': 'An address may not carry a username or password.',
+    'ai.browserUrlPrivate': (
+        'Refused the local/private address “{host}”: the AI browser may not request services on this machine.'
+    ),
+    'ai.browserTimeout': 'Opening “{url}” timed out; the page did not arrive within the budget.',
+    'ai.browserUnreachable': 'Could not open “{url}”: {detail}',
+    'ai.browserUnreadable': 'The page opened but nothing could be read from it: {url} ({detail})',
+    'ai.browserTarget': (
+        'Element #{index} is not in this page’s clickable list (indices are numbered by the latest read).'
+    ),
+    'ai.browserTargetGone': (
+        'Element #{index} is gone — the page may have re-rendered; read it again with browser_open.'
+    ),
+    'ai.browserAction': 'Unsupported action “{action}”; use click/type/press/scroll/back/wait.',
+    'ai.browserActionFailed': 'The {action} action failed: {detail}',
+    'ai.browserShotEmpty': 'The screenshot was empty and was not saved.',
+    'ai.browserShotUnknown': 'The screenshot id “{shot}” is malformed.',
+    'ai.browserShotGone': 'Screenshot {shot} is gone (cleaned up, or it belongs to another account).',
+    'ai.browserSiteUnknown': 'There is no such search source: “{site}”.',
+    'ai.browserSearchWall': (
+        '“{site}” answered a login or risk page ({verdict}), not a result page; this is not “no results”.'
+    ),
+    'ai.browserSearchLayout': (
+        'The result page from “{site}” had no readable entries (its markup may have changed): {detail}'
+    ),
+    'ai.browserSearchFailed': 'No search source returned results: {tried}',
 }

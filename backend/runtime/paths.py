@@ -72,6 +72,10 @@ class DataPaths:
     #: that account's datasets and its output is that person's work.
     python_scripts_db: str
     python_workspace_dir: str
+    #: The AI workspace's real browser: the screenshots it took and the ledger of sources it read.
+    #: Per account for the same reason the transcript is — a shot of a logged-in page is that
+    #: person's data. No Chrome profile lives here: the visitor launches on a throwaway profile.
+    ai_browser_dir: str
 
     def ensure(self) -> 'DataPaths':
         """Create the directories this scope needs. Idempotent, called when an account is created
@@ -88,6 +92,7 @@ class DataPaths:
             self.ai_files_dir,
             self.ai_plugins_dir,
             self.python_workspace_dir,
+            self.ai_browser_dir,
         ):
             os.makedirs(directory, exist_ok=True)
         return self
@@ -118,6 +123,7 @@ def system() -> DataPaths:
         ai_plugins_dir=os.path.join(data_dir, 'ai_plugins'),
         python_scripts_db=os.path.join(data_dir, 'python_scripts.db'),
         python_workspace_dir=os.path.join(data_dir, 'ai_python'),
+        ai_browser_dir=os.path.join(data_dir, 'ai_browser'),
     )
 
 
@@ -185,6 +191,7 @@ def for_user(user_id: str) -> DataPaths:
         ai_plugins_dir=os.path.join(root, 'ai_plugins'),
         python_scripts_db=os.path.join(root, 'python_scripts.db'),
         python_workspace_dir=os.path.join(root, 'ai_python'),
+        ai_browser_dir=os.path.join(root, 'ai_browser'),
     )
 
 

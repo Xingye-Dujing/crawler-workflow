@@ -34,6 +34,11 @@ GROUP_GUIDANCE: dict[str, tuple[str, str]] = {
         'Turn a bibliographic export into a network table, and read which exports can be read.',
         'Not a crawler and not a citation formatter: records come from a file the user exported.',
     ),
+    'browser': (
+        'Search the public web and read one page in this machine’s real Chrome, with a screenshot the user can open.',
+        'Not a crawler and not a way around a login wall: it reads what a person sees, one page at a '
+        'time, and refuses a private address or a captcha by name.',
+    ),
     'canvas': (
         'Edit one node or wire at a time on the open canvas.',
         'Do not rewrite the whole graph with these verbs; use workflow.update for a full draft.',

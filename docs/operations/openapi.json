@@ -631,6 +631,502 @@
         "x-cixi-dry-run": false
       }
     },
+    "/api/operations/browser/act": {
+      "post": {
+        "operationId": "browser.act",
+        "summary": "Browser Act",
+        "description": "One interaction with the page that is open: click, type, press, scroll, back or wait. Use it only when reading was not enough (load more, a cookie banner, a search box); it changes state. Targets a clickable element by the number browser_open returned — every read renumbers them. Requires the owner's consent for this exact call: the first answer is 409 approval.required with the digest to grant on this machine (`cixi approval grant <digest>`).",
+        "tags": [
+          "browser"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "type",
+                      "press",
+                      "scroll",
+                      "back",
+                      "wait"
+                    ]
+                  },
+                  "target": {
+                    "type": "string",
+                    "description": "Element number from browser_open (click/type/press)."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Text for type; enter/escape/tab for press; seconds or screens for scroll/wait."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "x-cixi-permissions": [
+          "write:web"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": true,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/browser/open": {
+      "post": {
+        "operationId": "browser.open",
+        "summary": "Browser Open",
+        "description": "Open one http(s) page in the real browser and read it: title, final address, visible text and a numbered list of clickable elements. Use it on a search hit or a URL the user gave, one page per call. Too slow for a page fetch_url already reads, and it never bypasses a login wall.",
+        "tags": [
+          "browser"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "An http(s) URL to open."
+                  },
+                  "max_chars": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 60000
+                  },
+                  "screenshot": {
+                    "type": "boolean",
+                    "description": "Also take one viewport screenshot and return its shot id."
+                  }
+                },
+                "required": [
+                  "url"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "x-cixi-permissions": [
+          "read:web"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/browser/screenshot": {
+      "post": {
+        "operationId": "browser.screenshot",
+        "summary": "Browser Screenshot",
+        "description": "Take a PNG of the page that is open — the viewport, the whole page, or one numbered element — and keep it as evidence the user can see and open. Use it when layout or an image matters, or when the text could not be read. It costs a screenshot, not a model call; never for a page whose text already answered the question.",
+        "tags": [
+          "browser"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "full": {
+                    "type": "boolean",
+                    "description": "Capture the whole page instead of the viewport."
+                  },
+                  "element": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "x-cixi-permissions": [
+          "read:web"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/browser/search": {
+      "post": {
+        "operationId": "browser.search",
+        "summary": "Browser Search",
+        "description": "Search the public web with a real Chrome and return a few hits with titles, links and snippets. Use it when the provider search is unavailable or the site must answer a person, not an API. It never reads the pages: call browser_open on a hit. Never for the user’s own data.",
+        "tags": [
+          "browser"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "What to search for, at most 128 characters."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "default": 8
+                  },
+                  "site": {
+                    "type": "string",
+                    "description": "One source id (bing, baidu, google). Omit to use this language’s order."
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "x-cixi-permissions": [
+          "read:web"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
     "/api/operations/canvas/add_node": {
       "post": {
         "operationId": "canvas.add_node",
@@ -7706,7 +8202,7 @@
       "post": {
         "operationId": "workflow.current",
         "summary": "Workflow Current",
-        "description": "Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, selected node, every node id/type/title and the wires — node rows carry NO params (`params_omitted: true`). `state` says which canvas it is: new (empty, never saved), unsaved (no file yet — a new canvas after edits or an AI draft that was loaded), opened (a saved file, untouched) or edited (a saved file with unsaved edits). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”. Never use it to validate a draft or to change a node: that is workflow_validate (omit its body to check this canvas), or canvas_add_node / canvas_update_node / canvas_connect.",
+        "description": "Tell which workflow file the user has OPEN right now (file name, run name, unsaved state, selected node, every node id/type/title and the wires — node rows carry NO params (`params_omitted: true`). `state` says which canvas it is: new (empty, never saved), unsaved (no file yet — a new canvas after edits or an AI draft that was loaded), opened (a saved file, untouched) or edited (a saved file with unsaved edits). Call this first when the user says “当前工作流 / 我打开的这个 / 这个画布”, and call it AGAIN for every new question about the open file’s state: a result from an earlier turn describes the canvas as it was then, so answering a later “现在是什么状态” from it can be wrong. `other_canvases` names OTHER windows/tabs that still report a canvas — tell the user about them instead of claiming this is the only canvas open. Never use it to validate a draft or to change a node: that is workflow_validate (omit its body to check this canvas), or canvas_add_node / canvas_update_node / canvas_connect.",
         "tags": [
           "workflow"
         ],

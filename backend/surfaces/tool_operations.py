@@ -31,6 +31,7 @@ MUTATING = frozenset(
     {
         'apply_codebook',
         'apply_node_result',
+        'browser_act',
         'canvas_add_node',
         'canvas_connect',
         'canvas_disconnect',
@@ -59,6 +60,7 @@ APPROVAL = frozenset(
     {
         'apply_codebook',  # rewrites coding columns the user may have edited
         'apply_node_result',  # adopts a stored run's rows over the current canvas
+        'browser_act',  # a click can submit something under the user's own saved login
         'export_delete',  # deletes deliverables
         'request_dataset_access',  # hands a dataset's rows to the caller
         'rerun_node',  # drops a node's rows and its dedupe claims, then re-runs
@@ -98,7 +100,7 @@ def _annotations(tool_name: str, permission: str) -> dict:
         'readOnlyHint': read_only,
         'destructiveHint': not read_only and tool_name in MUTATING,
         'idempotentHint': read_only,
-        'openWorldHint': str(permission) in ('read:code', 'read:web', 'exec:command'),
+        'openWorldHint': str(permission) in ('read:code', 'read:web', 'write:web', 'exec:command'),
     }
 
 

@@ -44,7 +44,7 @@ import { WorkspacePicker } from './WorkspacePicker'
 import { Thread } from './components/assistant-ui/elements/thread.aui'
 import { ThreadList } from './components/assistant-ui/elements/thread-list.aui'
 import { ArchivedSessions } from './ArchivedSessions'
-import { ApprovalToolUI, ArtifactToolUI, PlanToolUI, QuestionToolUI, SubagentToolUI } from './ToolUIs'
+import { ApprovalToolUI, ArtifactToolUI, BrowserToolUI, PlanToolUI, QuestionToolUI, SubagentToolUI } from './ToolUIs'
 
 const toolkit = defineToolkit({
   ask_user_question: { type: 'backend', display: 'standalone', render: QuestionToolUI },
@@ -52,6 +52,8 @@ const toolkit = defineToolkit({
   present_artifact: { type: 'backend', display: 'standalone', render: ArtifactToolUI },
   update_plan: { type: 'backend', display: 'standalone', render: PlanToolUI },
   task: { type: 'backend', display: 'standalone', render: SubagentToolUI },
+  browser_open: { type: 'backend', display: 'standalone', render: BrowserToolUI },
+  browser_screenshot: { type: 'backend', display: 'standalone', render: BrowserToolUI },
 })
 
 const config = AuiConfig({ tools: Tools({ toolkit }) })

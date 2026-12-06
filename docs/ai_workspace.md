@@ -86,6 +86,15 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 - **记忆**：`memories` 表由工作室维护；助手只能 `present_artifact(kind="memory")` 提议。2000 字或 200 条
   按名拒绝，不截断、不淘汰。
 - **配方**：`recipe_runs`/`recipe_evidence` 记录步骤与证据；配方只记录进度，不裁剪工具表。
+- **真机浏览器**：`browser_search` / `browser_open` / `browser_act` / `browser_screenshot` 走
+  `services/browser/`，用 `crawlers.core.browser.launch` 在同一台 Chrome 上开一个**一次性 profile**
+  （不抢采集的 profile 锁）。一个账号一台浏览器，按账号串行（`Session.lock`），空闲 `ai_browser_idle_seconds`
+  后在下次取得时回收。站点事实（结果页结构）一站点一个文件在 `services/browser/sites/`；共享层不认识任何站点。
+  地址先过 `guard.checked`（只 http/https；本机/内网/云元数据地址按名拒绝，重定向后的地址同样判定），
+  每域名 `pacing` 节流；登录墙/风控是**返回的判定**而不是“0 条结果”。截图存
+  `data/users/<id>/ai_browser/shots/`，由 `GET /api/ai/ws/browser/shots/<id>` 按账号提供，只保留最新
+  `ai_browser_shots` 张。有已保存的平台登录时按**默认账号**的那份 Cookie 匿名种入（`session_cookies.plant`），
+  永不回写 jar；命名账号不猜。
 - **停止与插话**：`stop` 让 runner 在下一个流式块返回 `paused`；`steer` 把指引写进
   `turn_commands`，由 `GuidanceMiddleware` 在下一次模型调用前应用。
 

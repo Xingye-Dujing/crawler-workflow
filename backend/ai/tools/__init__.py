@@ -28,6 +28,7 @@ for a handler here.
 | ``exports`` | the export shelf: the grouped tree, one file deleted |
 | ``models`` | which local model this machine can run, and two bounded uses |
 | ``web`` | the public web: one search, one page read (DeepSeek's standalone tool APIs) |
+| ``browser`` | the real Chrome: one search, one page read, one interaction, one screenshot |
 | ``python`` | the saved script library, its files, and one bounded run |
 | ``workspace`` | import a local table; run one whitelisted program without a shell |
 | ``code`` | the read-only source tools (local/desktop only) |
@@ -36,6 +37,7 @@ for a handler here.
 """
 
 from ai.tools import (
+    browser,
     canvas,
     catalog,
     code,
@@ -59,7 +61,21 @@ __all__ = [
     'rerun_refusal_message',
 ]
 
-_DOMAINS = (canvas, catalog, code, datasets, exports, models, python, runs, web, workflow_check, workflows, workspace)
+_DOMAINS = (
+    browser,
+    canvas,
+    catalog,
+    code,
+    datasets,
+    exports,
+    models,
+    python,
+    runs,
+    web,
+    workflow_check,
+    workflows,
+    workspace,
+)
 
 
 def __getattr__(name: str):
@@ -87,6 +103,7 @@ TOOLS = {
         *models.TOOLS,
         *python.TOOLS,
         *web.TOOLS,
+        *browser.TOOLS,
         *workspace.TOOLS,
         *code.TOOLS,
         *canvas.TOOLS,

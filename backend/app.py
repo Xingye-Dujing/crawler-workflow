@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from ai_host.manager import WorkspaceManager
 from api import auth as web_auth
 from api.accounts import bp as accounts_bp
+from api.ai_browser import create_blueprint as create_ai_browser_blueprint
 from api.ai_panel import bp as ai_panel_bp
 from api.ai_surface import create_blueprint as create_ai_surface_blueprint
 from api.ai_workspace import create_blueprint as create_ai_workspace_blueprint
@@ -687,6 +688,7 @@ app.register_blueprint(llm_bp)
 # The AI workspace is the framework-backed surface (`/api/ai/ws`); the old engine is gone.
 ai_workspace_manager = WorkspaceManager()
 app.register_blueprint(create_ai_workspace_blueprint(ai_workspace_manager))
+app.register_blueprint(create_ai_browser_blueprint())
 app.register_blueprint(create_ai_surface_blueprint())
 app.register_blueprint(mcp_bp)
 # The operation registry over HTTP (`/api/operations*`): the third projection of the same

@@ -8,7 +8,7 @@ from runtime.settings import get_setting
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.support.ui import WebDriverWait
 
-from crawlers.core import browser
+from crawlers.core import browser, session_cookies
 from crawlers.core.faults import CrawlerStopped
 from crawlers.engine import feed, pacing, popup
 from crawlers.engine.wall import bounced_to_root, classify, error_token, never_arrived, unreachable_page
@@ -743,60 +743,13 @@ class Crawler(ABC):
                 # still take them.
                 logger.warning(t('crawl.cookies_failed', platform=host, err='navigation did not commit'))
                 continue
-            applied, rejected = self._plant(outstanding)
+            applied, rejected = session_cookies.plant(self.driver, outstanding)
             # SUM, not max: the hosts partition the jar (a host-only cookie is refused by the
             # first host and accepted by the second — the weibo case this loop exists for), so
             # max() reported 5 for a jar of 5+3 and the panel's “已更新 N 条” undercounted.
             self.cookies_loaded += applied
             logger.info(t('crawl.cookiesSeeded', host=host, n=applied, total=len(cookies)))
             outstanding = rejected
-
-    def _plant(self, cookies: list) -> tuple:
-        """Offer *cookies* to the page that is open; return (accepted, refused).
-
-        A cookie whose domain does not match the current document raises, and an
-        expired one raises too — both are kept for the next host rather than
-        dropped, and neither aborts the rest of the list.
-        """
-        applied = 0
-        rejected = []
-        for raw in cookies:
-            payload = self._cookie_payload(raw)
-            if not payload:
-                continue
-            try:
-                self.driver.add_cookie(payload)
-            except Exception:
-                rejected.append(raw)
-                continue
-            applied += 1
-        return applied, rejected
-
-    @staticmethod
-    def _cookie_payload(raw):
-        """The saveable subset of a stored cookie, or None if it has no name.
-
-        ``save_cookies`` writes whatever the driver reported, including fields
-        ``add_cookie`` refuses (``expiry`` as a float, an unparsable
-        ``sameSite``), which used to make the whole reload silently no-op.
-        """
-        if not isinstance(raw, dict):
-            return None
-        name = str(raw.get('name') or '')
-        if not name:
-            return None
-        payload = {'name': name, 'value': str(raw.get('value', ''))}
-        for key in ('domain', 'path', 'secure', 'httpOnly'):
-            if raw.get(key) is not None:
-                payload[key] = raw[key]
-        if raw.get('sameSite') in ('Strict', 'Lax', 'None'):
-            payload['sameSite'] = raw['sameSite']
-        try:
-            if raw.get('expiry') is not None:
-                payload['expiry'] = int(float(raw['expiry']))
-        except (TypeError, ValueError):
-            pass
-        return payload
 
     # ── DOM / timing helpers shared by the platform crawlers ───────────
 

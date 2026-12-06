@@ -442,4 +442,57 @@ export const SubagentToolUI: ToolCallMessagePartComponent = ({ args, result, sta
   )
 }
 
+/** The real browser: a screenshot the user can open, plus the one line saying what was read. */
+export const BrowserToolUI: ToolCallMessagePartComponent = ({ result, status }) => {
+  let data: Record<string, unknown> = {}
+  if (typeof result === 'string') {
+    try {
+      const parsed = JSON.parse(result) as unknown
+      data = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+    } catch {
+      data = {}
+    }
+  } else if (result && typeof result === 'object') {
+    data = result as Record<string, unknown>
+  }
+  const shot = (data.shot || {}) as { id?: string; url?: string }
+  const page = ((data.page as Record<string, unknown>) || data) as { url?: string; title?: string }
+  const src = String(shot.url || (shot.id ? `/api/ai/ws/browser/shots/${shot.id}` : ''))
+  const verdict = String(data.verdict || '')
+  const line = String(page.title || page.url || '')
+  if (!src && !line) {
+    // A refusal arrives as its own text and has no shot; the running state is the only thing worth
+    // drawing, so a finished refusal stays out of the way instead of becoming an empty card.
+    if (status?.type !== 'running') return null
+    return (
+      <div className="border-border bg-card aui-enter my-2 flex w-full max-w-sm items-center rounded-lg border px-3 py-2">
+        <span className="text-muted-foreground text-xs">{t('ai.browserReading')}</span>
+      </div>
+    )
+  }
+  const verdictKey = `ai.browserVerdict.${verdict}`
+  return (
+    <div
+      data-slot="browser-card"
+      className="aui-enter border-border bg-card my-2 flex w-full max-w-md flex-col overflow-hidden rounded-lg border"
+    >
+      {src ? (
+        <a href={page.url || src} target="_blank" rel="noreferrer" className="bg-muted/30 block">
+          <img
+            src={src}
+            alt={t('ai.browserShotAlt', { title: line })}
+            className="max-h-72 w-full object-cover object-top"
+          />
+        </a>
+      ) : null}
+      <div className="flex min-w-0 items-baseline gap-2 px-3 py-2">
+        <span className="text-muted-foreground min-w-0 flex-1 truncate text-[12.5px]">{line}</span>
+        {verdict && verdict !== 'ok' && has(verdictKey) ? (
+          <span className="text-foreground shrink-0 text-[11px]">{t(verdictKey)}</span>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 /** Fallback for every tool this product has no dedicated card for: the library's ToolFallback. */

@@ -20,6 +20,7 @@ verbs and the same argument schemas.
 | `analysis` | 2 | [skill](skills/analysis.md) |
 | `app` | 1 | [skill](skills/app.md) |
 | `biblio` | 2 | [skill](skills/biblio.md) |
+| `browser` | 4 | [skill](skills/browser.md) |
 | `canvas` | 5 | [skill](skills/canvas.md) |
 | `capability` | 3 | [skill](skills/capability.md) |
 | `catbus` | 1 | [skill](skills/catbus.md) |

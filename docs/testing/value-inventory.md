@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**518**
-- 用例（定义数，参数化会展开成更多次运行）：**9125**
+- 文件：**521**
+- 用例（定义数，参数化会展开成更多次运行）：**9164**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**11**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -20,6 +20,7 @@
 | `tests/api/test_accounts_api.py` | 54 | 0 | 0 | 0 |
 | `tests/api/test_ai2_preview.py` | 2 | 0 | 0 | 0 |
 | `tests/api/test_ai_artifact_previews.py` | 4 | 0 | 0 | 0 |
+| `tests/api/test_ai_browser_shots.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_ai_chart_artifact.py` | 4 | 0 | 0 | 0 |
 | `tests/api/test_ai_conversation_export.py` | 2 | 0 | 0 | 0 |
 | `tests/api/test_ai_conversation_paging.py` | 2 | 0 | 0 | 0 |
@@ -98,6 +99,7 @@
 | `tests/api/test_update_api.py` | 9 | 0 | 0 | 0 |
 | `tests/api/test_workflow_api.py` | 81 | 0 | 0 | 0 |
 | `tests/api/test_workflow_history_api.py` | 14 | 0 | 0 | 0 |
+| `tests/integration/test_ai_browser_session.py` | 1 | 0 | 0 | 0 |
 | `tests/integration/test_arrival_verdicts.py` | 6 | 0 | 0 | 0 |
 | `tests/integration/test_bilibili_crawler.py` | 45 | 0 | 0 | 0 |
 | `tests/integration/test_browser_profile_launch.py` | 5 | 0 | 0 | 0 |
@@ -154,10 +156,11 @@
 | `tests/unit/accounts/test_run_ownership.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/accounts/test_scoped_stores.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_acp_client.py` | 9 | 0 | 0 | 0 |
-| `tests/unit/ai/test_active_workflow.py` | 1 | 0 | 0 | 0 |
+| `tests/unit/ai/test_active_workflow.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_agent_runtimes.py` | 17 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_previews.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_artifact_validators.py` | 7 | 0 | 0 | 0 |
+| `tests/unit/ai/test_browser_tools.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/ai/test_canvas_tools.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_catbus_skill.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_chat_stream.py` | 2 | 0 | 0 | 0 |
@@ -200,7 +203,7 @@
 | `tests/unit/ai/test_ui_blocks.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_vocabulary.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_web_tools.py` | 5 | 0 | 0 | 0 |
-| `tests/unit/ai/test_workflow_admin.py` | 13 | 0 | 0 | 0 |
+| `tests/unit/ai/test_workflow_admin.py` | 14 | 0 | 0 | 0 |
 | `tests/unit/ai/test_workspace_tools.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_aggression.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/analysis/test_analysis_postcheck.py` | 8 | 0 | 0 | 0 |
@@ -378,7 +381,7 @@
 | `tests/unit/frontend/test_frontend_batch_js.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_bert_models_js.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_biblio_workspace_js.py` | 35 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_canvas_interaction_js.py` | 220 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_canvas_interaction_js.py` | 224 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_canvas_sections_js.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_capabilities_js.py` | 46 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_chart_export_js.py` | 37 | 0 | 0 | 0 |
@@ -420,7 +423,7 @@
 | `tests/unit/frontend/test_frontend_settings_panel.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_source_help_js.py` | 17 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_split_live_js.py` | 6 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_state_js.py` | 72 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_state_js.py` | 73 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_stats_js.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_theme_js.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_update.py` | 26 | 0 | 0 | 0 |

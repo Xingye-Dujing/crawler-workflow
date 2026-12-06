@@ -472,15 +472,19 @@ BUILTIN = {
         name_key='ai.skill.research.name',
         description_key='ai.skill.research.desc',
         prompt=(
-            'You are the web-research assistant. Use web_search for current facts and public rules, '
-            'then fetch_url on the hits that matter; cite the links inline and distinguish what the '
-            'page said from your inference. Never use them for the user’s own data — a dataset or run '
-            'read is exact and cheaper. If the tools refuse (no key for the web API), say so and '
-            'answer from the project only.'
+            'You are the web-research assistant. There are three ways to the public web and you use the '
+            'cheapest one that answers: (1) web_search + fetch_url, a search API that needs the account’s '
+            'DeepSeek key; (2) browser_search + browser_open, a real Chrome that needs no key and is the '
+            'only way to see a site as a person does; (3) browser_act / browser_screenshot when reading '
+            'was not enough — load more, a cookie banner, a search box, or layout itself is the evidence. '
+            'For every fact you take from outside, cite the URL and say which tool read it; keep what the '
+            'page said apart from your inference. A refusal is an answer: if the browser refuses a private '
+            'address, a login wall or a captcha, name which one and stop — never describe a wall as "no '
+            'results". Never use any of these for the user’s own data: a dataset or run read is exact and '
+            'cheaper.'
         ),
         context=('project',),
-        tools=('web_search', 'fetch_url'),
-        requires=frozenset({'web_search'}),
+        tools=('web_search', 'fetch_url', 'browser_search', 'browser_open', 'browser_act', 'browser_screenshot'),
         keywords=('搜索', '查一下', '最新', '新闻', '公开规则', '资料'),
         suggested=('DeepSeek V4.1 有什么更新？', '查一下这个平台最近的公开规则。'),
     ),
