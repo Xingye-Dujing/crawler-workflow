@@ -198,7 +198,8 @@ repository root.
   - Device: `-m "integration or live_ollama"` (real Chrome + Ollama; LLM mocked by default).
   - Live: `-m live_quick`/`-m live_site`, split by `live_cn`/`live_os`.
   - **Never run live unattended — it spends the user's accounts.** Own profile root; only `CIXI_LIVE_USE_USER_PROFILE=1`
-    (his consent) crawls as he does; weibo once per pass; **ask which network he is on**.
+    (his consent) crawls as he does; weibo once per pass; **ask which network he is on**. A model call in a test uses a
+    **free** model only (`opencode/*-free`, `opencode-go/*-free`); a paid default model is not a test.
   - **Unavailable browser/daemon SKIPS, so a tier can look green without running.** Set `CRAWLER_REQUIRE_BROWSER=1`/
     `CRAWLER_REQUIRE_OLLAMA=1` (fail not skip); `CRAWLER_REQUIRE_NODE=1` aborts the session for the ~43 JS modules that
     `skipif(node is None)`.
