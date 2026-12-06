@@ -11,6 +11,8 @@ from __future__ import annotations
 import html
 import json
 
+from ai.ui_blocks import render_html
+
 from ._compat import TURN, new_id, utc_now
 from .base import row_dict
 
@@ -29,10 +31,41 @@ h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 .35rem; }
 .when { color: #6b7280; font-size: .75rem; margin-left: .5rem; }
 .body p { margin: .5rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note { color: #6b7280; font-size: .8125rem; font-style: italic; }
+.blk-stack { display: flex; flex-direction: column; gap: .6rem; }
+.blk-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.blk-row > * { flex: 1 1 12rem; min-width: 0; }
+.blk-card { border: 1px solid #d1d5db; border-radius: .55rem; padding: .65rem .8rem;
+  display: flex; flex-direction: column; gap: .45rem; }
+.blk-title { font-size: .875rem; font-weight: 600; margin: 0; }
+.blk-text { margin: 0; }
+.blk-divider { border: 0; border-top: 1px solid #d1d5db; margin: .25rem 0; }
+.blk-callout { border-inline-start: 3px solid var(--tone, #9ca3af); padding-inline-start: .65rem;
+  display: flex; flex-direction: column; gap: .25rem; }
+.blk-badge { display: inline-block; border: 1px solid var(--tone, #9ca3af); border-radius: 999px;
+  color: var(--tone, inherit); padding: .05rem .5rem; font-size: .75rem; }
+.blk-stat { display: flex; flex-direction: column; gap: .1rem; }
+.blk-stat .blk-value { color: var(--tone, inherit); font-size: 1.1rem; font-weight: 600; }
+.blk-label, .blk-delta { color: #6b7280; font-size: .78rem; }
+.blk-kv { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .75rem; margin: 0; }
+.blk-kv dt { color: #6b7280; }
+.blk-kv dd { margin: 0; }
+.blk-table-wrap { overflow-x: auto; }
+.blk-table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+.blk-table th, .blk-table td { border-bottom: 1px solid #e5e7eb; padding: .25rem .45rem;
+  text-align: start; vertical-align: top; }
+.blk-table th { font-weight: 600; }
+.blk-progress { display: flex; flex-direction: column; gap: .25rem; }
+.blk-progress progress { width: 100%; accent-color: #6b7280; }
+.blk-tone-info { --tone: #2563eb; }
+.blk-tone-success { --tone: #059669; }
+.blk-tone-warning { --tone: #d97706; }
+.blk-tone-error { --tone: #dc2626; }
 @media (prefers-color-scheme: dark) {
   body { background: #16181d; color: #e5e7eb; }
-  .meta, .when, .note { color: #9ca3af; }
-  .turn { border-color: #303640; }
+  .meta, .when, .note, .blk-label, .blk-delta, .blk-kv dt { color: #9ca3af; }
+  .turn, .blk-card { border-color: #303640; }
+  .blk-divider { border-top-color: #303640; }
+  .blk-table th, .blk-table td { border-color: #303640; }
 }
 """.strip()
 
@@ -42,12 +75,27 @@ def _html_text(text) -> str:
     return html.escape(str(text or '')).replace('\n', '<br>')
 
 
+def _ui_block_node(block: dict):
+    """The ``ui_block`` tree a stored ``present_artifact`` call proposed, or ``None``.
+
+    The transcript stores the call's proposal, not the artifact row: the durable object lives in
+    ``artifacts`` and carries the same payload the panel drew while the turn ran.
+    """
+    if str(block.get('type') or '') != 'tool_use' or str(block.get('name') or '') != 'present_artifact':
+        return None
+    call = block.get('input') if isinstance(block.get('input'), dict) else {}
+    if str(call.get('kind') or '') != 'ui_block':
+        return None
+    payload = call.get('payload') if isinstance(call.get('payload'), dict) else {}
+    return payload.get('block') if isinstance(payload.get('block'), dict) else None
+
+
 def _html_export(conv: dict, messages: list[dict]) -> str:
     """One self-contained page: no script, no request, no asset.
 
     It is what the reader keeps after the conversation is deleted or the workspace moves, so it
-    carries the text verbatim and names every non-text block by kind rather than pretending to
-    render a card whose data only the app could act on.
+    carries the text verbatim, draws a ``ui_block`` tree as the table or card it was, and names
+    every other non-text block by kind rather than pretending to act on it.
     """
     title = str(conv.get('title') or 'Conversation')
     from i18n import get_lang, t
@@ -60,10 +108,14 @@ def _html_export(conv: dict, messages: list[dict]) -> str:
         body = []
         for block in message.get('blocks') or ():
             kind = str(block.get('type') or '')
+            name = str(block.get('name') or '')
+            node = _ui_block_node(block)
+            drawn = render_html(node) if node is not None else ''
             if kind == 'text':
                 body.append(f'<p>{_html_text(block.get("text"))}</p>')
+            elif drawn:
+                body.append(drawn)
             elif kind:
-                name = str(block.get('name') or '')
                 body.append(f'<p class="note">{html.escape(f"{kind} · {name}" if name else kind)}</p>')
         when = html.escape(str(message.get('created_at') or ''))
         sections.append(

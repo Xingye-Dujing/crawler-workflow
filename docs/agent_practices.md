@@ -321,6 +321,10 @@
   编译出的图按 key 指纹缓存：模型客户端在建图时就把 key 固定住了，无 key 建出的图会继续替之后的续跑回答 401。
 - **一轮是好几行。** 每个 `tool_use` 都要有立即的工具结果；合并轮次会产生 provider 拒绝的非法历史。`ask_user_question` 的答案是
   工具结果，不是新用户消息。
+- **一轮的事件只有一种线上的名字。** `turn_events` 存的是引擎原名（`tool`/`call_id`），宿主在 `/chat`、`/turns/<id>/events`、
+  `/retry`、`/answer` 统一用 `ai_host.wire.legacy_events` 换成面板名（`id`/`name`/`arguments`）；续传曾直接吐引擎原名，刷新中的
+  一轮于是给面板一个没有名字的工具块，`artifact` 事件找不到落点，`present_artifact` 卡片要等会话按存储重载后才出现
+  （`tests/api/test_ai_turn_events.py` 钉住两个形状相同）。
 - **只读工具，写入是产物。** 用户经应用自己的按钮应用/运行，所以权限只有一条路径，错误提案可撤销，模型不能靠幻觉删运行。
 - **严格格式的校验是服务器上的注册表，不是技能自带的脚本，也不是提示词里的一句嘱咐。** 工作流草稿曾只靠 prompt 要求
   “先调用 workflow_validate”，模型照写错节点类型，空白画布要等应用或运行才暴露；现在每个有严格形状的 kind 在

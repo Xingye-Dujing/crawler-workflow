@@ -30,6 +30,23 @@ def _sse(events):
         yield f'data: {json.dumps(item, ensure_ascii=False, default=str)}\n\n'
 
 
+def _panel_events(events, *, stream: bool, with_text: bool = False):
+    """One turn's events in the panel's own wire names, as an SSE stream or a JSON envelope.
+
+    Every route that hands the browser a turn goes through here. A reattach used to serve the
+    engine's raw names (``tool``/``call_id``) while a live send served the panel's names
+    (``name``/``id``); a turn reloaded mid-flight then dropped its ``present_artifact`` card,
+    because the reducer could not find the block the ``artifact`` event belongs to.
+    """
+    if not stream:
+        panel = list(_legacy_events(events))
+        payload = {'ok': True, 'events': panel}
+        if with_text:
+            payload['text'] = ''.join(str(item.get('text') or '') for item in panel if item.get('type') == 'text')
+        return jsonify(payload)
+    return Response(_sse(_legacy_events(events)), mimetype='text/event-stream')
+
+
 def _error(exc: HarnessError):
     payload = exc.to_dict()
     payload['ok'] = False
@@ -135,11 +152,11 @@ def create_blueprint(manager):
                 req.context_payload['attachments'] = _attachments(
                     payload.get('attachments'), workspace=workspace, account=account()
                 )
-            if payload.get('stream') is False:
-                events = list(_legacy_events(workspace.ask(req)))
-                text = ''.join(str(item.get('text') or '') for item in events if item.get('type') == 'text')
-                return jsonify({'ok': True, 'events': events, 'text': text})
-            return Response(_sse(_legacy_events(workspace.ask(req))), mimetype='text/event-stream')
+            return _panel_events(
+                workspace.ask(req),
+                stream=payload.get('stream') is not False,
+                with_text=True,
+            )
         except HarnessError as exc:
             return _error(exc)
 
@@ -160,7 +177,7 @@ def create_blueprint(manager):
         except ValueError:
             return jsonify({'ok': False, 'error': 'after.invalid', 'key': 'after.invalid'}), 400
         if request.args.get('stream') == '0':
-            return jsonify({'ok': True, 'events': workspace.turn_events(turn_id, after)})
+            return _panel_events(workspace.turn_events(turn_id, after), stream=False)
 
         def replay():
             try:
@@ -168,7 +185,7 @@ def create_blueprint(manager):
             except HarnessError:
                 return
 
-        return Response(_sse(replay()), mimetype='text/event-stream')
+        return _panel_events(replay(), stream=True)
 
     @blueprint.get('/turns/<turn_id>/steps')
     def turn_steps(turn_id):
@@ -466,9 +483,7 @@ def create_blueprint(manager):
             events = manager.workspace(account()).retry(
                 str(payload.get('conversation_id') or ''), account(), provider_key()
             )
-            if payload.get('stream') is False:
-                return jsonify({'ok': True, 'events': list(_legacy_events(events))})
-            return Response(_sse(_legacy_events(events)), mimetype='text/event-stream')
+            return _panel_events(events, stream=payload.get('stream') is not False)
         except HarnessError as exc:
             return _error(exc)
 
@@ -1204,9 +1219,7 @@ def create_blueprint(manager):
                 api_key=provider_key(),
                 references=list(payload.get('references') or []),
             )
-            if payload.get('stream') is False:
-                return jsonify({'ok': True, 'events': list(_legacy_events(events))})
-            return Response(_sse(_legacy_events(events)), mimetype='text/event-stream')
+            return _panel_events(events, stream=payload.get('stream') is not False)
         except HarnessError as exc:
             return _error(exc)
 

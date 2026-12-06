@@ -1,9 +1,9 @@
 """The block vocabulary a ``ui_block`` artifact may use.
 
-One declaration serves three consumers: the validator (is this tree legal?), the preview (what the
-reader will see) and the system prompt (how to write one). The browser renders the same names with
-its own components; a name it does not implement is refused here before the turn claims it drew
-something.
+One declaration serves four consumers: the validator (is this tree legal?), the preview (what the
+reader will see), the system prompt (how to write one) and the static conversation export
+(``render_html``). The browser renders the same names with its own components; a name it does not
+implement is refused here before the turn claims it drew something.
 
 A block is plain JSON, not a text language: the model already answers every other proposal with a
 tool-call payload, and the server must check the same tree the browser draws. A DSL would put the
@@ -12,6 +12,7 @@ catalogue in the browser only and leave the server unable to refuse a name it ca
 
 from __future__ import annotations
 
+import html
 from typing import Any
 
 #: The tones a block may name; the renderer maps each to an OMM-ZEN token, never a raw colour.
@@ -240,6 +241,136 @@ def types_used(block: Any) -> dict[str, int]:
                 for child_name, count in types_used(child).items():
                     used[child_name] = used.get(child_name, 0) + count
     return used
+
+
+def _say(value: Any) -> str:
+    """One scalar as escaped HTML; ``None`` is an empty cell, never the word None."""
+    return '' if value is None else html.escape(str(value))
+
+
+def _tone_class(value: Any) -> str:
+    return f'blk-tone-{value if value in TONES else "neutral"}'
+
+
+def _number_text(value: Any) -> str:
+    """A chart or progress number as the export prints it; a non-number is an empty cell."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return ''
+    return str(int(value)) if float(value).is_integer() else f'{value:g}'
+
+
+def _html_children(node: dict, depth: int) -> str:
+    children = node.get('children') if isinstance(node.get('children'), list) else []
+    return ''.join(_html_node(child, depth + 1) for child in children if isinstance(child, dict))
+
+
+def _html_table(columns: Any, rows: Any) -> str:
+    head = columns if isinstance(columns, list) else []
+    body = rows if isinstance(rows, list) else []
+    th = ''.join(f'<th>{_say(column)}</th>' for column in head)
+    trs = ''.join(
+        '<tr>'
+        + ''.join(f'<td>{_say(row[index] if index < len(row) else "")}</td>' for index in range(len(head)))
+        + '</tr>'
+        for row in body
+        if isinstance(row, list)
+    )
+    return (
+        '<div class="blk-table-wrap"><table class="blk-table"><thead><tr>'
+        f'{th}</tr></thead><tbody>{trs}</tbody></table></div>'
+    )
+
+
+def _html_kv(node: dict) -> str:
+    rows = node.get('items') if isinstance(node.get('items'), list) else []
+    cells = ''.join(
+        f'<dt>{_say(row.get("label"))}</dt><dd>{_say(row.get("value"))}</dd>' for row in rows if isinstance(row, dict)
+    )
+    return f'<dl class="blk-kv">{cells}</dl>'
+
+
+def _html_chart(node: dict) -> str:
+    """A chart as the numbers it plots; the static page has no hover, so the table is the chart."""
+    labels = node.get('labels') if isinstance(node.get('labels'), list) else []
+    series = [row for row in (node.get('series') or []) if isinstance(row, dict)]
+    unit = str(node.get('unit') or '')
+    columns = ['']
+    for index, row in enumerate(series):
+        columns.append(str(row.get('name') or f'#{index + 1}') + unit)
+    rows = []
+    for index, label in enumerate(labels):
+        cells = [label]
+        for row in series:
+            values = row.get('values') if isinstance(row.get('values'), list) else []
+            cells.append(_number_text(values[index] if index < len(values) else None))
+        rows.append(cells)
+    return _html_table(columns, rows) if series else ''
+
+
+def _html_progress(node: dict) -> str:
+    maximum = node.get('max')
+    maximum = maximum if isinstance(maximum, (int, float)) and not isinstance(maximum, bool) and maximum > 0 else 100
+    value = node.get('value')
+    value = value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+    value = min(max(value, 0), maximum)
+    return (
+        '<div class="blk-progress">'
+        f'<span class="blk-label">{_say(node.get("label"))}</span>'
+        f'<progress max="{_number_text(maximum)}" value="{_number_text(value)}">'
+        f'{_number_text(value)} / {_number_text(maximum)}</progress>'
+        '</div>'
+    )
+
+
+def _html_node(node: dict, depth: int) -> str:
+    if depth > MAX_DEPTH:
+        return ''
+    name = str(node.get('type') or '')
+    tone = _tone_class(node.get('tone'))
+    if name == 'Stack':
+        return f'<div class="blk-stack">{_html_children(node, depth)}</div>'
+    if name == 'Row':
+        return f'<div class="blk-row">{_html_children(node, depth)}</div>'
+    if name == 'Card':
+        title = f'<p class="blk-title">{_say(node.get("title"))}</p>' if node.get('title') else ''
+        return f'<section class="blk-card">{title}{_html_children(node, depth)}</section>'
+    if name == 'Text':
+        return f'<p class="blk-text">{_say(node.get("text"))}</p>'
+    if name == 'Callout':
+        title = f'<p class="blk-title">{_say(node.get("title"))}</p>' if node.get('title') else ''
+        return f'<div class="blk-callout {tone}">{title}<p class="blk-text">{_say(node.get("text"))}</p></div>'
+    if name == 'Badge':
+        return f'<span class="blk-badge {tone}">{_say(node.get("label"))}</span>'
+    if name == 'Divider':
+        return '<hr class="blk-divider">'
+    if name == 'Stat':
+        delta = f'<span class="blk-delta">{_say(node.get("delta"))}</span>' if node.get('delta') else ''
+        return (
+            f'<div class="blk-stat {tone}"><span class="blk-label">{_say(node.get("label"))}</span>'
+            f'<span class="blk-value">{_say(node.get("value"))}</span>{delta}</div>'
+        )
+    if name == 'KeyValue':
+        return _html_kv(node)
+    if name == 'Table':
+        return _html_table(node.get('columns'), node.get('rows'))
+    if name == 'Progress':
+        return _html_progress(node)
+    if name in {'BarChart', 'LineChart'}:
+        return _html_chart(node)
+    return ''
+
+
+def render_html(block: Any) -> str:
+    """One ``ui_block`` tree as the exported page's own markup, or ``''`` when it has nothing to draw.
+
+    The export is what the reader keeps after the app is gone, so a table or a card belongs in it:
+    it is a read-only projection of the same declaration the browser draws. It draws what the
+    stored tree holds — an older artifact may exceed a writing bound the export never enforced —
+    and a node whose name this vocabulary does not know is skipped, not guessed.
+    """
+    if not isinstance(block, dict):
+        return ''
+    return _html_node(block, 0)
 
 
 def guidance() -> str:

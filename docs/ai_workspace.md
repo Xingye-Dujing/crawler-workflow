@@ -112,6 +112,9 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 ## 5. 回合持久化与重连
 
 - `turn_events` 是一轮的单调事件日志；`GET /turns/<id>/events?after=` 按 `seq` 续传，不缺不重。
+- 每条把一轮交给浏览器的路由（`/chat`、`/turns/<id>/events`、`/retry`、`/answer`）都在宿主边缘换成
+  面板的事件名（`id`/`name`/`arguments`）；续传与实时发送同名，刷新中的一轮才能把 `artifact` 落回它的
+  `present_artifact` 工具块。
 - 每条 assistant 行有 `status`（`streaming`/`done`/`interrupted`）；崩溃或读端消失后显示
   “这次回答没写完就中断了”。
 - 待答调用存 `pending_calls`；刷新后卡片仍可回答，答案只被认领一次。
@@ -172,7 +175,7 @@ Key 发起一轮对话，服务端从不自行花钱。
 | GET | `/pending` · `/inbox` | 待答问题 / 邮箱 |
 | GET/POST | `/conversations` | 列表（`?q=`、`?archived=1`、`limit/offset`）/ 新建 |
 | GET/PATCH/DELETE | `/conversations/<id>` | 详情（含 `turns`/`active_turn`）、改名/置顶/归档、模型/技能、删除 |
-| POST | `/conversations/<id>/workspace` · `/context` · `/export` | 绑定工作目录 / 上下文预览 / 导出 |
+| POST | `/conversations/<id>/workspace` · `/context` · `/export` | 绑定工作目录 / 上下文预览 / 导出（HTML 把 `ui_block` 画成表格与卡片） |
 | GET | `/bootstrap` · `/health` | 面板首屏 / 健康检查 |
 | GET | `/providers` · `/providers/<id>/models` · `/balance` | 目录、模型列表、余额 |
 | GET | `/runtimes` · `/runtimes/<id>/models` | 外部 Agent 目录（含未安装原因）/ 它自己的模型列表 |

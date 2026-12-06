@@ -92,3 +92,43 @@ def test_the_validator_registers_the_kind_and_keeps_the_tree():
     refused = validators.check('ui_block', {'block': {'type': 'Nope'}})
     assert refused is not None and refused.ok is False
     assert refused.message == t('ai.uiBlockInvalid', detail='; '.join(refused.problems[:3]))
+
+
+def _minimal(name: str) -> dict:
+    """One legal node per catalogue entry, so the export renderer is asked about every name."""
+    return {
+        'Stack': {'type': 'Stack', 'children': []},
+        'Row': {'type': 'Row', 'children': []},
+        'Card': {'type': 'Card', 'title': 'title', 'children': []},
+        'Text': {'type': 'Text', 'text': 'text'},
+        'Callout': {'type': 'Callout', 'text': 'text'},
+        'Badge': {'type': 'Badge', 'label': 'label'},
+        'Divider': {'type': 'Divider'},
+        'Stat': {'type': 'Stat', 'label': 'label', 'value': 3},
+        'KeyValue': {'type': 'KeyValue', 'items': [{'label': 'a', 'value': 1}]},
+        'Table': {'type': 'Table', 'columns': ['a'], 'rows': [['b']]},
+        'Progress': {'type': 'Progress', 'label': 'label', 'value': 5, 'max': 10},
+        'BarChart': {'type': 'BarChart', 'labels': ['a'], 'series': [{'name': 's', 'values': [1]}]},
+        'LineChart': {'type': 'LineChart', 'labels': ['a'], 'series': [{'name': 's', 'values': [1]}]},
+    }[name]
+
+
+def test_the_static_export_draws_every_declared_block():
+    for name in ui_blocks.BLOCKS:
+        assert ui_blocks.render_html(_minimal(name)), f'{name} is declared but the export cannot draw it'
+
+
+def test_the_static_export_escapes_its_text_and_skips_an_unknown_node():
+    drawn = ui_blocks.render_html({'type': 'Text', 'text': '<b>not markup</b>'})
+    assert '&lt;b&gt;not markup&lt;/b&gt;' in drawn
+    assert '<b>' not in drawn
+
+    assert ui_blocks.render_html({'type': 'Timeline', 'children': []}) == ''
+    assert ui_blocks.render_html('not a block') == ''
+
+
+def test_the_static_export_draws_an_older_tree_that_exceeds_a_writing_bound():
+    text = 'x' * (ui_blocks.MAX_TEXT + 1)
+    drawn = ui_blocks.render_html({'type': 'Card', 'title': 't', 'children': [{'type': 'Text', 'text': text}]})
+
+    assert text in drawn, 'a stored artifact predates the write bound; the export still shows it'

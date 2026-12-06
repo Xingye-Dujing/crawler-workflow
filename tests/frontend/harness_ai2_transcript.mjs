@@ -161,6 +161,25 @@ check(
     'the runtime draws its error card for a reloaded failure',
 );
 
+/* 6. A reattached turn replays the panel's wire names: the persisted artifact lands on the one
+   tool block it belongs to, so the structured card is drawn while the turn is still running. */
+const reattached = assistantItem('a-reattach');
+applyEvent(reattached, {
+    type: 'tool_start',
+    id: 'call-art',
+    name: 'present_artifact',
+    arguments: { kind: 'ui_block', payload: { block: { type: 'Card', title: '卡片' } } },
+});
+applyEvent(reattached, {
+    type: 'artifact',
+    artifact: { id: 'art_1', kind: 'ui_block', payload: { block: { type: 'Card', title: '卡片' } } },
+});
+const artTools = reattached.blocks.filter(
+    (block) => block.type === 'tool' && block.name === 'present_artifact',
+);
+check(artTools.length === 1, 'a reattached artifact is ONE tool block');
+check(artTools[0].result?.artifact?.kind === 'ui_block', 'the reattached block carries its artifact');
+
 if (failures.length) {
     console.error(JSON.stringify({ ok: false, failures }, null, 2));
     process.exit(1);

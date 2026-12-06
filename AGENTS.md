@@ -458,6 +458,10 @@ repository root.
   on desktop/local web and are refused by name on cloud. Every registered tool is offered every turn, and nothing
   auto-approves: a mutating call the model judges needs human consent pauses through `request_approval` (interrupt;
   the answer comes back as `{approved}`), and `interrupt_on` stays empty.
+- **A turn's events leave in ONE wire shape on every route**: `/chat`, a reattached `/turns/<id>/events`, `/retry` and
+  `/answer` all map through `ai_host.wire.legacy_events` at the host edge. A reattach that served the engine's raw
+  `tool`/`call_id` gave the panel a tool block it could not name, so the `present_artifact` card of a turn reloaded
+  mid-flight vanished until the settled transcript was loaded again (`tests/api/test_ai_turn_events.py`).
 - **The active-canvas record has ONE owner: the page the user is looking at.** Tabs and windows share one per-account
   record (`services.active_workflow`), and a background page's 30-second tick used to overwrite it — the assistant then
   described an empty canvas while the user had a workflow open in the window in front of them. Only a focused, visible
