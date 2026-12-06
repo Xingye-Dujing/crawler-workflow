@@ -1174,6 +1174,21 @@ class TestFileLifecycle:
         assert any('toast.workflowFileInvalid' in msg for msg in r['toasts']), r['toasts']
 
 
+class TestOnlyTheFocusedPageClaimsTheCanvas:
+    """Several tabs/windows share the account's ONE active-canvas record, so the page says whether
+    it is the one the user is looking at and the server lets only that page claim it. Otherwise a
+    background empty canvas answers `workflow_current` for a workflow the user has in front of them."""
+
+    def test_the_claim_travels_in_the_report(self, life):
+        assert life['__claim'] == {
+            'hidden': False,
+            'unfocused': False,
+            'focused': True,
+            'oneClient': True,
+            'regained': True,
+        }
+
+
 class TestUnsavedChangesFlag:
     """canvas.dirty is the gate for the open-confirm and the status-bar dot. It counts
     model changes only — getState() excludes the camera, so a pan is never 'unsaved' —

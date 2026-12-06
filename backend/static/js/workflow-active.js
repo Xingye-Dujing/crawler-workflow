@@ -13,6 +13,10 @@
  * edit), markSaved (save/load/new baseline), _notifyOutlineActive (selection), _persistOpenFile
  * (file identity) and reloadOpenFile (boot) — so the reporter cannot drift from the canvas.
  * index.html loads it after workflow.js and tests/frontend/splits.json lists it as a companion.
+ *
+ * Ownership: tabs/windows share ONE per-account record, so a report says which page is the one the
+ * user is looking at (`focused`) and which page it came from (`client`). The server lets only the
+ * focused page claim the record; the others are kept as `other_canvases`, never as "the canvas".
  */
 (function () {
     if (typeof workflow === 'undefined' || typeof canvas === 'undefined') return;
@@ -25,6 +29,26 @@
             const dirty = typeof canvas !== 'undefined' && !!canvas.dirty;
             if (!file) return dirty ? 'unsaved' : 'new';
             return dirty ? 'edited' : 'opened';
+        },
+
+        /* This page's own id, so the record can tell "the window I am in reported again" from
+           "another window is open". Per TAB (sessionStorage): a reload keeps it, so the page does
+           not become its own ghost in `other_canvases`. */
+        _activeClientId() {
+            if (this._activeClient) return this._activeClient;
+            var id = '';
+            try {
+                id = sessionStorage.getItem('crawler_page_client') || '';
+                if (!id) {
+                    id = 'page-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+                    sessionStorage.setItem('crawler_page_client', id);
+                }
+            } catch (e) {
+                /* no sessionStorage: a per-load id is still better than none */
+                id = id || 'page-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+            }
+            this._activeClient = id;
+            return id;
         },
 
         _activeReportBody() {
@@ -46,10 +70,16 @@
                 selected_node: (typeof canvas !== 'undefined' && canvas.selectedNode) || '',
                 nodes: nodes,
                 draft: draft,
+                client: this._activeClientId(),
+                focused: claimsCanvas(),
             };
         },
 
         reportActive() {
+            /* Tabs and windows share ONE per-account record, so the page says whether it is the one
+               the user is looking at (`focused`) and the server lets only that page claim the
+               record. A background page still reports — its summary is what lets the assistant say
+               "another window has X open" instead of claiming there is nothing. */
             try {
                 if (this._activeReportTimer) {
                     clearTimeout(this._activeReportTimer);
@@ -84,6 +114,9 @@
         },
     });
 
+    /* Installed once per page: the record follows the window the user is in. */
+    claimOnFocus();
+
     /* ─── The clean baseline a reload must not lose ───
        `markSaved` records the canvas at the point it matched a file on disk, but that baseline lives
        only in memory while the draft it describes survives in localStorage. Under 手动保存 the boot
@@ -93,6 +126,33 @@
        said "edited". Keeping the baseline beside the draft answers the truth after the reload:
        still equal to it → opened, moved on since → edited. */
     const CLEAN_KEY = 'crawler_clean_state';
+
+    /* Focus is ownership. The record answers "which canvas does the user have in front of them",
+       and the OS gives exactly one window focus, so a page that is hidden or unfocused must not
+       claim it. A harness/desktop shell that cannot answer `hasFocus` is treated as focused rather
+       than silently never reporting. */
+    function claimsCanvas() {
+        if (typeof document === 'undefined') return true;
+        if (document.visibilityState === 'hidden') return false;
+        return typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+    }
+
+    /* Regaining focus (or becoming visible again) IS the moment this page becomes the user's
+       canvas: claim it at once instead of waiting for the next edit or the 30-second tick. */
+    function claimOnFocus() {
+        if (workflow._activeFocusClaim) return;
+        workflow._activeFocusClaim = true;
+        if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('visibilitychange', function () {
+                if (claimsCanvas()) workflow.reportActive();
+            });
+        }
+        if (typeof window !== 'undefined' && window.addEventListener) {
+            window.addEventListener('focus', function () {
+                workflow.reportActive();
+            });
+        }
+    }
 
     function rememberClean() {
         try {

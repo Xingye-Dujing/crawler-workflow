@@ -273,6 +273,16 @@
   DONE 之后运行，只打一行控制台（`engine.empty_output` 这类 warning）；行已经产出并存好，把完成节点改成失败既救不回
   数据，又会让 继续 重跑一遍。哪些 0 行是用户要的答案（`filter_rows`/`join_tables`/`anti_join`）必须写在能力自己的
   钩子里，共享层不猜。
+- **“用户此刻打开的画布”只有一个主人：正在被看的那一页。** 记录按账号只有一份
+  （`services.active_workflow`），但标签页和窗口可以有好几个，而每一页都在跑 30 秒一次的 `canvas.saveState`。
+  于是后台那个空画布每 30 秒就把前台真实工作流盖掉，助手明明能读到文件却回答“新建空画布、没有文件”——
+  这不是模型读错，是记录被另一个客户端改写。规则是**焦点即所有权**：只有 `document.hasFocus()`（且不是
+  hidden）的那一页才写进 `active`，重新获得焦点/可见时立刻重报一次；其它页照常上报，但只进 `clients`
+  汇总、由 `workflow_current` 的 `other_canvases` 说出来——“你现在这页是空画布，另一个窗口开着 X”才是
+  诚实答案，静默只报一份会让人以为文件没打开。同一次修复里
+  `markSaved` 把 `getState()` 基线写进 `crawler_clean_state`：手动保存启动时不重拉文件，没有这条基线，刷新后
+  没动过的文件永远读成 `edited`。已确认：hidden/失焦不写、聚焦写、切回该页立即写，且重载后“打开未改动”为
+  `opened`、改过才 `edited`。
 - **能力必须有入口，入口必须是注册表算出来的。** `ai.coverage` 不手写清单：节点来自 `nodes.catalog`，平台模式来自
   `capabilities.registry`，算子/图表来自各自的 `OPS`/`SPECS`，工具来自 `TOOLS` 与技能/通用集合的交集。新加一个节点或算子
   却没有任何 AI 入口时，`tests/unit/gates/test_ai_coverage.py` 直接红；这条门禁还能反向失败（测试里清空技能列表会报

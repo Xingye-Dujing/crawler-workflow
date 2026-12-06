@@ -168,6 +168,40 @@ def test_current_reports_the_canvas_state(wired, monkeypatch):
     assert tools.tool_workflow_current({}, {})['state'] == 'opened'
 
 
+def test_current_names_the_other_live_windows(wired, monkeypatch):
+    """Several pages can report. The focused canvas is the answer, but the record also says which
+    other window has a canvas open — answering with the empty focused one alone is what made a
+    workflow on screen read as “没有打开的文件”."""
+    from ai import tools
+
+    from services import active_workflow
+
+    monkeypatch.setattr(
+        active_workflow,
+        'read',
+        lambda: {
+            'file': '',
+            'dirty': False,
+            'state': 'new',
+            'draft': {'nodes': []},
+            'others': [{'file': '甲流程', 'name': '甲流程', 'state': 'opened', 'dirty': False, 'nodes': 13}],
+        },
+    )
+    row = tools.tool_workflow_current({}, {})
+    assert row['state'] == 'new'
+    assert row['other_canvases'] == [
+        {'file': '甲流程', 'name': '甲流程', 'state': 'opened', 'dirty': False, 'nodes': 13}
+    ]
+
+    # One canvas, one answer: no empty "other windows" list to confuse the reader.
+    monkeypatch.setattr(
+        active_workflow,
+        'read',
+        lambda: {'file': '甲流程', 'dirty': False, 'state': 'opened', 'draft': _payload()},
+    )
+    assert 'other_canvases' not in tools.tool_workflow_current({}, {})
+
+
 def test_update_replaces_the_same_file_only_after_validation(wired):
     from ai import tools
 

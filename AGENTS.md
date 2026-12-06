@@ -458,6 +458,12 @@ repository root.
   on desktop/local web and are refused by name on cloud. Every registered tool is offered every turn, and nothing
   auto-approves: a mutating call the model judges needs human consent pauses through `request_approval` (interrupt;
   the answer comes back as `{approved}`), and `interrupt_on` stays empty.
+- **The active-canvas record has ONE owner: the page the user is looking at.** Tabs and windows share one per-account
+  record (`services.active_workflow`), and a background page's 30-second tick used to overwrite it — the assistant then
+  described an empty canvas while the user had a workflow open in the window in front of them. Only a focused, visible
+  page claims the record (`workflow-active.js` + `services.active_workflow`); regaining focus re-claims at once, an
+  unfocused page's report is kept only as `other_canvases` (never the active canvas), and the clean baseline lives in
+  `crawler_clean_state` so a reload under 手动保存 never reads an untouched open file as `edited`.
 - **Plan mode is a hard read-only turn, not a prompt**: a conversation with `mode='plan'` compiles its own graph; the
   tool wrapper refuses `write:*`/`exec:*` by name (`ai.planReadOnly`) and points the model at `present_artifact`.
   Every tool is still offered (no budget, no allowlist); answer and retry read the conversation's mode.

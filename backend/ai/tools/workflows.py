@@ -99,7 +99,18 @@ def tool_workflow_current(args: dict, _ctx: dict) -> dict:
             if file_name
             else ('unsaved' if state.get('dirty') else 'new')
         )
-    return {
+    other = [
+        {
+            'file': str(row.get('file') or ''),
+            'name': str(row.get('name') or ''),
+            'state': str(row.get('state') or ''),
+            'dirty': bool(row.get('dirty')),
+            'nodes': int(row.get('nodes') or 0),
+        }
+        for row in (state.get('others') or [])
+        if isinstance(row, dict)
+    ]
+    answer = {
         'open': True,
         'file': file_name,
         'name': str(state.get('name') or ''),
@@ -121,6 +132,11 @@ def tool_workflow_current(args: dict, _ctx: dict) -> dict:
         'connections': wire_list(payload),
         'settings': payload.get('settings') or {},
     }
+    if other:
+        # Several windows are open. Answering with this one alone is what let an empty background
+        # canvas read as "没有打开的文件" while the user's workflow sat in the other window.
+        answer['other_canvases'] = other
+    return answer
 
 
 def tool_workflow_node(args: dict, _ctx: dict) -> dict:
@@ -414,9 +430,11 @@ TOOLS = (
         '(a saved file, untouched) or edited (a saved file with unsaved edits). Call this first when '
         'the user says “当前工作流 / 我打开的这个 / 这个画布”, and call it AGAIN for every new question '
         'about the open file’s state: a result from an earlier turn describes the canvas as it was '
-        'then, so answering a later “现在是什么状态” from it can be wrong. Never use it to validate a '
-        'draft or to change a node: that is workflow_validate (omit its body to check this canvas), '
-        'or canvas_add_node / canvas_update_node / canvas_connect.',
+        'then, so answering a later “现在是什么状态” from it can be wrong. `other_canvases` names '
+        'OTHER windows/tabs that still report a canvas — tell the user about them instead of claiming '
+        'this is the only canvas open. Never use it to validate a draft or to change a node: that is '
+        'workflow_validate (omit its body to check this canvas), or canvas_add_node / '
+        'canvas_update_node / canvas_connect.',
         {'type': 'object', 'properties': {'name': {'type': 'string'}, 'node_id': {'type': 'string'}}},
         handler=tool_workflow_current,
         permission='read:project',

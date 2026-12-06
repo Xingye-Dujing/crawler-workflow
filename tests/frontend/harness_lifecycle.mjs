@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-import { baseSandbox, fixWindow, readJson } from './harness_dom.mjs';
+import { baseSandbox, dispatchWindow, fixWindow, readJson } from './harness_dom.mjs';
 import { sourcesWithCompanions } from './companions.mjs';
 
 const [canvasPath, wfPath, scPath, matrixPath] = process.argv.slice(2);
@@ -262,4 +262,28 @@ for (const sc of scenarios) {
        across the boundary and flips the next scenario's draft assertion. */
     await settle();
 }
+/* ── one record, one owner: the page says whether it is the one being looked at ──
+   Several tabs/windows share this account's single record; the focused page claims it and the
+   background page's report only says "another canvas is open". Both always report, so the claim
+   travels in the body instead of the server guessing from who wrote last. */
+sandbox.__fetchLog.length = 0;
+const claim = {};
+const bodies = () => sandbox.__fetchLog.map((row) => JSON.parse(row.opts.body));
+sandbox.document.visibilityState = 'hidden';
+sandbox.document.hasFocus = () => true;
+workflow.reportActive();
+claim.hidden = bodies()[0].focused;
+sandbox.document.visibilityState = 'visible';
+sandbox.document.hasFocus = () => false;
+workflow.reportActive();
+claim.unfocused = bodies()[1].focused;
+sandbox.document.hasFocus = () => true;
+workflow.reportActive();
+claim.focused = bodies()[2].focused;
+claim.oneClient = new Set(bodies().map((body) => body.client)).size === 1 && !!bodies()[0].client;
+/* Regaining focus claims the canvas at once, without waiting for an edit or the next tick. */
+sandbox.__fetchLog.length = 0;
+dispatchWindow(sandbox.__handlers, 'focus');
+claim.regained = sandbox.__fetchLog.length === 1 && bodies()[0].focused === true;
+out.__claim = claim;
 process.stdout.write(JSON.stringify(out));
