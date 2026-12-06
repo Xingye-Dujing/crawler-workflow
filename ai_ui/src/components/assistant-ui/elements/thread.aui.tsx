@@ -1279,7 +1279,10 @@ const AssistantActionBar: FC = () => {
       hideWhenRunning
       autohide="not-last"
       className={cn(
-        "aui-assistant-action-bar-root text-muted-foreground col-start-3 row-start-2 -ms-1 flex gap-1",
+        // The receipt is 10.5px text: a real gap sets the actions apart from it, and the
+        // default 16px glyphs read as abrupt next to it, so they drop one step (the 24px
+        // button box keeps the click target).
+        "aui-assistant-action-bar-root text-muted-foreground col-start-3 row-start-2 ms-2 flex items-center gap-1 [&_.aui-button-icon_svg:not([class*='size-'])]:size-3.5",
         complete && "aui-enter-soft [animation-delay:80ms]",
       )}
     >
