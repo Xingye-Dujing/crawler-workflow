@@ -20,7 +20,7 @@ from ai.validators.base import (
     registered_kinds,
 )
 
-_BUILTIN_MODULES = ('ai.validators.memory', 'ai.validators.workflow')
+_BUILTIN_MODULES = ('ai.validators.memory', 'ai.validators.workflow', 'ai.validators.ui_block')
 _BUILTINS_LOADED = False
 #: The built-in instances, kept so a reset can restore them without re-running an imported module.
 _BUILTIN_VALIDATORS: list[Validator] = []

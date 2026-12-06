@@ -40,7 +40,7 @@ const built = await esbuild.build({
     logLevel: 'silent',
 });
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64');
-const { applyArtifact, undoArtifact } = await import(moduleUrl);
+const { applyArtifact, canvasDraft, undoArtifact } = await import(moduleUrl);
 
 const noCanvas = { openStudio: () => {}, implement: async () => {} };
 
@@ -105,27 +105,11 @@ const declined = await applyArtifact({ kind: 'workflow', payload: { nodes: [] },
 check(asked === 1, 'a dirty canvas asks before replacing');
 check(declined === '' && loads === 1, 'a declined confirmation writes nothing');
 
-/* 4b. A clean canvas still shows what the workflow would change, from the page's own draft. */
+/* 4b. The confirmation repeats the server's own preview sentence; the card never diffs the canvas. */
 let previewMessage = '';
-globalThis.canvas = {
-    dirty: false,
-    serializeDraft: () => ({
-        nodes: [{ id: 'a', type: 'source', title: 'old', params: {} }],
-        connections: [],
-    }),
-};
+globalThis.canvas = { dirty: false };
 await applyArtifact(
-    {
-        kind: 'workflow',
-        payload: {
-            nodes: [
-                { id: 'a', type: 'source', title: 'new', params: {} },
-                { id: 'b', type: 'source', title: 'b', params: {} },
-            ],
-            connections: [{ from: 'b', to: 'a' }],
-        },
-        title: 'P',
-    },
+    { kind: 'workflow', payload: { nodes: [] }, title: 'P' },
     {
         ...noCanvas,
         confirm: async (options) => {
@@ -133,17 +117,31 @@ await applyArtifact(
             return true;
         },
     },
+    { preview: 'server preview: 0 add, 0 change, 1 remove' },
 );
 check(
-    previewMessage ===
-        catalogue['ai.canvasPreview']
-            .replace('{added}', '1')
-            .replace('{changed}', '1')
-            .replace('{removed}', '0')
-            .replace('{wires}', '1'),
-    'the review names the node and wire changes: ' + previewMessage,
+    previewMessage === 'server preview: 0 add, 0 change, 1 remove',
+    'the review is the server sentence passed in: ' + previewMessage,
 );
 delete globalThis.canvas;
+
+/* 4c. A clean canvas with no preview has nothing to describe, so nothing is asked. */
+let unasked = 0;
+globalThis.canvas = { dirty: false, serializeDraft: () => ({ nodes: [], connections: [] }) };
+await applyArtifact({ kind: 'workflow', payload: { nodes: [] }, title: 'Q' }, {
+    ...noCanvas,
+    confirm: async () => {
+        unasked += 1;
+        return false;
+    },
+});
+check(unasked === 0, 'a clean canvas with no preview sentence loads without a dialog');
+check(
+    canvasDraft()?.nodes?.length === 0,
+    'the preview request reads the page canvas draft, never a copy of it',
+);
+delete globalThis.canvas;
+check(canvasDraft() === null, 'no page canvas means no draft to send');
 
 /* 4c. The last apply is undoable through the page's own canvas history. */
 let undone = 0;

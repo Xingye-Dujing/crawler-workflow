@@ -12,7 +12,7 @@ from i18n import t
 
 pytestmark = pytest.mark.unit
 
-EXPECTED = frozenset({'memory', 'monitor', 'chart_spec', 'workflow', 'workflow_draft'})
+EXPECTED = frozenset({'memory', 'monitor', 'chart_spec', 'workflow', 'workflow_draft', 'ui_block'})
 
 
 def test_the_registry_pins_its_builtin_kinds():
@@ -71,24 +71,39 @@ def test_a_workflow_preview_names_new_and_overwritten_nodes():
     assert by_id['n1'].action == 'change' and by_id['n1'].selectable is True
     assert by_id['n2'].action == 'add' and by_id['n2'].selectable is True
     assert result.selectable is True
-    assert t('ai.preview.nodeSummary', n=2) == result.summary
+    assert t('ai.preview.changeSummary', added=1, changed=1, removed=0, wires=1) == result.summary
+    # The walkthrough follows the draft's own order: n1 is a root, n2 hangs off it.
+    assert [step.action for step in result.steps] == ['change', 'add', 'wire']
+    assert result.steps[0].title.endswith('n1')
+    assert 'workflow_name' in result.steps[0].detail
 
 
-def test_a_workflow_preview_keeps_existing_nodes_out_of_the_selection():
+def test_a_workflow_preview_names_what_applying_would_remove():
+    """Applying loads the draft as the canvas, so a current node the draft omits is removed."""
     draft = {'nodes': [{'id': 'n1', 'type': 'name', 'params': {'workflow_name': 'draft'}}], 'connections': []}
     current = {
         'nodes': [
             {'id': 'n1', 'type': 'name', 'params': {'workflow_name': 'current'}},
-            {'id': 'n9', 'type': 'name', 'params': {'workflow_name': 'keep me'}},
+            {'id': 'n9', 'type': 'name', 'params': {'workflow_name': 'gone'}},
         ],
         'connections': [{'from': 'n1', 'to': 'n9'}],
     }
 
     result = previews.preview('workflow', draft, current)
 
-    kept = [item for item in result.items if item.id == 'keep:n9']
-    assert len(kept) == 1 and kept[0].selectable is False
-    assert result.warnings, 'a merge that leaves a node behind must say so'
+    removed = [item for item in result.items if item.id == 'remove:n9']
+    assert len(removed) == 1 and removed[0].selectable is False
+    assert removed[0].action == 'remove'
+    assert result.warnings, 'a replacement that drops a node must say so'
+    assert any(step.action == 'remove' and step.title.endswith('n9') for step in result.steps)
+
+
+def test_the_report_carries_the_kind_that_was_asked_for():
+    """One previewer serves `workflow` and `workflow_draft`; the report must not report one for the other."""
+    draft = {'nodes': [{'id': 'n1', 'type': 'name', 'params': {}}], 'connections': []}
+
+    assert previews.preview('workflow', draft).kind == 'workflow'
+    assert previews.preview('workflow_draft', draft).kind == 'workflow_draft'
 
 
 def test_a_monitor_preview_shows_the_normalized_events():

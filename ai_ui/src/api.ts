@@ -56,6 +56,32 @@ export function productPost<T = Json>(path: string, body?: unknown): Promise<T> 
   return request(path, { method: 'POST', body: JSON.stringify(body ?? {}) }) as Promise<T>
 }
 
+/** A conversation as one static page: the browser opens it, the server never scripts it. */
+export function exportPageUrl(conversationId: string): string {
+  return `${AI_BASE}/conversations/${encodeURIComponent(conversationId)}/export?format=html`
+}
+
+/** One line of a preview walkthrough; ``action`` is add/change/remove/wire/info. */
+export type PreviewStep = { title: string; detail: string; action: string }
+
+export type ArtifactPreview = {
+  kind: string
+  title: string
+  summary: string
+  steps: PreviewStep[]
+  warnings: string[]
+}
+
+/** What applying this artifact would change, answered by the server; ``current`` is the canvas. */
+export async function previewArtifact(
+  kind: string,
+  payload: Record<string, unknown>,
+  current?: Record<string, unknown> | null,
+): Promise<ArtifactPreview> {
+  const answer = await post<{ preview: ArtifactPreview }>('/artifacts/preview', { kind, payload, current: current ?? null })
+  return answer.preview
+}
+
 export type WireEvent = { type: string; [key: string]: unknown }
 
 /** The WHATWG framing the classic decoder uses: data lines join, a blank line dispatches. */

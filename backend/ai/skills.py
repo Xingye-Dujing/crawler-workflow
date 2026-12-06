@@ -10,7 +10,7 @@ are forked, never overwritten.
 from core.config import Config
 from runtime.settings import get_setting
 
-from ai import environment
+from ai import environment, ui_blocks
 from ai.types import SkillSpec
 
 CONTEXT_SOURCES = frozenset({'project', 'canvas', 'dataset', 'run', 'docs', 'code'})
@@ -64,6 +64,10 @@ Hard rules:
 - Answer in the user's language (the page tells you which one). Be concise, name evidence, and
   state what you did not verify.
 """
+
+#: The block vocabulary is generated from its one declaration, so a new component reaches the model
+#: without a second prompt edit and the validator checks exactly what the prompt teaches.
+GLOBAL_POLICY = GLOBAL_POLICY + '\n\n' + ui_blocks.guidance()
 
 BUILTIN = {
     'project': SkillSpec(

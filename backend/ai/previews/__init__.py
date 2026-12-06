@@ -25,6 +25,7 @@ _BUILTIN_MODULES = (
     'ai.previews.workflow',
     'ai.previews.monitor',
     'ai.previews.chart',
+    'ai.previews.ui_block',
 )
 _BUILTINS_LOADED = False
 _BUILTIN_PREVIEWERS: dict[str, Previewer] = {}

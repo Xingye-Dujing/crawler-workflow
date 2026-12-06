@@ -68,43 +68,15 @@ function confirm(host: ArtifactHost, message = t('ai.confirmReplaceCanvas')): Pr
   })
 }
 
-/** What applying this workflow would change, from the page's own draft; empty when it cannot tell. */
-function previewWorkflow(payload: Record<string, unknown>): string {
+/** What the canvas holds right now, so the server can describe a replacement; null without a canvas. */
+export function canvasDraft(): Record<string, unknown> | null {
   const canvas = page().canvas
-  if (!canvas || typeof canvas.serializeDraft !== 'function') return ''
-  let before: { nodes?: Record<string, unknown>[]; connections?: Record<string, unknown>[] }
+  if (!canvas || typeof canvas.serializeDraft !== 'function') return null
   try {
-    before = canvas.serializeDraft() || {}
+    return (canvas.serializeDraft() as Record<string, unknown>) || null
   } catch {
-    return ''
+    return null
   }
-  const beforeNodes = new Map((before.nodes || []).map((node) => [String(node.id || ''), node]))
-  const afterNodes = new Map(
-    (payload.nodes as Record<string, unknown>[] | undefined || []).map((node) => [String(node.id || ''), node]),
-  )
-  let added = 0
-  let changed = 0
-  for (const [id, node] of afterNodes) {
-    const old = beforeNodes.get(id)
-    if (!old) {
-      added += 1
-      continue
-    }
-    const shape = (row: Record<string, unknown>) =>
-      JSON.stringify({ type: row.type, title: row.title, params: row.params || {} })
-    if (shape(old) !== shape(node)) changed += 1
-  }
-  let removed = 0
-  for (const id of beforeNodes.keys()) if (!afterNodes.has(id)) removed += 1
-  const wireKey = (row: Record<string, unknown>) => `${String(row.from || '')}->${String(row.to || '')}`
-  const beforeWires = new Set((before.connections || []).map(wireKey))
-  const afterWires = new Set(
-    ((payload.connections as Record<string, unknown>[] | undefined) || []).map(wireKey),
-  )
-  let wires = 0
-  for (const key of afterWires) if (!beforeWires.has(key)) wires += 1
-  if (!added && !changed && !removed && !wires) return t('ai.canvasPreviewNone')
-  return t('ai.canvasPreview', { added, changed, removed, wires })
 }
 
 async function applyWorkflow(
@@ -112,11 +84,13 @@ async function applyWorkflow(
   payload: Record<string, unknown>,
   title: string,
   run: boolean,
+  preview: string,
 ): Promise<string> {
   const target = page()
   const workflow = target.workflow
   if (!workflow || typeof workflow.loadFromJSON !== 'function') throw new Error(t('ai.artifactNeedsCanvas'))
-  const preview = previewWorkflow(payload)
+  // The server described the change (summary + walkthrough) before the reader pressed anything; the
+  // confirmation repeats that sentence instead of computing a second, possibly different diff here.
   if ((preview || target.canvas?.dirty) && !(await confirm(host, preview || t('ai.confirmReplaceCanvas')))) {
     return ''
   }
@@ -158,12 +132,12 @@ export function undoArtifact(): string {
 export async function applyArtifact(
   artifact: Artifact,
   host: ArtifactHost,
-  options: { run?: boolean } = {},
+  options: { run?: boolean; preview?: string } = {},
 ): Promise<string> {
   const kind = String(artifact.kind || '')
   const payload = (artifact.payload || {}) as Record<string, unknown>
   const title = String(artifact.title || payload.title || payload.name || artifact.summary || kind)
-  if (isWorkflow(kind)) return applyWorkflow(host, payload, title, Boolean(options.run))
+  if (isWorkflow(kind)) return applyWorkflow(host, payload, title, Boolean(options.run), String(options.preview || ''))
   if (kind === 'chart_spec') return renderChart(payload)
   if (kind === 'memory') return remember(String(payload.text || ''))
   if (kind === 'skill_draft') {

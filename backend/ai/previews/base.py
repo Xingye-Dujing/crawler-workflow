@@ -12,7 +12,7 @@ authoritative. It only makes the proposal legible before the user commits to it.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 Previewer = Callable[[dict, dict | None], 'Preview']
 
@@ -46,6 +46,23 @@ class PreviewItem:
 
 
 @dataclass(frozen=True)
+class PreviewStep:
+    """One ordered line of a walkthrough: what happens, to which node, in reading order.
+
+    ``action`` is the same vocabulary as a preview item's (add/change/remove/wire/keep), so the
+    client paints both from one map. Steps carry no selection: choosing what to apply is what
+    ``items`` is for.
+    """
+
+    title: str
+    detail: str = ''
+    action: str = 'info'
+
+    def to_dict(self) -> dict:
+        return {'title': self.title, 'detail': self.detail, 'action': self.action}
+
+
+@dataclass(frozen=True)
 class Preview:
     """The whole bounded report for one artifact."""
 
@@ -54,6 +71,7 @@ class Preview:
     summary: str
     items: list[PreviewItem] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    steps: list[PreviewStep] = field(default_factory=list)
 
     @property
     def selectable(self) -> bool:
@@ -66,6 +84,7 @@ class Preview:
             'summary': self.summary,
             'items': [item.to_dict() for item in self.items],
             'warnings': list(self.warnings),
+            'steps': [step.to_dict() for step in self.steps],
             'selectable': self.selectable,
         }
 
@@ -85,8 +104,13 @@ def register(kind: str, previewer: Previewer) -> None:
 
 def preview(kind: str, payload: dict, current: dict | None = None) -> Preview | None:
     """Build a preview for *kind*, or ``None`` when that kind has no published shape to show."""
-    previewer = PREVIEWS.get(str(kind or ''))
-    return previewer(payload, current) if previewer else None
+    key = str(kind or '')
+    previewer = PREVIEWS.get(key)
+    if previewer is None:
+        return None
+    # The registry owns the kind: one previewer may serve two kinds (`workflow` and its draft), so
+    # the report is stamped with the key that was asked for rather than one of its siblings.
+    return replace(previewer(payload, current), kind=key)
 
 
 def registered_kinds() -> frozenset[str]:

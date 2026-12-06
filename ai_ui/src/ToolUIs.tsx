@@ -7,6 +7,8 @@ import { CheckIcon, CopyIcon } from 'lucide-react'
 import { AgentPlan } from '@/components/assistant-ui/elements/agent-plan'
 import { ApprovalCard } from '@/components/assistant-ui/elements/approval-card'
 import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
+import { ArtifactPreview } from './ArtifactPreview'
+import { UiBlockView, type UiBlockNode } from '@/components/UiBlock'
 import { applyArtifact, undoArtifact } from './host'
 import type { Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
@@ -227,6 +229,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   const [copied, setCopied] = useState(false)
   const [status, setStatus] = useState('')
   const [applied, setApplied] = useState(false)
+  const [preview, setPreview] = useState('')
   const kind = String(artifact.kind || '')
   const payload = artifact.payload || {}
   const title = String(
@@ -251,7 +254,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
       const message = await applyArtifact(
         artifact,
         { openStudio, implement: (text) => session.send(text) },
-        { run },
+        { run, preview },
       )
       setStatus(message)
       if (message && (kind === 'workflow' || kind === 'workflow_draft')) setApplied(true)
@@ -278,12 +281,34 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
       setStatus((failure as Error).message)
     }
   }
+  if (kind === 'ui_block') {
+    /* A block is drawn, not applied: no Apply button, no artifact row to write. The copy action
+       stays so the reader can take the JSON elsewhere. */
+    const block = (payload as { block?: UiBlockNode }).block || { type: '' }
+    return (
+      <div data-slot="ui-block-artifact" className="aui-enter-soft my-2 flex w-full max-w-xl flex-col gap-2">
+        <UiBlockView block={block} />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="border-border text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs"
+            onClick={() => void copy()}
+          >
+            {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+            {t(copied ? 'ai.copied' : 'ai.copy')}
+          </button>
+          <span className="text-muted-foreground text-[11px]">{t('ai.uiBlock.readOnly')}</span>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="aui-enter-soft my-2 flex w-full max-w-sm flex-col gap-2">
       <ArtifactCard
         title={title}
         meta={has(`ai.artifactKind.${kind}`) ? t(`ai.artifactKind.${kind}`) : has(`ai.ref.${kind}`) ? t(`ai.ref.${kind}`) : kind}
       />
+      <ArtifactPreview kind={kind} payload={payload} onPreview={setPreview} />
       {/* One line: each action keeps its own words, and the row spends the rest on the status. */}
       <div className="aui-stagger flex items-center gap-2 overflow-hidden [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <button

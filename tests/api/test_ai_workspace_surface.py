@@ -25,6 +25,10 @@ def test_the_workspace_bootstrap_answers_in_the_real_app(client, monkeypatch):
 
     assert set(data['context_sources']) == set(CONTEXT_SOURCES)
     assert isinstance(data['tools'], list) and data['tools']
+    # A card asks which kinds the server can describe instead of keeping its own list.
+    from ai import previews
+
+    assert set(data['preview_kinds']) == set(previews.registered_kinds())
 
 
 def test_a_missing_provider_key_refuses_before_the_sse_opens(client):

@@ -31,7 +31,7 @@ def _legal_draft() -> dict:
 def test_every_builtin_kind_has_one_validator():
     from ai import validators
 
-    assert validators.registered_kinds() == frozenset({'memory', 'workflow', 'workflow_draft'})
+    assert validators.registered_kinds() == frozenset({'memory', 'workflow', 'workflow_draft', 'ui_block'})
 
 
 def test_a_duplicate_registration_is_refused(monkeypatch):

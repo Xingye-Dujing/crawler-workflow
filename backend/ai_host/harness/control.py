@@ -108,7 +108,9 @@ def update_plan(steps: list[str]) -> str:
 def present_artifact(kind: str, payload: dict, summary: str = '') -> str:
     """Propose an artifact the user applies with one click (workflow, chart_spec, memory, report,
     skill_draft …). The payload is the exact thing to apply, not a description of it. Use it when the
-    user should decide, instead of writing the change directly."""
+    user should decide, instead of writing the change directly. ``kind="ui_block"`` draws a
+    read-only card/table/stat block instead of applying anything; its payload is ``{"block": <node>}``
+    and the block vocabulary is in the system prompt."""
     return json.dumps(
         {
             'artifact': {
