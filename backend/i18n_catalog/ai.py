@@ -227,7 +227,7 @@ ZH = {
     'ai.runtimeRefused': '外部 Agent“{runtime}”拒绝继续这一轮。',
     'ai.runtimeEmptyPrompt': '这一轮没有可发送的内容。',
     'ai.runtimeUnsupported': '外部 Agent 请求了本客户端不提供的能力：{method}',
-    'ai.mcpReadOnly': '工具 {tool} 会改动数据；外部 Agent 这一轮只拿到只读工具。',
+    'ai.mcpScope': '工具 {tool} 超出本轮权限（{scope}）；需要更高权限请在发送前改选权限档。',
 }
 
 EN = {
@@ -495,5 +495,5 @@ EN = {
     'ai.runtimeRefused': 'The external agent “{runtime}” refused to continue this turn.',
     'ai.runtimeEmptyPrompt': 'This turn has nothing to send.',
     'ai.runtimeUnsupported': 'The external agent asked for a capability this client does not offer: {method}',
-    'ai.mcpReadOnly': 'The tool {tool} changes data; an external agent has read-only tools in this turn.',
+    'ai.mcpScope': 'The tool {tool} is outside this turn’s scope ({scope}); pick a higher scope before sending.',
 }

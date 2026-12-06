@@ -39,18 +39,55 @@ def _operations():
 
 
 def tools(turn: str = '', profile: str = '') -> list[dict]:
-    """Every public operation, as MCP declares it (name/schema/annotations from one declaration).
+    """Every public operation this caller may use, as MCP declares it.
 
-    ``profile='read'`` is what an external agent gets inside a turn: the read-only half of the
-    surface. ``turn`` adds the one tool a turn needs and a host never sees — ``present_artifact``,
-    which queues a proposal for the turn thread to show.
+    A caller with no turn scope (the CLI, a host bundle, an editor) gets the whole surface, as it
+    always has. A turn is scoped: ``read`` shows only read-only operations, ``project`` adds the
+    writes that change this project, ``full`` adds spending and destroying ones. ``turn`` also adds
+    ``present_artifact``, the one tool a turn needs and a host never sees.
     """
-    rows = _operations().mcp_tools()
-    if str(profile or '') == 'read':
-        rows = [row for row in rows if _read_only(row.get('annotations') or {})]
+    scope = _scope(turn, profile)
+    rows = [
+        operation.tool()
+        for operation in _operations().all_operations()
+        if 'mcp' in operation.surface and _visible(operation, scope)
+    ]
     if turn:
         rows = [*rows, dict(_ARTIFACT_TOOL)]
     return rows
+
+
+def _scope(turn: str = '', profile: str = '') -> str:
+    """The owner's choice for this turn, else the stdio read-only switch (``''`` = unrestricted)."""
+    from ai.agents import consent
+
+    armed = consent.scope(turn) if turn else ''
+    if armed:
+        return armed
+    return 'read' if str(profile or '') == 'read' else ''
+
+
+def _visible(operation, scope: str) -> bool:
+    """Whether one operation belongs to this scope; ``''`` is the unrestricted host surface."""
+    if not scope or scope == 'full':
+        return True
+    if bool((operation.annotations or {}).get('readOnlyHint')):
+        return True
+    if scope != 'project':
+        return False
+    # Spending an account, destroying recorded work, or running a program needs the full scope: a
+    # project edit is reversible, a crawl and a delete are not.
+    if bool(operation.approval):
+        return False
+    permissions = tuple(str(item) for item in (operation.permissions or ()))
+    if any(item.startswith('exec:') for item in permissions):
+        return False
+    return 'write:project' in permissions
+
+
+def _consented(operation, scope: str) -> bool:
+    """A full-scope turn's owner already consented to the spend/destroy this call is."""
+    return scope == 'full' and bool(operation.approval)
 
 
 #: The artifact proposal an external agent may make: the same card the built-in assistant produces.
@@ -79,10 +116,6 @@ _ARTIFACT_TOOL = {
 }
 
 
-def _read_only(annotations) -> bool:
-    return bool((annotations or {}).get('readOnlyHint'))
-
-
 def call_tool(name: str, arguments: dict | None, turn: str = '', profile: str = '') -> dict:
     """Run one operation through the product's own registry; a refusal is data, not a transport error."""
     if str(name) == 'present_artifact':
@@ -98,10 +131,11 @@ def call_tool(name: str, arguments: dict | None, turn: str = '', profile: str = 
     operation = _operations().by_tool_name(name)
     if operation is None:
         raise KeyError(f'unknown tool {name!r}; call tools/list for the current surface')
-    if str(profile or '') == 'read' and not _read_only(operation.annotations):
+    scope = _scope(turn, profile)
+    if not _visible(operation, scope):
         from i18n import t
 
-        return _tool_error(t('ai.mcpReadOnly', tool=str(name)))
+        return _tool_error(t('ai.mcpScope', tool=str(name), scope=scope))
     args = arguments if isinstance(arguments, dict) else {}
     try:
         content = _operations().run(
@@ -114,6 +148,8 @@ def call_tool(name: str, arguments: dict | None, turn: str = '', profile: str = 
                 'turn_id': str(turn or ''),
                 'provider_id': '',
                 'cancel_event': None,
+                # A full-scope turn's owner already answered the one question an approval asks.
+                'approved': _consented(operation, scope),
             },
         )
     except OperationError as exc:

@@ -67,17 +67,18 @@ CIXI_MCP_TOKEN=<随机串>   # 设置后每个请求都要求 Authorization: Bea
 
 未设置时行为完全不变；设置后缺头或错头返回 `401` + `WWW-Authenticate: Bearer`。
 
-## 只读档与回合内产物
+## 回合内的权限档与产物
 
-同一份处理器还服务“外部 Agent 在某一轮里”这个调用方，靠两个请求头收口：
+外部 Agent 在某一轮里通过本机 HTTP MCP 调到的是同一份操作清单，但按**发送前选的权限档**裁剪：
 
-- `X-Cixi-Profile: read`：`tools/list` 只列 `readOnlyHint` 的工具，`tools/call` 对写操作按名拒绝
-  （`ai.mcpReadOnly`）。它只能缩小权限，不能放大。
-- `X-Cixi-Turn: <turn_id>`：在工具表末尾加一个 `present_artifact`，把提议写进该回合的队列，
-  回合线程再把它变成面板上的产物卡（仍然是“提议”，用户点“应用”才落库）。
-- stdio 传输没有请求头：`CIXI_MCP_READONLY=1` 打开只读档。
+- `read`：只列 `readOnlyHint` 的操作，其余按名拒绝（`ai.mcpScope`）。
+- `project`：再加 `write:project` 且不需要审批的操作（画布、工作流、数据集）；`exec:*`、采集、删除仍拒绝。
+- `full`：全部放开；声明了 `approval` 的操作视为已由这一档同意（发送那一刻就是同意），审计照常写。
 
-这两个头由采析绘自己的回合设置（`ai_host/harness/factory.py` 的 `_mcp_server`），不是宿主该伪造的东西。
+档位来自本进程的 `ai/agents/consent.py`：回合开始时按 `X-Cixi-Turn` 记下，回合结束即失效；
+外部 Agent 不能自己升级，也不能重放上一轮。`X-Cixi-Turn` 还让工具表末尾多一个 `present_artifact`，
+把提议写进该回合的队列，面板再变成产物卡（仍然是“提议”，用户点“应用”才落库）。
+stdio 传输没有回合：`CIXI_MCP_READONLY=1` 只开只读档，不设置则维持整张表（CLI/宿主的旧行为）。
 
 ## 从 Docker 里的客户端接入
 

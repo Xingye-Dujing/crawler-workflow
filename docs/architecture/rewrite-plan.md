@@ -34,7 +34,7 @@
 | 14 | 产品形态 | 本地桌面通用学术 Agent（AI for academics）；不做云主机/多端同步/云浏览器/SSH GPU；采析绘能力内置（ADR-008） |
 | 15 | 多宿主接入 | 能力即操作：一份清单投影为 MCP / CLI / OpenAPI / SDK / 技能；ChatGPT/Codex/WorkBuddy/Kimi/DSH/Claude 共用；本机优先，ChatGPT 网页经用户隧道（ADR-009） |
 | 16 | 项目里的 AI 会话 | `ai.db` 留在账号，会话记项目根并按当前项目过滤；**不随项目文件走**——项目目录会被分享/交给外部 Agent，聊天记录是个人数据（修正 ADR-009 第 3 条里“agent 会话落进 `.cixi/`”那一句） |
-| 17 | 外部 Agent 执行一轮 | 整轮可以交给用户已登录的 CodeBuddy/OpenCode CLI（ACP）：模型与额度是它的，事件/会话/产物是我们的；权限在发送前选（不暂停，外部 prompt 不能跨重启续答）；工具面只读 + `present_artifact`；session id 记在 turn 行 |
+| 17 | 外部 Agent 执行一轮 | 整轮可以交给用户已登录的 CodeBuddy/OpenCode CLI（ACP）：模型与额度是它的，事件/会话/产物是我们的；权限在发送前选（不暂停，外部 prompt 不能跨重启续答）；工具面按档裁剪（read 只读 / project 加项目内写 / full 连采集与删除一起放开，full 里 `approval` 操作视为已同意）；session id 记在 turn 行 |
 
 ## P11：Agent 引擎替换与前端切换（进行中）
 

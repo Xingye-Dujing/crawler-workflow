@@ -15,7 +15,7 @@ import os
 import threading
 import time
 
-from ai.agents import artifacts, registry
+from ai.agents import artifacts, consent, registry
 from ai.agents.acp import AcpConnection, AcpError
 from ai.errors import AIError
 
@@ -301,6 +301,9 @@ def run(
     argv = registry.argv(spec, scope)
     if not argv or not os.path.isfile(argv[0]):
         raise AIError('ai.runtimeMissing', kind='bad_request', runtime=spec.command, env=spec.env_bin)
+    # The MCP surface reads this while the prompt streams: the owner's scope IS the consent for
+    # write/execute tools, and a turn that ends stops being a permission.
+    consent.arm(turn_id, scope)
     conn = AcpConnection(argv, cwd, spec.env(scope))
     conn.on_request = permission_handler(scope, cwd)
     try:
@@ -349,6 +352,7 @@ def run(
         yield from ({'type': 'artifact', 'artifact': offer} for offer in artifacts.drain(turn_id))
     finally:
         artifacts.forget(turn_id)
+        consent.forget(turn_id)
         conn.close()
 
 

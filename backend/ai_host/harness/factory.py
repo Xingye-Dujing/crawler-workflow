@@ -154,12 +154,9 @@ def _mcp_url() -> str:
 
 
 def _mcp_server(turn_id: str) -> dict:
-    headers = [
-        {'name': 'X-Cixi-Turn', 'value': str(turn_id or '')},
-        # The external agent gets the read half of the surface. A write it may not perform is
-        # refused by name, and the built-in assistant keeps the consent flow for real changes.
-        {'name': 'X-Cixi-Profile', 'value': 'read'},
-    ]
+    # The scope is NOT a header: it is armed in this process for the turn, so an agent cannot ask
+    # for more than the owner chose, and a forged turn id finds nothing armed.
+    headers = [{'name': 'X-Cixi-Turn', 'value': str(turn_id or '')}]
     token = str(os.environ.get('CIXI_MCP_TOKEN') or '')
     if token:
         headers.append({'name': 'Authorization', 'value': f'Bearer {token}'})

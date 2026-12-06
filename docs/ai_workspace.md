@@ -188,9 +188,11 @@ Key 发起一轮对话，服务端从不自行花钱。
 - **权限在发送前选**：`read`/`project`/`full`。**不暂停等人点**——外部 prompt 进行中不能跨重启续答，
   暂停就等于这一轮死掉；需要逐次确认时它自己的权限模式（CodeBuddy 的 `--permission-mode`）与回合答复
   共同生效。`project` 只允许改项目目录内的文件，执行命令仍拒绝；`full` 才放开。
-- **工具面**：`session/new` 带本机 MCP（`http://127.0.0.1:<PORT>/api/mcp`，请求头
-  `X-Cixi-Profile: read` + `X-Cixi-Turn`）。它只拿到只读操作，外加 `present_artifact`——
-  产物仍由面板“应用”才落库。写操作与审批继续归内置助手。
+- **工具面按档给**：`session/new` 带本机 MCP（`http://127.0.0.1:<PORT>/api/mcp`，请求头 `X-Cixi-Turn`）。
+  这三档就是权限：`read` 只列只读操作；`project` 再加画布/工作流/数据集的 `write:project`（不含执行与删除）；
+  `full` 全部放开，`approval` 的“花钱/销毁”操作在这一档视为你发送前已经同意。另有 `present_artifact`——
+  产物仍由面板“应用”才落库。档位不在请求头里，而是本进程按 turn 记着（`ai/agents/consent.py`），
+  外部 Agent 无法自己升级；回合结束即失效。
 - **会话**：ACP 的 session id 记在 `turns.runtime_session`；下一轮 `session/load` 复用（失败则新会话，
   并把最近对话作为前缀文本）。它自己的 transcript 不是本产品历史的权威。
 - **拒绝按名**：未安装（带 `CIXI_OPENCODE_BIN`/`CIXI_CODEBUDDY_BIN` 与安装提示）、未登录
