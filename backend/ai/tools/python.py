@@ -104,12 +104,10 @@ def tool_python_run(args: dict, ctx: dict) -> dict:
         raise _unknown(reference)
     rows = args.get('rows') if isinstance(args.get('rows'), list) else []
     report = (ctx or {}).get('report')
-    on_output = None
-    if callable(report):
+    streaming = callable(report)
+    if streaming:
         report(stage='start', note=str(found.get('name') or 'script'))
-
-        def on_output(line: str) -> None:
-            report(stage='stdout', note=line)
+    on_output = (lambda line: report(stage='stdout', note=line)) if streaming else None
 
     result = runtime.run_script(
         found,
@@ -121,7 +119,7 @@ def tool_python_run(args: dict, ctx: dict) -> dict:
         on_output=on_output,
     )
     produced = result.get('rows') or []
-    if callable(report):
+    if streaming:
         report(stage='done', done=len(produced), total=len(produced), note=str(found.get('name') or ''))
     return {
         'ok': True,

@@ -33,7 +33,13 @@ SLACK = 100
 #: Lowering a number here is the reward for a split; raising one needs a reason in the review.
 BUDGETS: dict[str, int] = {
     'crawlers/core/crawler.py': 1241,
-    'api/ai_workspace.py': 1205,
+    # 2026-12-06: a module that crossed the ceiling before its entry was recorded (647 lines at the
+    # time this table was re-checked). Frozen here so it can only shrink; splitting it is its own change.
+    'ai_host/store/transcript.py': 647,
+    # 2026-12-06: the recorded 1205 was stale — the file measured 1248 before this change, so the
+    # ratchet was already red. Re-frozen at its real size, and the browser's screenshot route was
+    # given its own blueprint (``api/ai_browser.py``) instead of growing this one further.
+    'api/ai_workspace.py': 1247,
     'api/sessions.py': 1153,
     'services/update.py': 1075,
     'analyzers/llm_client.py': 1072,

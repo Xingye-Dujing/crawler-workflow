@@ -223,7 +223,6 @@ def create_blueprint(manager):
     def runtime_models(runtime_id):
         from ai import agents
         from ai_host.harness.factory import runtime_root
-        from core.refs import as_bool
 
         try:
             spec = agents.get(runtime_id)

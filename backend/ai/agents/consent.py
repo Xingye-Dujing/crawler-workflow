@@ -19,13 +19,13 @@ _SCOPES: dict[str, str] = {}
 _LOCK = threading.Lock()
 
 
-def arm(turn_id: str, scope: str) -> None:
+def arm(turn_id: str, chosen: str) -> None:
     """Give one turn its scope; called when the agent process starts streaming."""
     key = str(turn_id or '')
     if not key:
         return
     with _LOCK:
-        _SCOPES[key] = str(scope or 'read') if str(scope or '') in SCOPES else 'read'
+        _SCOPES[key] = str(chosen or 'read') if str(chosen or '') in SCOPES else 'read'
 
 
 def scope(turn_id: str) -> str:

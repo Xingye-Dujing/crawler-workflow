@@ -134,20 +134,18 @@ def test_an_empty_prompt_is_empty_not_a_guess():
 
 
 def test_a_model_list_is_cached_and_a_fresh_probe_skips_the_cache(monkeypatch, tmp_path):
-    from ai.agents import turn as turn_module
-
-    turn_module._MODELS_CACHE.clear()
+    turn._MODELS_CACHE.clear()
     probes = []
     monkeypatch.setattr(
-        turn_module,
+        turn,
         '_probe_models',
         lambda **kwargs: probes.append(kwargs) or {'models': [{'id': 'm1', 'label': 'M1'}], 'current': 'm1'},
     )
     spec = registry.RUNTIMES['opencode']
-    first = turn_module.models(spec=spec, cwd=str(tmp_path))
-    second = turn_module.models(spec=spec, cwd=str(tmp_path))
-    third = turn_module.models(spec=spec, cwd=str(tmp_path), fresh=True)
-    turn_module._MODELS_CACHE.clear()
+    first = turn.models(spec=spec, cwd=str(tmp_path))
+    second = turn.models(spec=spec, cwd=str(tmp_path))
+    third = turn.models(spec=spec, cwd=str(tmp_path), fresh=True)
+    turn._MODELS_CACHE.clear()
     assert first == second == third
     assert len(probes) == 2  # the cached read asked nothing; the fresh one asked again
 
