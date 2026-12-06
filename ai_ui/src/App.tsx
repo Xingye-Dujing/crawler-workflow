@@ -31,6 +31,7 @@ import { loadPrefs, modelFor, savePrefs } from './prefs'
 import { toThreadMessage, type Conversation } from './model'
 import { thinkingCapable, useAiSession, type Provider, type Skill } from './useAiSession'
 import { attachmentAdapter } from './attachments'
+import { ActivityIndicator } from './ActivityStatus'
 import { ReferenceChips, ReferencePicker } from './References'
 import { MonitorsPanel, useMonitors } from './Monitors'
 import { RecipeStrip } from './Recipes'
@@ -257,7 +258,7 @@ export default function App() {
 
   const ComposerBar = useMemo(
     () => () => <ComposerControls session={session} needsKey={needsKey} onOpenSettings={openSettings} />,
-    [session.bootstrap, session.config, session.running, session.references, session.quote, needsKey, openSettings],
+    [session.bootstrap, session.config, session.references, session.quote, needsKey, openSettings],
   )
 
   return (
@@ -424,7 +425,7 @@ export default function App() {
           ) : null}
           <main className="cixi-ai-thread">
             <Thread
-              components={{ Welcome, ComposerBar }}
+              components={{ Welcome, ComposerBar, Indicator: ActivityIndicator }}
               autoFocus
             />
           </main>
@@ -702,12 +703,6 @@ function ComposerControls({
           <KeyRoundIcon className="size-3" />
           {t('ai.keyMissing')}
         </button>
-      ) : null}
-      {session.running ? (
-        <span role="status" className="text-muted-foreground ms-auto inline-flex items-center gap-1.5 text-[11px]">
-          <span aria-hidden className="aui-trace text-foreground/45" />
-          <span className="shimmer [--shimmer-speed:90]">{session.stopping ? t('ai.stopping') : t('ai.answering')}</span>
-        </span>
       ) : null}
       </div>
     </div>

@@ -26,8 +26,10 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 
 一轮的路径：`POST /chat` → `ChatRequest` → `HarnessWorkspace.ask` → `HarnessService.turn` →
 `HarnessRunner` 把 LangGraph 的 `messages`/`updates` 投影成面板事件：
-`text`、`thinking`、`tool_start`、`tool_result`、`question`、`plan`、`artifact`、`paused`、
-`done`、`error`。一轮可能包含多次模型调用与工具调用；每条 assistant 行独立持久化，按 `turn_id` 分组。
+`text`、`thinking`、`tool_draft`、`tool_start`、`tool_result`、`question`、`plan`、`artifact`、`paused`、
+`done`、`error`。`tool_draft` 只报“模型正在写哪个工具调用”（以及 `present_artifact` 可读出的 kind），
+不带参数正文；面板据此把“正在生成提问卡片 / 工作流草稿”这类当前工作显示出来，而不是只显示笼统的“回答中”。
+一轮可能包含多次模型调用与工具调用；每条 assistant 行独立持久化，按 `turn_id` 分组。
 `ask_user_question` 暂停该轮，答案作为同一次工具调用的结果恢复；崩溃留下 `interrupted`。
 
 域层不 import 引擎，只有 `ai_host/` 可以（`tests/unit/gates/test_agent_engine_boundary.py`）。

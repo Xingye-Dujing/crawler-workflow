@@ -162,6 +162,77 @@ def test_a_tool_message_is_not_also_emitted_as_assistant_text():
     assert list(runner._stream({})) == [{'type': 'done'}]
 
 
+def test_a_tool_call_being_written_is_named_before_it_starts():
+    """The model streams a tool call as a name plus argument fragments; the panel needs the name
+    while it waits, and ``present_artifact``'s kind once it is readable. The arguments themselves
+    stay off the wire."""
+    from ai_host.harness.runner import HarnessRunner
+    from langchain_core.messages import AIMessage, AIMessageChunk
+
+    class Graph:
+        def stream(self, _payload, config=None, stream_mode=None):
+            yield (
+                'messages',
+                (
+                    AIMessageChunk(
+                        content='',
+                        tool_call_chunks=[
+                            {'name': 'present_artifact', 'args': '{"kind": "workf', 'index': 0, 'id': 'c1'}
+                        ],
+                    ),
+                    {},
+                ),
+            )
+            yield (
+                'messages',
+                (
+                    AIMessageChunk(
+                        content='',
+                        tool_call_chunks=[{'name': None, 'args': 'low_draft", "payload": {}}', 'index': 0, 'id': None}],
+                    ),
+                    {},
+                ),
+            )
+            # The call completes, then the next model call reuses index 0 for another tool.
+            yield (
+                'updates',
+                {
+                    'tools': {
+                        'messages': [
+                            AIMessage(content='', tool_calls=[{'id': 'c1', 'name': 'present_artifact', 'args': {}}])
+                        ]
+                    }
+                },
+            )
+            yield (
+                'messages',
+                (
+                    AIMessageChunk(
+                        content='',
+                        tool_call_chunks=[{'name': 'ask_user_question', 'args': '{"ques', 'index': 0, 'id': 'c2'}],
+                    ),
+                    {},
+                ),
+            )
+            yield 'updates', {'tools': {'messages': []}}
+
+    runner = object.__new__(HarnessRunner)
+    runner.graph = Graph()
+    runner.max_tool_result_chars = 0
+    runner._stopped = False
+    runner._cancel = None
+    runner.turn_id = ''
+    runner.thread_id = 't1'
+
+    drafts = [event for event in runner._stream({}) if event['type'] == 'tool_draft']
+    assert drafts[0] == {'type': 'tool_draft', 'tool': 'present_artifact'}
+    assert {'type': 'tool_draft', 'tool': 'present_artifact', 'kind': 'workflow_draft'} in drafts
+    assert drafts[-1] == {'type': 'tool_draft', 'tool': 'ask_user_question'}, (
+        'a later call reusing the same index is announced as its own draft'
+    )
+    assert all('args' not in event for event in drafts), 'the partial arguments never leave the server'
+
+
 def test_one_turn_calls_a_tool_only_after_approval(tmp_path):
     from ai_host.harness.runner import HarnessRunner
 

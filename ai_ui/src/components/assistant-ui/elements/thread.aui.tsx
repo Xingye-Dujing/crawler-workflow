@@ -29,6 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { useSession } from "@/session-context";
+import { ActivityLine } from "@/ActivityStatus";
 import type { Item, Question } from "@/model";
 import { formatTokenCount } from "@/components/assistant-ui/utils/tokens";
 import {
@@ -466,6 +467,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
             {ComposerBar ? <ComposerBar /> : null}
             <QueuedTurns />
             <PendingDecisionTray />
+            <ActivityLine />
             <Composer autoFocus={autoFocus} />
             <AuiIf condition={(s) => isNewChatView(s) && s.composer.isEmpty}>
               <ThreadSuggestions />

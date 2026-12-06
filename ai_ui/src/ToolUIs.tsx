@@ -7,12 +7,14 @@ import { CheckIcon, CopyIcon } from 'lucide-react'
 import { AgentPlan } from '@/components/assistant-ui/elements/agent-plan'
 import { ApprovalCard } from '@/components/assistant-ui/elements/approval-card'
 import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
+import { ThinkingIndicator } from '@/components/assistant-ui/elements/thinking-indicator'
 import { ArtifactPreview } from './ArtifactPreview'
 import { UiBlockView, type UiBlockNode } from '@/components/UiBlock'
 import { applyArtifact, undoArtifact } from './host'
 import type { Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
 import { useSession, useStudio } from './session-context'
+import { activityLabel, artifactActivity } from './activity'
 import { has, t } from '@/i18n'
 
 type Answers = Record<string, { optionIds?: string[]; text?: string }>
@@ -74,13 +76,26 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
   })
 
   const submit = async () => {
-    if (!ready || busy) return
+    if (!ready || busy || !respondToApproval) return
     setBusy(true)
     try {
       await respondToApproval({ answers } as unknown as ToolApprovalResponse)
     } finally {
       setBusy(false)
     }
+  }
+
+  if (!approval) {
+    // The call exists before the engine pauses on it: the card is still being made, and an
+    // interactive one with no approval to send would answer nothing.
+    return (
+      <div
+        data-slot="question-card"
+        className="border-border bg-card aui-enter flex w-full max-w-md flex-col gap-2 rounded-lg border p-3"
+      >
+        <ThinkingIndicator label={t('ai.activity.questionCard')} className="text-[12px]" />
+      </div>
+    )
   }
 
   return (
@@ -230,8 +245,10 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   const [status, setStatus] = useState('')
   const [applied, setApplied] = useState(false)
   const [preview, setPreview] = useState('')
+  const [busy, setBusy] = useState(false)
   const kind = String(artifact.kind || '')
   const payload = artifact.payload || {}
+  const running = result === undefined
   const title = String(
     (payload as { title?: string; name?: string; text?: string }).title ||
       (payload as { name?: string }).name ||
@@ -250,6 +267,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   }
   const apply = async (run = false) => {
     setStatus('')
+    setBusy(true)
     try {
       const message = await applyArtifact(
         artifact,
@@ -260,6 +278,8 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
       if (message && (kind === 'workflow' || kind === 'workflow_draft')) setApplied(true)
     } catch (failure) {
       setStatus((failure as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
   const undo = () => {
@@ -272,6 +292,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   }
   const applyMonitor = async (auto: boolean) => {
     setStatus('')
+    setBusy(true)
     try {
       const raw = (payload as { spec?: MonitorSpec }).spec
       const spec = (raw && typeof raw === 'object' ? raw : payload) as MonitorSpec
@@ -279,6 +300,8 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
       setStatus(t('ai.monitor.armed'))
     } catch (failure) {
       setStatus((failure as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
   if (kind === 'ui_block') {
@@ -309,6 +332,9 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
         meta={has(`ai.artifactKind.${kind}`) ? t(`ai.artifactKind.${kind}`) : has(`ai.ref.${kind}`) ? t(`ai.ref.${kind}`) : kind}
       />
       <ArtifactPreview kind={kind} payload={payload} onPreview={setPreview} />
+      {running ? (
+        <ThinkingIndicator label={activityLabel(artifactActivity(kind))} className="text-[11px]" />
+      ) : null}
       {/* One line: each action keeps its own words, and the row spends the rest on the status. */}
       <div className="aui-stagger flex items-center gap-2 overflow-hidden [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <button
@@ -394,7 +420,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
             {t('ai.artifactImplement')}
           </button>
         )}
-        <span className="text-muted-foreground truncate text-xs">{status}</span>
+        <span className="text-muted-foreground truncate text-xs">{busy ? t('ai.activity.applying') : status}</span>
         {applied ? (
           <button
             type="button"

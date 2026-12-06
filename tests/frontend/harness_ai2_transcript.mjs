@@ -180,6 +180,22 @@ const artTools = reattached.blocks.filter(
 check(artTools.length === 1, 'a reattached artifact is ONE tool block');
 check(artTools[0].result?.artifact?.kind === 'ui_block', 'the reattached block carries its artifact');
 
+/* 7. A tool call the model is still writing is a DRAFT, not a block: it names the work, and the
+   tool_start that follows replaces it so nothing is drawn twice. */
+const drafting = assistantItem('a-draft');
+applyEvent(drafting, { type: 'tool_draft', tool: 'present_artifact', kind: 'workflow_draft' });
+check(drafting.draft?.tool === 'present_artifact', 'a draft names the tool being written');
+check(drafting.draft?.kind === 'workflow_draft', 'the draft carries the readable artifact kind');
+check(drafting.blocks.length === 0, 'a draft is not a tool block');
+applyEvent(drafting, {
+    type: 'tool_start',
+    id: 'call-draft',
+    name: 'present_artifact',
+    arguments: { kind: 'workflow_draft', payload: {} },
+});
+check(drafting.draft === undefined, 'the started tool clears its draft');
+check(drafting.blocks.length === 1, 'the started tool is the one block');
+
 if (failures.length) {
     console.error(JSON.stringify({ ok: false, failures }, null, 2));
     process.exit(1);

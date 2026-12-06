@@ -70,6 +70,9 @@ export type Item =
       startedAt: number
       settledAt?: number
       stopped?: boolean
+      //: The tool call the model is still writing (its arguments are not complete yet). Cleared
+      //: by the tool_start that follows, so it never competes with the real block.
+      draft?: { tool: string; kind?: string }
     }
 
 export type Conversation = {
@@ -145,6 +148,16 @@ export function assistantItem(id: string, turnId = ''): Extract<Item, { kind: 'a
 /** One live event folded into the turn it belongs to. */
 export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Record<string, unknown>) {
   const type = String(event.type || '')
+  // A draft names work that is still being written; anything else is that work arriving (or the
+  // model moving on), so the draft stops being the truth at the next event.
+  if (type !== 'tool_draft' && type !== 'meta' && type !== 'usage') item.draft = undefined
+  if (type === 'tool_draft') {
+    const tool = String(event.tool || '')
+    if (!tool) return
+    const kind = String(event.kind || '')
+    item.draft = { tool, ...(kind ? { kind } : {}) }
+    return
+  }
   if (type === 'meta') {
     item.turnId = String(event.turn_id || item.turnId || '')
     item.messageId = String(event.message_id || item.messageId || '')

@@ -4,14 +4,15 @@ The runner owns exactly three things — the input it gives the graph, the event
 pending call it remembers between an interrupt and an answer. It does not own conversation storage,
 tool execution or the model; those belong to the graph and the domain.
 
-Event names are the panel's, not LangGraph's: ``text``, ``thinking``, ``tool_start``, ``tool_result``,
-``question``, ``paused``, ``done``, ``error``. Keeping the projection here means a second transport
-(AG-UI, later) maps the same internal events instead of re-reading LangGraph.
+Event names are the panel's, not LangGraph's: ``text``, ``thinking``, ``tool_draft``, ``tool_start``,
+``tool_result``, ``question``, ``paused``, ``done``, ``error``. Keeping the projection here means a
+second transport (AG-UI, later) maps the same internal events instead of re-reading LangGraph.
 """
 
 from __future__ import annotations
 
 import json
+import re
 
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
@@ -212,6 +213,7 @@ class HarnessRunner:
         self._usage = {'prompt': 0, 'completion': 0, 'cached': 0, 'reasoning': 0}
         paused = False
         seen_calls: set[str] = set()
+        drafts: dict[int, dict] = {}
         for mode, chunk in self.graph.stream(
             payload, config=self.config, stream_mode=['messages', 'updates', 'custom']
         ):
@@ -245,10 +247,15 @@ class HarnessRunner:
                     yield {'type': 'thinking', 'text': str(reasoning)}
                 for kind, text in _blocks(getattr(token, 'content', '')):
                     yield {'type': kind, 'text': text}
+                yield from self._tool_drafts(token, drafts)
                 continue
             if mode != 'updates' or not isinstance(chunk, dict):
                 continue
             for event in self._updates(chunk, seen_calls):
+                if event.get('type') == 'tool_start':
+                    # The call is complete: a later call reuses the same index, and it must be
+                    # announced as its own draft instead of inheriting this one.
+                    self._forget_drafts(drafts, str(event.get('tool') or ''))
                 if event.get('type') == 'paused':
                     paused = True
                 yield event
@@ -257,6 +264,43 @@ class HarnessRunner:
             yield usage
         if not paused:
             yield {'type': 'done'}
+
+    def _tool_drafts(self, token, drafts: dict[int, dict]):
+        """Name the tool call the model is still writing, before its full arguments arrive.
+
+        A provider streams a tool call as a name plus argument fragments; without this the panel
+        showed a generic answer for the whole time a long question card or workflow draft was being
+        composed. One event per call, and one more when ``present_artifact``'s kind becomes
+        readable. The arguments themselves are never put on the wire.
+        """
+        for piece in getattr(token, 'tool_call_chunks', None) or []:
+            if not isinstance(piece, dict):
+                continue
+            index = int(piece.get('index') or 0)
+            state = drafts.setdefault(index, {'name': '', 'args': '', 'kind': '', 'announced': False})
+            if piece.get('name'):
+                state['name'] = str(piece['name'])
+            # Only the head is ever read (the kind regex below), so a long workflow payload is not
+            # kept in memory just to name the job.
+            state['args'] = (state['args'] + str(piece.get('args') or ''))[:2048]
+            name = state['name']
+            if not name:
+                continue
+            if not state['announced']:
+                state['announced'] = True
+                yield {'type': 'tool_draft', 'tool': name}
+            if name != 'present_artifact':
+                continue
+            # The kind is the one field the panel needs to name the job; it is read from the head
+            # of the arguments so a nested "kind" inside the payload cannot be mistaken for it.
+            match = re.search(r'"kind"\s*:\s*"([A-Za-z0-9_]+)"', state['args'])
+            if match and match.group(1) != state['kind']:
+                state['kind'] = match.group(1)
+                yield {'type': 'tool_draft', 'tool': name, 'kind': state['kind']}
+
+    def _forget_drafts(self, drafts: dict[int, dict], tool: str) -> None:
+        for index in [key for key, state in drafts.items() if state['name'] == tool]:
+            drafts.pop(index, None)
 
     def _collect_usage(self, token) -> None:
         """Read the provider's token counts off a chunk; the last cumulative answer wins."""
