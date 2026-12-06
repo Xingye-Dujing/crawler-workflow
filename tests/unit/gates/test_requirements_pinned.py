@@ -151,6 +151,7 @@ _IMPORT_NAMES = {
     'sklearn': 'scikit-learn',
     'sentence_transformers': 'sentence-transformers',
     'flask_cors': 'flask-cors',
+    'markdown_it': 'markdown-it-py',
     'webview': 'pywebview',
     'yaml': 'pyyaml',
 }

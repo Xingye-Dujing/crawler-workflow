@@ -99,6 +99,7 @@ DIST_IMPORT = {
     'langchain-ollama': 'langchain_ollama',
     'langchain-openai': 'langchain_openai',
     'langgraph-checkpoint-sqlite': 'langgraph',
+    'markdown-it-py': 'markdown_it',
     'opencv-python': 'cv2',
     'pillow': 'PIL',
     'pyarrow': 'pyarrow',

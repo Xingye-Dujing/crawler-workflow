@@ -77,6 +77,9 @@ langchain-openai==1.8.6
 # does not either. Declared explicitly on both packaged platforms so a resolver change cannot make
 # a schedule or a timestamp silently depend on the host.
 tzdata==2026.2
+# ai_host/store/transcript.py renders a conversation's Markdown in the static HTML export.
+# Without it a packaged app answers the export with a 500 instead of a page.
+markdown-it-py==4.2.0
 # Pillow generates the macOS .icns and is a matplotlib dependency; the tool imports PIL directly.
 Pillow==12.3.0
 # The desktop window: Edge WebView2 on Windows, Cocoa/WebKit on macOS. pywebview talks to WebView2

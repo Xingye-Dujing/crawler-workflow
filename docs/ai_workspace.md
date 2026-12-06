@@ -175,7 +175,7 @@ Key 发起一轮对话，服务端从不自行花钱。
 | GET | `/pending` · `/inbox` | 待答问题 / 邮箱 |
 | GET/POST | `/conversations` | 列表（`?q=`、`?archived=1`、`limit/offset`）/ 新建 |
 | GET/PATCH/DELETE | `/conversations/<id>` | 详情（含 `turns`/`active_turn`）、改名/置顶/归档、模型/技能、删除 |
-| POST | `/conversations/<id>/workspace` · `/context` · `/export` | 绑定工作目录 / 上下文预览 / 导出（HTML 把 `ui_block` 画成表格与卡片） |
+| POST | `/conversations/<id>/workspace` · `/context` · `/export` | 绑定工作目录 / 上下文预览 / 导出（HTML 是 OMM-ZEN 排版的静态页：Markdown 正文 + `ui_block` 表格与卡片） |
 | GET | `/bootstrap` · `/health` | 面板首屏 / 健康检查 |
 | GET | `/providers` · `/providers/<id>/models` · `/balance` | 目录、模型列表、余额 |
 | GET | `/runtimes` · `/runtimes/<id>/models` | 外部 Agent 目录（含未安装原因）/ 它自己的模型列表 |

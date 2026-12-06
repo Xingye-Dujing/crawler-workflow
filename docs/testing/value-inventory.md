@@ -4,7 +4,7 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**523**
-- 用例（定义数，参数化会展开成更多次运行）：**9194**
+- 用例（定义数，参数化会展开成更多次运行）：**9197**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**11**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -165,7 +165,7 @@
 | `tests/unit/ai/test_canvas_tools.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_catbus_skill.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_chat_stream.py` | 2 | 0 | 0 | 0 |
-| `tests/unit/ai/test_conversation_export.py` | 4 | 0 | 0 | 0 |
+| `tests/unit/ai/test_conversation_export.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/ai/test_conversation_scope.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/ai/test_dataset_access.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/ai/test_dataset_query.py` | 9 | 0 | 0 | 0 |

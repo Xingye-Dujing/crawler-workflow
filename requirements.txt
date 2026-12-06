@@ -22,6 +22,10 @@ pypdf==6.1.1
 # pandas selects this engine BY NAME for `DataFrame.to_markdown` (the Markdown export); nothing
 # imports it directly, so it is declared here and named in tools/check_cleanliness.py.
 tabulate==0.10.0
+# Directly imported by ai_host/store/transcript.py to render a conversation's Markdown in the static
+# HTML export. `html=False` keeps model-written HTML as text; tables and strikethrough match the
+# panel's remark-gfm, and the page's own CSS gives the output the product's look.
+markdown-it-py==4.2.0
 ollama==0.6.2
 joblib==1.5.3
 ruff==0.15.20
