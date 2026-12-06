@@ -270,7 +270,7 @@ class TestTerms:
             def execute_script(self, script, *args):
                 text = str(script or '')
                 if 'readyState' in text:
-                    return 'complete'
+                    return ['complete', self.current_url, self.current_url]
                 if 'var picks' in text:
                     return {
                         'title': '准社会交往_百度百科',
@@ -323,7 +323,7 @@ class TestTerms:
             def execute_script(self, script, *args):
                 text = str(script or '')
                 if 'readyState' in text:
-                    return 'complete'
+                    return ['complete', self.current_url, self.current_url]
                 if 'var picks' in text:
                     return {
                         'title': '准社会交往_百度百科',

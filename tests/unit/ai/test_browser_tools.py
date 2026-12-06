@@ -43,7 +43,7 @@ class FakeDriver:
     def execute_script(self, script, *args):
         text = str(script or '')
         if 'document.readyState' in text:
-            return 'complete'
+            return ['complete', self.current_url, self.current_url]
         if 'var picks' in text:
             return self._page()
         if 'var nodes' in text:

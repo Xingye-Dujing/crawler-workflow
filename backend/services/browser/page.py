@@ -43,7 +43,7 @@ MAX_ELEMENTS = 80
 MAX_SHOT_PX = 8000
 
 _READ_JS = r"""
-(function () {
+return (function () {
     var picks = document.querySelectorAll(
         'article, main, [role=main], #content, .article, .markdown-body, .post, .entry-content'
     );
@@ -63,7 +63,7 @@ _READ_JS = r"""
 """
 
 _ELEMENTS_JS = r"""
-(function () {
+return (function () {
     var nodes = document.querySelectorAll(
         'a[href], button, input, textarea, select, [role=button], [onclick], [contenteditable=true]'
     );
@@ -89,7 +89,7 @@ _ELEMENTS_JS = r"""
 """
 
 _TYPE_JS = r"""
-(function () {
+return (function () {
     var el = document.querySelector('[data-cixi-i="' + arguments[0] + '"]');
     if (!el) { return false; }
     el.focus();
@@ -103,7 +103,7 @@ _TYPE_JS = r"""
 """
 
 _CLICK_JS = r"""
-(function () {
+return (function () {
     var el = document.querySelector('[data-cixi-i="' + arguments[0] + '"]');
     if (!el) { return false; }
     el.scrollIntoView({block: 'center'});
@@ -117,16 +117,39 @@ def _remaining(deadline: float) -> float:
     return max(0.5, float(deadline) - time.monotonic())
 
 
-def _settle(driver, deadline: float) -> None:
-    """Wait for the document to finish parsing, then one beat for whatever lazy script mounts."""
+#: Schemes the browser itself owns. A document here is not the page that was asked for.
+_INTERNAL_PREFIXES = ('about:', 'chrome:', 'chrome-extension:', 'edge:', 'devtools:', 'data:')
+
+
+def _document(driver):
+    """``[readyState, href, documentURI]`` read in one call, or ``None`` when the renderer is busy."""
+    try:
+        return driver.execute_script('return [document.readyState, location.href, document.documentURI];')
+    except WebDriverException:
+        return None
+
+
+def _settle(driver, deadline: float, requested: str = '') -> None:
+    """Wait for the document that was ASKED FOR to commit and finish, then one beat.
+
+    ``page_load_strategy='eager'`` (the crawl's own setting) lets ``driver.get`` return while the
+    previous document is still the one a script reads — measured 2026-12-06 on a live read: the
+    ``about:blank`` startup page answered ``readyState=complete`` and ``innerText=''``, so the page was
+    read as empty and its screenshot (taken a moment later) showed content. Waiting only for
+    ``readyState`` therefore waits for the wrong document; a real navigation is recognised by the
+    address leaving the browser's own schemes.
+    """
     limit = min(_remaining(deadline), 20.0)
     stop = time.monotonic() + limit
+    expect_document = bool(requested) and not str(requested).startswith(_INTERNAL_PREFIXES)
     while time.monotonic() < stop:
-        try:
-            if str(driver.execute_script('return document.readyState;') or '') == 'complete':
+        info = _document(driver)
+        if isinstance(info, list) and len(info) >= 2:
+            state = str(info[0] or '')
+            href = str(info[1] or '')
+            parked = href.startswith(_INTERNAL_PREFIXES)
+            if state == 'complete' and (not parked or not expect_document):
                 break
-        except WebDriverException:
-            pass
         pacing.nap(0.4)
     pacing.nap(0.4)
 
@@ -141,7 +164,7 @@ def navigate(session, url: str, deadline: float) -> None:
         raise BrowserError('ai.browserTimeout', kind='network', url=_short(url)) from exc
     except WebDriverException as exc:
         raise BrowserError('ai.browserUnreachable', kind='network', url=_short(url), detail=_first_line(exc)) from exc
-    _settle(session.driver, deadline)
+    _settle(session.driver, deadline, url)
 
 
 def _short(value: str, limit: int = 120) -> str:

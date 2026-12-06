@@ -12,7 +12,12 @@ Chinese interface and first for an English one, and a wall is reported as a refu
 from services.browser.sites.base import SearchSite, encoded
 
 RESULT_JS = r"""
-(function () {
+return (function () {
+    function T(el) {
+        if (!el) { return ''; }
+        var text = (el.innerText || '').trim();
+        return text || (el.textContent || '').trim();
+    }
     var heads = document.querySelectorAll('#search h3, #rso h3');
     var out = [], seen = {};
     for (var i = 0; i < heads.length; i++) {
@@ -22,8 +27,8 @@ RESULT_JS = r"""
         if (!link || !link.href || seen[link.href]) { continue; }
         seen[link.href] = true;
         var block = head.closest('div.g') || head.closest('div[data-hveid]') || head.parentElement;
-        var whole = block ? (block.innerText || '').replace(/\s+/g, ' ').trim() : '';
-        var title = (head.innerText || '').replace(/\s+/g, ' ').trim();
+        var whole = T(block).replace(/\s+/g, ' ');
+        var title = T(head).replace(/\s+/g, ' ');
         out.push({
             title: title,
             url: link.href,
@@ -35,7 +40,7 @@ RESULT_JS = r"""
 """
 
 EMPTY_JS = r"""
-(function () {
+return (function () {
     var body = document.body ? (document.body.innerText || '') : '';
     return /did not match any documents|找不到和您查询的相符|没有找到/.test(body);
 })();

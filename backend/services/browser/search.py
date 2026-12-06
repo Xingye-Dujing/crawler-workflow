@@ -18,6 +18,7 @@ gate exists to prevent, one layer up.
 
 from __future__ import annotations
 
+from crawlers.engine import pacing
 from services.browser import guard, page, sites
 from services.browser.errors import BrowserError
 
@@ -25,6 +26,10 @@ from services.browser.errors import BrowserError
 MAX_QUERY = 128
 #: Ask for a few more than needed: the first organic hits are mixed with ads on every engine.
 OVERFETCH = 3
+#: How many times one result page is read before it is called unreadable, and the beat between reads.
+#: Measured on Bing: the hit list is in the DOM while ``innerText`` of every row is still empty.
+MOUNT_TRIES = 3
+MOUNT_WAIT = 0.9
 
 
 def _clean_query(query) -> str:
@@ -82,13 +87,30 @@ def run(
 
 
 def _ask(session, source, query: str, limit: int, deadline: float):
-    """Rows from one engine, ``[]`` when it attested an empty answer, ``None`` when unreadable."""
+    """Rows from one engine, ``[]`` when it attested an empty answer, ``None`` when unreadable.
+
+    An engine that mounts its results after the document commits (Bing does, measured 2026-12-06) has
+    a window where the container is in the DOM and its rows are not yet laid out — ``innerText`` of
+    every hit is empty. The read is therefore retried a few times, but only while the page shows
+    neither rows nor its own "no results" plate: an attested empty or a wall is never re-read.
+    """
     url = source.query_url(query, limit + OVERFETCH)
     guard.checked(url)
     page.navigate(session, url, deadline)
     info = page.current(session)
     if info.get('verdict') != 'ok':
         raise BrowserError('ai.browserSearchWall', kind='capability', site=source.id, verdict=info.get('verdict'))
+    rows = []
+    for attempt in range(MOUNT_TRIES):
+        rows = _rows(session, source, limit)
+        if rows or _empty_attested(session, source):
+            return rows
+        if attempt < MOUNT_TRIES - 1:
+            pacing.nap(MOUNT_WAIT)
+    return None
+
+
+def _rows(session, source, limit: int) -> list:
     try:
         raw = session.driver.execute_script(source.results_js) or []
     except Exception as exc:
@@ -110,9 +132,7 @@ def _ask(session, source, query: str, limit: int, deadline: float):
         rows.append({'title': title[:200], 'url': link, 'snippet': str(row.get('snippet') or '')[:400]})
         if len(rows) >= limit:
             break
-    if rows:
-        return rows
-    return [] if _empty_attested(session, source) else None
+    return rows
 
 
 def _empty_attested(session, source) -> bool:

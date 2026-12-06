@@ -8,7 +8,12 @@ no results" plate, which is the one thing that licenses an empty answer.
 from services.browser.sites.base import SearchSite, encoded
 
 RESULT_JS = r"""
-(function () {
+return (function () {
+    function T(el) {
+        if (!el) { return ''; }
+        var text = (el.innerText || '').trim();
+        return text || (el.textContent || '').trim();
+    }
     var rows = document.querySelectorAll('#b_results > li.b_algo');
     var out = [];
     for (var i = 0; i < rows.length; i++) {
@@ -16,9 +21,9 @@ RESULT_JS = r"""
         if (!link) { continue; }
         var caption = rows[i].querySelector('.b_caption p, .b_algoSlug, p');
         out.push({
-            title: (link.innerText || '').trim(),
+            title: T(link).replace(/\s+/g, ' '),
             url: link.href || '',
-            snippet: caption ? (caption.innerText || '').trim().slice(0, 400) : ''
+            snippet: T(caption).replace(/\s+/g, ' ').slice(0, 400)
         });
     }
     return out;
@@ -26,7 +31,7 @@ RESULT_JS = r"""
 """
 
 EMPTY_JS = r"""
-(function () {
+return (function () {
     var plate = document.querySelector('#b_results .b_no, #b_results .b_algo-empty');
     return !!plate;
 })();

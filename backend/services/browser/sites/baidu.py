@@ -9,18 +9,23 @@ title — Baidu renames its abstract class often, so nothing here depends on tha
 from services.browser.sites.base import SearchSite, encoded
 
 RESULT_JS = r"""
-(function () {
+return (function () {
+    function T(el) {
+        if (!el) { return ''; }
+        var text = (el.innerText || '').trim();
+        return text || (el.textContent || '').trim();
+    }
     var rows = document.querySelectorAll('#content_left .c-container');
     var out = [];
     for (var i = 0; i < rows.length; i++) {
         var links = rows[i].querySelectorAll('a');
         var link = null;
         for (var j = 0; j < links.length; j++) {
-            if ((links[j].innerText || '').trim()) { link = links[j]; break; }
+            if (T(links[j])) { link = links[j]; break; }
         }
         if (!link || !link.href) { continue; }
-        var whole = (rows[i].innerText || '').replace(/\s+/g, ' ').trim();
-        var title = (link.innerText || '').replace(/\s+/g, ' ').trim();
+        var whole = T(rows[i]).replace(/\s+/g, ' ');
+        var title = T(link).replace(/\s+/g, ' ');
         out.push({
             title: title,
             url: link.href,
@@ -32,7 +37,7 @@ RESULT_JS = r"""
 """
 
 EMPTY_JS = r"""
-(function () {
+return (function () {
     var plate = document.querySelector('#content_left .nors, #content_left .no-result, .nors');
     return !!plate;
 })();
