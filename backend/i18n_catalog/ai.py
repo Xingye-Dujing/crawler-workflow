@@ -260,6 +260,10 @@ ZH = {
     'ai.browserTermQuery': '术语最多 {limit} 个字符。',
     'ai.browserTermUnknown': '没有这个术语源：{source}；可用：baike、wikipedia_zh、wikipedia_en。',
     'ai.browserTermMissing': '没有查到“{term}”的释义（{tried}）。',
+    'ai.browserCollectNoTargets': '没有给出要采集的检索词或网址。',
+    'ai.browserCollectEmpty': '这次采集没有可用页面（{query}，失败 {failed} 个）；它们的原因在 failed 里。',
+    'ai.browserWallPage': '“{url}”是登录墙或风控页（{verdict}），没有正文可存。',
+    'ai.browserEmptyPage': '“{url}”没有可读正文（可能整页由脚本绘制，或仍在加载）。',
 }
 
 EN = {
@@ -573,4 +577,10 @@ EN = {
     'ai.browserTermQuery': 'A term may be at most {limit} characters.',
     'ai.browserTermUnknown': 'There is no such term source: {source}; use baike, wikipedia_zh or wikipedia_en.',
     'ai.browserTermMissing': 'No definition was found for “{term}” ({tried}).',
+    'ai.browserCollectNoTargets': 'No search query or URLs were given to collect.',
+    'ai.browserCollectEmpty': (
+        'This collection had no usable page ({query}; {failed} failed) — the reasons are in failed.'
+    ),
+    'ai.browserWallPage': '“{url}” is a login or risk page ({verdict}), so it has no text to store.',
+    'ai.browserEmptyPage': '“{url}” had no readable text (the page may be canvas-drawn, or still loading).',
 }

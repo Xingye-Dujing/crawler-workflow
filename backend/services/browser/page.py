@@ -19,6 +19,8 @@ now sits in that position, so an index that no longer exists is a named refusal.
 from __future__ import annotations
 
 import base64
+import contextlib
+import hashlib
 import time
 from urllib.parse import urlparse
 
@@ -158,7 +160,24 @@ def visit(session, url: str, deadline: float, *, max_chars: int = TEXT_CHARS) ->
 
     cookies.plant_for(session, url, deadline)
     navigate(session, url, deadline)
-    return summarize(session, url, max_chars=max_chars)
+    reading = summarize(session, url, max_chars=max_chars)
+    _remember(session, reading)
+    return reading
+
+
+def _remember(session, reading: dict) -> None:
+    """One ledger line per page read on the user's behalf; a ledger write never fails the read."""
+    from services.browser import ledger
+
+    with contextlib.suppress(Exception):  # an unreadable tree is a ledger problem, not a page problem
+        ledger.record(
+            session.account,
+            url=str(reading.get('url') or reading.get('requested') or ''),
+            title=str(reading.get('title') or ''),
+            verdict=str(reading.get('verdict') or ''),
+            chars=int(reading.get('chars') or 0),
+            sha256=str(reading.get('sha256') or ''),
+        )
 
 
 def summarize(session, requested: str, *, max_chars: int = TEXT_CHARS) -> dict:
@@ -199,6 +218,8 @@ def summarize(session, requested: str, *, max_chars: int = TEXT_CHARS) -> dict:
         'text': cut,
         'elements': [row for row in elements if isinstance(row, dict)][:MAX_ELEMENTS],
         'identity': session.summary(),
+        # The ledger keeps this so a table row can prove the text it stored is the text that was read.
+        'sha256': hashlib.sha256(text.encode('utf-8', 'replace')).hexdigest(),
     }
 
 

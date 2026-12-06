@@ -10,9 +10,11 @@ CixiOperationId = Literal[
     'biblio.build',
     'biblio.sources',
     'browser.act',
+    'browser.collect',
     'browser.open',
     'browser.screenshot',
     'browser.search',
+    'browser.sources',
     'canvas.add_node',
     'canvas.connect',
     'canvas.disconnect',
@@ -115,6 +117,13 @@ class BrowserActArgs(TypedDict, total=False):
     target: str
     value: str
 
+class BrowserCollectArgs(TypedDict, total=False):
+    query: str
+    urls: list[str]
+    limit: int
+    site: str
+    name: str
+
 class BrowserOpenArgs(TypedDict, total=False):
     url: Required[str]
     max_chars: int
@@ -128,6 +137,9 @@ class BrowserSearchArgs(TypedDict, total=False):
     query: Required[str]
     limit: int
     site: str
+
+class BrowserSourcesArgs(TypedDict, total=False):
+    limit: int
 
 class CanvasAdd_nodeArgs(TypedDict, total=False):
     name: Required[str]

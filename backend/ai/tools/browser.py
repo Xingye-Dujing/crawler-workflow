@@ -213,6 +213,58 @@ def tool_term_lookup(args: dict, ctx: dict) -> dict:
             raise _refuse(exc) from exc
 
 
+def tool_browser_collect(args: dict, ctx: dict) -> dict:
+    """Read a query's hits (or the URLs given) into a dataset the canvas can analyse."""
+    from i18n import get_lang
+    from services.browser import collect
+    from services.datasets.store import SOURCE_BROWSER
+
+    query = str(args.get('query') or '').strip()
+    urls = args.get('urls') if isinstance(args.get('urls'), list) else []
+    if not query and not urls:
+        raise AIError('ai.browserCollectNoTargets', kind='bad_request')
+    name = str(args.get('name') or '').strip()[:80] or query[:80] or '网页语料'
+    deadline = _deadline()
+    session = _session(ctx)
+    with session.lock:
+        try:
+            found = collect.run(
+                session,
+                query=query,
+                urls=urls,
+                limit=_int_arg(args.get('limit'), 5, 1, collect.MAX_PAGES),
+                site=str(args.get('site') or '').strip(),
+                deadline=deadline,
+                lang=get_lang(),
+            )
+        except BrowserError as exc:
+            raise _refuse(exc) from exc
+    if not found['count']:
+        raise AIError('ai.browserCollectEmpty', kind='not_found', query=query[:80], failed=len(found['failed']))
+    import pandas as pd
+    from runtime.stores import register_dataset_result
+
+    frame = pd.DataFrame(found['rows'], columns=found['columns'])
+    dataset_id, _stored = register_dataset_result(frame, name=name, source=SOURCE_BROWSER)
+    return {
+        'ok': True,
+        'dataset_id': dataset_id,
+        'name': name,
+        'rows': int(len(frame)),
+        'columns': found['columns'],
+        'asked': found['asked'],
+        'failed': found['failed'],
+    }
+
+
+def tool_browser_sources(args: dict, ctx: dict) -> dict:
+    """The pages the visitor actually read, newest first — the evidence behind an answer."""
+    from services.browser import ledger
+
+    rows = ledger.read(str((ctx or {}).get('account') or ''), _int_arg(args.get('limit'), 20, 1, 50))
+    return {'ok': True, 'count': len(rows), 'sources': rows}
+
+
 def _shot_url(shot_id: str) -> str:
     return f'/api/ai/ws/browser/shots/{shot_id}'
 
@@ -364,6 +416,42 @@ TOOLS = (
             'required': ['term'],
         },
         handler=tool_term_lookup,
+        permission='read:web',
+    ),
+    ToolSpec(
+        'browser_collect',
+        'Read a search’s top hits (or the URLs given) into ONE dataset with columns 标题/链接/摘要/正文/'
+        '来源/抓取时间/正文哈希/字数, so the canvas can tokenise and analyse them. At most eight pages per '
+        'call, one page’s text capped; a wall, an empty page or a timeout is reported in `failed`, never '
+        'stored as a row. Use browser_open for a single page; a corpus larger than this belongs in a '
+        'canvas source node.',
+        {
+            'type': 'object',
+            'properties': {
+                'query': {'type': 'string', 'description': 'Search for this and read the top hits.'},
+                'urls': {
+                    'type': 'array',
+                    'items': {'type': 'string'},
+                    'description': 'Read these pages instead of searching (at most eight).',
+                },
+                'limit': {'type': 'integer', 'minimum': 1, 'maximum': 8, 'default': 5},
+                'site': {'type': 'string', 'description': 'One search source id (bing, baidu, google).'},
+                'name': {'type': 'string', 'description': 'Dataset name; defaults to the query.'},
+            },
+        },
+        handler=tool_browser_collect,
+        permission='write:web',
+    ),
+    ToolSpec(
+        'browser_sources',
+        'List the pages the AI browser actually read most recently — URL, title, fetch time, text length '
+        'and the text’s SHA-256, newest first. Use it to cite what you read or to check before claiming a '
+        'source. It is not a search: an empty list means nothing has been read yet.',
+        {
+            'type': 'object',
+            'properties': {'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50, 'default': 20}},
+        },
+        handler=tool_browser_sources,
         permission='read:web',
     ),
 )

@@ -28,6 +28,24 @@ One interaction with the page that is open: click, type, press, scroll, back or 
 - Consent: the owner must grant this exact call (`cixi approval grant <digest>`).
 - Refusals: the handler's own named refusal — read the sentence, do not retry unchanged.
 
+### `browser.collect`
+
+Read a search’s top hits (or the URLs given) into ONE dataset with columns 标题/链接/摘要/正文/来源/抓取时间/正文哈希/字数, so the canvas can tokenise and analyse them. At most eight pages per call, one page’s text capped; a wall, an empty page or a timeout is reported in `failed`, never stored as a row. Use browser_open for a single page; a corpus larger than this belongs in a canvas source node.
+
+| argument | type | required | notes |
+| --- | --- | --- | --- |
+| `query` | string | no | Search for this and read the top hits. |
+| `urls` | array | no | Read these pages instead of searching (at most eight). |
+| `limit` | integer | no | default `5` |
+| `site` | string | no | One search source id (bing, baidu, google). |
+| `name` | string | no | Dataset name; defaults to the query. |
+
+- CLI: `cixi browser collect [--query <query>] [--urls <urls>] [--limit <limit>] [--site <site>] [--name <name>] --json`
+- MCP tool: `browser_collect`
+- HTTP: `POST /api/operations/browser/collect`
+- Consent: the owner must grant this exact call (`cixi approval grant <digest>`).
+- Refusals: the handler's own named refusal — read the sentence, do not retry unchanged.
+
 ### `browser.open`
 
 Open one http(s) page in the real browser and read it: title, final address, visible text and a numbered list of clickable elements. Use it on a search hit or a URL the user gave, one page per call. Too slow for a page fetch_url already reads, and it never bypasses a login wall.
@@ -70,6 +88,19 @@ Search the public web with a real Chrome and return a few hits with titles, link
 - CLI: `cixi browser search <query> [--limit <limit>] [--site <site>] --json`
 - MCP tool: `browser_search`
 - HTTP: `POST /api/operations/browser/search`
+- Refusals: the handler's own named refusal — read the sentence, do not retry unchanged.
+
+### `browser.sources`
+
+List the pages the AI browser actually read most recently — URL, title, fetch time, text length and the text’s SHA-256, newest first. Use it to cite what you read or to check before claiming a source. It is not a search: an empty list means nothing has been read yet.
+
+| argument | type | required | notes |
+| --- | --- | --- | --- |
+| `limit` | integer | no | default `20` |
+
+- CLI: `cixi browser sources [--limit <limit>] --json`
+- MCP tool: `browser_sources`
+- HTTP: `POST /api/operations/browser/sources`
 - Refusals: the handler's own named refusal — read the sentence, do not retry unchanged.
 
 ## Accepting the answer

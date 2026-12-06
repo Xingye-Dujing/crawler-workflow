@@ -101,6 +101,11 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
   `scholar_collect` 是唯一会写数据的那个，写一个数据集（来源记 `browser`），不删任何东西。`term_lookup`
   走 `services/browser/terms/`：百度百科（读页面自己的 description meta，2026-12-06 实测）与中文维基 API
   两源并列，`similarity` 只报字符二元组的措辞重叠，不是“哪个对”的结论。
+- **有界采集与证据**：`browser_collect` 把一次检索的前 N 条（或给定网址，≤8）逐页读成一个数据集
+  （标题/链接/摘要/正文/来源/抓取时间/正文哈希/字数）；墙、空页、超时进 `failed`，**绝不当成空行存下来**。
+  每次 `browser_open`/采集读过的页面由 `services/browser/ledger.py` 记一行（地址、标题、判定、字数、
+  正文 SHA-256、UTC 时间）到 `ai_browser/sources.jsonl`，文件超过 2 MB 时只留最新 1000 行；
+  `browser_sources` 读它。检索结果页不是出处，不入账。
 - **停止与插话**：`stop` 让 runner 在下一个流式块返回 `paused`；`steer` 把指引写进
   `turn_commands`，由 `GuidanceMiddleware` 在下一次模型调用前应用。
 

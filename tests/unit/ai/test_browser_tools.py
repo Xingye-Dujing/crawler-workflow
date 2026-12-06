@@ -16,7 +16,7 @@ import pytest
 from ai.errors import AIError
 from core.config import Config
 
-from services.browser import guard, page, search, shots
+from services.browser import collect, guard, ledger, page, search, shots
 from services.browser import session as browser_session
 from services.browser.errors import BrowserError
 
@@ -334,3 +334,115 @@ class TestTheToolBoundary:
         with pytest.raises(AIError) as refused:
             tools.tool_browser_search({'query': 'x'}, {'account': ''})
         assert refused.value.key == 'ai.browserSearchFailed'
+
+
+# ─── collecting a bounded corpus ─────────────────────────────────────────
+
+
+def _reading_at(url: str, text: str = 'a real article body ' * 20, title: str = 'A page') -> dict:
+    return {'title': title, 'url': url, 'uri': url, 'text': text, 'elements': []}
+
+
+class TestCollect:
+    def test_only_pages_with_text_become_rows(self, monkeypatch):
+        monkeypatch.setattr(search.sites, 'order_for', lambda lang: ('bing',))
+        driver = FakeDriver()
+        session = FakeSession(driver)
+        _engine_page(
+            driver,
+            'bing',
+            [
+                {'title': 'A', 'url': 'https://a.example/1', 'snippet': 's'},
+                {'title': 'B', 'url': 'https://b.example/2', 'snippet': 's'},
+                {'title': 'C', 'url': 'https://c.example/3', 'snippet': 's'},
+            ],
+            limit=5,
+        )
+        driver.pages['https://a.example/1'] = _reading_at('https://a.example/1')
+        driver.pages['https://b.example/2'] = _reading_at('https://b.example/2', '请先登录 扫码登录')
+        driver.pages['https://c.example/3'] = _reading_at('https://c.example/3', '   ')
+        got = collect.run(session, query='x', limit=5, deadline=time.monotonic() + 5, lang='zh')
+        assert got['count'] == 1
+        assert got['rows'][0]['链接'] == 'https://a.example/1'
+        assert got['rows'][0]['来源'] == 'a.example'
+        assert got['rows'][0]['字数'] == len(('a real article body ' * 20).strip())
+        assert len(got['failed']) == 2
+
+    def test_a_url_list_needs_no_search(self):
+        driver = FakeDriver()
+        session = FakeSession(driver)
+        driver.pages['https://a.example/1'] = _reading_at('https://a.example/1')
+        got = collect.run(session, urls=['https://a.example/1'], deadline=time.monotonic() + 5)
+        assert got['count'] == 1 and got['asked'] == 1
+
+    def test_nothing_to_read_is_refused_by_name(self):
+        with pytest.raises(BrowserError) as refused:
+            collect.run(FakeSession(FakeDriver()), deadline=time.monotonic() + 5)
+        assert refused.value.key == 'ai.browserCollectNoTargets'
+
+    def test_the_tool_writes_one_dataset_with_the_corpus_columns(self, monkeypatch):
+        from ai.tools import browser as tools
+        from runtime import stores
+
+        driver = FakeDriver()
+        session = FakeSession(driver)
+        driver.pages['https://a.example/1'] = _reading_at('https://a.example/1')
+        monkeypatch.setattr(browser_session, 'acquire', lambda account, conversation='': session)
+        saved = {}
+        monkeypatch.setattr(
+            stores,
+            'register_dataset_result',
+            lambda frame, name='dataset', source='upload': (
+                saved.update({'columns': list(frame.columns), 'rows': len(frame), 'source': source}) or ('ds_2', True)
+            ),
+        )
+        got = tools.tool_browser_collect({'urls': ['https://a.example/1'], 'name': 'corpus'}, {'account': ''})
+        assert got['dataset_id'] == 'ds_2' and got['rows'] == 1
+        assert saved['source'] == 'browser'
+        assert saved['columns'] == list(collect.COLUMNS)
+
+    def test_a_collection_with_no_usable_page_does_not_write_an_empty_dataset(self, monkeypatch):
+        from ai.tools import browser as tools
+
+        driver = FakeDriver()
+        session = FakeSession(driver)
+        driver.pages['https://b.example/2'] = _reading_at('https://b.example/2', '请先登录 扫码登录')
+        monkeypatch.setattr(browser_session, 'acquire', lambda account, conversation='': session)
+        with pytest.raises(AIError) as refused:
+            tools.tool_browser_collect({'urls': ['https://b.example/2']}, {'account': ''})
+        assert refused.value.key == 'ai.browserCollectEmpty'
+
+
+# ─── the evidence ledger ─────────────────────────────────────────────────
+
+
+class TestEvidence:
+    def test_reads_are_listed_newest_first(self):
+        account = 'u_0123456789ae'
+        ledger.record(account, url='https://a.example/1', title='A', verdict='ok', chars=10, sha256='h1')
+        ledger.record(account, url='https://b.example/2', title='B', verdict='ok', chars=20, sha256='h2')
+        rows = ledger.read(account, 5)
+        assert [row['url'] for row in rows] == ['https://b.example/2', 'https://a.example/1']
+        assert rows[0]['chars'] == 20 and rows[0]['fetched_at'].endswith('Z')
+
+    def test_an_empty_ledger_is_an_empty_list_not_an_error(self):
+        assert ledger.read('u_0123456789af', 5) == []
+
+    def test_opening_a_page_writes_one_line(self):
+        account = 'u_0123456789b0'
+        driver = FakeDriver()
+        session = FakeSession(driver)
+        session.account = account
+        driver.pages['https://example.com/a'] = _reading()
+        page.visit(session, 'https://example.com/a', time.monotonic() + 5)
+        rows = ledger.read(account, 5)
+        assert rows[0]['url'] == 'https://example.com/a'
+        assert len(rows[0]['sha256']) == 64
+
+    def test_the_tool_answers_what_was_read(self):
+        from ai.tools import browser as tools
+
+        account = 'u_0123456789b1'
+        ledger.record(account, url='https://a.example/1', title='A', verdict='ok', chars=3)
+        got = tools.tool_browser_sources({'limit': 5}, {'account': account})
+        assert got['count'] >= 1 and got['sources'][0]['url'] == 'https://a.example/1'

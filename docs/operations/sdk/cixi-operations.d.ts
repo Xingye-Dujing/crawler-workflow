@@ -7,9 +7,11 @@ export type CixiOperationId =
   | 'biblio.build'
   | 'biblio.sources'
   | 'browser.act'
+  | 'browser.collect'
   | 'browser.open'
   | 'browser.screenshot'
   | 'browser.search'
+  | 'browser.sources'
   | 'canvas.add_node'
   | 'canvas.connect'
   | 'canvas.disconnect'
@@ -123,6 +125,18 @@ export interface BrowserActArgs {
   value?: string;
 }
 
+export interface BrowserCollectArgs {
+  /** Search for this and read the top hits. */
+  query?: string;
+  /** Read these pages instead of searching (at most eight). */
+  urls?: Array<string>;
+  limit?: number;
+  /** One search source id (bing, baidu, google). */
+  site?: string;
+  /** Dataset name; defaults to the query. */
+  name?: string;
+}
+
 export interface BrowserOpenArgs {
   /** An http(s) URL to open. */
   url: string;
@@ -143,6 +157,10 @@ export interface BrowserSearchArgs {
   limit?: number;
   /** One source id (bing, baidu, google). Omit to use this language’s order. */
   site?: string;
+}
+
+export interface BrowserSourcesArgs {
+  limit?: number;
 }
 
 export interface CanvasAdd_nodeArgs {

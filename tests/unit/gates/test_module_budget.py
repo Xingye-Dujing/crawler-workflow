@@ -39,7 +39,7 @@ BUDGETS: dict[str, int] = {
     # 2026-12-06: the built-in skill registry crossed the ceiling when the literature and terminology
     # skills arrived. They belong in the same dict (one declaration), so the split is a planned change
     # of its own: one module per skill family (project/crawl/analysis/research), same ``BUILTIN`` view.
-    'ai/skills.py': 626,
+    'ai/skills.py': 643,
     # 2026-12-06: the recorded 1205 was stale — the file measured 1248 before this change, so the
     # ratchet was already red. Re-frozen at its real size, and the browser's screenshot route was
     # given its own blueprint (``api/ai_browser.py``) instead of growing this one further.

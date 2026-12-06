@@ -480,11 +480,21 @@ BUILTIN = {
             'For every fact you take from outside, cite the URL and say which tool read it; keep what the '
             'page said apart from your inference. A refusal is an answer: if the browser refuses a private '
             'address, a login wall or a captcha, name which one and stop — never describe a wall as "no '
-            'results". Never use any of these for the user’s own data: a dataset or run read is exact and '
-            'cheaper.'
+            'results as "no results". Never use any of these for the user’s own data: a dataset or run read '
+            'is exact and cheaper. When the user wants pages they will analyse (not one answer), '
+            'browser_collect writes them into a dataset and browser_sources lists what you actually read.'
         ),
         context=('project',),
-        tools=('web_search', 'fetch_url', 'browser_search', 'browser_open', 'browser_act', 'browser_screenshot'),
+        tools=(
+            'web_search',
+            'fetch_url',
+            'browser_search',
+            'browser_open',
+            'browser_act',
+            'browser_screenshot',
+            'browser_collect',
+            'browser_sources',
+        ),
         keywords=('搜索', '查一下', '最新', '新闻', '公开规则', '资料'),
         suggested=('DeepSeek V4.1 有什么更新？', '查一下这个平台最近的公开规则。'),
     ),
@@ -504,7 +514,14 @@ BUILTIN = {
             'failure: report the count and the sources tried.'
         ),
         context=('project',),
-        tools=('scholar_search', 'scholar_collect', 'browser_open', 'browser_search', 'dataset_peek'),
+        tools=(
+            'scholar_search',
+            'scholar_collect',
+            'browser_open',
+            'browser_search',
+            'browser_collect',
+            'dataset_peek',
+        ),
         keywords=('文献', '论文', '综述', '检索文献', '参考文献', '知网', 'DOI'),
         suggested=('查一下这个主题近五年的英文文献，列成表。', '把知网上这个关键词的文献存成一个数据集。'),
     ),
