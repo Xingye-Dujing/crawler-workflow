@@ -90,6 +90,13 @@ var PanelHost = (function () {
 
     /* ── a data panel: no page code, one declared operation ─────────────────── */
 
+    /* A dynamically built node cannot rely on the boot pass of `data-i18n`; its label is stamped
+       from I18n when the panel opens and the attribute lets a language switch repaint it. The
+       fallback keeps the node usable in a harness (and before app.js has run). */
+    function label(key, fallback) {
+        return typeof I18n === 'undefined' ? fallback : I18n.t(key);
+    }
+
     function callPanel(id, operation, args) {
         return fetch('/api/panels/' + encodeURIComponent(id) + '/call', {
             method: 'POST',
@@ -121,7 +128,8 @@ var PanelHost = (function () {
         actions.className = 'console-actions';
         var close = document.createElement('button');
         close.className = 'panel-close';
-        close.textContent = 'Close';
+        close.setAttribute('data-i18n', 'stats.close');
+        close.textContent = label('stats.close', 'Close');
         close.onclick = function () {
             closeDom(id);
         };
@@ -137,16 +145,24 @@ var PanelHost = (function () {
         return wrapper;
     }
 
-    function paintText(container, text) {
+    function paintText(container, value) {
         container.textContent = '';
         var line = document.createElement('p');
-        line.textContent = String(text);
+        line.textContent = String(value);
+        container.appendChild(line);
+    }
+
+    function paintKey(container, key, fallback) {
+        container.textContent = '';
+        var line = document.createElement('p');
+        line.setAttribute('data-i18n', key);
+        line.textContent = label(key, fallback);
         container.appendChild(line);
     }
 
     function paintTable(container, rows, columns) {
         container.textContent = '';
-        if (!rows.length) return paintText(container, '');
+        if (!rows.length) return paintKey(container, 'panel.schema.empty', 'No data');
         var table = document.createElement('table');
         var head = document.createElement('tr');
         columns.forEach(function (name) {
@@ -231,10 +247,10 @@ var PanelHost = (function () {
         var schema = row.schema || {};
         var operation = schema.operation || (row.resources || [])[0] || '';
         if (!operation) {
-            if (body) paintText(body, 'this panel declares no operation');
+            if (body) paintKey(body, 'panel.schema.noOperation', 'This panel declared no operation to read');
             return Promise.resolve();
         }
-        if (body) paintText(body, '…');
+        if (body) paintKey(body, 'panel.loading', 'Loading…');
         return callPanel(id, operation, {})
             .then(function (answer) {
                 if (body) paint(body, schema.view || 'list', answer, schema.columns);

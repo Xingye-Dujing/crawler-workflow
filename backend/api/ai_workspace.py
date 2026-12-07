@@ -73,6 +73,16 @@ def _machine_refusal():
     return None
 
 
+def _install_refusal(kind: str):
+    """Both install doors ask the package's one rule instead of keeping their own copy."""
+    from services import plugins as product_plugins
+
+    refusal = product_plugins.install_refusal(kind)
+    if refusal:
+        return jsonify({'ok': False, 'error': refusal, 'key': refusal}), 403
+    return None
+
+
 def _int_arg(value, default: int, low: int, high: int) -> int:
     try:
         number = int(value)
@@ -593,12 +603,11 @@ def create_blueprint(manager):
         workspace = manager.workspace(account())
         if request.method == 'POST':
             payload = body()
-            if str(payload.get('kind') or '') == 'code':
-                # A code plugin runs in this process with this user's rights: the local owner (or
-                # an administrator when accounts are on) is the only one who may install one.
-                refusal = _machine_refusal()
-                if refusal is not None:
-                    return refusal
+            # One rule for every kind, wherever an install is posted; the dedicated install route
+            # below asks the same function. A code plugin is no longer the only gated kind.
+            refusal = _install_refusal(str(payload.get('kind') or ''))
+            if refusal is not None:
+                return refusal
             try:
                 result = workspace.install_plugin(payload, account())
                 return jsonify({'ok': True, **result})
@@ -1009,11 +1018,10 @@ def create_blueprint(manager):
 
     @blueprint.post('/plugins/install')
     def plugin_install():
-        from runtime import policy
-
         data = body()
-        if str(data.get('kind') or '') != 'skill-pack' and not policy.may_administer_machine():
-            return jsonify({'ok': False, 'error': policy.machine_refusal_key(), 'key': 'machine.refused'}), 403
+        refusal = _install_refusal(str(data.get('kind') or ''))
+        if refusal is not None:
+            return refusal
         try:
             result = manager.workspace(account()).install_plugin(data, account())
         except HarnessError as exc:

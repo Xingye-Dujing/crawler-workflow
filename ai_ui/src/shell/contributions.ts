@@ -59,25 +59,45 @@ export function contributionsVersion(): number {
   return version
 }
 
-function register(kind: 'commands' | 'previews' | 'toolUIs', rows: { id?: string; kind?: string; name?: string }[], owner: string, reserved: Iterable<string>): () => void {
+type ClientRow = { id?: string; kind?: string; name?: string }
+
+/** The field each kind cannot work without: a row missing it would crash the shell later. */
+const REQUIRED: Record<'commands' | 'previews' | 'toolUIs', string> = {
+  commands: 'run',
+  previews: 'apply',
+  toolUIs: 'render',
+}
+
+function register(kind: 'commands' | 'previews' | 'toolUIs', rows: ClientRow[], owner: string): () => void {
   const table = TABLES[kind]
   const owners = OWNERS[kind]
-  const taken = new Set(reserved)
-  const added: string[] = []
+  const holders = new Map<string, string>()
+  /* Validate the WHOLE batch before inserting. A duplicate in the middle used to leave the rows
+     before it in the table while the caller got no disposer (registration had thrown), so a
+     refused module kept part of its cards. Also catches a name declared twice in one array. */
+  const selected: { key: string; row: ClientRow }[] = []
   for (const row of rows || []) {
     const key = String(row.id || row.kind || row.name || '').trim()
     if (!key) throw new Error(`${kind} contribution needs a name`)
-    if (taken.has(key) || table.has(key)) {
-      throw new Error(`${kind} contribution ${key} is already owned by ${owners.get(key) || 'the shell'}`)
+    if (holders.has(key) || table.has(key)) {
+      const holder = holders.get(key) || owners.get(key) || 'the shell'
+      throw new Error(`${kind} contribution ${key} is already owned by ${holder}`)
     }
+    const required = REQUIRED[kind]
+    if (typeof (row as Record<string, unknown>)[required] !== 'function') {
+      throw new Error(`${kind} contribution ${key} has no ${required} function`)
+    }
+    holders.set(key, String(owner))
+    selected.push({ key, row })
+  }
+  for (const { key, row } of selected) {
     table.set(key, row)
     owners.set(key, String(owner))
-    added.push(key)
   }
-  if (added.length) changed()
+  if (selected.length) changed()
   return () => {
     let removed = false
-    for (const key of added) {
+    for (const { key } of selected) {
       if (owners.get(key) !== owner) continue
       table.delete(key)
       owners.delete(key)
@@ -87,16 +107,16 @@ function register(kind: 'commands' | 'previews' | 'toolUIs', rows: { id?: string
   }
 }
 
-export function registerCommands(rows: CommandRow[], owner: string, reserved: Iterable<string> = []): () => void {
-  return register('commands', rows, owner, reserved)
+export function registerCommands(rows: CommandRow[], owner: string): () => void {
+  return register('commands', rows, owner)
 }
 
-export function registerPreviews(rows: PreviewRow[], owner: string, reserved: Iterable<string> = []): () => void {
-  return register('previews', rows, owner, reserved)
+export function registerPreviews(rows: PreviewRow[], owner: string): () => void {
+  return register('previews', rows, owner)
 }
 
-export function registerToolUIs(rows: ToolUIRow[], owner: string, reserved: Iterable<string> = []): () => void {
-  return register('toolUIs', rows, owner, reserved)
+export function registerToolUIs(rows: ToolUIRow[], owner: string): () => void {
+  return register('toolUIs', rows, owner)
 }
 
 export function registeredCommands(): CommandRow[] {
@@ -129,25 +149,4 @@ export function registerClientModule(owner: string, module: PanelClientModule): 
   return () => {
     for (const dispose of disposers) dispose()
   }
-}
-
-export function unregisterOwner(owner: string): void {
-  let removed = false
-  for (const kind of Object.keys(TABLES)) {
-    for (const key of [...OWNERS[kind].keys()]) {
-      if (OWNERS[kind].get(key) !== owner) continue
-      TABLES[kind].delete(key)
-      OWNERS[kind].delete(key)
-      removed = true
-    }
-  }
-  if (removed) changed()
-}
-
-export function resetContributions(): void {
-  for (const kind of Object.keys(TABLES)) {
-    TABLES[kind].clear()
-    OWNERS[kind].clear()
-  }
-  changed()
 }

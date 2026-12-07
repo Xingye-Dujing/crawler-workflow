@@ -19,6 +19,7 @@ type ShellState = {
   loading: boolean
   error: string
   load: () => Promise<void>
+  refresh: () => Promise<void>
   open: (id: string, params?: PanelParams) => void
   toggleSide: (id: string) => void
   closeSide: () => void
@@ -45,6 +46,18 @@ export const usePanelStore = create<ShellState>((set, get) => ({
       set({ boot, active: firstActive(boot), loading: false })
     } catch (failure) {
       set({ loading: false, error: (failure as Error).message })
+    }
+  },
+  /* A pack was installed, enabled or removed elsewhere: refetch the map but stay on the panel the
+     reader is looking at. Only a panel that no longer exists (or is now off) hands back to chat. */
+  refresh: async () => {
+    try {
+      const boot = await loadBoot('island')
+      const current = get().active
+      const keep = boot.entries.some((item) => item.id === current && item.enabled)
+      set({ boot, active: keep ? current : firstActive(boot) })
+    } catch (failure) {
+      set({ error: (failure as Error).message })
     }
   },
   open: (id, params = {}) => {

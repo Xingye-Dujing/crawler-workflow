@@ -17,7 +17,7 @@ export function PanelHealth({
       data-slot="panel-health"
       className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center"
     >
-      <p className="text-[13px] font-medium">{t(entry.title_key)}</p>
+      <p className="text-[13px] font-medium">{entry.title || t(entry.title_key)}</p>
       <p className="text-muted-foreground max-w-sm text-[12px] leading-5">
         {t(`panel.health.${why}`, { detail: entry.health.detail || '' })}
       </p>

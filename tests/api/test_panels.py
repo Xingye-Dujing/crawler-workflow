@@ -46,6 +46,15 @@ def test_each_host_gets_its_own_view(client):
     assert client.get('/api/panels?host=bogus').status_code == 400
 
 
+def test_the_all_view_is_translated_inside_the_catalog():
+    """``panel.list(host='all')`` reaches ``catalog.boot`` directly; the sentinel must not be the
+    route's private spelling (it once emptied the operation's answer while the HTTP route worked)."""
+    from panel_host import catalog
+
+    assert len(catalog.boot('default', 'all')['entries']) == 23
+    assert catalog.boot('default', 'all')['entries'] == catalog.boot('default', '')['entries']
+
+
 def test_a_hidden_panel_is_reported_disabled(client):
     client.patch('/api/panels/layout', json={'hidden': ['plugins']})
     data = client.get('/api/panels').get_json()
@@ -72,13 +81,18 @@ def test_an_invalid_layout_is_refused_by_name(client):
 def test_a_panel_refuses_an_operation_it_does_not_offer(client):
     response = client.post('/api/panels/chat/call', json={'operation': 'workflow.run'})
     assert response.status_code == 400
-    assert response.get_json()['key'] == 'panel.operationNotOffered'
+    data = response.get_json()
+    assert data['key'] == 'panel.operationNotOffered'
+    assert data['error'] != data['key'], 'a reader gets the sentence, never the raw catalogue key'
+    assert 'workflow.run' in data['error'], 'the refused operation is named in the sentence'
 
 
 def test_an_unknown_panel_is_a_named_not_found(client):
     response = client.post('/api/panels/nope/call', json={'operation': 'workflow.run'})
     assert response.status_code == 404
-    assert response.get_json()['key'] == 'panel.unknown'
+    data = response.get_json()
+    assert data['key'] == 'panel.unknown'
+    assert 'nope' in data['error'], 'the missing id is named in the sentence'
 
 
 def test_the_profile_catalogue_answers(client):

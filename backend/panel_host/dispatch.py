@@ -32,7 +32,7 @@ def call(
 ) -> dict:
     found = catalog.find(account, panel_id, environment or access.environment())
     if found is None:
-        raise PanelRefusalError('panel.unknown', 404)
+        raise PanelRefusalError('panel.unknown', 404, panel_id)
     manifest, entry = found
     if entry.get('withheld'):
         raise PanelRefusalError('panel.disabled', 409, panel_id)

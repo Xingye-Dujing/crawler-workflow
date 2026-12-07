@@ -8,6 +8,7 @@ kind is local/admin only and refused by name on a cloud host.
 from services.plugins.errors import PluginError
 from services.plugins.install import (
     install,
+    install_refusal,
     list_installed,
     provider_for,
     provider_overlay,
@@ -23,6 +24,7 @@ from services.plugins.ledger import read as rows
 __all__ = [
     'PluginError',
     'install',
+    'install_refusal',
     'list_installed',
     'migrate_legacy',
     'provider_for',

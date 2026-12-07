@@ -246,6 +246,14 @@ def _validate_panel_pack(payload: dict, permissions: frozenset) -> None:
         if manifest.id in ids:
             raise ValueError(f'panel {manifest.id} is declared twice')
         ids.add(manifest.id)
+        # A panel's commands, artifact previews and tool cards are exports of its client module,
+        # never fields: accepting the names here would register nothing and read as a dead
+        # declaration, so the misplacement is a named refusal like the removed `ui` contribution.
+        for removed in ('previews', 'tool_uis', 'commands'):
+            if removed in entry:
+                raise ValueError(
+                    f'panel {manifest.id}: {removed} belongs in the client module exports, not the manifest'
+                )
         over = set(manifest.permissions) - permissions
         if over:
             raise ValueError(

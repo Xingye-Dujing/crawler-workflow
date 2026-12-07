@@ -112,7 +112,9 @@ class TestTheSkillPages:
             assert f'name: cixi-{group}' in markdown, group
             for operation in rows:
                 assert f'`{operation.id}`' in markdown, (group, operation.id)
-                assert f'`{operation.id.replace(".", "_")}`' in markdown, (group, operation.id)
+                # The tool line exists only where the operation is actually projected onto MCP.
+                tool = f'`{operation.id.replace(".", "_")}`'
+                assert (tool in markdown) is ('mcp' in operation.surface), (group, operation.id)
         assert set(pages) == {operation.group for operation in operations.all_operations()}
 
     def test_the_index_links_every_skill_and_document(self):

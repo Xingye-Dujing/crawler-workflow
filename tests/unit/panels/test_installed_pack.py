@@ -125,6 +125,29 @@ def test_a_panel_entry_is_validated_by_the_panel_contract():
     assert 'plugin.invalid' in str(refused.value)
 
 
+def test_a_schema_panel_may_not_declare_actions():
+    """A data panel is read-only: a write needs a client half or a built-in renderer."""
+    with pytest.raises(Exception) as refused:
+        plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], 'actions': ['panel.set']}]))
+    assert 'plugin.invalid' in str(refused.value)
+
+
+def test_a_schema_operation_must_be_one_of_the_panels_resources():
+    entry = {**_pack()['panels'][0], 'schema': {'view': 'list', 'operation': 'panel.set'}}
+    with pytest.raises(Exception) as refused:
+        plugins.install(ACCOUNT, _pack(panels=[entry]))
+    assert 'plugin.invalid' in str(refused.value)
+
+
+def test_a_panel_may_not_declare_contributions_its_module_owns():
+    """Commands/previews/tool cards are module exports; a manifest field would register nothing."""
+    for field in ('previews', 'tool_uis', 'commands'):
+        with pytest.raises(Exception) as refused:
+            plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], field: []}]))
+        assert 'plugin.invalid' in str(refused.value)
+        assert field in refused.value.detail
+
+
 def test_a_client_panel_is_code_and_is_refused_on_a_cloud_host(monkeypatch):
     from core.config import Config
 
@@ -160,6 +183,21 @@ def test_a_client_panel_serves_its_browser_half_and_reports_it():
     row = _entry(catalog.boot(ACCOUNT, 'island', ENV), 'acme_board')
     assert row['client'] == '/api/panels/acme_board/client.js'
     assert catalog.client_file(ACCOUNT, 'acme_board').endswith('board.js')
+
+
+def test_a_pack_change_publishes_to_the_panel_bus():
+    """A watching island learns about install/toggle/uninstall without polling."""
+    from panel_host import events
+
+    client = events.subscribe()
+    try:
+        plugins.install(ACCOUNT, _pack())
+        plugins.toggle(ACCOUNT, 'com.acme.notes', False)
+        plugins.uninstall(ACCOUNT, 'com.acme.notes')
+        seen = [client.get_nowait()['panel'] for _ in range(3)]
+    finally:
+        events.unsubscribe(client)
+    assert seen == ['com.acme.notes'] * 3
 
 
 def test_a_client_panel_is_refused_by_health_on_a_cloud_map():

@@ -99,9 +99,15 @@ def update(account: str, patch: dict) -> dict:
     unknown = set(patch) - _KEYS
     if unknown:
         raise ValueError(f'unknown panel layout field: {", ".join(sorted(unknown))}')
-    rows = read(account)
-    rows.update({key: value for key, value in patch.items()})
-    return write(account, rows)
+    before = read(account)
+    cleaned = write(account, {**before, **patch})
+    # Only the map's shape matters to a watching host: `active`/`state` are continuity, and every
+    # panel switch patches `active`, so publishing for those would refetch on every click.
+    if any(cleaned[key] != before[key] for key in ('profile', 'hidden', 'order')):
+        from panel_host import events
+
+        events.publish('')
+    return cleaned
 
 
 def project() -> dict:

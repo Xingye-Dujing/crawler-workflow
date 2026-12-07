@@ -113,9 +113,6 @@ class PanelManifest:
     actions: tuple[str, ...] = ()
     tools: tuple[str, ...] = ()
     skills: tuple[str, ...] = ()
-    previews: tuple[str, ...] = ()
-    tool_uis: tuple[str, ...] = ()
-    commands: tuple[str, ...] = ()
     events: tuple[str, ...] = ()
     context_key: str = ''
     #: A local-only panel is refused by name on a cloud host; the JS holds no second opinion.
@@ -152,6 +149,13 @@ class PanelManifest:
                 view = str(self.schema.get('view') or '')
                 if view not in SCHEMA_VIEWS:
                     found.append(f'{self.id}: schema.view {view or "(empty)"} is not one of {SCHEMA_VIEWS}')
+        schema_placements = [item for item in self.placements if item.renderer == 'schema']
+        if schema_placements:
+            operation = str(self.schema.get('operation') or '')
+            if operation and operation not in self.resources:
+                found.append(f'{self.id}: schema.operation {operation!r} is not one of its resources')
+            if len(schema_placements) == len(self.placements) and self.actions:
+                found.append(f'{self.id}: a schema panel only reads; declare actions on a client half')
         for name in self.capabilities:
             if not _TOKEN.match(str(name or '')):
                 found.append(f'{self.id}: capability {name!r} is not a token')
@@ -164,7 +168,7 @@ class PanelManifest:
             ):
                 found.append(f'{self.id}: permission {name!r} is not a permission token')
         found.extend(self._declaration_problems())
-        for attr in ('tools', 'skills', 'previews', 'tool_uis', 'commands'):
+        for attr in ('tools', 'skills'):
             values = getattr(self, attr)
             if len(set(values)) != len(values):
                 found.append(f'{self.id}: {attr} declares a duplicate')
@@ -214,9 +218,6 @@ class PanelManifest:
             'actions': list(self.actions),
             'tools': list(self.tools),
             'skills': list(self.skills),
-            'previews': list(self.previews),
-            'tool_uis': list(self.tool_uis),
-            'commands': list(self.commands),
             'events': list(self.events),
             'context_key': self.context_key,
             'local_only': bool(self.local_only),

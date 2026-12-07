@@ -29,8 +29,8 @@ def unsubscribe(client: queue.Queue) -> None:
         _CLIENTS.discard(client)
 
 
-def publish(panel_id: str, rev: int = 0) -> None:
-    payload = {'panel': str(panel_id or ''), 'rev': int(rev or 0)}
+def publish(panel_id: str, rev: str = '') -> None:
+    payload = {'panel': str(panel_id or ''), 'rev': str(rev or '')}
     with _LOCK:
         clients = list(_CLIENTS)
     for client in clients:

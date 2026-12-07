@@ -87,3 +87,16 @@ def test_the_gate_is_the_only_place_the_rule_lives():
     layout.update('default', {'hidden': ['demo']})
     operations.set_access_gate(None)
     assert operations.run(operations.get('demo.write'), {}, {'account': 'default'}) == {'ok': True}
+
+
+def test_a_layout_change_publishes_but_a_panel_switch_does_not():
+    from panel_host import events
+
+    client = events.subscribe()
+    try:
+        layout.update('default', {'active': 'artifacts'})
+        assert client.empty(), 'switching panels must not make every reader refetch the map'
+        layout.update('default', {'hidden': ['demo']})
+        assert client.get_nowait()['panel'] == ''
+    finally:
+        events.unsubscribe(client)

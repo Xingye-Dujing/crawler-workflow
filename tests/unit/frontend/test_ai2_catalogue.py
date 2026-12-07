@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / 'ai_ui' / 'src'
 I18N = ROOT / 'backend' / 'static' / 'js' / 'i18n'
 
-KEY = re.compile(r"'((?:ai|dialog)\.[A-Za-z0-9_.]+)'")
+KEY = re.compile(r"'((?:ai|dialog|panel)\.[A-Za-z0-9_.]+)'")
 
 
 def _catalogues() -> list[Path]:

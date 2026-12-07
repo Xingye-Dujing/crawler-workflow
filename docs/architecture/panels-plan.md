@@ -57,9 +57,6 @@
 | `resources` | 只读操作 id | 宿主门禁：已注册且 `readOnlyHint` |
 | `actions` | 写操作 id | 宿主门禁：已注册且非只读；审批由操作声明 |
 | `tools` / `skills` | 贡献的 AI 工具/技能 | 存在，且全局只被一个面板声明 |
-| `previews` | 渲染的 `present_artifact` kind | 已注册 previewer |
-| `tool_uis` | 渲染的工具卡 | 已注册工具名 |
-| `commands` | 命令面板条目 | id 唯一 |
 | `context_key` | 注入系统提示的段落 | ≤2000 字符/面板 |
 | `events` | 订阅的事件 | ⊆ 事件目录 |
 | `local_only` | 云端按名拒绝 | 与 `capabilities` 不矛盾 |
@@ -107,9 +104,7 @@
       "client": null
     }
   ],
-  "commands": [],
-  "previews": [],
-  "tool_uis": []
+  "profiles": [{"id": "workspace", "label_key": "panel.profile.workspace"}]
 }
 ```
 
@@ -164,8 +159,9 @@ export const toolUIs = [{ name: 'board_lookup', render: LookupCard }]
 ```
 
 - 注册是**有主**的：面板挂载时登记，卸载时只撤销它自己的行（`shell/contributions.ts` 的 owner 作用域）。
+- 一个批次先整批校验再写入：重名会让这一批一行都不登记（调用方拿不到 disposer）。
 - 重名按名拒绝；内置的命令/预览/工具卡优先，贡献只能新增名字，不能替换产品的。
-- 清单不再列这些名字：模块导出就是唯一声明，避免“清单说有一个命令、代码里没有”的死名。
+- 清单与 boot map 都不再列这些名字：模块导出就是唯一声明，避免“清单说有一个命令、代码里没有”的死名。
 
 ## 4. 服务端
 
@@ -257,11 +253,13 @@ ai_ui/src/
   `aria-hidden`），正在跑的回合不受影响；其余面板离开即卸载。
 - `min_width` 大于当前 dock 宽度时自动全屏（记忆在 prefs），提供“回到对话”。
 - 深链：`/ai2?panel=knowledge`；页面侧 `CixiAiPanel.openPanel(id, params)`，`openStudio` 删除。
-- 命令面板、工具卡、产物卡都从 registry 取，不再有 `App.tsx` 的字面量表。
+- 命令面板、工具卡、产物卡：内置行留在各自的书写处（palette 动作、`host.ts` 的 apply 链、
+  `App.tsx` 的 `BUILTIN_TOOL_UIS`），客户端半部导出的行进 `shell/contributions.ts` 的有主三表。
 
 ### 5.2 注册表
 
-- `registry.ts`：`panelRenderers`、`toolUIs`、`previews`、`commands`，每个内置面板注册一次。
+- `registry.ts`：只有 `panelRenderers`（`import.meta.glob` 的 id → loader）。
+- `contributions.ts`：`commands`、`previews`、`toolUIs` 三张有主表，登记/撤销见 §3.8。
 - `schema` 面板 v1 只支持 `list` / `detail` / `stats`（只读），不支持任意表单与代码；写动作需要
   client 半部或内置渲染器，因此数据包没有触发写入的路径。
 - `client` 面板：`lazy(() => import(/* @vite-ignore */ entry.client))`，仅本地/管理员；

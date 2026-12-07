@@ -111,7 +111,8 @@ DeepSeek Harness 的做法：插件向共享 context 贡献服务、类型化事
 - 新增 `capabilities_kernel/panel.py`、`capabilities_kernel/panels/`、`backend/panel_host/`、
   `api/panels.py`、`api/documents.py`、`services/{plugins,knowledge,todos,git,documents}/`。
 - `ai_ui/` 增加 `shell/` 与 `panels/`；`static/js/` 增加 `panel-host.js`，各面板模块补一行注册。
-- 插件清单新增 `panel-pack` kind 与 `panels` / `commands` / `previews` / `tool_uis` 贡献。
+- 插件清单新增 `panel-pack` kind 与 `panels` 贡献；命令、产物预览与工具卡由客户端模块
+  命名导出（`commands` / `previews` / `toolUIs`），清单不列这些名字（见 panels-plan §3.8）。
 - 新增 5 组工具、5 个技能、若干操作组（`knowledge.*`、`todo.*`、`git.*`、`document.*`、
   `artifact.*`、`panel.*`）与 `read:/write:` 权限。
 - 文档：本 ADR、[panels-plan](panels-plan.md)、[handoff](handoff.md)、

@@ -91,3 +91,26 @@ def test_the_python_gate_names_the_same_sentence_as_every_machine_route(python_r
         body = client.post('/api/ai/ws/python/scripts', json={'name': 'x', 'code': 'print(1)'}).get_json()
     assert body['ok'] is False
     assert body['key'] == policy.machine_refusal_key()
+
+
+def test_only_a_skill_pack_escapes_the_install_admin_rule(monkeypatch):
+    """One predicate for every install door: a skill pack writes this account's library only."""
+    from services import plugins
+
+    _accounts_on(monkeypatch)
+    with account_context.use(READER):
+        assert plugins.install_refusal('skill-pack') == ''
+        assert plugins.install_refusal('panel-pack') == policy.machine_refusal_key()
+    with account_context.use(ADMIN):
+        assert plugins.install_refusal('panel-pack') == ''
+
+
+def test_both_install_doors_refuse_the_same_kind_for_an_ordinary_account(client, monkeypatch):
+    """The UI's POST /plugins and the dedicated install route ask one rule, not two."""
+    _accounts_on(monkeypatch)
+    pack = {'id': 'com.acme.panel', 'name': 'P', 'version': '1.0.0', 'kind': 'panel-pack', 'api': 1, 'panels': []}
+    with account_context.use(READER):
+        for path in ('/api/ai/ws/plugins', '/api/ai/ws/plugins/install'):
+            answer = client.post(path, json=pack)
+            assert answer.status_code == 403, path
+            assert answer.get_json()['key'] == policy.machine_refusal_key(), path

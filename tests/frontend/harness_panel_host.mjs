@@ -30,6 +30,14 @@ const answers = {
                 schema: { view: 'list', operation: 'acme.notes', columns: ['title', 'count'] },
                 resources: ['acme.notes'],
             },
+            {
+                id: 'acme_bare',
+                title: 'Acme bare',
+                enabled: true,
+                placements: [{ host: 'classic', region: 'dock', renderer: 'schema' }],
+                schema: { view: 'list' },
+                resources: [],
+            },
         ],
     },
     '/api/panels/acme_notes/call': {
@@ -41,6 +49,8 @@ const answers = {
 const sandbox = {
     ...baseSandbox(),
     console: { log() {}, warn() {}, error() {} },
+    /* The page's translation table; a key is enough here, the harness checks which one is asked. */
+    I18n: { t: (key) => key },
     fetch: (url) => {
         calls.push(String(url));
         const key = String(url).startsWith('/api/panels?') ? '/api/panels' : String(url);
@@ -69,7 +79,12 @@ sandbox.PanelHost.open('console');
 out.pageBacked = calls.includes('toggleConsole');
 
 /* 2. A data panel builds its DOM and renders the operation's rows. */
+/* The stub's getElementById invents any id, so declare the wrapper absent first, exactly as a
+   freshly loaded page answers: otherwise the host's own "does it exist?" probe receives a phantom
+   node and the assertions below would inspect an element the host never built. */
+sandbox.document.absent.add('acme_notes-panel');
 const opened = sandbox.PanelHost.open('acme_notes');
+sandbox.document.absent.delete('acme_notes-panel');
 const element = sandbox.__byId('acme_notes-panel');
 out.genericOpened = opened === true && !!element && element.classList.contains('open');
 await new Promise((resolve) => setImmediate(resolve));
@@ -90,5 +105,14 @@ out.closed = !other.classList.contains('open');
 element.classList.add('open');
 sandbox.PanelHost.open('acme_notes');
 out.toggledOff = !sandbox.__byId('acme_notes-panel').classList.contains('open');
+
+/* 5. The text the host draws comes from the catalogue, not from a literal in this file. */
+const close = element.querySelector('.panel-close');
+out.closeKey = close ? close.getAttribute('data-i18n') : '';
+sandbox.document.absent.add('acme_bare-panel');
+sandbox.PanelHost.open('acme_bare');
+sandbox.document.absent.delete('acme_bare-panel');
+const bare = sandbox.__byId('acme_bare-panel').querySelector('.dock-generic-body');
+out.noOperationKey = bare ? (bare.querySelector('p') || {}).getAttribute?.('data-i18n') || '' : '';
 
 process.stdout.write(JSON.stringify(out));

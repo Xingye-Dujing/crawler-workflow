@@ -68,7 +68,8 @@ check(C.previewFor('board_card') === undefined, 'the preview is gone');
 check(C.toolUIFor('board_lookup') === undefined, 'the tool card is gone');
 check(C.registeredCommands().length === 0, 'the command is gone');
 
-/* 5. A module whose second table is refused registers nothing from its first. */
+/* 5. A module whose second table is refused registers nothing from its first, and the table that
+ *    refused keeps none of its own rows either: the caller never received a disposer for them. */
 let partial = 0;
 try {
     C.registerClientModule('broken', {
@@ -85,6 +86,40 @@ try {
 check(partial === 1, 'the duplicate tool name was refused');
 check(C.registeredCommands().length === 0, 'the command from the refused module was rolled back');
 check(C.previewFor('broken_card') === undefined, 'the preview from the refused module was rolled back');
+check(C.toolUIFor('broken_tool') === undefined, 'the refused table kept none of its rows');
+
+/* 6. A duplicate INSIDE one batch registers nothing, not just the rows before it. */
+let sameBatch = '';
+const versionBefore = C.contributionsVersion();
+try {
+    C.registerToolUIs(
+        [
+            { name: 'twice', render: () => null },
+            { name: 'twice', render: () => null },
+        ],
+        'twice',
+    );
+} catch (error) {
+    sameBatch = String(error.message);
+}
+check(sameBatch.includes('twice'), 'the in-batch duplicate is refused by name: ' + sameBatch);
+check(C.toolUIFor('twice') === undefined, 'a batch refused on its last row registers none of it');
+check(C.contributionsVersion() === versionBefore, 'a refused batch never moves the version');
+
+/* 7. A row without the function its kind needs is refused by name, not stored to crash later. */
+for (const [kind, register, missing, expected] of [
+    ['commands', C.registerCommands, { id: 'no_run', title: 'No run' }, 'run'],
+    ['previews', C.registerPreviews, { kind: 'no_apply' }, 'apply'],
+    ['toolUIs', C.registerToolUIs, { name: 'no_render' }, 'render'],
+]) {
+    let reason = '';
+    try {
+        register([missing], 'broken_shape');
+    } catch (error) {
+        reason = String(error.message);
+    }
+    check(reason.includes(`no ${expected} function`), `a ${kind} row without ${expected} is refused: ` + reason);
+}
 
 console.log(JSON.stringify({ ok: failures.length === 0, checks, failures }, null, 2));
 if (failures.length) process.exitCode = 1;

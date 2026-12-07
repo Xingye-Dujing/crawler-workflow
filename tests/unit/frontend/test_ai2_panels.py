@@ -48,6 +48,18 @@ def test_the_registry_globs_the_panel_directories():
     assert 'panelLoader' in registry
 
 
+def test_a_pack_change_reaches_the_open_island():
+    """Installing, disabling or removing a pack changes the map; neither host may need a reload."""
+    shell = (SRC / 'shell' / 'PanelShell.tsx').read_text(encoding='utf-8')
+    assert '/api/panels/events' in shell and 'EventSource' in shell and 'refresh()' in shell
+    sections = (SRC / 'panels' / 'studio' / 'sections.tsx').read_text(encoding='utf-8')
+    assert 'usePanelStore.getState().refresh()' in sections, 'a plugin mutation must refetch the map'
+    store = (SRC / 'shell' / 'store.ts').read_text(encoding='utf-8')
+    assert 'refresh: async' in store and 'item.id === current && item.enabled' in store, (
+        'a refresh keeps the panel the reader is looking at'
+    )
+
+
 @pytest.mark.skipif(shutil.which('node') is None, reason='node not installed')
 def test_the_boot_parser_refuses_a_malformed_map_by_name():
     proc = run_node(str(HARNESS))

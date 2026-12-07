@@ -117,7 +117,7 @@
 - [x] P13.5 TODO：存储、操作、工具、面板、Plan 单向桥
 - [x] P13.6 知识库：FTS5、集合/引用、PDF/MD/TXT/CSV 导入、`@knowledge`
 - [x] P13.7 Git：argv 服务、操作、工具、面板、技能（无 shell；push/discard/amend 审批）
-- [x] P13.8 生态：`panel-pack`、`panels/commands/previews/tool_uis` 贡献、schema 两宿主、
+- [x] P13.8 生态：`panel-pack`、`panels` 贡献（命令/产物预览/工具卡由客户端模块导出）、schema 两宿主、
   本地代码面板、`plugins` 面板、`cixi panel`、`panel.list`
 - [x] P13.9 收口：全量 fast + 设备层 + 三平台 CI + `/smoke-verify`；文档改写/删除；桌面载荷
   （2026-12-07：全量 fast `13105 passed / 7 skipped / 384 deselected`，设备层相关用例、

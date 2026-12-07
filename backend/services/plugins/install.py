@@ -99,6 +99,32 @@ def list_installed(account: str) -> list[dict]:
     return [public(row) for row in ledger.read(account).values()]
 
 
+def _changed(plugin_id: str) -> None:
+    """Tell a watching panel host that the map moved; the island refetches its boot map.
+
+    Imported here because ``panel_host`` reads this package for installed rows, and the bus itself
+    is a plain in-process fan-out: no store, no queue on disk, nothing to clean up.
+    """
+    from panel_host import events
+
+    events.publish(plugin_id)
+
+
+def install_refusal(kind: str) -> str:
+    """The ONE authority rule for installing a pack: '' allows it, else the refusal key.
+
+    A skill pack only writes this account's own skill library, so any signed-in account may add
+    one. Every other kind touches the machine (code, providers, tools, an MCP server, a panel), so
+    it needs the local owner or an administrator. Both install doors ask this, never their own
+    copy of the rule.
+    """
+    from runtime import policy
+
+    if str(kind or '') == 'skill-pack' or policy.may_administer_machine():
+        return ''
+    return policy.machine_refusal_key()
+
+
 def install(account: str, payload: dict) -> dict:
     try:
         manifest = validate_manifest(payload)
@@ -121,6 +147,7 @@ def install(account: str, payload: dict) -> dict:
         **({'mcp_tools': discovered} if manifest.kind == 'mcp-server' else {}),
     }
     ledger.write(account, rows)
+    _changed(manifest.id)
     return public(rows[manifest.id])
 
 
@@ -197,6 +224,7 @@ def toggle(account: str, plugin_id: str, enabled: bool) -> dict:
     row['enabled'] = bool(enabled)
     row['account'] = str(row.get('account') or account or 'default')
     ledger.write(account, rows)
+    _changed(str(plugin_id or ''))
     return public(row)
 
 
@@ -206,6 +234,7 @@ def uninstall(account: str, plugin_id: str) -> bool:
         return False
     rows.pop(str(plugin_id or ''), None)
     ledger.write(account, rows)
+    _changed(str(plugin_id or ''))
     return True
 
 

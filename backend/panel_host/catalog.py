@@ -95,23 +95,31 @@ def _layout_row(account: str) -> dict:
     return row
 
 
+def _host_view(host: str) -> str:
+    """'' is the every-host view; ``'all'`` is the caller-facing spelling of the same thing.
+
+    The HTTP route and the ``panel.list`` operation both reach ``boot``, so the sentinel is
+    translated here once instead of in each caller (a second translation had made
+    ``host=all`` answer with no panels at all).
+    """
+    value = str(host or '')
+    return '' if value == 'all' else value
+
+
 def boot(account: str = '', host: str = '', environment: dict | None = None) -> dict:
+    host = _host_view(host)
     environment = environment or {'kind': 'local_web', 'capabilities': {}}
     row = _layout_row(account)
     entries = [
         entry(source, host, row, environment) for source in sources(account) if _visible(source['manifest'], host)
     ]
     entries.sort(key=lambda item: (item['order'], item['id']))
-    live = [item for item in entries if not item['withheld']]
     payload = {
         'api': panel.API_VERSION,
         'profile': row['profile'],
         'active': row['active'],
         'environment': environment,
         'entries': entries,
-        'commands': sorted({name for item in live for name in item['commands']}),
-        'previews': sorted({name for item in live for name in item['previews']}),
-        'tool_uis': sorted({name for item in live for name in item['tool_uis']}),
         'profiles': [{'id': row_id, 'label_key': profiles.LABELS[row_id]} for row_id in _profile_ids()],
     }
     if row.get('error'):

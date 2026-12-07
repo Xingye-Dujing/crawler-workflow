@@ -36,9 +36,6 @@ export type PanelEntry = {
   actions: string[]
   tools: string[]
   skills: string[]
-  previews: string[]
-  tool_uis: string[]
-  commands: string[]
   events: string[]
   context_key: string
   local_only: boolean
@@ -54,9 +51,6 @@ export type BootMap = {
   active: string
   environment: { kind: string; capabilities: Record<string, boolean> }
   entries: PanelEntry[]
-  commands: string[]
-  previews: string[]
-  tool_uis: string[]
   profiles: { id: string; label_key: string }[]
   layout_error?: string
 }
@@ -107,9 +101,6 @@ function entry(value: unknown): PanelEntry {
     actions: (row.actions as string[]) || [],
     tools: (row.tools as string[]) || [],
     skills: (row.skills as string[]) || [],
-    previews: (row.previews as string[]) || [],
-    tool_uis: (row.tool_uis as string[]) || [],
-    commands: (row.commands as string[]) || [],
     events: (row.events as string[]) || [],
     context_key: String(row.context_key || ''),
     local_only: Boolean(row.local_only),
@@ -135,9 +126,6 @@ export function parseBoot(wire: unknown): BootMap {
       capabilities: (environment.capabilities as Record<string, boolean>) || {},
     },
     entries,
-    commands: (row.commands as string[]) || [],
-    previews: (row.previews as string[]) || [],
-    tool_uis: (row.tool_uis as string[]) || [],
     profiles: (row.profiles as { id: string; label_key: string }[]) || [],
     layout_error: row.layout_error ? String(row.layout_error) : undefined,
   }

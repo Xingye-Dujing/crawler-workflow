@@ -19,7 +19,6 @@ Every layout field with the layer that supplied it (builtin/account/project).
 _No arguments._
 
 - CLI: `cixi panel dump --json`
-- MCP tool: `panel_dump`
 - HTTP: `POST /api/operations/panel/dump`
 - Refusals: the handler's own named refusal — read the sentence, do not retry unchanged.
 
@@ -32,7 +31,6 @@ The boot map one host draws: id, title, owner, enabled/withheld and health.
 | `host` | string | no |  |
 
 - CLI: `cixi panel list [--host <host>] --json`
-- MCP tool: `panel_list`
 - HTTP: `POST /api/operations/panel/list`
 - Refusals: the handler's own named refusal — read the sentence, do not retry unchanged.
 
@@ -48,7 +46,6 @@ Set this account’s profile, hidden ids, order or active panel.
 | `active` | string | no |  |
 
 - CLI: `cixi panel set [--profile <profile>] [--hidden <hidden>] [--order <order>] [--active <active>] --json`
-- MCP tool: `panel_set`
 - HTTP: `POST /api/operations/panel/set`
 - Refusals: `panel.layout`, `panel.nothingToSet` — read the sentence, do not retry unchanged.
 

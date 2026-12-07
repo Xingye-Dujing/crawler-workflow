@@ -9,6 +9,7 @@ import { Loader2Icon, XIcon } from 'lucide-react'
 
 import { del, json, post } from '../../api'
 import { has, t } from '../../i18n'
+import { usePanelStore } from '../../shell/store'
 import type { Session } from '../../useAiSession'
 
 export type StudioSectionId = 'skills' | 'memory' | 'python' | 'plugins'
@@ -586,6 +587,7 @@ function PluginsTab({
       await post('/plugins', payload)
       setManifest('')
       await reload()
+      await usePanelStore.getState().refresh()
       setStatus(t('ai.saved'))
     } catch (failure) {
       setStatus((failure as Error).message)
@@ -599,6 +601,7 @@ function PluginsTab({
     try {
       await post(`/plugins/${encodeURIComponent(row.id)}/enable`, { enabled: !row.enabled })
       await reload()
+      await usePanelStore.getState().refresh()
     } catch (failure) {
       onError((failure as Error).message)
     } finally {
@@ -611,6 +614,7 @@ function PluginsTab({
     try {
       await del(`/plugins/${encodeURIComponent(id)}`)
       await reload()
+      await usePanelStore.getState().refresh()
     } catch (failure) {
       onError((failure as Error).message)
     } finally {

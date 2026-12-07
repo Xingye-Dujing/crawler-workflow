@@ -343,11 +343,12 @@ def _skill(group: str) -> str:
             lines.append('')
         else:
             lines += ['_No arguments._', '']
-        lines += [
-            f'- CLI: `{_cli_usage(operation)}`',
-            f'- MCP tool: `{operation.id.replace(".", "_")}`',
-            f'- HTTP: `POST /api/operations/{operation.group}/{operation.verb}`',
-        ]
+        if 'cli' in operation.surface:
+            lines.append(f'- CLI: `{_cli_usage(operation)}`')
+        if 'mcp' in operation.surface:
+            lines.append(f'- MCP tool: `{operation.id.replace(".", "_")}`')
+        if 'openapi' in operation.surface:
+            lines.append(f'- HTTP: `POST /api/operations/{operation.group}/{operation.verb}`')
         if operation.approval:
             lines.append('- Consent: the owner must grant this exact call (`cixi approval grant <digest>`).')
         if operation.dry_run:

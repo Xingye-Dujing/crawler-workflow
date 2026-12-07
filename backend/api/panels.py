@@ -14,6 +14,7 @@ from flask import Blueprint, Response, abort, jsonify, request, send_file
 from panel_host import access, catalog, dispatch, events, layout
 
 from api.http import _bad_body, _json_body
+from i18n import t
 
 bp = Blueprint('panels', __name__, url_prefix='/api/panels')
 
@@ -23,15 +24,6 @@ def _account() -> str:
 
     current = account_context.current()
     return str(current.user_id) if current is not None else 'default'
-
-
-def _host() -> str:
-    value = str(request.args.get('host') or 'island').strip()
-    if value == 'all':
-        return ''
-    if value not in panel.HOST_REGIONS:
-        raise ValueError(f'unknown host: {value}')
-    return value
 
 
 def _boot(host: str = ''):
@@ -45,10 +37,11 @@ def _boot(host: str = ''):
 
 @bp.get('/', strict_slashes=False)
 def boot():
-    try:
-        host = _host()
-    except ValueError as exc:
-        return jsonify({'ok': False, 'error': str(exc), 'key': 'panel.host'}), 400
+    # ``all`` is the every-host view; catalog.boot translates it (the panel.list operation asks the
+    # same function), so this route only validates the name.
+    host = str(request.args.get('host') or 'island').strip()
+    if host != 'all' and host not in panel.HOST_REGIONS:
+        return jsonify({'ok': False, 'error': t('panel.host', detail=host), 'key': 'panel.host'}), 400
     payload = catalog.boot(_account(), host, access.environment())
     if request.headers.get('If-None-Match') == f'"{payload["rev"]}"':
         return Response(status=304)
@@ -66,7 +59,7 @@ def patch_layout():
     try:
         layout.update(_account(), payload)
     except ValueError as exc:
-        return jsonify({'ok': False, 'error': str(exc), 'key': 'panel.layout'}), 400
+        return jsonify({'ok': False, 'error': t('panel.layout', detail=str(exc)), 'key': 'panel.layout'}), 400
     return _boot('island')
 
 
@@ -84,8 +77,10 @@ def call(panel_id):
             bool(payload.get('confirm')),
         )
     except dispatch.PanelRefusalError as exc:
+        # A reader needs the sentence, not the key; the key stays for a program that branches on it.
+        sentence = t(exc.code, detail=exc.detail, panel=exc.detail)
         return (
-            jsonify({'ok': False, 'error': exc.code, 'key': exc.code, 'detail': exc.detail}),
+            jsonify({'ok': False, 'error': sentence, 'key': exc.code, 'detail': exc.detail}),
             exc.status,
         )
     return jsonify({'ok': True, 'result': result})

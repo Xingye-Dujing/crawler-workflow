@@ -32,7 +32,14 @@ vm.runInThisContext(await readFile(path.join(root, 'backend/static/js/i18n/ai.js
 const catalogue = (globalThis.I18N_CATALOGUES[0] || {}).en || {};
 
 const built = await esbuild.build({
-    entryPoints: [path.join(root, 'ai_ui/src/host.ts')],
+    stdin: {
+        contents:
+            "export { applyArtifact, canvasDraft, undoArtifact } from './host.ts'\n" +
+            "export { registerPreviews } from './shell/contributions.ts'\n",
+        resolveDir: path.join(root, 'ai_ui', 'src'),
+        sourcefile: 'harness-entry.ts',
+        loader: 'ts',
+    },
     bundle: true,
     write: false,
     format: 'esm',
@@ -40,7 +47,7 @@ const built = await esbuild.build({
     logLevel: 'silent',
 });
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64');
-const { applyArtifact, canvasDraft, undoArtifact } = await import(moduleUrl);
+const { applyArtifact, canvasDraft, undoArtifact, registerPreviews } = await import(moduleUrl);
 
 const noCanvas = { openStudio: () => {}, implement: async () => {} };
 
@@ -189,6 +196,32 @@ check(
 );
 await applyArtifact({ kind: 'report', payload: {}, title: 'R' }, host);
 check(implemented.includes('R'), 'an unwritable kind asks the assistant to build it');
+
+/* 7. A loaded panel's preview renders its own kind, and a product kind still wins a name clash. */
+let contributed = 0;
+const unregister = registerPreviews(
+    [{ kind: 'board_card', apply: async () => ((contributed += 1), 'contributed') }],
+    'board',
+);
+const contributedAnswer = await applyArtifact({ kind: 'board_card', payload: {} }, host);
+check(contributedAnswer === 'contributed' && contributed === 1, 'a contributed preview renders its kind');
+unregister();
+let askedAfter = '';
+await applyArtifact({ kind: 'board_card', payload: {} }, { ...host, implement: async (text) => (askedAfter = text) });
+check(askedAfter !== '' && contributed === 1, 'with the panel gone the kind asks the assistant again');
+
+let shadowed = 0;
+const unregisterShadow = registerPreviews(
+    [{ kind: 'plugin_manifest', apply: async () => ((shadowed += 1), 'x') }],
+    'board',
+);
+opened.length = 0;
+await applyArtifact({ kind: 'plugin_manifest', payload: { id: 'p', version: '1.0.0' } }, host);
+check(
+    shadowed === 0 && opened.length === 1 && opened[0].id === 'plugins',
+    'a contributed preview cannot shadow a product kind',
+);
+unregisterShadow();
 
 if (failures.length) {
     console.error(JSON.stringify({ ok: false, failures }, null, 2));

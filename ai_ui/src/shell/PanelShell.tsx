@@ -25,11 +25,25 @@ import type { PanelProps } from './types'
 export function PanelShell({ session }: { session: PanelProps['session'] }) {
   const shell = useShell()
   const monitors = useMonitors(session)
-  const { boot, active, side, params, loading, error, load, open, toggleSide } = usePanelStore()
+  const { boot, active, side, params, loading, error, load, refresh, open, toggleSide } = usePanelStore()
 
   useEffect(() => {
     void load()
   }, [load])
+
+  /* The map changes outside this page too (a pack installed by the assistant, a layout edit in
+     another tab). The server's change stream says "refetch"; the map's rev decides if anything
+     moved. A page without EventSource simply keeps the map it loaded. */
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return undefined
+    const stream = new EventSource('/api/panels/events')
+    const onChange = () => void refresh()
+    stream.addEventListener('message', onChange)
+    return () => {
+      stream.removeEventListener('message', onChange)
+      stream.close()
+    }
+  }, [refresh])
 
   const actions = useMemo(() => ({ open, toggleSide }), [open, toggleSide])
 

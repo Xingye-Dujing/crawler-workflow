@@ -27,7 +27,7 @@ def test_the_contribution_tables_are_owner_scoped():
     assert proc.returncode == 0, proc.stdout[-800:] + proc.stderr[-1200:]
     result = json.loads(proc.stdout)
     assert result['ok'] is True
-    assert result['checks'] >= 12
+    assert result['checks'] >= 18
 
 
 def test_the_palette_toolkit_and_previews_read_the_tables():
@@ -46,7 +46,9 @@ def test_a_client_panel_registers_only_while_mounted():
     outlet = (SRC / 'shell' / 'PanelOutlet.tsx').read_text(encoding='utf-8')
     assert 'registerClientModule(entry.id' in outlet
     assert 'dispose()' in outlet, 'unmounting must take the contributions back'
+    assert 'entry.withheld' in outlet, 'a withheld panel must not contribute'
+    assert 'if (entry.withheld || renderer' in outlet, 'the REGISTRATION effect must skip a withheld panel'
     contributions = (SRC / 'shell' / 'contributions.ts').read_text(encoding='utf-8')
     for table in ('commands', 'previews', 'toolUIs'):
         assert f'{table}:' in contributions
-    assert 'unregisterOwner' in contributions
+    assert 'already owned by' in contributions, 'a duplicate is refused by name, never replaced'

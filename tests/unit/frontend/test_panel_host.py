@@ -44,6 +44,12 @@ def test_pressing_the_same_panel_again_closes_it(results):
     assert results['toggledOff'] is True
 
 
+def test_the_generic_panel_speaks_through_the_catalogue(results):
+    """A panel built at runtime carries the i18n key, so a language switch repaints it too."""
+    assert results['closeKey'] == 'stats.close'
+    assert results['noOperationKey'] == 'panel.schema.noOperation'
+
+
 def test_the_generic_panel_is_not_a_second_renderer_table():
     """The boot map names a data panel; the host has no entry for its id in RENDERERS."""
     source = (ROOT / 'backend' / 'static' / 'js' / 'panel-host.js').read_text(encoding='utf-8')

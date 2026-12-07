@@ -2,9 +2,12 @@
 
 The kernel manifest checks structure only (it loads before the product exists). This gate is the
 other half: register every operation once, then prove that each panel's resources are read-only,
-its actions are not, its tools/skills/previews/tool cards exist, and the permissions it declares
-are exactly the union of what those operations require. A panel that under-declares a permission
-would reach an operation its declaration never admitted.
+its actions are not, its tools/skills exist, and the permissions it declares are exactly the union
+of what those operations require. A panel that under-declares a permission would reach an operation
+its declaration never admitted.
+
+Commands, artifact previews and tool cards are not declared in the manifest: a client panel exports
+them from its own module, so they are checked by that module's registration, not here.
 """
 
 from __future__ import annotations
@@ -48,7 +51,6 @@ def test_a_panel_declares_exactly_the_permissions_its_operations_need():
 
 def test_every_contributed_name_exists_and_is_owned_once():
     from ai import skills
-    from ai.previews import registered_kinds
     from ai.tools import TOOLS
 
     owners: dict[tuple[str, str], str] = {}
@@ -56,9 +58,6 @@ def test_every_contributed_name_exists_and_is_owned_once():
         for kind, names in (
             ('tool', manifest.tools),
             ('skill', manifest.skills),
-            ('preview', manifest.previews),
-            ('tool_ui', manifest.tool_uis),
-            ('command', manifest.commands),
         ):
             for name in names:
                 key = (kind, name)
@@ -68,8 +67,6 @@ def test_every_contributed_name_exists_and_is_owned_once():
             assert name in TOOLS, f'{manifest.id}: no tool {name}'
         for name in manifest.skills:
             assert name in skills.BUILTIN, f'{manifest.id}: no skill {name}'
-        for name in manifest.previews:
-            assert name in registered_kinds(), f'{manifest.id}: no previewer {name}'
 
 
 def test_the_todo_panel_owns_the_todo_capability():
