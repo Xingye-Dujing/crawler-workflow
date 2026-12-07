@@ -229,13 +229,17 @@ backend/
 ### 4.4 经典宿主
 
 - 新文件 `backend/static/js/panel-host.js`，在 `index.html` 中先于面板模块加载：
-  - `PanelHost.register(id, {open, close, isOpen, bounds})`：每个面板模块一行；
+  - `PanelHost.register(id, {trigger, dom})`：每个页面自带渲染器的面板一行（11 个底部面板保留自己的
+    DOM 与开关函数）；
   - `PanelHost.ready()`：`GET /api/panels?host=classic`，严格解析；失败只打印一条命名错误；
   - `PanelHost.open(id)` 保持“底部停靠一次只开一个”的规则；`closeDock()` 取代手写循环；
-  - `PanelHost.dockIds()` / `floatingIds()` 由目录生成，`menu.js` 的开关项同源；
+  - `PanelHost.dockIds()` 由目录生成；**状态栏按钮也由目录生成**：`classic/dock` 的 `schema` 面板
+    （即没有页面代码的已安装数据面板）得到一个自己的按钮，页面自带按钮的面板不重复生成；
+    停用/卸载时按钮隐藏或移除，全页没有第二份面板名单；
+  - 变更流 `GET /api/panels/events`：安装/启停/布局变化后经典页重取 boot map，新按钮即时出现；
   - 未注册渲染器、`requires` 不满足、云端拒绝 → 不渲染，`plugins` 面板说明原因。
-- `workflow.js` 的 `DOCKED_PANELS` 与 `closeDockedPanels` 手写名单删除；`floating-panels.js`
-  的四扇浮窗从 `region='floating'` 的 placement 读取（含位置/尺寸 prefs）。
+- `workflow.js` 的 `DOCKED_PANELS` 与 `closeDockedPanels` 手写名单删除；底部停靠的 resize 句柄仍是
+  页面代码（位置/尺寸 prefs 不变）。`classic` 宿主仍保留 `floating` 区域，但目前没有面板声明它。
 - 11 个底部面板保留各自的 DOM 与渲染代码，只补注册与声明；面板本身不是“旧实现”，
   旧的是那张手写名单与散落的开合逻辑。
 - `tests/frontend/harness_panels.mjs` 的 id 名单改由 Python 读取 registry 后传入；测试同时断言

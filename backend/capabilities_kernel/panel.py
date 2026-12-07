@@ -72,6 +72,8 @@ class Placement:
             found.append(f'{panel_id}: placement order must be an integer between 0 and 1000')
         if not str(self.renderer or '').strip():
             found.append(f'{panel_id}: placement renderer is empty')
+        if self.renderer == 'client' and self.host != 'island':
+            found.append(f'{panel_id}: a client renderer is island-only; classic has no code host')
         if self.min_width and not 320 <= self.min_width <= 900:
             found.append(f'{panel_id}: min_width must be 0 or between 320 and 900')
         if self.required and panel_id not in ('chat', 'settings'):

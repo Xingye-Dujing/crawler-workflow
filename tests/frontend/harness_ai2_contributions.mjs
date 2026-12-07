@@ -121,5 +121,19 @@ for (const [kind, register, missing, expected] of [
     check(reason.includes(`no ${expected} function`), `a ${kind} row without ${expected} is refused: ` + reason);
 }
 
+/* 8. The toolkit's rows: a contribution is added, a product name is never replaced, and the default
+ *    reads the live table (the same merge App.tsx hands to `defineToolkit`). */
+const card = { render: () => null };
+const merged = C.mergeToolUIs({ present_artifact: { render: 'builtin' } }, [
+    { name: 'board_lookup', render: card.render },
+    { name: 'present_artifact', render: card.render },
+]);
+check(merged.board_lookup !== undefined, 'a contributed card joins the toolkit');
+check(merged.present_artifact.render === 'builtin', 'a built-in card wins a name clash');
+const offLate = C.registerToolUIs([{ name: 'late_card', render: card.render }], 'late');
+check(C.mergeToolUIs({}).late_card !== undefined, 'the default reads the live table');
+offLate();
+check(C.mergeToolUIs({}).late_card === undefined, 'a disposed card leaves the toolkit');
+
 console.log(JSON.stringify({ ok: failures.length === 0, checks, failures }, null, 2));
 if (failures.length) process.exitCode = 1;

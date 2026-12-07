@@ -4,9 +4,9 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**538**
-- 用例（定义数，参数化会展开成更多次运行）：**9314**
+- 用例（定义数，参数化会展开成更多次运行）：**9317**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
-- 带 skip/skipif 标记的用例：**13**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
+- 带 skip/skipif 标记的用例：**14**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
 
 ## 无断言的用例
@@ -371,7 +371,7 @@
 | `tests/unit/frontend/test_ai2_activity.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_build.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_catalogue.py` | 2 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_ai2_contributions.py` | 3 | 0 | 1 | 0 |
+| `tests/unit/frontend/test_ai2_contributions.py` | 4 | 0 | 2 | 0 |
 | `tests/unit/frontend/test_ai2_dock.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_embed.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_host.py` | 2 | 0 | 0 | 0 |
@@ -439,7 +439,7 @@
 | `tests/unit/frontend/test_frontend_wfmgr_js.py` | 21 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_workflow_deeplink.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_zenviz_parse.py` | 10 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_panel_host.py` | 6 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_panel_host.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/gates/test_account_paths_resolve_at_call.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/gates/test_agent_engine_boundary.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/gates/test_ai_coverage.py` | 4 | 0 | 0 | 0 |
@@ -489,7 +489,7 @@
 | `tests/unit/panels/test_catalog.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/panels/test_contract.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/panels/test_cross_registry.py` | 4 | 0 | 0 | 0 |
-| `tests/unit/panels/test_installed_pack.py` | 15 | 0 | 0 | 0 |
+| `tests/unit/panels/test_installed_pack.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/panels/test_layout.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_contracts.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_health.py` | 5 | 0 | 0 | 0 |

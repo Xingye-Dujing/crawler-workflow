@@ -29,6 +29,9 @@ var PanelHost = (function () {
     var extra = {};
     var map = null;
     var failure = '';
+    /* The status-bar buttons this host builds for panels the page has no markup for, keyed by id. */
+    var buttons = {};
+    var stream = null;
 
     function rendererIds() {
         return Object.keys(RENDERERS).concat(Object.keys(extra));
@@ -95,6 +98,60 @@ var PanelHost = (function () {
        fallback keeps the node usable in a harness (and before app.js has run). */
     function label(key, fallback) {
         return typeof I18n === 'undefined' ? fallback : I18n.t(key);
+    }
+
+    /* ── the dock's own menu: a data panel the page has no button for ───────── */
+
+    function isDockSchema(row) {
+        return ((row && row.placements) || []).some(function (placement) {
+            return placement.host === 'classic' && placement.region === 'dock' && placement.renderer === 'schema';
+        });
+    }
+
+    function ensureButton(row) {
+        var id = row.id;
+        var button = buttons[id];
+        if (!button) {
+            button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'status-btn';
+            button.id = 'panel-btn-' + id;
+            button.onclick = function () {
+                open(id);
+            };
+            var anchor = document.getElementById('status-zoom');
+            if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(button, anchor);
+            else if (document.getElementById('status-bar')) document.getElementById('status-bar').appendChild(button);
+            else document.body.appendChild(button);
+            buttons[id] = button;
+        }
+        /* A built-in title is a catalogue key; an installed one is a literal. Stamping the key lets
+           `I18n.apply()` repaint the button on a language switch like the static ones. */
+        var key = String(row.title_key || '');
+        if (key) button.setAttribute('data-i18n', key);
+        else button.removeAttribute('data-i18n');
+        button.textContent = row.title || (key ? label(key, key) : id);
+        button.hidden = !row.enabled;
+        return button;
+    }
+
+    /* One list, the boot map: a panel with a page half keeps its hand-written button (and its own
+       toggle); a data panel gets a generated one. Nothing here names a panel. */
+    function syncButtons() {
+        var live = {};
+        if (map) {
+            map.entries.forEach(function (row) {
+                if (spec(row.id) || !isDockSchema(row)) return;
+                live[row.id] = true;
+                ensureButton(row);
+            });
+        }
+        Object.keys(buttons).forEach(function (id) {
+            if (live[id]) return;
+            var button = buttons[id];
+            if (button && button.parentNode) button.parentNode.removeChild(button);
+            delete buttons[id];
+        });
     }
 
     function callPanel(id, operation, args) {
@@ -329,6 +386,7 @@ var PanelHost = (function () {
                 hideTrigger(id);
             }
         });
+        syncButtons();
     }
 
     function parse(wire) {
@@ -366,7 +424,20 @@ var PanelHost = (function () {
             });
     }
 
-    var ready = load();
+    /* The server publishes panel.changed when a pack is installed, enabled or removed, or the
+       layout moves. One refetch per message; the map's rev decides whether anything really moved. */
+    function watch() {
+        if (stream || typeof EventSource === 'undefined' || !canFetch()) return;
+        stream = new EventSource('/api/panels/events');
+        stream.addEventListener('message', function () {
+            void load();
+        });
+    }
+
+    var ready = load().then(function (wire) {
+        watch();
+        return wire;
+    });
 
     return {
         register: register,

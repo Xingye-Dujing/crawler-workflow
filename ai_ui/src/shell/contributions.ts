@@ -135,6 +135,20 @@ export function toolUIFor(name: string): ToolUIRow | undefined {
   return TABLES.toolUIs.get(String(name || '')) as ToolUIRow | undefined
 }
 
+/** The toolkit's rows: the product's cards first, then whatever a loaded panel added.
+ *  Built-ins win a name clash, so a contribution can add a card but never replace `present_artifact`. */
+export function mergeToolUIs<T>(
+  builtins: Record<string, T>,
+  contributed: ToolUIRow[] = registeredToolUIs(),
+): Record<string, T> {
+  const rows: Record<string, T> = { ...builtins }
+  for (const row of contributed) {
+    if (rows[row.name]) continue
+    rows[row.name] = row.render as unknown as T
+  }
+  return rows
+}
+
 /** Register everything a loaded client panel exported; the returned call takes it all back. */
 export function registerClientModule(owner: string, module: PanelClientModule): () => void {
   const disposers: (() => void)[] = []

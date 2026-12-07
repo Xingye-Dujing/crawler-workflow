@@ -38,6 +38,14 @@ const answers = {
                 schema: { view: 'list' },
                 resources: [],
             },
+            {
+                id: 'acme_off',
+                title: 'Acme off',
+                enabled: false,
+                placements: [{ host: 'classic', region: 'dock', renderer: 'schema' }],
+                schema: { view: 'list', operation: 'acme.off' },
+                resources: ['acme.off'],
+            },
         ],
     },
     '/api/panels/acme_notes/call': {
@@ -78,15 +86,24 @@ await sandbox.PanelHost.ready();
 sandbox.PanelHost.open('console');
 out.pageBacked = calls.includes('toggleConsole');
 
-/* 2. A data panel builds its DOM and renders the operation's rows. */
+/* 1b. The dock's menu is the map: a data panel gets a generated button, a page-backed one keeps
+ *     its hand-written markup, and a disabled entry's button is hidden. Nothing names a panel. */
+const notesButton = sandbox.__byId('panel-btn-acme_notes');
+out.menuButton = notesButton.textContent;
+out.menuVisible = notesButton.hidden === false;
+out.menuHidden = sandbox.__byId('panel-btn-acme_off').hidden === true;
+out.noDuplicate = !sandbox.document.registry.has('panel-btn-console');
+
+/* 2. A data panel builds its DOM and renders the operation's rows — opened from its own button. */
 /* The stub's getElementById invents any id, so declare the wrapper absent first, exactly as a
    freshly loaded page answers: otherwise the host's own "does it exist?" probe receives a phantom
    node and the assertions below would inspect an element the host never built. */
 sandbox.document.absent.add('acme_notes-panel');
-const opened = sandbox.PanelHost.open('acme_notes');
+notesButton.onclick();
 sandbox.document.absent.delete('acme_notes-panel');
 const element = sandbox.__byId('acme_notes-panel');
-out.genericOpened = opened === true && !!element && element.classList.contains('open');
+const opened = element.classList.contains('open');
+out.genericOpened = opened === true;
 await new Promise((resolve) => setImmediate(resolve));
 const body = sandbox.__byId('acme_notes-body');
 out.genericBody = body ? String(body.textContent) : '';

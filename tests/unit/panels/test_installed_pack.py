@@ -148,6 +148,27 @@ def test_a_panel_may_not_declare_contributions_its_module_owns():
         assert field in refused.value.detail
 
 
+def test_a_client_panel_must_run_in_the_island():
+    """The classic page has no local-code host; a client half there would be unreachable."""
+    with pytest.raises(Exception) as refused:
+        plugins.install(
+            ACCOUNT,
+            _client_pack(
+                panels=[
+                    {
+                        'id': 'acme_board',
+                        'title': 'Acme board',
+                        'placement': {'host': 'classic', 'region': 'dock'},
+                        'renderer': 'client',
+                        'client': 'board.js',
+                        'permissions': ['read:project'],
+                    }
+                ]
+            ),
+        )
+    assert 'plugin.invalid' in str(refused.value)
+
+
 def test_a_client_panel_is_code_and_is_refused_on_a_cloud_host(monkeypatch):
     from core.config import Config
 

@@ -35,6 +35,15 @@ def test_a_data_panel_is_built_by_the_host_and_calls_its_operation(results):
     assert results['genericRows'] == 3, 'a header row and the two answer rows'
 
 
+def test_the_docks_menu_is_the_boot_map(results):
+    """A data panel gets a generated status-bar button; a page-backed panel does not; a disabled
+    entry's button is hidden. A second list of panel ids never enters the page."""
+    assert results['menuButton'] == 'Acme notes'
+    assert results['menuVisible'] is True
+    assert results['menuHidden'] is True
+    assert results['noDuplicate'] is True
+
+
 def test_opening_another_dock_closes_and_clears_the_previous_one(results):
     assert results['closed'] is True
     assert results['closedHeight'] == '', 'an inline height would beat the CSS that hides the dock'

@@ -417,6 +417,13 @@ export function makeEl(tag = 'div', id = '') {
         return el[k] === undefined ? null : el[k];
     };
     el.hasAttribute = (k) => el.getAttribute(k) !== null;
+    /* The mirror of `setAttribute`: a product that stamps a key and later clears it (a panel button
+       that becomes a literal title) must not lose the whole render to a missing DOM method. */
+    el.removeAttribute = (k) => {
+        const name = String(k);
+        if (name.startsWith('data-')) delete el.dataset[_camelize(name.slice(5))];
+        else el[name] = undefined;
+    };
     el.focus = () => {
         /* The dialog's close-button and the lexicon search both rebuild their element and then
            need the caret back on it; a no-op focus made "did it return" unmeasurable. */

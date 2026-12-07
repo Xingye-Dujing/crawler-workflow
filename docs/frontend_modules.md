@@ -26,7 +26,7 @@
 | `app.js` | 入口与 `boot()`：点名每个要启动的模块 |
 | `canvas.js` | 图模型、节点增删与画布 DOM |
 | `workflow.js` | 控制器：文件生命周期、运行前守卫、`execute`/`stop`、控制台重连 |
-| `panel-host.js` | 经典页的面板宿主：读取 `GET /api/panels?host=classic`，持有 classic 渲染器表与“底部一次只开一个”的规则，给数据面板建 DOM 并调用声明的操作 |
+| `panel-host.js` | 经典页的面板宿主：读取 `GET /api/panels?host=classic`，持有 classic 渲染器表与“底部一次只开一个”的规则，给数据面板建状态栏按钮与 DOM 并调用声明的操作；订阅 `/api/panels/events` 即时重取 boot map |
 | `panels/settings.js` | 节点设置、源面板、参数渲染器与各节点类型的设置分区 |
 | `panels/runs.js` | 运行控制台、视图游标与运行记录管理器 |
 | `panels/files.js` | 已存画布、画布历史与可复用模板三页签 |
