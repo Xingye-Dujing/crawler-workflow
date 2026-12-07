@@ -149,16 +149,13 @@ export async function streamPost(path: string, body: unknown, onEvent: (event: W
     await parse(response)
     return
   }
-  const type = response.headers.get('Content-Type') || ''
-  if (!response.body || !type.includes('text/event-stream')) {
-    const fallback = await fetch(`${AI_BASE}${path}${path.includes('?') ? '&' : '?'}stream=0`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal,
-    })
-    const payload = await parse(fallback)
-    for (const event of (payload.events as WireEvent[]) ?? []) onEvent(event)
+  // A proxy may answer the same call as one JSON envelope (the server's `stream=0` shape) instead of
+  // an event stream. Read THAT body: re-posting with `stream=0` to learn the same thing started a
+  // second turn, because these routes are not idempotent.
+  const type = (response.headers.get('Content-Type') || '').toLowerCase()
+  if (type.includes('application/json')) {
+    const payload = (await parse(response)) as { events?: WireEvent[] }
+    for (const event of payload.events ?? []) onEvent(event)
     return
   }
   await consume(response, onEvent, signal)

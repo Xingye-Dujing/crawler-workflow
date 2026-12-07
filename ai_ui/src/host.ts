@@ -29,6 +29,8 @@ type Page = typeof globalThis & {
   canvas?: {
     dirty?: boolean
     undo?: () => void
+    /** The canvas's current undo depth; the artifact card undoes back to the depth it applied at. */
+    historyDepth?: () => number
     serializeDraft?: () => { nodes?: Record<string, unknown>[]; connections?: Record<string, unknown>[] }
   }
   LayoutStrategy?: { reset?: () => void }
@@ -80,6 +82,21 @@ export function canvasDraft(): Record<string, unknown> | null {
   }
 }
 
+/** The one canvas step an apply may take back: which card, and the depth it started at. */
+let lastApply: { seq: number; depth: number } | null = null
+let applySeq = 0
+
+function canvasDepth(): number | null {
+  const canvas = page().canvas
+  if (!canvas || typeof canvas.historyDepth !== 'function') return null
+  try {
+    const depth = Number(canvas.historyDepth())
+    return Number.isFinite(depth) ? depth : null
+  } catch {
+    return null
+  }
+}
+
 async function applyWorkflow(
   host: ArtifactHost,
   payload: Record<string, unknown>,
@@ -95,6 +112,7 @@ async function applyWorkflow(
   if ((preview || target.canvas?.dirty) && !(await confirm(host, preview || t('ai.confirmReplaceCanvas')))) {
     return ''
   }
+  const depth = canvasDepth()
   let loaded = false
   try {
     loaded = workflow.loadFromJSON(payload, { detachFile: true }) !== false
@@ -102,6 +120,8 @@ async function applyWorkflow(
     throw new Error(String((failure as Error).message || failure))
   }
   if (!loaded) throw new Error(t('toast.workflowFileInvalid'))
+  applySeq += 1
+  lastApply = { seq: applySeq, depth: depth ?? -1 }
   target.LayoutStrategy?.reset?.()
   if (run && typeof workflow.execute === 'function') await workflow.execute()
   return t('ai.workflowApplied', { name: title })
@@ -121,12 +141,34 @@ async function remember(text: string): Promise<string> {
   return t(payload.duplicate ? 'ai.memoryDuplicate' : 'ai.memorySaved')
 }
 
-/** Undo the canvas step the last workflow apply created; the page's history is the only writer. */
-export function undoArtifact(): string {
+/** Undo the canvas step the last workflow apply created; the page's history is the only writer.
+ *
+ * `seq` is the token the card was handed when it applied: only the apply that is still the last one
+ * may be taken back, so an older card cannot silently undo a newer one. The undo walks the history
+ * back to the depth that apply started at, leaving whatever the reader edited afterwards in place
+ * when the canvas supports it.
+ */
+export function undoArtifact(seq = 0): string {
   const canvas = page().canvas
   if (!canvas || typeof canvas.undo !== 'function') throw new Error(t('ai.undoUnavailable'))
-  canvas.undo()
+  if (!lastApply || seq !== lastApply.seq) throw new Error(t('ai.undoUnavailable'))
+  const depth = lastApply.depth
+  lastApply = null
+  if (depth >= 0 && typeof canvas.historyDepth === 'function') {
+    let guard = 0
+    while (guard < 50 && canvas.historyDepth() > depth) {
+      canvas.undo()
+      guard += 1
+    }
+  } else {
+    canvas.undo()
+  }
   return t('ai.workflowUndone')
+}
+
+/** The token naming the current last apply; a card stores it to earn the undo button. */
+export function lastApplySeq(): number {
+  return lastApply?.seq || 0
 }
 
 /** Returns the sentence the card shows; an empty string means the action was handed elsewhere. */

@@ -54,7 +54,9 @@ def _error(exc: HarnessError):
 
 
 def _not_found(kind: str, reason: str):
-    return jsonify({'ok': False, 'error': kind, 'key': kind, 'reason': reason}), 404
+    # The catalogue answer, never the key: the panel prints `error` verbatim, so a key it does not
+    # hold reached the reader as `conversation.unknown`. A key the catalogue lacks still shows itself.
+    return jsonify({'ok': False, 'error': t(kind, detail=reason), 'key': kind, 'reason': reason}), 404
 
 
 def _host_refusal(exc, status: int = 400):
@@ -301,8 +303,8 @@ def create_blueprint(manager):
             account(),
             query=str(request.args.get('q') or ''),
             archived=str(request.args.get('archived') or '') in ('1', 'true'),
-            limit=int(request.args.get('limit') or 50),
-            offset=int(request.args.get('offset') or 0),
+            limit=_int_arg(request.args.get('limit'), 50, 1, 500),
+            offset=_int_arg(request.args.get('offset'), 0, 0, 2**31),
         )
         return jsonify(
             {
@@ -688,7 +690,7 @@ def create_blueprint(manager):
                             account(),
                             str(payload.get('name') or ''),
                             str(payload.get('path') or ''),
-                            int(payload.get('size') or 0),
+                            _int_arg(payload.get('size'), 0, 0, 2**31),
                             str(payload.get('conversation_id') or ''),
                         ),
                     }

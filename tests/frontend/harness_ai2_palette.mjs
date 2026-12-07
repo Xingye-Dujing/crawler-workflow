@@ -55,6 +55,7 @@ const session = {
 const props = {
     open: true,
     onClose() {},
+    onNew() {},
     onSessions() {},
     onSettings() {},
     onMonitors() {},

@@ -117,3 +117,31 @@ def test_absent_switches_keep_the_declared_default(client, monkeypatch):
     request = captured['request']
     assert request.thinking is False and request.web_search is False
     assert request.agent_mode == 'build'
+
+
+def test_a_missing_conversation_is_a_sentence_not_its_key(client):
+    """The panel prints `error` verbatim; `_not_found` used to put the bare key there."""
+    response = client.get('/api/ai/ws/conversations/conv_missing')
+    assert response.status_code == 404
+    payload = response.get_json()
+    assert payload['key'] == 'conversation.unknown'
+    assert payload['error'] != 'conversation.unknown', 'a catalogue entry is the sentence the reader sees'
+    assert payload['error']
+
+
+def test_a_bad_page_argument_does_not_crash_the_list(client):
+    response = client.get('/api/ai/ws/conversations?limit=abc&offset=nope')
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert response.get_json()['ok'] is True
+
+
+def test_a_turn_under_an_unknown_conversation_is_refused(client):
+    """The store has no foreign key: accepting the id wrote a turn nobody could ever open."""
+    response = client.post(
+        '/api/ai/ws/chat',
+        json={'text': 'hi', 'conversation_id': 'conv_missing', 'provider': 'deepseek', 'model': 'deepseek-flash'},
+    )
+    assert response.status_code == 400, response.get_data(as_text=True)
+    payload = response.get_json()
+    assert payload['ok'] is False
+    assert payload['key'] == 'conversation.unknown'

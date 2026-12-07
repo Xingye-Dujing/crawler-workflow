@@ -64,6 +64,8 @@ export type QueuedMessage = {
   conversation: string
   text: string
   files: { id: string; name: string }[]
+  /** Runs once the turn actually starts — a monitor's delivery is acknowledged only then. */
+  after?: () => void
 }
 
 /** Whether the chosen model declares a chain of thought. The catalogue answers per model when it
@@ -167,6 +169,8 @@ export function useAiSession() {
   const activeRef = useRef('')
   const itemsRef = useRef<Item[]>([])
   const runningRef = useRef(false)
+  const pendingRef = useRef<PendingDecision[]>([])
+  const bootstrapRef = useRef<Bootstrap | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const loadedRef = useRef(false)
   //: The oldest row the reader holds, and the guard that keeps two scroll events from racing.
@@ -176,11 +180,37 @@ export function useAiSession() {
   activeRef.current = activeId
   itemsRef.current = items
   runningRef.current = running
+  pendingRef.current = pending
+  bootstrapRef.current = bootstrap
 
+  /** Drop this page's stream. The turn itself belongs to the server and keeps running.
+   *
+   * The two flags are part of "this page has a stream": clearing only the controller left the
+   * composer reading `running` forever after a conversation switch (the aborted stream's `finally`
+   * no longer owns the controller, so nothing else cleared them), so Enter only ever queued.
+   */
   const stopStream = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
+    setRunning(false)
+    setStopping(false)
   }, [])
+
+  /** A blank transcript whose next send creates a conversation. Also the way out of a row this
+   *  page can no longer read (a conversation deleted in another window). */
+  const newChat = useCallback(() => {
+    stopStream()
+    setActiveId('')
+    activeRef.current = ''
+    savePrefs({ conversation: '' })
+    setItems([])
+    setReferences([])
+    setPending([])
+    setError('')
+    setHasEarlier(false)
+    earliestSeq.current = 0
+    setLoading(false)
+  }, [stopStream])
 
   const patchAssistant = useCallback((id: string, change: (item: Extract<Item, { kind: 'assistant' }>) => void) => {
     setItems((previous) =>
@@ -243,11 +273,11 @@ export function useAiSession() {
   }, [config])
 
   /** A provider's own live catalogue replaces the static row (a daemon, or a public gateway list). */
-  const loadModels = useCallback(async (providerId: string) => {
+  const loadModels = useCallback(async (providerId: string): Promise<boolean> => {
     try {
       const payload = await json<{ models?: Provider['models'] }>(`/providers/${encodeURIComponent(providerId)}/models`)
       const models = payload.models || []
-      if (!models.length) return
+      if (!models.length) return false
       setBootstrap((previous) => {
         if (!previous) return previous
         return {
@@ -262,8 +292,10 @@ export function useAiSession() {
       setConfig((previous) =>
         previous.provider === providerId ? { ...previous, model: modelFor(models, previous.model) } : previous,
       )
+      return true
     } catch {
       // an unavailable daemon keeps the catalog row; the send names the failure
+      return false
     }
   }, [])
 
@@ -363,7 +395,12 @@ export function useAiSession() {
   )
 
   const startStream = useCallback(
-    async (path: string, body: unknown, id: string, method: 'post' | 'get' = 'post') => {
+    async (
+      path: string,
+      body: unknown,
+      id: string,
+      method: 'post' | 'get' = 'post',
+    ): Promise<'ok' | 'failed' | 'aborted'> => {
       stopStream()
       const controller = new AbortController()
       abortRef.current = controller
@@ -375,8 +412,9 @@ export function useAiSession() {
         // its driver was gone): leaving the item `running` showed 助手正在处理 forever. An answer
         // that never said it finished is an interrupted one.
         patchAssistant(id, cutStream)
+        return 'ok'
       } catch (failure) {
-        if ((failure as Error).name === 'AbortError') return
+        if ((failure as Error).name === 'AbortError') return 'aborted'
         patchAssistant(id, (item) => {
           cutStream(item)
           if (item.status === 'running') {
@@ -385,6 +423,7 @@ export function useAiSession() {
           }
         })
         setError((failure as Error).message)
+        return 'failed'
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null
@@ -414,18 +453,26 @@ export function useAiSession() {
         const payload = await json<ConversationPayload>(
           `/conversations/${encodeURIComponent(id)}?limit=${MESSAGE_PAGE}`,
         )
+        // Two quick switches race: a slow answer for the conversation the reader already left must
+        // not paint over the one they are looking at (or start its stream).
+        if (activeRef.current !== id) return
         const conversation = payload.conversation || { id }
         setHasEarlier(Boolean(payload.has_earlier))
         earliestSeq.current = Number(payload.messages?.[0]?.seq || 0)
+        const runtimeIds = new Set((bootstrapRef.current?.runtimes || []).map((row) => row.id))
+        const storedProvider = String(conversation.provider || '')
+        // A runtime conversation may name its agent in either column (the provider column is the
+        // older shape). Reading both keeps the picker on the runtime it actually runs on.
+        const storedRuntime = String(conversation.runtime || (runtimeIds.has(storedProvider) ? storedProvider : ''))
         setConfig((previous) => ({
           ...previous,
           mode: conversation.mode === 'plan' ? 'plan' : 'build',
-          // The conversation's brain follows the conversation: a runtime transcript reopened on a
-          // provider picker would otherwise answer with the wrong model on the next message.
-          runtime: conversation.runtime || '',
+          // The conversation's brain follows the conversation: a transcript reopened on another
+          // provider's picker would otherwise answer (and look up a key) for a brain it never used.
+          runtime: storedRuntime,
           scope: conversation.scope || previous.scope || 'read',
-          provider: conversation.runtime ? '' : previous.provider || loadPrefs().provider,
-          model: conversation.runtime ? conversation.model || '' : previous.model,
+          provider: storedRuntime ? '' : storedProvider || previous.provider || loadPrefs().provider,
+          model: storedRuntime ? conversation.model || '' : conversation.model || previous.model,
         }))
         setConversations((previous) => {
           const rest = previous.filter((row) => row.id !== id)
@@ -436,6 +483,12 @@ export function useAiSession() {
         for (const question of pending) {
           const callId = String(question.call_id || question.id || '')
           const item = stored.find((row): row is Extract<Item, { kind: 'assistant' }> => row.kind === 'assistant')
+          // The server already knows which assistant row asked (`message_id`); matching by block id
+          // alone put an old card on the first bubble when the transcript was folded across turns.
+          const asked = stored.find(
+            (row): row is Extract<Item, { kind: 'assistant' }> =>
+              row.kind === 'assistant' && row.id === String(question.message_id || ''),
+          )
           const target = stored.find(
             (row): row is Extract<Item, { kind: 'assistant' }> =>
               row.kind === 'assistant' &&
@@ -443,7 +496,7 @@ export function useAiSession() {
                 (block) => block.type === 'tool' && (block.id === callId || block.pendingId === callId),
               ),
           )
-          const owner = target || item
+          const owner = asked || target || item
           if (!owner) continue
           let block = owner.blocks.find(
             (entry) => entry.type === 'tool' && (entry.id === callId || entry.pendingId === callId),
@@ -517,12 +570,22 @@ export function useAiSession() {
           void startStream(`/turns/${encodeURIComponent(active)}/events?after=0`, undefined, id2, 'get')
         }
       } catch (failure) {
+        if (failure instanceof ApiError && failure.status === 404) {
+          // The row is gone (deleted in another window). Keeping its id would send the next turn
+          // into a conversation nobody can open; start clean and say why.
+          setConversations((previous) => previous.filter((row) => row.id !== id))
+          newChat()
+          setError(failure.message)
+          return
+        }
         setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
       } finally {
-        setLoading(false)
+        // Only the conversation the reader is looking at may leave the switching skeleton: a stale
+        // answer must not clear the one the new request just put up.
+        if (activeRef.current === id || !activeRef.current) setLoading(false)
       }
     },
-    [patchAssistant, startStream, stopStream],
+    [newChat, patchAssistant, startStream, stopStream],
   )
 
   /** Prepend the page before the oldest row the reader holds; the cursor is that row's seq. */
@@ -569,22 +632,6 @@ export function useAiSession() {
     [openConversation],
   )
 
-  const newChat = useCallback(() => {
-    stopStream()
-    setActiveId('')
-    activeRef.current = ''
-    savePrefs({ conversation: '' })
-    setItems([])
-    setReferences([])
-    setPending([])
-    setError('')
-    setHasEarlier(false)
-    earliestSeq.current = 0
-    setRunning(false)
-    setStopping(false)
-    setLoading(false)
-  }, [stopStream])
-
   const addReference = useCallback((row: Reference) => {
     if (!row.kind || !row.id) return
     setReferences((previous) =>
@@ -614,7 +661,6 @@ export function useAiSession() {
       activeRef.current = id
       savePrefs({ conversation: id })
       setLoading(true)
-      setRunning(false)
       const deadline = Date.now() + 180000
       try {
         while (Date.now() < deadline && activeRef.current === id) {
@@ -686,7 +732,7 @@ export function useAiSession() {
   }, [openConversation, stopStream])
 
   const send = useCallback(
-    async (text: string, files: { id: string; name: string }[] = []) => {
+    async (text: string, files: { id: string; name: string }[] = [], after?: () => void) => {
       const trimmed = text.trim()
       if (!trimmed && !files.length) return false
       if (pending.length) {
@@ -701,6 +747,7 @@ export function useAiSession() {
             conversation: activeRef.current,
             text: trimmed,
             files,
+            after,
           },
         ])
         setError('')
@@ -758,7 +805,8 @@ export function useAiSession() {
       }
       setReferences([])
       setQuote('')
-      await startStream('/chat', body, reply.id)
+      const outcome = await startStream('/chat', body, reply.id)
+      if (outcome === 'ok') after?.()
       return true
     },
     [bootstrap, config, ensureConversation, patchAssistant, pending, quote, references, startStream],
@@ -779,6 +827,16 @@ export function useAiSession() {
         setError(t('ai.keyMissing'))
         return
       }
+      // The card is drawn from a tool block; without one there is nothing to patch and every event
+      // of the resumed turn would land on the empty id below. Speak instead of answering into a void.
+      const owner = findOwner(payload.callId)
+      if (!owner) {
+        setError(t('ai.answerStale'))
+        return
+      }
+      // Remembered before the tray drops it: a failed request must put the card back, or the turn
+      // stays `awaiting_user` on the server with nothing left to click.
+      const decision = pendingRef.current.find((row) => row.callId === payload.callId)
       let answers: Record<string, unknown> = {}
       if (payload.answers) {
         const rows = Object.entries(payload.answers).map(([id, value]) => ({
@@ -790,24 +848,21 @@ export function useAiSession() {
       } else {
         answers = { approved: Boolean(payload.approved) }
       }
-      patchAssistant(
-        findOwner(payload.callId),
-        (item) => {
-          const block = item.blocks.find(
-            (entry) =>
-              entry.type === 'tool' && (entry.id === payload.callId || entry.pendingId === payload.callId),
-          )
-          if (block?.type === 'tool') {
-            block.pending = false
-            block.status = 'done'
-            block.result = answers
-          }
-          item.status = 'running'
-        },
-      )
+      patchAssistant(owner, (item) => {
+        const block = item.blocks.find(
+          (entry) =>
+            entry.type === 'tool' && (entry.id === payload.callId || entry.pendingId === payload.callId),
+        )
+        if (block?.type === 'tool') {
+          block.pending = false
+          block.status = 'done'
+          block.result = answers
+        }
+        item.status = 'running'
+      })
       setRunning(true)
       setPending((previous) => previous.filter((row) => row.callId !== payload.callId))
-      await startStream(
+      const outcome = await startStream(
         '/answer',
         {
           conversation_id: conversation,
@@ -817,8 +872,27 @@ export function useAiSession() {
           // browser per request, so a body without it made the provider answer 401 under the stream.
           api_key: prefs.keys[config.provider] || '',
         },
-        findOwner(payload.callId),
+        owner,
       )
+      if (outcome === 'failed') {
+        if (decision) {
+          setPending((previous) =>
+            previous.some((row) => row.callId === decision.callId) ? previous : [...previous, decision],
+          )
+        }
+        patchAssistant(owner, (item) => {
+          const block = item.blocks.find(
+            (entry) =>
+              entry.type === 'tool' && (entry.id === payload.callId || entry.pendingId === payload.callId),
+          )
+          if (block?.type === 'tool') {
+            block.pending = true
+            block.status = 'running'
+            block.result = undefined
+          }
+          item.status = 'paused'
+        })
+      }
     },
     [bootstrap, config, patchAssistant, startStream],
   )
@@ -903,9 +977,13 @@ export function useAiSession() {
     if (hold) setQueueHold(true)
     setStopping(true)
     try {
-      await post('/stop', { conversation_id: activeRef.current })
+      const answer = await post<{ ok?: boolean }>('/stop', { conversation_id: activeRef.current })
+      // `ok: false` means no live runner owns this conversation in this process (the turn may be
+      // driven by another window, or already finished). Nothing is stopping, so do not leave the
+      // composer saying 正在停止: the open stream settles on its own.
+      if (answer.ok === false) setStopping(false)
     } catch {
-      // no live runner: the reattached stream settles and ends on its own, which clears the flag
+      setStopping(false)
     }
   }, [])
 
@@ -918,7 +996,7 @@ export function useAiSession() {
     const next = queued.find((row) => row.conversation === activeId)
     if (!next || dispatching.current) return
     dispatching.current = next.id
-    void send(next.text, next.files).then((sent) => {
+    void send(next.text, next.files, next.after).then((sent) => {
       dispatching.current = ''
       if (sent) setQueued((previous) => previous.filter((row) => row.id !== next.id))
       else setQueueHold(true)

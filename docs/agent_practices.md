@@ -306,6 +306,23 @@
 - **分支是复制，不是回退。** `POST /conversations/<id>/branch` 把所选消息之前的转录复制进新会话，并用文本前缀播种新
   checkpoint；源会话、checkpoint 与产物都不动。播种失败就删掉半成品分支，绝不留下一个“看起来有历史、模型却没看到”的会话。
   选区引用与拖拽引用走同一条 reference 通道；工作流产物应用后的撤销只能是页面自己的 `canvas.undo`，不另造一套历史。
+  撤销**按卡片记账**：应用时记下画布历史深度并给这张卡一个 token，只有仍是“最后一次应用”的卡能撤销，`undoArtifact`
+  沿 `canvas.historyDepth()` 回退到那个深度——否则点旧卡片的“撤销”会撤掉后来应用的那一份。
+- **这一页的 `running` 属于这一页的流。** 切会话时 `stopStream()` 会 abort 旧流，而旧流的 `finally` 已经不再拥有
+  controller，只有 `stopStream` 自己能清 `running`/`stopping`；漏掉这一步，输入框永久停在“运行中”，Enter 只入队、
+  队列调度（要求 `running === false`）永不触发，点停止也只是对一个没有 runner 的会话发 `/stop`。
+  同一处还要挡住**迟到的响应**：`openConversation` 的 `await` 之后必须核对 `activeRef.current === id`，否则 A→B
+  快速切换时慢的 A 会覆盖 B 的转录、并给 A 起一条 reattach 流。
+- **页面入口的命令晚一拍到达。** “问 AI”“挂载产物组”“打开面板”都是先 `cixi:ai-open` 再发命令，而 dock 的 React
+  树是下一次提交才挂载；`commands.ts` 因此保留一个有界（20 条）的待处理队列，在下一次 `registerAiCommands` 时
+  交给它。无界队列会把一个很久以前的面板意图在下次打开时重放，所以只留最近的。
+- **有待答卡片的回合先认领再续跑，失败要放回。** 认领删掉 `pending_calls` 那一行；`runner.answer` 仍可能因为
+  checkpoint 里没有中断而抛 `KeyError`（或一张卡带多个待批动作抛 `ValueError`）。这两条路径都要
+  `restore_pending_call` 并把回合写回 `awaiting_user`，同时把异常翻译成 `HarnessError`——否则读端拿到 500、
+  卡片消失、回合永远等一个再也没人能给的答案。
+- **会话的 provider 跟着最后一轮走。** 开轮时把本轮的 provider/model 写回会话行，`/answer`、`/retry` 和重开对话读的是
+  同一行；重开对话时也采纳行上的 provider/model，而不是沿用上一个会话的选择器。会话创建时的 provider 一旦过期，
+  卡片作答就会拿着面板刚选的 key 去问另一个供应商（`/answer` 从行上取 provider，面板却按选择器发 key）。
 - **行读取要人授权，预览不用。** `dataset_peek` 的 5 行是用户已经在界面上看到的预览；`dataset_page`/
   `dataset_sample`/筛选查询读的是用户爬来的内容，必须由一个**人**在当前会话里给出“最多读多少行”的授权。
   `request_dataset_access` 复用 `ask_user_question` 的暂停/恢复通道（与 `request_approval` 同一机制），
@@ -359,7 +376,8 @@
   只在启动时清扫，意味着整个会话期间那条半截回答都长得像已完成。
 - **插件数据优先。** 声明式技能/提供方/工具包可移植且云端安全；本地代码插件在进程内运行，所以只限本地/管理员，云端按名拒绝。
 - **监视器是订阅，不是第二个 agent。** 引擎发布它已经知道的生命周期事实，监视器匹配并持久投递；它自己不能花 token，
-  也不把爬到的文本塞进事件。
+  也不把爬到的文本塞进事件。**投递的 ack 只在消息真正发出之后写**（不是入队时）：忙时先入队，而入队只活在
+  当前页面，关页即丢；ack 早了就是把一条从没人问过的通知划掉（`send` 的第三个参数就是“发出后”的回调）。
 - **Python 是扩展面，因为画布不能当沙箱。** 一份脚本库同时喂 AI 工具与画布节点；它故意只在本机跑，且明确说自己不是沙箱。
 - **先读最小证据。** `dataset_peek` 先于 `dataset_page`，`python_run` 返回样本，超过 12k 字符的结果截断并说明。
 

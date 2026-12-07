@@ -181,6 +181,13 @@ Object.assign(canvas, {
         this._restoreHistory();
     },
 
+    /* How many undo steps the model holds right now. The island's artifact card remembers this
+       before it loads a workflow and undoes back to it, so one card takes back exactly its own
+       steps — a plain undo() would also peel off whatever the reader did after the apply. */
+    historyDepth() {
+        return this._historyIdx;
+    },
+
     redo() {
         if (this._historyIdx >= this._history.length - 1) return;
         this._historyIdx++;

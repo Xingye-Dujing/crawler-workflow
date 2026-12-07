@@ -11,6 +11,7 @@ import {
 } from '@assistant-ui/react'
 
 import { t } from './i18n'
+import { del, json } from './api'
 import { toThreadMessage, type Conversation } from './model'
 import { useAiSession } from './useAiSession'
 import { attachmentAdapter } from './attachments'
@@ -88,24 +89,39 @@ export default function App() {
         session.newChat()
       },
       onRename: async (id: string, title: string) => {
-        await fetch(`/api/ai/ws/conversations/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title }),
-        })
+        // The one HTTP door, and a refusal the reader can see: a bare fetch checked neither, so a
+        // rejected rename rolled back silently on the next list refresh.
+        try {
+          await json(`/conversations/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ title }),
+          })
+        } catch (failure) {
+          session.fail((failure as Error).message)
+          return
+        }
         await session.refreshConversations()
       },
       onDelete: async (id: string) => {
-        await fetch(`/api/ai/ws/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        try {
+          await del(`/conversations/${encodeURIComponent(id)}`)
+        } catch (failure) {
+          session.fail((failure as Error).message)
+          return
+        }
         if (id === session.activeId) session.newChat()
         await session.refreshConversations()
       },
       onArchive: async (id: string) => {
-        await fetch(`/api/ai/ws/conversations/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ archived: true }),
-        })
+        try {
+          await json(`/conversations/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ archived: true }),
+          })
+        } catch (failure) {
+          session.fail((failure as Error).message)
+          return
+        }
         if (id === session.activeId) session.newChat()
         await session.refreshConversations()
       },
@@ -195,6 +211,10 @@ export default function App() {
         <CommandPalette
           open={paletteOpen}
           onClose={() => setPaletteOpen(false)}
+          onNew={() => {
+            openPanel('chat')
+            session.newChat()
+          }}
           onSessions={() => toggleSide('sessions')}
           onSettings={() => openPanel('settings')}
           onMonitors={() => openPanel('monitors')}

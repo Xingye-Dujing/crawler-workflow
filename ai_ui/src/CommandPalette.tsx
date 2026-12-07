@@ -14,6 +14,8 @@ import { useContributions } from './shell/useContributions'
 type Props = {
   open: boolean
   onClose: () => void
+  /** A new chat is opened on the conversation panel, not left behind whatever panel is showing. */
+  onNew: () => void
   onSessions: () => void
   onSettings: () => void
   onMonitors: () => void
@@ -22,7 +24,7 @@ type Props = {
 
 type Action = { id: string; label: string; hint?: string; run: () => void }
 
-export function CommandPalette({ open, onClose, onSessions, onSettings, onMonitors, onStudio }: Props) {
+export function CommandPalette({ open, onClose, onNew, onSessions, onSettings, onMonitors, onStudio }: Props) {
   const session = useSession()
   const contributions = useContributions()
   const [query, setQuery] = useState('')
@@ -31,7 +33,7 @@ export function CommandPalette({ open, onClose, onSessions, onSettings, onMonito
 
   const actions = useMemo<Action[]>(() => {
     const rows: Action[] = [
-      { id: 'new', label: t('ai.newChat'), hint: '', run: () => session.newChat() },
+      { id: 'new', label: t('ai.newChat'), hint: '', run: onNew },
       { id: 'sessions', label: t('ai.sessions'), hint: '', run: onSessions },
       { id: 'studio', label: t('ai.studioTitle'), hint: '', run: onStudio },
       { id: 'settings', label: t('ai.settings'), hint: '', run: onSettings },
@@ -66,7 +68,7 @@ export function CommandPalette({ open, onClose, onSessions, onSettings, onMonito
       rows.push({ id: row.id, label: row.title, hint: row.hint || '', run: row.run })
     }
     return rows
-  }, [contributions, onMonitors, onSessions, onSettings, onStudio, session])
+  }, [contributions, onMonitors, onNew, onSessions, onSettings, onStudio, session])
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()

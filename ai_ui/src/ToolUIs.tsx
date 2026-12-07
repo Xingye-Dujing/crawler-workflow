@@ -10,7 +10,7 @@ import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
 import { ThinkingIndicator } from '@/components/assistant-ui/elements/thinking-indicator'
 import { ArtifactPreview } from './ArtifactPreview'
 import { UiBlockView, type UiBlockNode } from '@/components/UiBlock'
-import { applyArtifact, undoArtifact } from './host'
+import { applyArtifact, lastApplySeq, undoArtifact } from './host'
 import type { Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
 import { useSession } from './session-context'
@@ -269,7 +269,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   const artifact = parseArtifact({ args, result })
   const [copied, setCopied] = useState(false)
   const [status, setStatus] = useState('')
-  const [applied, setApplied] = useState(false)
+  const [appliedSeq, setAppliedSeq] = useState(0)
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
   const kind = String(artifact.kind || '')
@@ -301,7 +301,9 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
         { run, preview },
       )
       setStatus(message)
-      if (message && (kind === 'workflow' || kind === 'workflow_draft')) setApplied(true)
+      // The token names THIS apply; only while it is still the canvas's last one does undo appear,
+      // so a second card's apply cannot be taken back by the first card's button.
+      if (message && (kind === 'workflow' || kind === 'workflow_draft')) setAppliedSeq(lastApplySeq())
     } catch (failure) {
       setStatus((failure as Error).message)
     } finally {
@@ -310,8 +312,8 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
   }
   const undo = () => {
     try {
-      setStatus(undoArtifact())
-      setApplied(false)
+      setStatus(undoArtifact(appliedSeq))
+      setAppliedSeq(0)
     } catch (failure) {
       setStatus((failure as Error).message)
     }
@@ -455,7 +457,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
           </button>
         )}
         <span className="text-muted-foreground truncate text-xs">{busy ? t('ai.activity.applying') : status}</span>
-        {applied ? (
+        {appliedSeq !== 0 && appliedSeq === lastApplySeq() ? (
           <button
             type="button"
             className="text-muted-foreground hover:text-foreground shrink-0 border-0 bg-transparent text-xs underline-offset-2 hover:underline"

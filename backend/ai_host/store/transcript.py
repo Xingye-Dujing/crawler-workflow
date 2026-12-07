@@ -514,6 +514,34 @@ class TranscriptMixin:
                 self._db.commit()
         return pending
 
+    def restore_pending_call(self, row: dict) -> dict:
+        """Put a claimed card back: the answer was taken but the turn could not resume.
+
+        Without this the card is gone (the row was deleted by the claim) while the turn is still
+        ``awaiting_user``, so the reader has nothing left to answer and only a reload could —
+        which also finds no row. The original ``created_at`` is kept so the tray order does not move.
+        """
+        if not row or not row.get('call_id'):
+            return {}
+        self._run(
+            """INSERT OR REPLACE INTO pending_calls (call_id, conversation_id, account, turn_id, kind,
+               tool, args, provider, model, skills, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                str(row.get('call_id') or ''),
+                str(row.get('conversation_id') or ''),
+                str(row.get('account') or ''),
+                str(row.get('turn_id') or ''),
+                str(row.get('kind') or 'question'),
+                str(row.get('tool') or ''),
+                json.dumps(row.get('args') or {}, ensure_ascii=False, default=str),
+                str(row.get('provider') or ''),
+                str(row.get('model') or ''),
+                json.dumps(list(row.get('skills') or []), ensure_ascii=False),
+                str(row.get('created_at') or utc_now()),
+            ),
+        )
+        return self.get_pending_call(str(row.get('call_id') or ''), str(row.get('account') or ''))
+
     # ── commands and the inbox ────────────────────────────────────────────────
 
     def add_turn_command(self, turn_id: str, kind: str, payload: dict | None = None) -> None:

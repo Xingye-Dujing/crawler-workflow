@@ -119,6 +119,39 @@ def test_a_question_turn_and_its_answer_are_one_persisted_conversation(tmp_path)
     assert list(service.turn('下一句')), 'an answered turn no longer blocks the next turn'
 
 
+def test_a_refused_resume_puts_the_card_back(tmp_path, monkeypatch):
+    """The claim deletes the durable card BEFORE the runner resumes; a runner that cannot restore
+    the interrupt then left the turn `awaiting_user` with a card nobody could see or answer again."""
+    from ai_host.harness.control import ask_user_question
+    from ai_host.harness.errors import HarnessError
+    from ai_host.harness.runner import HarnessRunner
+
+    replies = [
+        AIMessage(
+            content='',
+            tool_calls=[
+                {'name': 'ask_user_question', 'args': {'question': '用哪个数据集？', 'options': ['ds1']}, 'id': 'ask-1'}
+            ],
+        ),
+        AIMessage(content='用 ds1'),
+    ]
+    service, store = _stack(tmp_path, replies, [ask_user_question])
+    events = list(service.turn('帮我选一个数据集'))
+    question = next(event for event in events if event['type'] == 'question')
+    conversation_id = service.conversation_id
+
+    # A checkpoint that no longer holds the interrupt: the in-memory pending map cannot be rebuilt,
+    # so `runner.answer` raises KeyError after the durable row was already claimed.
+    monkeypatch.setattr(HarnessRunner, '_restore_pending', lambda self: None)
+    with pytest.raises(HarnessError) as refused:
+        service.answer(question['call_id'], 'ds1')
+    assert refused.value.key == 'ai.answerStale'
+    rows = store.pending_calls(conversation_id, 'default')
+    assert [row['call_id'] for row in rows] == [question['call_id']], 'the card is answerable again'
+    turn = store.list_turns(conversation_id, 'default')[0]
+    assert turn['state'] == 'awaiting_user', 'the turn is still waiting, not silently dropped'
+
+
 def test_an_artifact_event_is_stamped_with_the_persisted_id(tmp_path):
     from ai_host.harness.control import present_artifact
 

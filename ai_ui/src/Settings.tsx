@@ -94,8 +94,10 @@ export function SettingsPanel({
 
   const refreshModels = async () => {
     setStatus('')
-    await session.loadModels(provider)
-    setStatus(t('ai.refreshModelsBtn'))
+    const loaded = await session.loadModels(provider)
+    // `loadModels` keeps its failure to itself (a silent daemon must not raise a banner at boot),
+    // so the button reports what the click actually achieved instead of claiming success.
+    setStatus(t(loaded ? 'ai.refreshModelsBtn' : 'ai.refreshModelsFailed'))
   }
 
   const body = (

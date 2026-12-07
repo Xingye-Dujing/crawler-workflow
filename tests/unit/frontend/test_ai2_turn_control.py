@@ -57,6 +57,38 @@ def test_the_decision_tray_sits_above_the_composer_and_answers_by_key():
     )
 
 
+def test_a_streaming_turn_releases_the_composer_when_the_reader_switches():
+    """An aborted stream no longer owns the controller, so its `finally` skips the flag reset. Only
+    `stopStream` can clear them; without that a switch left the composer in 运行中 forever."""
+    session = SESSION.read_text(encoding='utf-8')
+    start = session.index('const stopStream = useCallback')
+    body = session[start : start + 500]
+    assert 'setRunning(false)' in body and 'setStopping(false)' in body
+    assert 'if (activeRef.current !== id) return' in session, 'a slow transcript cannot paint over the open one'
+    assert 'failure.status === 404' in session, 'a deleted conversation falls back to a new chat'
+    assert 'if (!owner)' in session, 'an answer with no card on screen is refused by name'
+
+
+def test_a_failed_answer_puts_its_card_back():
+    """The card is drawn from a tool block; a request that never reached the turn must not leave the
+    server awaiting an answer the reader can no longer give."""
+    session = SESSION.read_text(encoding='utf-8')
+    body = session[session.index('const answer = useCallback') : session.index('function findOwner')]
+    assert 'const decision = pendingRef.current.find' in body
+    assert "if (outcome === 'failed')" in body
+    assert 'block.pending = true' in body
+
+
+def test_the_composer_survives_a_streamed_token():
+    chat = (SRC / 'panels' / 'chat' / 'index.tsx').read_text(encoding='utf-8')
+    assert 'const CHAT_COMPONENTS' in chat, 'the thread component identities must be stable'
+    assert 'useMemo(() => () =>' not in chat, 'a component built per render remounts the composer on every token'
+    monitors = (SRC / 'Monitors.tsx').read_text(encoding='utf-8')
+    assert 'session.send(deliveryPrompt(event), [], () => void ack(event.id))' in monitors, (
+        'a delivery is acknowledged when its turn starts, not when it is queued'
+    )
+
+
 def test_a_settled_turn_keeps_a_receipt_and_the_stop_is_named():
     model = MODEL.read_text(encoding='utf-8')
     thread = THREAD.read_text(encoding='utf-8')

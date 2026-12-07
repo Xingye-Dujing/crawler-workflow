@@ -119,7 +119,11 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
   `present_artifact` 工具块。
 - 每条 assistant 行有 `status`（`streaming`/`done`/`interrupted`）；崩溃或读端消失后显示
   “这次回答没写完就中断了”。
-- 待答调用存 `pending_calls`；刷新后卡片仍可回答，答案只被认领一次。
+- 待答调用存 `pending_calls`；刷新后卡片仍可回答，答案只被认领一次。**认领与续跑是两步**：认领先删行，
+  续跑若失败（checkpoint 里没有那个中断，或一张卡带着多个待批动作），行和回合状态都要放回，否则一轮停在
+  `awaiting_user` 而卡片已经消失，读端再没有可点的东西。
+- 会话行上的 `provider`/`model` 是**最后一轮的大脑**：每次开轮都写回，`/answer`、`/retry` 与重开对话读同一行。
+  会话创建时的 provider 一旦过期，卡片作答会拿着面板刚选的 key 去问另一个供应商。
 - 同一会话的第二个回合目前直接开始新一轮；`turn_inbox` 的存储/读取方法已存在但未接线（见 handoff 的已知接缝）。
 
 ## 6. 运行监控
@@ -128,7 +132,8 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 `GET /monitors/catalog` 从 `ai.monitors` 的 `EVENTS`/`STATUSES`/`OUTCOMES` 给出可选名字，前端不持第二份表。
 `runtime.run_events` 发布 `run.started`/`node.finished`/`run.finished`；匹配后写一条持久投递，达到
 `max_triggers` 自动结束。事件只含 id、状态、计数，不含爬取正文；浏览器轮询投递，自动分析用浏览器里的
-Key 发起一轮对话，服务端从不自行花钱。
+Key 发起一轮对话，服务端从不自行花钱。投递的 ack **只在消息真正发出之后**写（不是入队时）：面板在忙时先入队，
+而入队只活在这一页，关掉页面就没了——ack 早了等于把一条没人问过的通知划掉。
 
 ## 7. 桌面版、网页版与云端
 

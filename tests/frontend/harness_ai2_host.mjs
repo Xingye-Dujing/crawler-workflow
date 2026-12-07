@@ -34,7 +34,7 @@ const catalogue = (globalThis.I18N_CATALOGUES[0] || {}).en || {};
 const built = await esbuild.build({
     stdin: {
         contents:
-            "export { applyArtifact, canvasDraft, undoArtifact } from './host.ts'\n" +
+            "export { applyArtifact, canvasDraft, lastApplySeq, undoArtifact } from './host.ts'\n" +
             "export { registerPreviews } from './shell/contributions.ts'\n",
         resolveDir: path.join(root, 'ai_ui', 'src'),
         sourcefile: 'harness-entry.ts',
@@ -47,7 +47,7 @@ const built = await esbuild.build({
     logLevel: 'silent',
 });
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64');
-const { applyArtifact, canvasDraft, undoArtifact, registerPreviews } = await import(moduleUrl);
+const { applyArtifact, canvasDraft, lastApplySeq, undoArtifact, registerPreviews } = await import(moduleUrl);
 
 const noCanvas = { openStudio: () => {}, implement: async () => {} };
 
@@ -150,11 +150,31 @@ check(
 delete globalThis.canvas;
 check(canvasDraft() === null, 'no page canvas means no draft to send');
 
-/* 4c. The last apply is undoable through the page's own canvas history. */
+/* 4c. One apply earns one undo, and only while it is still the last apply: the card that applied an
+   older workflow cannot take back the newer one the reader just accepted. */
 let undone = 0;
-globalThis.canvas = { undo: () => (undone += 1) };
-check(undoArtifact() === (catalogue['ai.workflowUndone'] || ''), 'undo reports the catalogue sentence');
-check(undone === 1, 'undo is the page canvas undo, not a second history');
+let depth = 4;
+globalThis.canvas = {
+    undo: () => {
+        undone += 1;
+        depth = Math.max(0, depth - 1);
+    },
+    historyDepth: () => depth,
+};
+await applyArtifact({ kind: 'workflow', payload: { nodes: [] }, title: 'U' }, noCanvas);
+depth += 1; /* the load is one history step */
+const token = lastApplySeq();
+check(token > 0, 'a successful apply hands its card a token');
+let refused = false;
+try {
+    undoArtifact(token - 1);
+} catch {
+    refused = true;
+}
+check(refused && undone === 0, 'a card that is not the last apply cannot undo it');
+check(undoArtifact(token) === (catalogue['ai.workflowUndone'] || ''), 'undo reports the catalogue sentence');
+check(undone === 1 && depth === 4, 'undo walks the canvas back to the depth the apply started at');
+check(lastApplySeq() === 0, 'the token is spent once it undoes');
 delete globalThis.canvas;
 
 /* 5. A chart is validated by the server, rendered by the page's own painter. */

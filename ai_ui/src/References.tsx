@@ -55,25 +55,32 @@ export function ReferencePicker({ onPick }: { onPick: (row: Reference) => void }
   const [index, setIndex] = useState(0)
   const timer = useRef<number | null>(null)
   const menu = useRef<HTMLDivElement | null>(null)
+  //: One answer per query: a slow response for an older `@` must not overwrite the newer one.
+  const seq = useRef(0)
 
   const match = /(?:^|[\s(])@([^\s@]{0,60})$/.exec(text)
 
   useEffect(() => {
     if (timer.current) window.clearTimeout(timer.current)
     if (!match) {
+      seq.current += 1
       setOpen(false)
       setRows([])
       return
     }
     const query = match[1]
+    const mine = ++seq.current
     timer.current = window.setTimeout(() => {
       void json<{ references?: Candidate[] }>(`/references?q=${encodeURIComponent(query)}`)
         .then((payload) => {
+          if (mine !== seq.current) return
           setRows(payload.references || [])
           setIndex(0)
           setOpen(true)
         })
-        .catch(() => setOpen(false))
+        .catch(() => {
+          if (mine === seq.current) setOpen(false)
+        })
     }, 140)
     return () => {
       if (timer.current) window.clearTimeout(timer.current)

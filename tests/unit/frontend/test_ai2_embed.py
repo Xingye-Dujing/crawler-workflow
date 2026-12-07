@@ -2,7 +2,8 @@
 
 The harness bundles the REAL `embed.ts` + `commands.ts` (one copy, via the esbuild vite ships) and
 drives every entry point. What it proves: the page can reach the handle, each entry point becomes its
-own command, an unregistered bus drops rather than queues, and the run-trace entry asks for a follow.
+own command, a retired handler is not called, and a command sent before the island mounted is handed
+to the next registration (bounded, never replayed forever).
 """
 
 from __future__ import annotations

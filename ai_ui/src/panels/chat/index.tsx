@@ -1,6 +1,6 @@
 /* The conversation: the island's home panel, rendered by the shell and kept mounted while another
  * panel is open so a streaming turn never loses its place. */
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   BrainIcon,
   ChevronDownIcon,
@@ -15,6 +15,8 @@ import { ActivityIndicator } from '../../ActivityStatus'
 import { RecipeStrip } from '../../Recipes'
 import { ReferenceChips, ReferencePicker } from '../../References'
 import { Thread } from '../../components/assistant-ui/elements/thread.aui'
+import { useSession } from '../../session-context'
+import { usePanelStore } from '../../shell/store'
 import { thinkingCapable, type Provider, type Skill } from '../../useAiSession'
 import type { PanelProps } from '../../shell/types'
 
@@ -36,43 +38,47 @@ function runtimeName(runtime: { id: string; label_key?: string }): string {
   return has(key) ? t(key) : runtime.id
 }
 
-export default function ChatPanel({ session, shell }: PanelProps) {
-  const needsKey =
-    !session.config.runtime && Boolean(session.bootstrap?.providers?.find((row) => row.id === session.config.provider)?.requires_key) &&
-    !loadPrefs().keys[session.config.provider]
-
-  const Welcome = useMemo(
-    () => () => (
-      <div className="aui-stagger mx-auto flex max-w-md flex-col items-center gap-3 py-10 text-center">
-        <SparkIcon />
-        <div className="text-base font-medium">{t('ai.welcomeTitle')}</div>
-        <p className="text-muted-foreground text-[13px] leading-6">{t('ai.welcomeBody')}</p>
-        <div className="aui-stagger flex flex-wrap justify-center gap-2">
-          {(session.bootstrap?.skills || []).slice(0, 4).map((skill) => (
-            <button
-              key={skill.id}
-              type="button"
-              className="border-border text-muted-foreground hover:text-foreground aui-press rounded-sm border px-3 py-1 text-xs"
-              onClick={() => session.updateConfig({ skills: [skill.id] })}
-            >
-              {skillName(skill)}
-            </button>
-          ))}
-        </div>
+/** The empty transcript. A component, not a memo: the thread reads it through a context whose value
+ *  changes on every render, and a new component IDENTITY would unmount the composer under the
+ *  reader (a streamed token is one render). */
+function Welcome() {
+  const session = useSession()
+  return (
+    <div className="aui-stagger mx-auto flex max-w-md flex-col items-center gap-3 py-10 text-center">
+      <SparkIcon />
+      <div className="text-base font-medium">{t('ai.welcomeTitle')}</div>
+      <p className="text-muted-foreground text-[13px] leading-6">{t('ai.welcomeBody')}</p>
+      <div className="aui-stagger flex flex-wrap justify-center gap-2">
+        {(session.bootstrap?.skills || []).slice(0, 4).map((skill) => (
+          <button
+            key={skill.id}
+            type="button"
+            className="border-border text-muted-foreground hover:text-foreground aui-press rounded-sm border px-3 py-1 text-xs"
+            onClick={() => session.updateConfig({ skills: [skill.id] })}
+          >
+            {skillName(skill)}
+          </button>
+        ))}
       </div>
-    ),
-    // A component identity that changes on every token would remount the panel under the reader.
-    [session.bootstrap, session.updateConfig],
+    </div>
   )
+}
 
-  const ComposerBar = useMemo(
-    () => () => (
-      <ComposerControls session={session} needsKey={needsKey} onOpenSettings={() => shell.open('settings')} />
-    ),
-    [session, needsKey, shell],
-  )
+/** The composer's controls. Module-level and context-fed for the same reason as `Welcome`. */
+function ChatComposerBar() {
+  const session = useSession()
+  const openPanel = usePanelStore((state) => state.open)
+  const needsKey =
+    !session.config.runtime &&
+    Boolean(session.bootstrap?.providers?.find((row) => row.id === session.config.provider)?.requires_key) &&
+    !loadPrefs().keys[session.config.provider]
+  return <ComposerControls session={session} needsKey={needsKey} onOpenSettings={() => openPanel('settings')} />
+}
 
-  return <Thread components={{ Welcome, ComposerBar, Indicator: ActivityIndicator }} autoFocus />
+const CHAT_COMPONENTS = { Welcome, ComposerBar: ChatComposerBar, Indicator: ActivityIndicator }
+
+export default function ChatPanel(_props: PanelProps) {
+  return <Thread components={CHAT_COMPONENTS} autoFocus />
 }
 
 function SparkIcon() {

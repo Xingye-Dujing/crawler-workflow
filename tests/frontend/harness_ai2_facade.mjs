@@ -82,7 +82,21 @@ check(listened[listened.length - 1].follow === true, 'the run-trace entry asks t
 
 off();
 runAiCommand({ type: 'panel', id: 'skills' });
-check(listened.length === 7, 'an unregistered bus drops the command instead of queueing it');
+check(listened.length === 7, 'the retired handler is not called after it unregistered');
+const held = [];
+const off2 = registerAiCommands((command) => held.push(command));
+check(
+    held.length === 1 && held[0].id === 'skills',
+    'a command sent before the island mounted is handed to the next registration',
+);
+check(listened.length === 7, 'holding a command does not replay it to a stale handler');
+off2();
+for (let index = 0; index < 30; index += 1) runAiCommand({ type: 'panel', id: 'p' + index });
+const bounded = [];
+const off3 = registerAiCommands((command) => bounded.push(command));
+check(bounded.length === 20, 'the hold is bounded, not a queue that grows forever');
+check(bounded[bounded.length - 1].id === 'p29', 'the newest command survives the bound');
+off3();
 
 if (failures.length) {
     console.error(JSON.stringify({ ok: false, failures }, null, 2));

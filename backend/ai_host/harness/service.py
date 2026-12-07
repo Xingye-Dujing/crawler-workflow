@@ -200,7 +200,28 @@ class HarnessService:
         projector.resume_turn(turn_id)
         after = self.store.last_turn_event_seq(turn_id)
         runner = self._runner(projector)
-        return self._start(runner.answer(call_id, value), projector, runner, after=after)
+        try:
+            events = runner.answer(call_id, value)
+        except KeyError as exc:
+            # The claim deleted the durable card, but the runner has no pending call for it (a
+            # checkpoint that does not hold the interrupt). Put the card and the turn's state back:
+            # the turn stays `awaiting_user`, so a card nobody can see is a turn nobody can finish.
+            self.store.restore_pending_call(claimed)
+            self.store.set_turn_state(turn_id, 'awaiting_user')
+            from i18n import t
+
+            raise HarnessError(t('ai.answerStale'), kind='refused', key='ai.answerStale', status=409) from exc
+        except ValueError as exc:
+            # One interrupt carrying several actions cannot be answered one card at a time; the
+            # card stays so the reader can see the turn is still waiting, not silently dropped.
+            self.store.restore_pending_call(claimed)
+            self.store.set_turn_state(turn_id, 'awaiting_user')
+            from i18n import t
+
+            raise HarnessError(
+                t('ai.answerUnsupported'), kind='refused', key='ai.answerUnsupported', status=409
+            ) from exc
+        return self._start(events, projector, runner, after=after)
 
     def _edit(self, cut: int, rows: list[dict], message_id: str) -> dict:
         source = self.store.get_conversation(self.conversation_id, self.account) or {}

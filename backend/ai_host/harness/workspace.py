@@ -177,6 +177,16 @@ class HarnessWorkspace(WorkspaceReads):
         payload = getattr(request, 'context_payload', None) or {}
         runtime = str(getattr(request, 'runtime', '') or '')
         provider_id = str(getattr(request, 'provider', '') or '')
+        # A stale page (or a conversation deleted in another window) must not send its next turn
+        # under an id no row holds: the store has no foreign key, so the turn would be written to a
+        # conversation nobody can open. A blank id is the normal "create one" path.
+        conversation_id = str(getattr(request, 'conversation_id', '') or '')
+        if conversation_id and not self._store_for_reads().get_conversation(conversation_id, self._account):
+            from i18n import t
+
+            raise HarnessError(
+                t('conversation.unknown'), kind='not_found', key='conversation.unknown', detail=conversation_id
+            )
         if not runtime:
             self._require_key(provider_id, str(getattr(request, 'api_key', '') or ''))
             self._refuse_cooling(provider_id)

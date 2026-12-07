@@ -101,6 +101,13 @@ class Projector:
         if self.conversation_id and self.project is not None:
             self._refuse_other_project()
         conversation = self.ensure_conversation()
+        # The conversation's brain is its last turn's. `/answer`, `/retry` and a reopened chat all
+        # read this row; when it named the provider the conversation was CREATED with, a card
+        # answered after the composer moved resumed on that provider while the panel sent the new
+        # one's key. A runtime turn has no provider here (`self.provider` is blank) and records
+        # itself through `set_conversation_runtime` instead.
+        if self.provider:
+            self.store.patch_conversation(conversation, self.account, provider=self.provider, model=self.model)
         self.turn_id = _new('turn')
         self.store.create_turn(
             self.turn_id,

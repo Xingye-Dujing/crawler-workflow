@@ -116,8 +116,10 @@ export function useMonitors(session: Session) {
     async (event: MonitorDelivery) => {
       const target = event.conversation_id
       if (target && target !== active.current) await session.openConversation(target)
-      const sent = await session.send(deliveryPrompt(event))
-      if (sent) await ack(event.id)
+      // Acknowledged only once the message has actually gone out. The old order acked on "queued",
+      // and the queue lives in this page: closing it acknowledged a fact that was never asked
+      // about. `send` runs the callback after the request went out, not when it queues.
+      const sent = await session.send(deliveryPrompt(event), [], () => void ack(event.id))
       return sent
     },
     [ack, session],
@@ -155,6 +157,8 @@ export function useMonitors(session: Session) {
         if (!event.auto_analyze || seen.current.has(event.id)) continue
         if (running.current) return
         if (event.conversation_id && event.conversation_id !== active.current) continue
+        // Marked before the attempt, so a failing delivery is not retried every ten seconds; the
+        // row stays listed and the panel's own button can still deliver it.
         seen.current.add(event.id)
         await deliverRef.current(event)
         return
