@@ -35,6 +35,8 @@
 | 15 | 多宿主接入 | 能力即操作：一份清单投影为 MCP / CLI / OpenAPI / SDK / 技能；ChatGPT/Codex/WorkBuddy/Kimi/DSH/Claude 共用；本机优先，ChatGPT 网页经用户隧道（ADR-009） |
 | 16 | 项目里的 AI 会话 | `ai.db` 留在账号，会话记项目根并按当前项目过滤；**不随项目文件走**——项目目录会被分享/交给外部 Agent，聊天记录是个人数据（修正 ADR-009 第 3 条里“agent 会话落进 `.cixi/`”那一句） |
 | 17 | 外部 Agent 执行一轮 | 整轮可以交给用户已登录的 CodeBuddy/OpenCode CLI（ACP）：模型与额度是它的，事件/会话/产物是我们的；权限在发送前选（不暂停，外部 prompt 不能跨重启续答）；工具面按档裁剪（read 只读 / project 加项目内写 / full 连采集与删除一起放开，full 里 `approval` 操作视为已同意）；session id 记在 turn 行 |
+| 18 | 面板架构 | 面板即插件（ADR-010）：一份 `PanelManifest` + 两个宿主（island / classic）+ 一张 boot map；AI 工作区 10 个面、经典页底部 11 个面与 5 个新面板（其中 `artifacts` 由 Studio 页签升级）同一批迁入；动作即操作，停用即撤下工具/技能/操作/上下文；渲染器分 `builtin`/`schema`/`client`，第三方默认只能数据面板，代码面板本机/管理员、云端拒绝；插件账本搬出 `ai_host` 到 `services/plugins` |
+| 19 | 文档新鲜度 | 迁移改动落地时同批改写或删除描述旧面板结构的文档段落；不保留“旧架构说明”与第二份面板名单（[panels-plan](panels-plan.md) §12） |
 
 ## P11：Agent 引擎替换与前端切换（进行中）
 
@@ -96,3 +98,26 @@
   OpenCode 真机验证过流式/工具/停止，CodeBuddy 需用户先在自己的终端登录）
 - **DoD**：同一操作在 CLI/MCP/OpenAPI 的名称、参数、错误码一致；四个本机宿主各完成一次真实任务；
   ChatGPT 网页经隧道只读可用、写操作需审批；没有第二份工具描述或项目状态。
+
+## P13：面板插件化与工作区重写（已确认，见 [ADR-010](ADR-010-panels-as-plugins.md) / [计划](panels-plan.md)）
+
+> 目标：面板 = 插件，两个宿主（island / classic）共用一份 `GET /api/panels`；AI 工作区 10 个面、
+> 经典页底部 11 个面与 5 个新面板（viewer/artifacts/todos/knowledge/git）同一批迁入；动作即操作，
+> 停用即撤下能力；旧结构与旧文档随批次删除。
+
+- [ ] P13.0 契约与红门：`PanelManifest`/boot map/权限词表/i18n 域；先写失败门禁
+- [ ] P13.1 服务端内核：`capabilities_kernel/panel.py` + `panel_host/*` + `api/panels.py`；
+  插件账本搬到 `services/plugins/`；`operations.set_access_gate`
+- [ ] P13.2 island 外壳：`ai_ui/src/shell` + `panels/*`，删 Studio 与 App 布尔量；
+  `panels_v1` 开关（owner + remove_by），parity 绿后删旧 App
+- [ ] P13.3 classic 宿主：`static/js/panel-host.js`，删 `DOCKED_PANELS`/手写关闭循环；
+  11 个底部面板注册；`harness_panels.mjs` 改目录驱动
+- [ ] P13.4 查看器 + 产物：文档来源注册表、`api/documents.py`、`present_artifact(kind="file")`
+- [ ] P13.5 TODO：存储、操作、工具、面板、Plan 单向桥
+- [ ] P13.6 知识库：FTS5、集合/引用、PDF/MD/TXT/CSV 导入、`@knowledge`
+- [ ] P13.7 Git：argv 服务、操作、工具、面板、技能（无 shell；push/discard/amend 审批）
+- [ ] P13.8 生态：`panel-pack`、`panels/commands/previews/tool_uis` 贡献、schema 两宿主、
+  本地代码面板、`plugins` 面板、`cixi panel`、`panel.list`
+- [ ] P13.9 收口：全量 fast + 设备层 + 三平台 CI + `/smoke-verify`；文档改写/删除；桌面载荷
+- **DoD**：同一份 boot map 驱动两个宿主；停用面板后工具/技能/操作全部按名拒绝；五个新面板可用；
+  没有第二份面板名单；旧面板文档已删除。

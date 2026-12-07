@@ -112,3 +112,14 @@
 - 构建产物可由 Flask 直接服务，桌面三系统启动无 Node 依赖。
 - 迁移在 `/ai2` 预览内完成；parity 全绿后一次性切换并删除旧 `ai/*.js`（已完成，2026-12-05），
   不长期并存两套 AI 前端。
+
+## 2026-12-07 修订：面板层交给 ADR-010
+
+- 本 ADR 关于 AI 面板的结论不变：assistant-ui Elements（源码）、自有 SSE、OMM-ZEN tokens、
+  单一宿主桥 `window.__cixiHost`、外观不复用库默认主题。
+- **“其余前端保持原样，直到各自的迁移批次”被 [ADR-010](ADR-010-panels-as-plugins.md) 取代**：
+  AI 工作区 10 个面与经典页底部 11 个面现在同一批迁入面板插件契约
+  （`PanelManifest` + 两个宿主 + 一份 boot map），见 [panels-plan](panels-plan.md)。
+- 迁移的是**框架与名单**，不是 UI 技术栈：经典面板仍用零构建 JS 渲染，不改写成 React，
+  也不因此引入 React Flow；画布是否迁移仍是独立决策。
+- 验收补充：两个宿主读同一份 `GET /api/panels`；删除任一宿主的手写面板名单后，界面不变。

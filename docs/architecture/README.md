@@ -18,10 +18,12 @@
 8. [ADR-008：本地桌面通用学术 Agent](ADR-008-desktop-general-agent.md)（产品形态：不做云主机/多端/云浏览器）
 9. [ADR-009：能力即操作，所有宿主共用一套协议](ADR-009-operation-first-universal-access.md)
    / [通用接入与无头核心](universal-access.md)（MCP/CLI/OpenAPI 与宿主矩阵）
-10. [能力内核](capabilities-kernel.md)：清单、注册表、全量迁移与生成门禁
-11. [交接](handoff.md)：今天的位置与下一批工作
-12. [实施计划](rewrite-plan.md)：已确认决策与 P11/P12 剩余项
-13. [项目整洁标准](../cleanliness.md)：提交前必须为零的量化检查
+10. [ADR-010：面板即插件，两个宿主共用一份目录](ADR-010-panels-as-plugins.md)
+    / [面板插件化实施计划](panels-plan.md)（P13，已确认未开始）
+11. [能力内核](capabilities-kernel.md)：清单、注册表、全量迁移与生成门禁
+12. [交接](handoff.md)：今天的位置与下一批工作
+13. [实施计划](rewrite-plan.md)：已确认决策与 P11/P12/P13 剩余项
+14. [项目整洁标准](../cleanliness.md)：提交前必须为零的量化检查
 
 ## 十条长期原则
 
@@ -42,6 +44,8 @@
 
 - 当前阶段：**P11 AI 引擎替换收口（前端已切换）+ P12 通用接入已落地主干**。引擎是 LangGraph 1.2 +
   Deep Agents 0.7，旧引擎与 `vendor/` 已删除；AI 面板已是 assistant-ui 岛（ADR-007）；
-  剩余项见 [rewrite-plan](rewrite-plan.md)（评测、桌面打包实测、P12.3/5/7）与 [handoff](handoff.md)。
+  **P13 面板插件化已确认、未开始**：AI 工作区 10 个面、经典页底部 11 个面与 5 个新面板将迁入
+  同一份面板契约（ADR-010 / [panels-plan](panels-plan.md)）。剩余项见
+  [rewrite-plan](rewrite-plan.md) 与 [handoff](handoff.md)。
 - 已确认的方向决策见 [rewrite-plan 的决策表](rewrite-plan.md#已确认的决策)。
 - 一个勾选项只有在“代码 + 测试 + 文档/技能 + 门禁 + 收口”全部通过后才能打勾。

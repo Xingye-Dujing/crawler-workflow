@@ -2,7 +2,22 @@
 
 本文件只回答“今天在哪里、下一步做什么”。规则见 [`AGENTS.md`](../../AGENTS.md)，代码地图见
 [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md)，决策见 [ADR-001](ADR-001-kernel-replacement.md) 至
-[ADR-009](ADR-009-operation-first-universal-access.md)。历史迁移日志不保留在这里。
+[ADR-010](ADR-010-panels-as-plugins.md)。历史迁移日志不保留在这里。
+
+## 0. 当前主线：P13 面板插件化（已确认，未开始）
+
+- **决策**：[ADR-010 面板即插件](ADR-010-panels-as-plugins.md)；**计划**：
+  [panels-plan](panels-plan.md)（契约、模块地图、24 份面板声明（20 个现有 + 4 个全新；`artifacts` 由
+  Studio 页签升级）、5 个新面板、批次与门禁）。
+- **范围**：AI 工作区 10 个面、经典页底部 11 个面、5 个新面板（viewer/artifacts/todos/knowledge/git）
+  全部迁入同一份 `PanelManifest`；两个宿主（island / classic）共读 `GET /api/panels` 的 boot map；
+  面板动作即操作，停用即撤下工具/技能/操作/上下文；插件账本搬出 `ai_host` 到 `services/plugins`。
+- **已确认**（2026-12-07）：面板范围选 B（经典 11 个同批迁入，不保留两套架构）；知识库账户级 +
+  项目标签；第三方面板 = 数据型 `schema` + 本地管理员 `client`（云端拒绝代码）；PDF 用原生
+  iframe + `pypdf` 抽取；Git 默认项目根 → 工作目录 → 手动；旧面板结构与旧文档随批次删除。
+- **批次**：P13.0 契约红门 → P13.1 服务端内核 → P13.2 island 外壳 → P13.3 classic 宿主 →
+  P13.4 viewer/artifacts → P13.5 todos → P13.6 knowledge → P13.7 git → P13.8 生态 → P13.9 收口。
+- **开始条件**：无。P13.0 只写契约与门禁，不改产品行为；每批单独收口、单独提交。
 
 ## 1. 现状
 
@@ -30,7 +45,8 @@
   （工作流装载/运行、图表渲染、技能/插件进编辑器）、设置（供应商/模型/Key/本地-only/范围/余额用量/
   测试）、停靠外壳（拖动改宽、全屏、固定、关闭）、入口 facade（askAbout/会话与轨迹/工作室/产物分组/
   供应商模型技能）、工作目录选择、产物分组挂载。旧的 `js/ai/*.js`（24 个模块）与 `css/ai.css` 已删除，
-  `/ai2` 是同一份产物的预览页（ADR-007 修订）。
+  `/ai2` 是同一份产物的预览页（ADR-007 修订）。**P13 将把上述 10 个面迁成面板插件**（见 §0），
+  当前仍是 `App.tsx` 布尔量 + Studio 硬编码 tab 的旧形状；迁移前不要把本文档当成目标架构。
 - **回合开关**：`/api/ai/ws/chat` 的 `thinking`（映射思考强度，模型不支持按名拒绝）、`web_search`
   （本轮指向 `web_search`/`fetch_url` 工具，走 DeepSeek 独立检索 API）、`agent_mode`（只接受 build，
   plan 按名拒绝）都已消费。
@@ -164,12 +180,14 @@
 
 ## 5. 下一批（按顺序）
 
-1. **10 题任务评测**：允许 1–3 步，≥8/10；需要可用模型/Key。
-2. **桌面打包实测**：Windows/macOS 冷启动 + AI 冒烟。
-3. **宿主实测**：本机 Codex + WorkBuddy 安装生成包，跑
+1. **P13 面板插件化**：按 [panels-plan](panels-plan.md) 推进；P13.0 先写契约与红门，之后
+   P13.1 服务端内核 → P13.2 island 外壳 → P13.3 classic 宿主 → 五个新面板 → 生态 → 收口。
+2. **10 题任务评测**：允许 1–3 步，≥8/10；需要可用模型/Key。
+3. **桌面打包实测**：Windows/macOS 冷启动 + AI 冒烟。
+4. **宿主实测**：本机 Codex + WorkBuddy 安装生成包，跑
    `cixi project init` → `dataset preview` → `workflow validate` → `workflow_run`（会被
    `approval.required` 拦一次，验证授权通道）→ `cixi approval grant <digest>` → 重试；记录缺口。
-4. **P12.5**：宿主包安装验收与 ChatGPT 隧道自检。
+5. **P12.5**：宿主包安装验收与 ChatGPT 隧道自检。
 
 ## 6. 关键命令
 
@@ -201,5 +219,5 @@ python tools/gen_host_bundles.py --out build/host-bundles
 
 ## 7. 工作树
 
-干净；`main` 上最近的提交是 `dd4a9ea4`。`data/` 未被改动；`build/host-bundles/` 与 `build/tmp-*`
-是本地生成物，已被 gitignore。
+干净；`main` 上最近的提交见 `git log -1`（P13 文档提交之后）。`data/` 未被改动；
+`build/host-bundles/` 与 `build/tmp-*` 是本地生成物，已被 gitignore。
