@@ -40,6 +40,22 @@ export type CixiOperationId =
   | 'document.read'
   | 'export.delete'
   | 'export.list'
+  | 'git.amend'
+  | 'git.branch_create'
+  | 'git.branches'
+  | 'git.checkout'
+  | 'git.commit'
+  | 'git.diff'
+  | 'git.discard'
+  | 'git.init'
+  | 'git.log'
+  | 'git.plan'
+  | 'git.pull'
+  | 'git.push'
+  | 'git.stage'
+  | 'git.stash'
+  | 'git.status'
+  | 'git.unstage'
   | 'knowledge.delete'
   | 'knowledge.import'
   | 'knowledge.list'
@@ -339,6 +355,105 @@ export interface ExportDeleteArgs {
 }
 
 export interface ExportListArgs {
+}
+
+export interface GitAmendArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  message: string;
+}
+
+export interface GitBranch_createArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  branch: string;
+}
+
+export interface GitBranchesArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+}
+
+export interface GitCheckoutArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  branch: string;
+}
+
+export interface GitCommitArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  message: string;
+}
+
+export interface GitDiffArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  path?: string;
+  staged?: boolean;
+}
+
+export interface GitDiscardArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  /** Repository-relative paths. */
+  paths: Array<string>;
+}
+
+export interface GitInitArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+}
+
+export interface GitLogArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  limit?: number;
+}
+
+export interface GitPlanArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  action: "stage" | "unstage" | "discard" | "commit" | "amend" | "stash" | "pull" | "push" | "checkout" | "branch_create" | "init";
+  /** Repository-relative paths. */
+  paths?: Array<string>;
+  message?: string;
+  branch?: string;
+}
+
+export interface GitPullArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+}
+
+export interface GitPushArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+}
+
+export interface GitStageArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  /** Repository-relative paths. */
+  paths: Array<string>;
+}
+
+export interface GitStashArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  message?: string;
+}
+
+export interface GitStatusArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+}
+
+export interface GitUnstageArgs {
+  /** A repository path; omitted means the open project. */
+  root?: string;
+  /** Repository-relative paths. */
+  paths: Array<string>;
 }
 
 export interface KnowledgeDeleteArgs {

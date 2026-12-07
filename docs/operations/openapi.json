@@ -4743,6 +4743,1896 @@
         "x-cixi-dry-run": false
       }
     },
+    "/api/operations/git/amend": {
+      "post": {
+        "operationId": "git.amend",
+        "summary": "Git Amend",
+        "description": "Rewrite the last commit’s message. Rewrites history; the owner must agree first. Requires the owner's consent for this exact call: the first answer is 409 approval.required with the digest to grant on this machine (`cixi approval grant <digest>`).",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": true,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/branch_create": {
+      "post": {
+        "operationId": "git.branch_create",
+        "summary": "Git Branch Create",
+        "description": "Create a branch without switching to it.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "branch": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "branch"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/branches": {
+      "post": {
+        "operationId": "git.branches",
+        "summary": "Git Branches",
+        "description": "List local branches and the current one.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "read:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/checkout": {
+      "post": {
+        "operationId": "git.checkout",
+        "summary": "Git Checkout",
+        "description": "Switch to an existing branch; a dirty working tree is git’s own refusal, not a force.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "branch": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "branch"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/commit": {
+      "post": {
+        "operationId": "git.commit",
+        "summary": "Git Commit",
+        "description": "Commit what is staged with a message. Say what changed; never commit because a step ended.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/diff": {
+      "post": {
+        "operationId": "git.diff",
+        "summary": "Git Diff",
+        "description": "Read the diff of one file (or the whole tree), optionally staged. Not a substitute for git_status first.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "staged": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "read:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/discard": {
+      "post": {
+        "operationId": "git.discard",
+        "summary": "Git Discard",
+        "description": "Throw away uncommitted changes in the NAMED files. Irreversible; never a cleanup sweep. Requires the owner's consent for this exact call: the first answer is 409 approval.required with the digest to grant on this machine (`cixi approval grant <digest>`).",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Repository-relative paths."
+                  }
+                },
+                "required": [
+                  "paths"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": true,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/init": {
+      "post": {
+        "operationId": "git.init",
+        "summary": "Git Init",
+        "description": "Initialise a repository in the project folder when it has none.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/log": {
+      "post": {
+        "operationId": "git.log",
+        "summary": "Git Log",
+        "description": "List recent commits (short hash and subject).",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "limit": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "read:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/plan": {
+      "post": {
+        "operationId": "git.plan",
+        "summary": "Git Plan",
+        "description": "Show the exact git command a write action would run, without running it. The user sees this before confirming.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "stage",
+                      "unstage",
+                      "discard",
+                      "commit",
+                      "amend",
+                      "stash",
+                      "pull",
+                      "push",
+                      "checkout",
+                      "branch_create",
+                      "init"
+                    ]
+                  },
+                  "paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Repository-relative paths."
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "branch": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "read:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/pull": {
+      "post": {
+        "operationId": "git.pull",
+        "summary": "Git Pull",
+        "description": "Fast-forward pull from the upstream. A merge or rebase is refused, not attempted.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/push": {
+      "post": {
+        "operationId": "git.push",
+        "summary": "Git Push",
+        "description": "Push the current branch to its upstream. Publishes work: the owner must agree first. Requires the owner's consent for this exact call: the first answer is 409 approval.required with the digest to grant on this machine (`cixi approval grant <digest>`).",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": true,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/stage": {
+      "post": {
+        "operationId": "git.stage",
+        "summary": "Git Stage",
+        "description": "Stage the named files so the next commit includes them; paths are repository-relative.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Repository-relative paths."
+                  }
+                },
+                "required": [
+                  "paths"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/stash": {
+      "post": {
+        "operationId": "git.stash",
+        "summary": "Git Stash",
+        "description": "Park the working tree’s changes on the stash.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/status": {
+      "post": {
+        "operationId": "git.status",
+        "summary": "Git Status",
+        "description": "Read the repository’s branch, ahead/behind, changed files, branches and recent commits. Start here; never guess the state.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "read:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/git/unstage": {
+      "post": {
+        "operationId": "git.unstage",
+        "summary": "Git Unstage",
+        "description": "Unstage the named files, leaving their changes in the working tree.",
+        "tags": [
+          "git"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "description": "A repository path; omitted means the open project."
+                  },
+                  "paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Repository-relative paths."
+                  }
+                },
+                "required": [
+                  "paths"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:project"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
     "/api/operations/knowledge/delete": {
       "post": {
         "operationId": "knowledge.delete",

@@ -33,13 +33,16 @@
   集合/关联/附件、项目标签）、`knowledge.list/search/read/write/import/delete` 操作（删除需审批）、
   `knowledge_*` 工具、`knowledge_curator` 技能、`knowledge` 面板（知识库 + 记忆页签，原记忆面板并入）、
   `@knowledge` 引用；`ai/knowledge.py` 改名 `ai/capability_docs.py`，消除与用户知识库的重名。
+- **已落地（P13.7）**：`services/git/`（仓库发现、argv 构造、无 shell 执行、每仓库锁、超时、按字节解码、
+  凭据脱敏）、`git.*` 操作（读 5 个、写 8 个、审批 3 个：push/discard/amend）、16 个 `git_*` 工具、
+  `repo_steward` 技能、`git` 面板（每个写按钮先 `git.plan` 显示 argv，确认后执行同一组 argv）。
 - **范围**：AI 工作区 10 个面、经典页底部 11 个面、5 个新面板（viewer/artifacts/todos/knowledge/git）
   全部迁入同一份 `PanelManifest`；两个宿主（island / classic）共读 `GET /api/panels` 的 boot map；
   面板动作即操作，停用即撤下工具/技能/操作/上下文。
 - **已确认**（2026-12-07）：面板范围选 B（经典 11 个同批迁入，不保留两套架构）；知识库账户级 +
   项目标签；第三方面板 = 数据型 `schema` + 本地管理员 `client`（云端拒绝代码）；PDF 用原生
   iframe + `pypdf` 抽取；Git 默认项目根 → 工作目录 → 手动；旧面板结构与旧文档随批次删除。
-- **下一步**：P13.7 git → P13.8 生态 → P13.9 收口。
+- **下一步**：P13.8 生态 → P13.9 收口。
 
 ## 1. 现状
 

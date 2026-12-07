@@ -21,7 +21,7 @@ def _manifest(**kwargs):
 
 def test_every_builtin_panel_is_complete():
     manifests = panel.manifests()
-    assert len(manifests) == 22
+    assert len(manifests) == 23
     assert [manifest.id for manifest in manifests if manifest.problems()] == []
     assert [manifest.id for manifest in manifests] == sorted(manifest.id for manifest in manifests)
 

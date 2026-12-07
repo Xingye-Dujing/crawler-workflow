@@ -29,6 +29,7 @@ PROFILES = {
         'artifacts',
         'viewer',
         'todos',
+        'git',
         'workspace',
         'settings',
     ),

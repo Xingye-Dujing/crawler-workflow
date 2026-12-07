@@ -1,0 +1,47 @@
+"""The repository as a panel: status, diff, one declared write at a time, each with its argv."""
+
+from capabilities_kernel.panel import PanelManifest, Placement
+
+MANIFEST = PanelManifest(
+    id='git',
+    title_key='panel.git.title',
+    category='dev',
+    capabilities=('cmd_exec',),
+    local_only=True,
+    placements=(Placement(host='island', region='main', order=46, renderer='git', min_width=720),),
+    permissions=('read:project', 'write:project'),
+    resources=('git.status', 'git.diff', 'git.log', 'git.branches', 'git.plan'),
+    actions=(
+        'git.stage',
+        'git.unstage',
+        'git.commit',
+        'git.stash',
+        'git.pull',
+        'git.checkout',
+        'git.branch_create',
+        'git.init',
+        'git.push',
+        'git.discard',
+        'git.amend',
+    ),
+    tools=(
+        'git_status',
+        'git_diff',
+        'git_log',
+        'git_branches',
+        'git_plan',
+        'git_stage',
+        'git_unstage',
+        'git_commit',
+        'git_stash',
+        'git_pull',
+        'git_checkout',
+        'git_branch_create',
+        'git_init',
+        'git_push',
+        'git_discard',
+        'git_amend',
+    ),
+    skills=('repo_steward',),
+    events=('git.changed',),
+)

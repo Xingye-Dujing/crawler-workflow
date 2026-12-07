@@ -43,6 +43,22 @@ CixiOperationId = Literal[
     'document.read',
     'export.delete',
     'export.list',
+    'git.amend',
+    'git.branch_create',
+    'git.branches',
+    'git.checkout',
+    'git.commit',
+    'git.diff',
+    'git.discard',
+    'git.init',
+    'git.log',
+    'git.plan',
+    'git.pull',
+    'git.push',
+    'git.stage',
+    'git.stash',
+    'git.status',
+    'git.unstage',
     'knowledge.delete',
     'knowledge.import',
     'knowledge.list',
@@ -287,6 +303,69 @@ class ExportDeleteArgs(TypedDict, total=False):
 
 class ExportListArgs(TypedDict, total=False):
     pass
+
+class GitAmendArgs(TypedDict, total=False):
+    root: str
+    message: Required[str]
+
+class GitBranch_createArgs(TypedDict, total=False):
+    root: str
+    branch: Required[str]
+
+class GitBranchesArgs(TypedDict, total=False):
+    root: str
+
+class GitCheckoutArgs(TypedDict, total=False):
+    root: str
+    branch: Required[str]
+
+class GitCommitArgs(TypedDict, total=False):
+    root: str
+    message: Required[str]
+
+class GitDiffArgs(TypedDict, total=False):
+    root: str
+    path: str
+    staged: bool
+
+class GitDiscardArgs(TypedDict, total=False):
+    root: str
+    paths: Required[list[str]]
+
+class GitInitArgs(TypedDict, total=False):
+    root: str
+
+class GitLogArgs(TypedDict, total=False):
+    root: str
+    limit: int
+
+class GitPlanArgs(TypedDict, total=False):
+    root: str
+    action: Required[Literal['stage', 'unstage', 'discard', 'commit', 'amend', 'stash', 'pull', 'push', 'checkout', 'branch_create', 'init']]
+    paths: list[str]
+    message: str
+    branch: str
+
+class GitPullArgs(TypedDict, total=False):
+    root: str
+
+class GitPushArgs(TypedDict, total=False):
+    root: str
+
+class GitStageArgs(TypedDict, total=False):
+    root: str
+    paths: Required[list[str]]
+
+class GitStashArgs(TypedDict, total=False):
+    root: str
+    message: str
+
+class GitStatusArgs(TypedDict, total=False):
+    root: str
+
+class GitUnstageArgs(TypedDict, total=False):
+    root: str
+    paths: Required[list[str]]
 
 class KnowledgeDeleteArgs(TypedDict, total=False):
     entry_id: Required[str]

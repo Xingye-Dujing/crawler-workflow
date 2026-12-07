@@ -87,6 +87,10 @@ GROUP_GUIDANCE: dict[str, tuple[str, str]] = {
         "Keep the user's knowledge base: search, read, write, import a produced file, delete one entry.",
         'Notes are the person’s, not the plan’s: search before writing, keep the source, and delete only on request.',
     ),
+    'git': (
+        'Read and change the project’s git repository: status, diff, stage, commit, branches, pull/push.',
+        'Writes are real: show the command first, never force/clean/reset, and push or discard only with consent.',
+    ),
     'export': (
         'List or delete deliverables the product wrote into the export folder.',
         "Deleting is irreversible: it needs the owner's consent and is never a cleanup shortcut.",

@@ -645,6 +645,42 @@ BUILTIN = {
         keywords=('知识库', '笔记', '摘录', '存起来', '收藏', '批注'),
         suggested=('把这篇论文的要点存进知识库。', '知识库里关于“准社会交往”的笔记有哪些？'),
     ),
+    'repo_steward': SkillSpec(
+        id='repo_steward',
+        name_key='ai.skill.repo_steward.name',
+        description_key='ai.skill.repo_steward.desc',
+        prompt=(
+            'Work in the user’s git repository through the git_* tools. Read git_status (and '
+            'git_diff for a file) before saying anything about the state. For every write, show the '
+            'exact command first (git_plan) and run it only once the user agreed. Never force-push, '
+            'never clean, never reset --hard; discard only the exact files the user named. A commit '
+            'message follows this repository’s convention (Chinese, one type prefix), one commit '
+            'per kind of change. Do not commit credentials, cookies or data/. Pull is '
+            'fast-forward only: a merge or rebase is the user’s decision. Push only with explicit '
+            'consent, after saying what goes out.'
+        ),
+        context=('project',),
+        tools=(
+            'git_status',
+            'git_diff',
+            'git_log',
+            'git_branches',
+            'git_plan',
+            'git_stage',
+            'git_unstage',
+            'git_commit',
+            'git_stash',
+            'git_pull',
+            'git_push',
+            'git_checkout',
+            'git_branch_create',
+            'git_init',
+            'git_discard',
+            'git_amend',
+        ),
+        keywords=('提交', 'commit', '分支', 'branch', 'git', '推送', '回滚'),
+        suggested=('看看现在有哪些改动还没提交。', '把这些改动按一类提交。'),
+    ),
 }
 
 

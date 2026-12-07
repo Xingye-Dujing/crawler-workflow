@@ -116,7 +116,7 @@
 - [x] P13.4 查看器 + 产物：文档来源注册表、`api/documents.py`、`present_artifact(kind="file")`
 - [x] P13.5 TODO：存储、操作、工具、面板、Plan 单向桥
 - [x] P13.6 知识库：FTS5、集合/引用、PDF/MD/TXT/CSV 导入、`@knowledge`
-- [ ] P13.7 Git：argv 服务、操作、工具、面板、技能（无 shell；push/discard/amend 审批）
+- [x] P13.7 Git：argv 服务、操作、工具、面板、技能（无 shell；push/discard/amend 审批）
 - [ ] P13.8 生态：`panel-pack`、`panels/commands/previews/tool_uis` 贡献、schema 两宿主、
   本地代码面板、`plugins` 面板、`cixi panel`、`panel.list`
 - [ ] P13.9 收口：全量 fast + 设备层 + 三平台 CI + `/smoke-verify`；文档改写/删除；桌面载荷

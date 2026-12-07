@@ -38,7 +38,7 @@ def _cloud() -> bool:
     return bool(Config.CLOUD_MODE)
 
 
-def _refuse_machine() -> None:
+def refuse_machine() -> None:
     """The one refusal for a door that reads or runs things outside an account's own tree.
 
     ``CLOUD_MODE`` has no user machine at all; a shared accounts host has one machine that belongs
@@ -128,7 +128,7 @@ def browse(path: str = '', start_folder: str = '') -> dict:
     ``path`` may be absolute (a picker walks the real filesystem) or empty (start at the account's
     working folder, else the user's home).
     """
-    _refuse_machine()
+    refuse_machine()
     raw = os.path.expanduser(str(path or '').strip()) or str(start_folder or '') or str(Path.home())
     if not os.path.isabs(raw):
         raw = os.path.join(str(start_folder or '') or str(Path.home()), raw)
@@ -171,7 +171,7 @@ def pick_folder(start: str = '', start_folder: str = '') -> dict:
     """
     from i18n import t
 
-    _refuse_machine()
+    refuse_machine()
     hint = os.path.expanduser(str(start or '').strip()) or str(start_folder or '') or str(Path.home())
     if not os.path.isdir(hint):
         hint = str(Path.home())
@@ -275,7 +275,7 @@ def run_command(
     import shutil
     import time
 
-    _refuse_machine()
+    refuse_machine()
     argv = _split_command(command)
     program = os.path.splitext(os.path.basename(argv[0]))[0].lower()
     if program not in ALLOWED_COMMANDS:
@@ -342,7 +342,7 @@ def import_path(target: str, name: str = '', display: str = '') -> dict:
     from services.biblio.importer import BiblioDecodeError, decode_text, parse_bytes, parse_frame, parse_text
     from services.datasets.store import SOURCE_UPLOAD
 
-    _refuse_machine()
+    refuse_machine()
     if not os.path.isfile(target):
         raise AIError('ai.workspaceNotFile', kind='bad_request', path=display or target)
     filename = str(name or os.path.basename(target))

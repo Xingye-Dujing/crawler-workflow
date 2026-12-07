@@ -137,6 +137,29 @@
 | `todo_complete` | write:todos | 标记完成或重开；完成是用户的决定 |
 | `todo_delete` | write:todos | 永久删除一条；只在用户点名要删时用（外部宿主需审批） |
 
+### `git.py` — 用户项目的 git 仓库
+
+每个写操作都是“先 `git_plan` 显示确切 argv，确认后执行同一组 argv”；没有 shell，没有 force/clean/reset。
+
+| 工具 | 权限 | 读什么 / 什么时候不该用 |
+|---|---|---|
+| `git_status` | read:project | 分支、领先/落后、改动文件、分支列表、最近提交；**先说状态再说结论** |
+| `git_diff` | read:project | 一个文件（或整棵树）的 diff，可看暂存区；不要用它代替 `git_status` |
+| `git_log` | read:project | 最近提交的短哈希与标题 |
+| `git_branches` | read:project | 本地分支与当前分支 |
+| `git_plan` | read:project | 一个写动作将执行的 argv，不执行；用户确认的就是这一行 |
+| `git_stage` | write:project | 暂存指定文件（仓库相对路径，越界按名拒绝） |
+| `git_unstage` | write:project | 取消暂存指定文件 |
+| `git_commit` | write:project | 提交已暂存内容；按仓库惯例写提交信息，不因“步骤结束”就提交 |
+| `git_stash` | write:project | 把工作区改动收进 stash |
+| `git_pull` | write:project | 只做快进拉取；合并/变基被拒绝而不是自动执行 |
+| `git_checkout` | write:project | 切换到已有分支；工作区脏时由 git 自己拒绝 |
+| `git_branch_create` | write:project | 新建分支，不切换 |
+| `git_init` | write:project | 项目目录还不是仓库时初始化 |
+| `git_push` | write:project | 推送到上游；会发布内容，必须先征得同意（外部宿主需审批） |
+| `git_discard` | write:project | 丢弃**点名文件**的未提交改动；不可恢复，绝不做清理式批量（外部宿主需审批） |
+| `git_amend` | write:project | 改写上次提交的信息；改写历史，需先征得同意（外部宿主需审批） |
+
 ### `models.py` — 本机模型
 
 | 工具 | 权限 | 读什么 / 什么时候不该用 |

@@ -7,6 +7,7 @@ import {
   CodeIcon,
   FileTextIcon,
   FolderIcon,
+  GitBranchIcon,
   ListTodoIcon,
   MessageSquareIcon,
   PlugIcon,
@@ -26,6 +27,7 @@ const ICONS: Record<string, typeof MessageSquareIcon> = {
   artifacts: ArchiveIcon,
   viewer: FileTextIcon,
   todos: ListTodoIcon,
+  git: GitBranchIcon,
   workspace: FolderIcon,
 }
 
