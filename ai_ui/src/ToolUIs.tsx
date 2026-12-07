@@ -13,7 +13,8 @@ import { UiBlockView, type UiBlockNode } from '@/components/UiBlock'
 import { applyArtifact, undoArtifact } from './host'
 import type { Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
-import { useSession, useStudio } from './session-context'
+import { useSession } from './session-context'
+import { usePanelStore } from './shell/store'
 import { activityLabel, artifactActivity } from './activity'
 import { has, t } from '@/i18n'
 
@@ -239,7 +240,7 @@ function parseArtifact(part: { args?: unknown; result?: unknown }): Artifact {
 
 export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
   const session = useSession()
-  const openStudio = useStudio()
+  const openPanel = usePanelStore((state) => state.open)
   const artifact = parseArtifact({ args, result })
   const [copied, setCopied] = useState(false)
   const [status, setStatus] = useState('')
@@ -271,7 +272,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
     try {
       const message = await applyArtifact(
         artifact,
-        { openStudio, implement: (text) => session.send(text) },
+        { openPanel, implement: (text) => session.send(text) },
         { run, preview },
       )
       setStatus(message)

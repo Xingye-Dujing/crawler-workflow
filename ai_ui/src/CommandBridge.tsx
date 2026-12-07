@@ -5,11 +5,13 @@ import { useAui } from '@assistant-ui/react'
 
 import { registerAiCommands, setAiBusy } from './commands'
 import { loadPrefs, modelFor } from './prefs'
-import { useSession, type StudioPreset } from './session-context'
+import { useSession } from './session-context'
+import { usePanelStore } from './shell/store'
 
-export function CommandBridge({ onOpenStudio }: { onOpenStudio: (preset: StudioPreset) => void }) {
+export function CommandBridge() {
   const aui = useAui()
   const session = useSession()
+  const open = usePanelStore((state) => state.open)
 
   useEffect(() => setAiBusy(session.running), [session.running])
 
@@ -17,6 +19,7 @@ export function CommandBridge({ onOpenStudio }: { onOpenStudio: (preset: StudioP
     () =>
       registerAiCommands(async (command) => {
         if (command.type === 'ask') {
+          open('chat')
           session.newChat()
           if (command.dataset_id) {
             session.addReference({ kind: 'dataset', id: command.dataset_id, label: command.dataset_id })
@@ -29,12 +32,13 @@ export function CommandBridge({ onOpenStudio }: { onOpenStudio: (preset: StudioP
           return
         }
         if (command.type === 'open-conversation') {
+          open('chat')
           if (command.follow) await session.followConversation(command.id)
           else await session.openConversation(command.id)
           return
         }
-        if (command.type === 'studio') {
-          onOpenStudio({ tab: command.tab })
+        if (command.type === 'panel') {
+          open(command.id, command.params || {})
           return
         }
         if (command.type === 'mount-group') {
@@ -60,7 +64,7 @@ export function CommandBridge({ onOpenStudio }: { onOpenStudio: (preset: StudioP
           session.updateConfig({ skills: command.ids })
         }
       }),
-    [aui, onOpenStudio, session],
+    [aui, open, session],
   )
   return null
 }

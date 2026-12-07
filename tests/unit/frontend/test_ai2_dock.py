@@ -28,10 +28,10 @@ def test_the_dock_chrome_reads_the_classic_panel_slots():
 
 
 def test_dock_controls_exist_only_in_dock_mode():
-    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
-    assert "shell.mode === 'dock'" in app
+    shell = (SRC / 'shell' / 'PanelShell.tsx').read_text(encoding='utf-8')
+    assert "shell.mode === 'dock'" in shell
     for key in ('ai.pinOn', 'ai.pinOff', 'ai.fullscreen', 'ai.close'):
-        assert key in app, f'the dock header does not offer {key}'
+        assert key in shell, f'the dock header does not offer {key}'
     main = (SRC / 'main.tsx').read_text(encoding='utf-8')
     assert "get('chrome') === 'dock'" in main, 'the preview must be able to render the real dock'
 
@@ -52,7 +52,7 @@ def test_archived_conversations_have_a_management_surface():
     assert '/conversations?archived=1' in panel, 'the panel lists only archived conversations'
     assert 'JSON.stringify({ archived: false })' in panel, 'restoring un-archives the row'
     assert 'del(`/conversations/${encodeURIComponent(id)}`)' in panel, 'an archived chat can be deleted'
-    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
+    app = (SRC / 'panels' / 'sessions' / 'index.tsx').read_text(encoding='utf-8')
     assert '<ArchivedSessions />' in app, 'the sidebar offers the archived panel'
 
 

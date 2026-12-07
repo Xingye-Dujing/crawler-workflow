@@ -11,7 +11,7 @@ export type AskTarget = { prompt?: string; dataset_id?: string; run_id?: string 
 export type AiPanelHandle = {
   command: (command: Parameters<typeof runAiCommand>[0]) => void
   askAbout: (target?: AskTarget) => void
-  openStudio: (tab?: 'skills' | 'plugins' | 'python') => void
+  openPanel: (id: string, params?: Record<string, unknown>) => void
   mountArtifactGroup: (groupId: string) => void
   setProvider: (provider: string) => void
   setModel: (model: string) => void
@@ -37,9 +37,9 @@ export function installAiPanel(): AiPanelHandle {
         run_id: target?.run_id ? String(target.run_id) : undefined,
       })
     },
-    openStudio: (tab) => {
+    openPanel: (id, params) => {
       reveal()
-      runAiCommand({ type: 'studio', tab: tab || 'skills' })
+      runAiCommand({ type: 'panel', id: String(id || 'chat'), params })
     },
     mountArtifactGroup: (groupId) => {
       reveal()

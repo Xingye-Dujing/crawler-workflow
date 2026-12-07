@@ -48,7 +48,15 @@ function money(amount: number | null | undefined, currency?: string, digits?: nu
   return symbol + Number(amount).toFixed(places)
 }
 
-export function SettingsPanel({ session, onClose }: { session: Session; onClose: () => void }) {
+export function SettingsPanel({
+  session,
+  onClose,
+  inline = false,
+}: {
+  session: Session
+  onClose: () => void
+  inline?: boolean
+}) {
   const providers = session.bootstrap?.providers || []
   const provider = session.config.provider
   const row = providers.find((item) => item.id === provider)
@@ -90,14 +98,8 @@ export function SettingsPanel({ session, onClose }: { session: Session; onClose:
     setStatus(t('ai.refreshModelsBtn'))
   }
 
-  return (
-    <div
-      data-slot="settings-panel"
-      role="dialog"
-      aria-modal="true"
-      className="aui-fade-in fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
-    >
-      <div className="border-border bg-card aui-enter flex max-h-[88vh] w-[min(94vw,460px)] flex-col gap-3 overflow-y-auto rounded-lg border p-4 shadow-(--shadow)">
+  const body = (
+      <div className="border-border bg-card aui-enter flex max-h-[88vh] w-full max-w-[460px] flex-col gap-3 overflow-y-auto rounded-lg border p-4 shadow-(--shadow)">
         <div className="flex items-center justify-between">
           <div>
             <div className="text-sm font-medium">{t('ai.settingsTitle')}</div>
@@ -237,6 +239,22 @@ export function SettingsPanel({ session, onClose }: { session: Session; onClose:
           </button>
         </div>
       </div>
+  )
+  if (inline) {
+    return (
+      <div data-slot="settings-panel" className="flex h-full justify-center overflow-y-auto p-3">
+        {body}
+      </div>
+    )
+  }
+  return (
+    <div
+      data-slot="settings-panel"
+      role="dialog"
+      aria-modal="true"
+      className="aui-fade-in fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
+    >
+      {body}
     </div>
   )
 }

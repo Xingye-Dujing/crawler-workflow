@@ -171,7 +171,7 @@ export function useMonitors(session: Session) {
   return { monitors, events, catalog, refreshMonitors, refreshEvents, ack, deliver, disarm, create }
 }
 
-type MonitorsController = ReturnType<typeof useMonitors>
+export type MonitorsController = ReturnType<typeof useMonitors>
 
 export function MonitorsPanel({
   session,

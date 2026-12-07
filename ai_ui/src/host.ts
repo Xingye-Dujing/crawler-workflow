@@ -8,12 +8,12 @@
 import { post, productPost } from './api'
 import { t } from './i18n'
 import type { Artifact } from './model'
-import type { StudioPreset } from './session-context'
 
 type DialogOptions = { message: string; buttons: { label: string; value: unknown; primary?: boolean }[] }
 
 export type ArtifactHost = {
-  openStudio: (preset: StudioPreset) => void
+  /** Opens one island panel with the artifact's payload already in its editor. */
+  openPanel: (id: string, params?: Record<string, unknown>) => void
   /** Sends a proposal back to the assistant when the kind has no mechanical writer of its own. */
   implement: (text: string) => Promise<unknown>
   /** A dirty canvas asks before it is replaced; the page's one dialog shell answers. */
@@ -141,11 +141,11 @@ export async function applyArtifact(
   if (kind === 'chart_spec') return renderChart(payload)
   if (kind === 'memory') return remember(String(payload.text || ''))
   if (kind === 'skill_draft') {
-    host.openStudio({ tab: 'skills', skill: payload })
+    host.openPanel('skills', { skill: payload })
     return ''
   }
   if (kind === 'plugin_manifest' || kind === 'plugin') {
-    host.openStudio({ tab: 'plugins', manifest: JSON.stringify(payload, null, 2) })
+    host.openPanel('plugins', { manifest: JSON.stringify(payload, null, 2) })
     return ''
   }
   await host.implement(t('ai.artifactImplementAsk', { title }))

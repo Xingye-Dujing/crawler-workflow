@@ -8,7 +8,7 @@
 export type AiCommand =
   | { type: 'ask'; prompt?: string; dataset_id?: string; run_id?: string }
   | { type: 'open-conversation'; id: string; follow?: boolean }
-  | { type: 'studio'; tab: 'skills' | 'plugins' | 'python' }
+  | { type: 'panel'; id: string; params?: Record<string, unknown> }
   | { type: 'provider'; id: string }
   | { type: 'model'; id: string }
   | { type: 'skills'; ids: string[] }

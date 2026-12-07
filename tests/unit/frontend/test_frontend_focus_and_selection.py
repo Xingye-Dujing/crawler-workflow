@@ -63,7 +63,7 @@ def test_an_empty_failed_turn_says_why_instead_of_showing_a_blank_card():
     assert "reason: 'error'" in model
     assert 'error: item.error ||' in model
     assert "rawStatus === 'interrupted' ? 'interrupted'" in model, 'a settled turn is not running'
-    app = (ROOT / 'ai_ui' / 'src' / 'App.tsx').read_text(encoding='utf-8')
+    app = (ROOT / 'ai_ui' / 'src' / 'shell' / 'PanelShell.tsx').read_text(encoding='utf-8')
     assert '{session.error ?' in app, 'a stream failure is printed above the transcript'
 
 

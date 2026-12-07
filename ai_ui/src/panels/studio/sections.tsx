@@ -7,13 +7,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2Icon, XIcon } from 'lucide-react'
 
-import { del, json, post } from './api'
-import { has, t } from './i18n'
-import type { Session } from './useAiSession'
-import type { Artifact } from './model'
-import type { StudioPreset } from './session-context'
+import { del, json, post } from '../../api'
+import { has, t } from '../../i18n'
+import type { Session } from '../../useAiSession'
+import type { Artifact } from '../../model'
 
-type Tab = 'skills' | 'memory' | 'python' | 'plugins' | 'artifacts'
+export type StudioSectionId = 'skills' | 'memory' | 'python' | 'plugins' | 'artifacts'
 
 type StudioSkill = {
   id: string
@@ -99,16 +98,15 @@ function toDraft(skill?: StudioSkill): Draft {
   }
 }
 
-export function Studio({
+export function StudioSection({
   session,
-  preset,
-  onClose,
+  section,
+  params,
 }: {
   session: Session
-  preset?: StudioPreset | null
-  onClose: () => void
+  section: StudioSectionId
+  params: Record<string, unknown>
 }) {
-  const [tab, setTab] = useState<Tab>(preset?.tab ?? 'skills')
   const [skills, setSkills] = useState<StudioSkill[]>([])
   const [memories, setMemories] = useState<Memory[]>([])
   const [memoryLimit, setMemoryLimit] = useState(0)
@@ -172,92 +170,50 @@ export function Studio({
   }, [session.activeId])
 
   useEffect(() => {
-    if (tab === 'skills') void loadSkills()
-    if (tab === 'memory') void loadMemories()
-    if (tab === 'plugins') void loadPlugins()
-    if (tab === 'python') void loadPython()
-    if (tab === 'artifacts') void loadArtifacts()
-  }, [tab, loadSkills, loadMemories, loadPlugins, loadPython, loadArtifacts])
-
-  const tabs: [Tab, string][] = [
-    ['skills', t('ai.tabSkills')],
-    ['memory', t('ai.tabMemory')],
-    ['python', t('ai.tabPython')],
-    ['plugins', t('ai.tabPlugins')],
-    ['artifacts', t('ai.tabArtifacts')],
-  ]
+    if (section === 'skills') void loadSkills()
+    if (section === 'memory') void loadMemories()
+    if (section === 'plugins') void loadPlugins()
+    if (section === 'python') void loadPython()
+    if (section === 'artifacts') void loadArtifacts()
+  }, [section, loadSkills, loadMemories, loadPlugins, loadPython, loadArtifacts])
 
   return (
     <div
-      data-slot="studio"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('ai.studioTitle')}
-      className="aui-fade-in fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
+      data-slot={`studio-${section}`}
+      className="flex h-full flex-col gap-2 overflow-y-auto p-3"
     >
-      <div className="border-border bg-card aui-enter flex max-h-[88vh] w-[min(94vw,760px)] flex-col rounded-lg border shadow-(--shadow)">
-        <div className="border-border flex shrink-0 items-center gap-2 border-b px-3 py-2">
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium">{t('ai.studioTitle')}</div>
-          </div>
-          <button
-            type="button"
-            className="hover:bg-foreground/[0.06] rounded-sm p-1"
-            aria-label={t('ai.close')}
-            onClick={onClose}
-          >
-            <XIcon className="size-4" />
+      {error ? (
+        <div className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 border-b px-1 pb-1.5 text-[11px]">
+          <span className="flex-1 whitespace-pre-wrap">{error}</span>
+          <button type="button" onClick={() => setError('')} aria-label={t('ai.close')}>
+            <XIcon className="size-3.5" />
           </button>
         </div>
-        <nav className="border-border flex shrink-0 gap-1 border-b px-2 py-1.5">
-          {tabs.map(([id, text]) => (
-            <button
-              key={id}
-              type="button"
-              className={
-                'rounded-sm px-2 py-1 text-[12px] ' +
-                (tab === id ? 'bg-foreground/[0.06] text-foreground' : 'text-muted-foreground hover:text-foreground')
-              }
-              aria-pressed={tab === id}
-              onClick={() => setTab(id)}
-            >
-              {text}
-            </button>
-          ))}
-        </nav>
-        {error ? (
-          <div className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 border-b px-3 py-1.5 text-[11px]">
-            <span className="flex-1 whitespace-pre-wrap">{error}</span>
-            <button type="button" onClick={() => setError('')} aria-label={t('ai.close')}>
-              <XIcon className="size-3.5" />
-            </button>
-          </div>
+      ) : null}
+      <div className="min-h-0 flex-1">
+        {section === 'skills' ? (
+          <SkillsTab
+            session={session}
+            skills={skills}
+            reload={loadSkills}
+            initial={params.skill as Record<string, unknown> | undefined}
+          />
         ) : null}
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          {tab === 'skills' ? (
-            <SkillsTab session={session} skills={skills} reload={loadSkills} initial={preset?.skill} />
-          ) : null}
-          {tab === 'memory' ? (
-            <MemoryTab
-              rows={memories}
-              limit={memoryLimit}
-              reload={loadMemories}
-              onError={setError}
-            />
-          ) : null}
-          {tab === 'python' ? (
-            <PythonTab status={python} scripts={scripts} reload={loadPython} onError={setError} />
-          ) : null}
-          {tab === 'plugins' ? (
-            <PluginsTab
-              rows={plugins}
-              reload={loadPlugins}
-              onError={setError}
-              initialManifest={preset?.manifest}
-            />
-          ) : null}
-          {tab === 'artifacts' ? <ArtifactsTab rows={artifacts} /> : null}
-        </div>
+        {section === 'memory' ? (
+          <MemoryTab rows={memories} limit={memoryLimit} reload={loadMemories} onError={setError} />
+        ) : null}
+        {section === 'python' ? (
+          <PythonTab status={python} scripts={scripts} reload={loadPython} onError={setError} />
+        ) : null}
+        {section === 'plugins' ? (
+          <PluginsTab
+            rows={plugins}
+            reload={loadPlugins}
+            onError={setError}
+            initialManifest={params.manifest ? String(params.manifest) : undefined}
+          />
+        ) : null}
+        {section === 'artifacts' ? <ArtifactsTab rows={artifacts} /> : null}
       </div>
     </div>
   )

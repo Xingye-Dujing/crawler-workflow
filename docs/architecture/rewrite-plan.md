@@ -109,7 +109,7 @@
 - [x] P13.1 服务端内核：`capabilities_kernel/panel.py` + `panel_host/*` + `api/panels.py`；
   插件账本搬到 `services/plugins/`；`operations.set_access_gate`（20 份现有面板声明已落地；
   4 个新面板的声明随各自批次）
-- [ ] P13.2 island 外壳：`ai_ui/src/shell` + `panels/*`，删 Studio 与 App 布尔量；
+- [x] P13.2 island 外壳：`ai_ui/src/shell` + `panels/*`，删 Studio 与 App 布尔量；
   `panels_v1` 开关（owner + remove_by），parity 绿后删旧 App
 - [ ] P13.3 classic 宿主：`static/js/panel-host.js`，删 `DOCKED_PANELS`/手写关闭循环；
   11 个底部面板注册；`harness_panels.mjs` 改目录驱动

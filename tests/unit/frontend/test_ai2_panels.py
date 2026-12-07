@@ -1,0 +1,57 @@
+"""The island's panel list is the boot map, and every declared renderer is a directory entry.
+
+Two facts are pinned here because a human will otherwise re-add a second list: the renderer id a
+manifest declares must exist as `panels/<id>/index.tsx`, and the shell — not `App.tsx` — is where
+the rail and the outlet read `boot.entries`.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from node_runner import run_node
+
+pytestmark = pytest.mark.unit
+
+ROOT = Path(__file__).resolve().parents[3]
+SRC = ROOT / 'ai_ui' / 'src'
+HARNESS = ROOT / 'tests' / 'frontend' / 'harness_ai2_boot.mjs'
+
+
+def test_every_island_panel_has_a_renderer_directory():
+    from capabilities_kernel import panel
+
+    wanted = {
+        manifest.placement('island').renderer
+        for manifest in panel.manifests()
+        if manifest.placement('island') is not None
+    }
+    directories = {path.parent.name for path in (SRC / 'panels').glob('*/index.tsx')}
+    assert directories == wanted
+
+
+def test_the_shell_is_the_only_panel_list():
+    shell = (SRC / 'shell' / 'PanelShell.tsx').read_text(encoding='utf-8')
+    assert 'boot.entries' in shell and '<PanelRail' in shell and '<PanelOutlet' in shell
+    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
+    for dead in ('sessionsOpen', 'settingsOpen', 'monitorsOpen', 'studioOpen', '<Studio'):
+        assert dead not in app, f'App.tsx still carries the old panel switch: {dead}'
+    assert not (SRC / 'Studio.tsx').exists(), 'the studio modal is replaced by panels'
+
+
+def test_the_registry_globs_the_panel_directories():
+    registry = (SRC / 'shell' / 'registry.ts').read_text(encoding='utf-8')
+    assert "import.meta.glob('../panels/*/index.tsx')" in registry
+    assert 'panelLoader' in registry
+
+
+@pytest.mark.skipif(shutil.which('node') is None, reason='node not installed')
+def test_the_boot_parser_refuses_a_malformed_map_by_name():
+    proc = run_node(str(HARNESS))
+    assert proc.returncode == 0, proc.stdout[-800:] + proc.stderr[-1200:]
+    result = json.loads(proc.stdout)
+    assert result['ok'] is True
+    assert result['checks'] >= 6

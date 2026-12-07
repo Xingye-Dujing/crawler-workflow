@@ -56,6 +56,15 @@ export function productPost<T = Json>(path: string, body?: unknown): Promise<T> 
   return request(path, { method: 'POST', body: JSON.stringify(body ?? {}) }) as Promise<T>
 }
 
+/** Any product JSON route (the panel map, the layout): one door, the same error envelope. */
+export async function productJson<T = Json>(path: string, init?: RequestInit): Promise<T> {
+  return (await request(path, init)) as T
+}
+
+export function productPatch<T = Json>(path: string, body: unknown): Promise<T> {
+  return productJson<T>(path, { method: 'PATCH', body: JSON.stringify(body) })
+}
+
 /** A conversation as one static page: the browser opens it, the server never scripts it. */
 export function exportPageUrl(conversationId: string): string {
   return `${AI_BASE}/conversations/${encodeURIComponent(conversationId)}/export?format=html`

@@ -49,7 +49,7 @@ check(globalThis.CixiAiPanel === panel, 'the page can reach the panel on window.
 for (const name of [
     'command',
     'askAbout',
-    'openStudio',
+    'openPanel',
     'mountArtifactGroup',
     'setProvider',
     'setModel',
@@ -62,18 +62,18 @@ for (const name of [
 const listened = [];
 const off = registerAiCommands((command) => listened.push(command));
 panel.askAbout({ prompt: 'p', dataset_id: 'd1' });
-panel.openStudio('python');
+panel.openPanel('python');
 panel.mountArtifactGroup('g1');
 panel.setProvider('ollama');
 panel.setModel('m1');
 panel.setSkills(['s1']);
 check(
     JSON.stringify(listened.map((row) => row.type)) ===
-        JSON.stringify(['ask', 'studio', 'mount-group', 'provider', 'model', 'skills']),
+        JSON.stringify(['ask', 'panel', 'mount-group', 'provider', 'model', 'skills']),
     'every entry point maps to its own command: ' + JSON.stringify(listened),
 );
 check(
-    listened[0].prompt === 'p' && listened[0].dataset_id === 'd1' && listened[1].tab === 'python',
+    listened[0].prompt === 'p' && listened[0].dataset_id === 'd1' && listened[1].id === 'python',
     'command payloads survive the door',
 );
 
@@ -81,7 +81,7 @@ runAiCommand({ type: 'open-conversation', id: 'c1', follow: true });
 check(listened[listened.length - 1].follow === true, 'the run-trace entry asks the bridge to follow');
 
 off();
-runAiCommand({ type: 'studio', tab: 'skills' });
+runAiCommand({ type: 'panel', id: 'skills' });
 check(listened.length === 7, 'an unregistered bus drops the command instead of queueing it');
 
 if (failures.length) {

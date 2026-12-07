@@ -13,14 +13,17 @@
   `panel_host/`（catalog/layout/dispatch/access/health/events/profiles）、`GET /api/panels` 与
   `POST /api/panels/<id>/call`、插件账本搬到 `services/plugins/`、`operations.set_access_gate`、
   `shell` i18n 域；测试 `tests/unit/panels/` + `tests/api/test_panels.py`。
+- **已落地（P13.2）**：`ai_ui/src/shell/`（boot 解析、store、rail、outlet、health）+
+  `panels/<id>/`（chat/sessions/settings/skills/plugins/memory/python/artifacts/monitors/workspace）；
+  删除 `Studio.tsx` 与 `App.tsx` 的面板布尔量；`CixiAiPanel.openStudio` 改为 `openPanel`；
+  boot 解析与“每个 island 渲染器都有目录”的门禁在 `tests/unit/frontend/test_ai2_panels.py`。
 - **范围**：AI 工作区 10 个面、经典页底部 11 个面、5 个新面板（viewer/artifacts/todos/knowledge/git）
   全部迁入同一份 `PanelManifest`；两个宿主（island / classic）共读 `GET /api/panels` 的 boot map；
   面板动作即操作，停用即撤下工具/技能/操作/上下文。
 - **已确认**（2026-12-07）：面板范围选 B（经典 11 个同批迁入，不保留两套架构）；知识库账户级 +
   项目标签；第三方面板 = 数据型 `schema` + 本地管理员 `client`（云端拒绝代码）；PDF 用原生
   iframe + `pypdf` 抽取；Git 默认项目根 → 工作目录 → 手动；旧面板结构与旧文档随批次删除。
-- **下一步**：P13.2 island 外壳（`ai_ui/src/shell` + `panels/*`，删 Studio/App 布尔量）→
-  P13.3 classic 宿主（`panel-host.js`，删 `DOCKED_PANELS`）→ P13.4 viewer/artifacts →
+- **下一步**：P13.3 classic 宿主（`panel-host.js`，删 `DOCKED_PANELS`）→ P13.4 viewer/artifacts →
   P13.5 todos → P13.6 knowledge → P13.7 git → P13.8 生态 → P13.9 收口。
 
 ## 1. 现状

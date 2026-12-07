@@ -173,18 +173,18 @@ const rendered = await applyArtifact({ kind: 'chart_spec', payload: { chart_type
 check(painted && painted.ok === true, 'the page painter receives the render result');
 check(rendered === catalogue['ai.chartRendered'], 'the card reports the render');
 
-/* 6. An editor artifact opens the studio with the payload; an unknown kind asks the assistant. */
-const presets = [];
+/* 6. An editor artifact opens the panel with the payload; an unknown kind asks the assistant. */
+const opened = [];
 let implemented = '';
 const host = {
-    openStudio: (preset) => presets.push(preset),
+    openPanel: (id, params) => opened.push({ id, params }),
     implement: async (text) => (implemented = text),
 };
 await applyArtifact({ kind: 'skill_draft', payload: { id: 'probe', prompt: 'p' } }, host);
-check(presets[0] && presets[0].tab === 'skills' && presets[0].skill.id === 'probe', 'skill_draft opens the editor');
+check(opened[0] && opened[0].id === 'skills' && opened[0].params.skill.id === 'probe', 'skill_draft opens the editor');
 await applyArtifact({ kind: 'plugin_manifest', payload: { id: 'p', version: '1.0.0' } }, host);
 check(
-    presets[1] && presets[1].tab === 'plugins' && presets[1].manifest.includes('"version"'),
+    opened[1] && opened[1].id === 'plugins' && opened[1].params.manifest.includes('"version"'),
     'plugin opens the installer',
 );
 await applyArtifact({ kind: 'report', payload: {}, title: 'R' }, host);
