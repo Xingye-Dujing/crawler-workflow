@@ -435,7 +435,12 @@ def create_blueprint(manager):
         from ai import dataset_access
         from runtime import processes
 
-        manager.workspace(account()).store.delete_conversation(conversation_id, account())
+        workspace = manager.workspace(account())
+        # A live turn is this process's, not a row: deleting the rows under it used to leave the
+        # model call running (and spending the account's key) with no conversation left to stop it.
+        workspace.stop(conversation_id)
+        workspace.store.delete_conversation(conversation_id, account())
+        workspace.forget(conversation_id)
         dataset_access.revoke(conversation_id)
         stopped = processes.stop_scope(conversation_id)
         return jsonify({'ok': True, 'stopped_processes': stopped})

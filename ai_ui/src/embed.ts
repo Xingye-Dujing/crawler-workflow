@@ -27,7 +27,12 @@ export type AiPanelHandle = {
 export function installAiPanel(): AiPanelHandle {
   const reveal = () => globalThis.dispatchEvent(new CustomEvent('cixi:ai-open'))
   const handle: AiPanelHandle = {
-    command: (command) => runAiCommand(command),
+    command: (command) => {
+      // `open-conversation` is a page entry point: its command docstring promises it opens the
+      // dock too. The other command shapes are composer presets and must not pop the panel open.
+      if (command.type === 'open-conversation') reveal()
+      runAiCommand(command)
+    },
     askAbout: (target) => {
       reveal()
       runAiCommand({

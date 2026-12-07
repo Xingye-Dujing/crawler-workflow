@@ -17,7 +17,11 @@ const check = (condition, message) => {
 };
 
 /* Node's global object has no DOM event target; the facade dispatches CustomEvents for open/close. */
-globalThis.dispatchEvent = () => true;
+const dispatched = [];
+globalThis.dispatchEvent = (event) => {
+    dispatched.push(event.type);
+    return true;
+};
 if (typeof globalThis.CustomEvent !== 'function') {
     globalThis.CustomEvent = class CustomEvent {
         constructor(type, init) {
@@ -80,16 +84,23 @@ check(
 runAiCommand({ type: 'open-conversation', id: 'c1', follow: true });
 check(listened[listened.length - 1].follow === true, 'the run-trace entry asks the bridge to follow');
 
+dispatched.length = 0;
+panel.command({ type: 'open-conversation', id: 'c2' });
+check(
+    dispatched.includes('cixi:ai-open'),
+    'an open-conversation command opens the dock: a closed panel never mounted the bridge that would replay it',
+);
+
 off();
 runAiCommand({ type: 'panel', id: 'skills' });
-check(listened.length === 7, 'the retired handler is not called after it unregistered');
+check(listened.length === 8, 'the retired handler is not called after it unregistered');
 const held = [];
 const off2 = registerAiCommands((command) => held.push(command));
 check(
     held.length === 1 && held[0].id === 'skills',
     'a command sent before the island mounted is handed to the next registration',
 );
-check(listened.length === 7, 'holding a command does not replay it to a stale handler');
+check(listened.length === 8, 'holding a command does not replay it to a stale handler');
 off2();
 for (let index = 0; index < 30; index += 1) runAiCommand({ type: 'panel', id: 'p' + index });
 const bounded = [];

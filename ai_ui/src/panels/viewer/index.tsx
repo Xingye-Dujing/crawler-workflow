@@ -146,6 +146,21 @@ export default function ViewerPanel({ params }: PanelProps) {
     )
   } else if (meta.kind === 'csv') {
     content = body ? <CsvTable text={body.text} /> : <p className="text-muted-foreground p-3 text-[12px]">{t('panel.viewer.loading')}</p>
+  } else if (!meta.viewable || meta.kind === 'file') {
+    // A kind the panel has no reader for (docx, xlsx, an archive) is not "still loading": say so
+    // and keep the download link, instead of a spinner that never ends.
+    content = (
+      <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-[12px]">
+        <p>{t('panel.viewer.unsupported')}</p>
+        <a
+          href={url}
+          download={meta.name}
+          className="border-border text-muted-foreground hover:text-foreground rounded-sm border px-2 py-0.5 text-[11px]"
+        >
+          {t('panel.viewer.download')}
+        </a>
+      </div>
+    )
   } else if (body) {
     content = (
       <pre className="whitespace-pre-wrap break-words p-3 font-mono text-[12px] leading-5">{body.text}</pre>

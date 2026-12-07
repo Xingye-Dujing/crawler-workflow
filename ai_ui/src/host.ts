@@ -71,6 +71,24 @@ function confirm(host: ArtifactHost, message = t('ai.confirmReplaceCanvas')): Pr
   })
 }
 
+/** A destructive action's yes/no, answered by the page's one dialog shell.
+ *
+ * The standalone `/ai2` preview has no host page and therefore no dialog; a delete there is
+ * declined rather than silently performed. The product page always lends `showDialog`.
+ */
+export async function confirmAction(message: string): Promise<boolean> {
+  const dialog = page().showDialog
+  if (!dialog) return false
+  const answer = await dialog({
+    message,
+    buttons: [
+      { label: t('dialog.cancel'), value: false },
+      { label: t('dialog.confirm'), value: true, primary: true },
+    ],
+  })
+  return answer === true
+}
+
 /** What the canvas holds right now, so the server can describe a replacement; null without a canvas. */
 export function canvasDraft(): Record<string, unknown> | null {
   const canvas = page().canvas

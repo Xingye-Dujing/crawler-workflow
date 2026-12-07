@@ -6128,12 +6128,62 @@ def test_the_dock_opens_closes_and_reopens_from_the_top_menu(driver, app_url):
         'opening the dock must be remembered'
     )
     _island_button(driver, 'ai.close')
-    assert _wait_js(driver, "!document.querySelector('[data-slot=ai-dock]')"), 'the dock did not close'
+    assert _wait_js(
+        driver,
+        "document.querySelector('[data-slot=ai-dock]')"
+        " && getComputedStyle(document.querySelector('[data-slot=ai-dock]')).display === 'none'",
+    ), 'the dock did not close'
     assert driver.execute_script("return JSON.parse(localStorage.getItem('crawler_ai_workspace')).open === false"), (
         'closing the dock must be remembered'
     )
     _open_island(driver)
+    assert _wait_js(
+        driver,
+        "getComputedStyle(document.querySelector('[data-slot=ai-dock]')).display !== 'none'",
+    ), 'reopening did not reveal the same mounted panel'
     assert driver.execute_script("return !document.querySelector('[data-slot=ai-dock]').hidden")
+
+
+def test_a_dataset_reference_can_be_dropped_on_the_island(driver, app_url):
+    """The listener used to attach to `.cixi-ai-root` at mount, before PanelShell had rendered it,
+    so a real dataset drag was silently ignored."""
+    _set_viewport(driver, 1366, 900)
+    _load_app(driver, app_url)
+    _island_prefs(driver)
+    _open_island(driver)
+    assert _wait_js(driver, "!!document.querySelector('.cixi-ai-root')")
+    driver.execute_script(
+        """
+        const root = document.querySelector('.cixi-ai-root');
+        const data = new DataTransfer();
+        data.setData('application/x-cixi-ref', JSON.stringify({
+            kind: 'dataset', id: 'ds_island_drop', label: 'ds_island_drop',
+        }));
+        root.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+        """
+    )
+    assert _wait_js(
+        driver,
+        "(document.querySelector('.cixi-ai-root') || {}).innerText.includes('ds_island_drop')",
+    ), 'the dropped dataset was not attached as a reference'
+
+
+def test_a_send_refused_before_it_leaves_keeps_the_draft(driver, app_url):
+    """No key is configured, so the send is refused before a message exists. The composer cleared
+    its draft at dispatch; the library only hands it back when `onNew` rejects with MessageNotSent."""
+    _set_viewport(driver, 1366, 900)
+    _load_app(driver, app_url)
+    _island_prefs(driver)
+    _open_island(driver)
+    textarea = driver.find_element('css selector', '.cixi-ai-root textarea')
+    textarea.send_keys('island draft probe')
+    textarea.send_keys('\ue007')
+    assert _wait_js(
+        driver,
+        "document.querySelector('.cixi-ai-root textarea')"
+        " && document.querySelector('.cixi-ai-root textarea').value === 'island draft probe'",
+    ), 'a refused send ate the draft instead of returning it'
+    assert driver.execute_script('return window.CixiAiPanel.isBusy()') is False
 
 
 def test_the_dock_is_resized_by_keyboard_and_the_width_survives_a_reload(driver, app_url):

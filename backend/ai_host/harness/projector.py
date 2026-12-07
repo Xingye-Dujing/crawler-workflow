@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import uuid
 
+from ai_host.harness.attachments import transcript_blocks
+
 #: Block kinds the transcript renderer knows. A plan is a block; a tool call is a block; raw events
 #: are not, and putting one in a message would render as an unknown card.
 _TEXT = 'text'
@@ -118,7 +120,10 @@ class Projector:
         )
         if record_user:
             blocks = [{'type': 'text', 'text': str(text or '')}]
-            blocks.extend(block for block in (attachments or []) if isinstance(block, dict))
+            # The transcript needs the file's name, never its extracted text or base64 image: the
+            # model received those above, and storing them made every conversation read ship them
+            # back to the browser (a 10 MB data URL in one message row).
+            blocks.extend(transcript_blocks(attachments))
             self.store.append_message(conversation, self.turn_id, 'user', blocks)
         self.store.set_turn_state(self.turn_id, 'streaming')
         return self.turn_id

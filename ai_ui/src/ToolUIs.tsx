@@ -11,7 +11,7 @@ import { ThinkingIndicator } from '@/components/assistant-ui/elements/thinking-i
 import { ArtifactPreview } from './ArtifactPreview'
 import { UiBlockView, type UiBlockNode } from '@/components/UiBlock'
 import { applyArtifact, lastApplySeq, undoArtifact } from './host'
-import type { Artifact } from './model'
+import { approvalDecision, type Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
 import { useSession } from './session-context'
 import { callPanel } from './shell/actions'
@@ -180,7 +180,13 @@ export const ApprovalToolUI: ToolCallMessagePartComponent = ({ args, approval, r
     label,
     value: typeof value === 'string' ? value : JSON.stringify(value),
   }))
-  const state = approval?.approved === false ? 'denied' : result !== undefined ? 'done' : 'request'
+  const decision = approvalDecision(result)
+  const state =
+    approval?.approved === false || decision === false
+      ? 'denied'
+      : result !== undefined
+        ? 'done'
+        : 'request'
   const respond = async (approved: boolean) => {
     if (busy) return
     setBusy(true)

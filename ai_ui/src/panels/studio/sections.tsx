@@ -179,6 +179,9 @@ export function StudioSection({
       <div className="min-h-0 flex-1">
         {section === 'skills' ? (
           <SkillsTab
+            // A second artifact opened from chat must replace the editor, not leave the first
+            // draft in local state: the panel stays mounted, so the payload is the key.
+            key={params.skill ? JSON.stringify(params.skill) : 'skills'}
             session={session}
             skills={skills}
             reload={loadSkills}
@@ -193,6 +196,7 @@ export function StudioSection({
         ) : null}
         {section === 'plugins' ? (
           <PluginsTab
+            key={params.manifest ? String(params.manifest) : 'plugins'}
             rows={plugins}
             reload={loadPlugins}
             onError={setError}

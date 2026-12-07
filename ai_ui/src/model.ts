@@ -58,14 +58,11 @@ export type Item =
       kind: 'assistant'
       id: string
       turnId: string
-      messageId: string
       blocks: Block[]
       status: 'running' | 'paused' | 'done' | 'error' | 'interrupted'
       error?: string
       usage?: Record<string, number>
       contextWindow?: number
-      model?: string
-      skills?: string[]
       stopReason?: string
       startedAt: number
       settledAt?: number
@@ -138,7 +135,6 @@ export function assistantItem(id: string, turnId = ''): Extract<Item, { kind: 'a
     kind: 'assistant',
     id,
     turnId,
-    messageId: '',
     blocks: [],
     status: 'running',
     startedAt: Date.now(),
@@ -150,23 +146,12 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
   const type = String(event.type || '')
   // A draft names work that is still being written; anything else is that work arriving (or the
   // model moving on), so the draft stops being the truth at the next event.
-  if (type !== 'tool_draft' && type !== 'meta' && type !== 'usage') item.draft = undefined
+  if (type !== 'tool_draft' && type !== 'usage') item.draft = undefined
   if (type === 'tool_draft') {
     const tool = String(event.tool || '')
     if (!tool) return
     const kind = String(event.kind || '')
     item.draft = { tool, ...(kind ? { kind } : {}) }
-    return
-  }
-  if (type === 'meta') {
-    item.turnId = String(event.turn_id || item.turnId || '')
-    item.messageId = String(event.message_id || item.messageId || '')
-    item.model = [event.provider, event.model].filter(Boolean).join(' / ') || item.model
-    const skills = event.skills ?? (event.skill ? [event.skill] : [])
-    if (Array.isArray(skills)) {
-      item.skills = skills.map((row) => String((row as { id?: string })?.id ?? row)).filter(Boolean)
-    }
-    item.status = 'running'
     return
   }
   if (type === 'text') {
@@ -259,7 +244,6 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
     block.pending = true
     block.pendingId = callId
     block.status = 'running'
-    item.messageId = String(event.message_id || item.messageId || '')
     item.status = 'paused'
     return
   }
@@ -362,7 +346,6 @@ export function fromStored(messages: StoredMessage[]): Item[] {
     let turn = turns.get(turnId)
     if (!turn) {
       turn = assistantItem(String(message.id), turnId)
-      turn.messageId = String(message.id)
       const started = Date.parse(String(message.created_at || ''))
       if (Number.isFinite(started)) turn.startedAt = started
       turns.set(turnId, turn)
@@ -480,6 +463,28 @@ export function fromStored(messages: StoredMessage[]): Item[] {
 function isDenyOption(value: string): boolean {
   const text = value.trim().toLowerCase()
   return ['reject', 'deny', 'denied', 'no', '拒绝', '不允许'].includes(text)
+}
+
+/** What an answered approval decided, from the live payload or the stored tool result.
+ *
+ * The live block stores `{approved: boolean}`; the transcript stores the tool's own JSON string
+ * (`{"approved": false}`). Once the card is answered the `approval` part is gone, so this is the
+ * only fact left — without it a denial rendered as a green "Finished".
+ */
+export function approvalDecision(result: unknown): boolean | undefined {
+  let value = result
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return undefined
+    }
+  }
+  if (value && typeof value === 'object' && 'approved' in value) {
+    const approved = (value as { approved?: unknown }).approved
+    return typeof approved === 'boolean' ? approved : undefined
+  }
+  return undefined
 }
 
 function approvalFor(  block: Extract<Block, { type: 'tool' }>,

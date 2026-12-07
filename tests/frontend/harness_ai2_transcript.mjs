@@ -30,7 +30,7 @@ const built = await esbuild.build({
     logLevel: 'silent',
 });
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64');
-const { fromStored, assistantItem, applyEvent } = await import(moduleUrl);
+const { fromStored, assistantItem, applyEvent, approvalDecision } = await import(moduleUrl);
 
 /* 1. A live turn: tool_start then the question event is one block that remembers both ids. */
 const live = assistantItem('a-live');
@@ -195,6 +195,14 @@ applyEvent(drafting, {
 });
 check(drafting.draft === undefined, 'the started tool clears its draft');
 check(drafting.blocks.length === 1, 'the started tool is the one block');
+
+/* 8. An answered approval keeps its decision: the live payload and the stored tool result are the
+   only facts left once the card's `approval` is gone, and a denial must not render as finished. */
+check(approvalDecision({ approved: false }) === false, 'a live denial is a denial');
+check(approvalDecision('{"approved": false}') === false, 'a stored denial string is a denial');
+check(approvalDecision({ approved: true }) === true, 'a live approval is an approval');
+check(approvalDecision(undefined) === undefined, 'an unanswered card has no decision');
+check(approvalDecision('not json') === undefined, 'a malformed result is not guessed');
 
 if (failures.length) {
     console.error(JSON.stringify({ ok: false, failures }, null, 2));

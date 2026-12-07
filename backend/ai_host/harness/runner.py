@@ -17,6 +17,7 @@ import re
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
+from ai_host.harness.attachments import message_parts
 from ai_host.harness.guidance import bind as bind_guidance
 from ai_host.harness.guidance import reset as reset_guidance
 from ai_host.harness.tools import bind_context, reset_context
@@ -163,7 +164,7 @@ class HarnessRunner:
             if body:
                 content = f'本轮已锁定技能（必须遵守）：\n\n{body}\n\n---\n\n{content}'
         if attachments:
-            content = [{'type': 'text', 'text': content}] + list(attachments)
+            content = [{'type': 'text', 'text': content}] + message_parts(attachments)
         return self._run({'messages': [{'role': 'user', 'content': content}]})
 
     def resume(self, payload):

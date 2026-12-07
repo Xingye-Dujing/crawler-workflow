@@ -27,4 +27,4 @@ def test_a_question_is_one_card_and_its_answer_survives_a_reload():
     assert proc.returncode == 0, proc.stdout[-800:] + proc.stderr[-1200:]
     result = json.loads(proc.stdout)
     assert result['ok'] is True
-    assert result['checks'] >= 11
+    assert result['checks'] >= 16

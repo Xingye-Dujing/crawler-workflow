@@ -48,6 +48,9 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
   const [full, setFull] = useState(() => Boolean(loadPrefs().full))
   const [pinned, setPinned] = useState(() => Boolean(loadPrefs().pinned))
   const [open, setOpen] = useState(() => (standalone ? true : Boolean(loadPrefs().open)))
+  //: Once opened, the island stays mounted while closed: closing it must put it away, not throw
+  //: away the draft, the queue and the reattached stream.
+  const [mounted, setMounted] = useState(() => standalone || Boolean(loadPrefs().open))
   const widthRef = useRef(width)
   widthRef.current = width
   const openRef = useRef(open)
@@ -55,6 +58,7 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
   const dockRef = useRef<HTMLElement | null>(null)
 
   const show = useCallback(() => {
+    setMounted(true)
     setOpen(true)
     if (!standalone) savePrefs({ open: true })
   }, [standalone])
@@ -80,11 +84,37 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && full) toggleFull()
+      if (event.key !== 'Escape' || !full || !open) return
+      // Escape belongs to the topmost layer: a dialog, a library popup or the command palette
+      // closes itself, and must not also drop the dock out of full screen. A closed library portal
+      // can still be in the document, so "open" means it has a box and is not hidden.
+      if (event.defaultPrevented) return
+      const openLayer = (selector: string) =>
+        Array.from(document.querySelectorAll<HTMLElement>(selector)).some((element) => {
+          const style = getComputedStyle(element)
+          return style.display !== 'none' && style.visibility !== 'hidden' && element.getClientRects().length > 0
+        })
+      const target = event.target
+      if (
+        target instanceof Element &&
+        target.closest(
+          '[data-slot="dialog-content"], [data-radix-popper-content-wrapper], [data-base-ui-portal], [data-slot="ai-command-palette"]',
+        )
+      ) {
+        return
+      }
+      if (
+        openLayer(
+          '[data-slot="dialog-content"], [data-radix-popper-content-wrapper], [data-base-ui-portal], [data-slot="ai-command-palette"]',
+        )
+      ) {
+        return
+      }
+      toggleFull()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [full, toggleFull])
+  }, [full, open, toggleFull])
 
   /* The page's launcher and entry points open/close the dock; a command that needs the panel first
      reveals it. Outside a press gives the page back, exactly as the classic dock did. */
@@ -179,12 +209,16 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
 
   return (
     <ShellContext.Provider value={shell}>
-      {open ? (
+      {mounted ? (
         <aside
           ref={dockRef}
           data-slot="ai-dock"
+          aria-hidden={open ? undefined : true}
           className={'cixi-ai-dock' + (full ? ' full' : '')}
-          style={full ? undefined : { width: `${width}px` }}
+          style={{
+            ...(full ? {} : { width: `${width}px` }),
+            ...(open ? {} : { display: 'none' }),
+          }}
           aria-label={t('ai.title')}
         >
           <div
@@ -202,7 +236,8 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
           />
           <div className="cixi-ai-dock-body">{children}</div>
         </aside>
-      ) : standalone ? (
+      ) : null}
+      {standalone && !open ? (
         <button type="button" data-slot="ai-dock-launcher" className="cixi-ai-launcher" onClick={show}>
           {t('ai.title')}
         </button>

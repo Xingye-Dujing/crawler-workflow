@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   AssistantRuntimeProvider,
   AuiConfig,
+  MessageNotSentError,
   Tools,
   defineToolkit,
   useExternalStoreRuntime,
@@ -12,6 +13,7 @@ import {
 
 import { t } from './i18n'
 import { del, json } from './api'
+import { confirmAction } from './host'
 import { toThreadMessage, type Conversation } from './model'
 import { useAiSession } from './useAiSession'
 import { attachmentAdapter } from './attachments'
@@ -79,6 +81,9 @@ export default function App() {
         id: row.id,
         remoteId: row.id,
         title: row.title || t('ai.noConversation'),
+        // The thread list buckets by last activity (Today/Yesterday/Earlier); without the date
+        // every row fell into one flat list and the grouping code was unreachable.
+        lastMessageAt: row.updated_at ? new Date(row.updated_at) : undefined,
       })),
       onSwitchToThread: (id: string) => {
         openPanel('chat')
@@ -103,6 +108,8 @@ export default function App() {
         await session.refreshConversations()
       },
       onDelete: async (id: string) => {
+        // Deleting is irreversible; the page's one dialog shell answers, not a guessed confirm.
+        if (!(await confirmAction(t('ai.confirmDeleteConversation')))) return
         try {
           await del(`/conversations/${encodeURIComponent(id)}`)
         } catch (failure) {
@@ -137,6 +144,9 @@ export default function App() {
     convertMessage: (message) => message,
     isRunning: session.running,
     isLoading: session.loading,
+    // A conversation that is still loading has not painted its transcript; a send would be
+    // appended to the old items and then erased by the arriving snapshot. The composer waits.
+    isSendDisabled: session.loading,
     hasEarlier: session.hasEarlier,
     onLoadEarlier: session.loadEarlier,
     onNew: async (message: AppendMessage) => {
@@ -144,7 +154,10 @@ export default function App() {
         id: attachment.id,
         name: attachment.name,
       }))
-      await session.send(textOf(message), files)
+      const sent = await session.send(textOf(message), files)
+      // The library cleared the draft at dispatch; a pre-flight refusal must hand it back so a
+      // missing key or a waiting question card cannot eat what the reader just typed.
+      if (!sent) throw new MessageNotSentError()
     },
     onCancel: async () => {
       await session.stop()
@@ -164,15 +177,20 @@ export default function App() {
   })
 
   useEffect(() => {
-    const root = document.querySelector<HTMLElement>('.cixi-ai-root')
-    if (!root) return
+    // The tip must be droppable even on the first open: at that moment PanelShell is still on its
+    // loading state and `.cixi-ai-root` does not exist yet. Listen on the document and decide per
+    // event, so the listener outlives every panel re-render.
+    const inside = (target: EventTarget | null) =>
+      target instanceof Element && Boolean(target.closest('.cixi-ai-root'))
     const over = (event: DragEvent) => {
+      if (!inside(event.target)) return
       if (event.dataTransfer?.types.includes('application/x-cixi-ref')) {
         event.preventDefault()
         event.dataTransfer.dropEffect = 'copy'
       }
     }
     const drop = (event: DragEvent) => {
+      if (!inside(event.target)) return
       const raw = event.dataTransfer?.getData('application/x-cixi-ref')
       if (!raw) return
       event.preventDefault()
@@ -185,11 +203,11 @@ export default function App() {
         // a drag that is not our reference shape is ignored, not an error
       }
     }
-    root.addEventListener('dragover', over)
-    root.addEventListener('drop', drop)
+    document.addEventListener('dragover', over, true)
+    document.addEventListener('drop', drop, true)
     return () => {
-      root.removeEventListener('dragover', over)
-      root.removeEventListener('drop', drop)
+      document.removeEventListener('dragover', over, true)
+      document.removeEventListener('drop', drop, true)
     }
   }, [session.addReference])
 

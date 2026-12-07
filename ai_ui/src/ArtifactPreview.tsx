@@ -30,6 +30,8 @@ export function ArtifactPreview({
   onPreview?: (summary: string) => void
 }) {
   const [preview, setPreview] = useState<Preview | null>(null)
+  const [near, setNear] = useState(false)
+  const boxRef = useRef<HTMLDivElement>(null)
   const answered = useRef(onPreview)
   answered.current = onPreview
   // The server publishes which kinds it can describe; the panel keeps no list of its own.
@@ -38,8 +40,28 @@ export function ArtifactPreview({
   // The payload object is rebuilt on every render; its serialised form is what decides a reload.
   const signature = JSON.stringify(payload)
 
+  // A long transcript mounts every artifact card at once. Each preview serialises the canvas and
+  // posts it, so an off-screen card waits until it is near the viewport before asking.
   useEffect(() => {
-    if (!previewable) return undefined
+    const element = boxRef.current
+    if (!element || typeof IntersectionObserver === 'undefined') {
+      setNear(true)
+      return undefined
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        setNear(true)
+        observer.disconnect()
+      },
+      { rootMargin: '200px' },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!previewable || !near) return undefined
     let live = true
     setPreview(null)
     previewArtifact(kind, JSON.parse(signature) as Record<string, unknown>, canvasDraft())
@@ -55,9 +77,11 @@ export function ArtifactPreview({
     return () => {
       live = false
     }
-  }, [kind, previewable, signature])
+  }, [kind, previewable, signature, near])
 
-  if (!preview) return null
+  if (!preview) {
+    return <div ref={boxRef} aria-hidden className="h-0" />
+  }
   return (
     <div
       data-slot="artifact-preview"

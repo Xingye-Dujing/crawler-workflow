@@ -32,6 +32,10 @@ function firstActive(boot: BootMap): string {
   return wanted ? wanted.id : 'chat'
 }
 
+/** A panel opened while the boot map is still in flight. The map's stored `active` is older than
+ *  this choice and must not paint over it when the answer arrives. */
+let picked = ''
+
 export const usePanelStore = create<ShellState>((set, get) => ({
   boot: null,
   active: 'chat',
@@ -43,7 +47,10 @@ export const usePanelStore = create<ShellState>((set, get) => ({
     set({ loading: true, error: '' })
     try {
       const boot = await loadBoot('island')
-      set({ boot, active: firstActive(boot), loading: false })
+      const chosen = picked
+      picked = ''
+      const keep = chosen && boot.entries.some((item) => item.id === chosen && item.enabled)
+      set({ boot, active: keep ? chosen : firstActive(boot), loading: false })
     } catch (failure) {
       set({ loading: false, error: (failure as Error).message })
     }
@@ -66,6 +73,7 @@ export const usePanelStore = create<ShellState>((set, get) => ({
       const target = current.boot.entries.find((item) => item.id === id)
       if (!target) return
     }
+    picked = id
     set({ active: id, params, side: id === 'chat' ? current.side : null })
     void productPatch('/api/panels/layout', { active: id }).catch(() => undefined)
   },

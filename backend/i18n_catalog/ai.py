@@ -116,6 +116,7 @@ ZH = {
     'ai.turnPaused': '这一轮在等你回答上面的问题；回答完再发送新消息。',
     'ai.answerStale': '这个问题已经回答过了，或这一轮已经结束。',
     'ai.answerUnsupported': '这张卡片同时带着多个待批动作，当前面板无法一次性回答。',
+    'ai.confirmDeleteConversation': '删除这个会话？对话记录会被永久删除，无法恢复。',
     'conversation.unknown': '这个会话已经不存在了（可能已在另一个窗口删除）。',
     'turn.unknown': '找不到这一轮对话。',
     'skill.unknown': '找不到这个技能。',
@@ -399,6 +400,9 @@ EN = {
     'ai.turnPaused': 'This turn is waiting for your answer above; answer it before sending another message.',
     'ai.answerStale': 'This question was already answered, or the turn has ended.',
     'ai.answerUnsupported': 'This card carries several decisions at once, and the panel cannot answer them together.',
+    'ai.confirmDeleteConversation': (
+        'Delete this conversation? Its transcript is removed permanently and cannot be restored.'
+    ),
     'conversation.unknown': 'That conversation no longer exists (it may have been deleted in another window).',
     'turn.unknown': 'That turn no longer exists.',
     'skill.unknown': 'That skill no longer exists.',

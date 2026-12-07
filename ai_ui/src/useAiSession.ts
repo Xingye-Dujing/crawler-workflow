@@ -171,8 +171,12 @@ export function useAiSession() {
   const runningRef = useRef(false)
   const pendingRef = useRef<PendingDecision[]>([])
   const bootstrapRef = useRef<Bootstrap | null>(null)
+  const configRef = useRef(config)
   const abortRef = useRef<AbortController | null>(null)
   const loadedRef = useRef(false)
+  //: A composer choice (or a reopened conversation) made before /bootstrap answered must survive
+  //: that answer; the stored preferences are only the starting point, not an override.
+  const configTouched = useRef(false)
   //: The oldest row the reader holds, and the guard that keeps two scroll events from racing.
   const earliestSeq = useRef(0)
   const loadingEarlierRef = useRef(false)
@@ -182,6 +186,7 @@ export function useAiSession() {
   runningRef.current = running
   pendingRef.current = pending
   bootstrapRef.current = bootstrap
+  configRef.current = config
 
   /** Drop this page's stream. The turn itself belongs to the server and keeps running.
    *
@@ -205,7 +210,9 @@ export function useAiSession() {
     savePrefs({ conversation: '' })
     setItems([])
     setReferences([])
+    setQuote('')
     setPending([])
+    setQueueHold(false)
     setError('')
     setHasEarlier(false)
     earliestSeq.current = 0
@@ -347,24 +354,6 @@ export function useAiSession() {
 
   const applyStream = useCallback(
     (id: string) => (event: WireEvent) => {
-      if (event.type === 'conversation') {
-        const next = String(event.conversation_id || '')
-        if (next) {
-          setActiveId(next)
-          activeRef.current = next
-          savePrefs({ conversation: next })
-          setConversations((previous) =>
-            previous.some((row) => row.id === next) ? previous : [{ id: next, title: '' }, ...previous],
-          )
-        }
-      }
-      if (event.type === 'title') {
-        const title = String(event.title || '')
-        setConversations((previous) =>
-          previous.map((row) => (row.id === activeRef.current ? { ...row, title } : row)),
-        )
-        return
-      }
       patchAssistant(id, (item) => applyEvent(item, event))
       if (event.type === 'question') {
         const callId = String(event.call_id || event.question_id || '')
@@ -416,10 +405,14 @@ export function useAiSession() {
       } catch (failure) {
         if ((failure as Error).name === 'AbortError') return 'aborted'
         patchAssistant(id, (item) => {
-          cutStream(item)
+          // A failed stream is an ERROR with its reason, not an anonymous interruption: the panel
+          // used to cut the stream first and then test for a `running` status that no longer existed.
           if (item.status === 'running') {
             item.status = 'error'
             item.error = (failure as Error).message
+            item.settledAt = Date.now()
+          } else {
+            cutStream(item)
           }
         })
         setError((failure as Error).message)
@@ -441,6 +434,8 @@ export function useAiSession() {
       stopStream()
       setError('')
       setReferences([])
+      setQuote('')
+      setQueueHold(false)
       setPending([])
       setOtherPending((previous) => previous.filter((row) => row.conversation_id !== id))
       setActiveId(id)
@@ -474,6 +469,7 @@ export function useAiSession() {
           provider: storedRuntime ? '' : storedProvider || previous.provider || loadPrefs().provider,
           model: storedRuntime ? conversation.model || '' : conversation.model || previous.model,
         }))
+        configTouched.current = true
         setConversations((previous) => {
           const rest = previous.filter((row) => row.id !== id)
           return [conversation, ...rest]
@@ -548,6 +544,9 @@ export function useAiSession() {
         } catch {
           // an artifact list that cannot be read leaves the proposal card's payload copy usable
         }
+        // The artifact fetch is a second round trip: a switch made during it must not be painted
+        // over with this conversation's older transcript.
+        if (activeRef.current !== id) return
         setItems(stored)
         const active = payload.active_turn?.id ? String(payload.active_turn.id) : ''
         if (active) {
@@ -655,6 +654,8 @@ export function useAiSession() {
       stopStream()
       setError('')
       setReferences([])
+      setQuote('')
+      setQueueHold(false)
       setPending([])
       setOtherPending((previous) => previous.filter((row) => row.conversation_id !== id))
       setActiveId(id)
@@ -665,6 +666,9 @@ export function useAiSession() {
       try {
         while (Date.now() < deadline && activeRef.current === id) {
           const payload = await json<ConversationPayload>(`/conversations/${encodeURIComponent(id)}`)
+          // The reader may have switched while this fetch was in flight; painting now would
+          // overwrite the transcript they are actually looking at.
+          if (activeRef.current !== id) return
           const messages = payload.messages || []
           setItems(fromStored(messages))
           if (payload.conversation) {
@@ -715,13 +719,13 @@ export function useAiSession() {
         }
         setBootstrap(payload)
         setConversations(payload.conversations || [])
-        setConfig((previous) => ({ ...previous, provider, model }))
+        if (!configTouched.current) setConfig((previous) => ({ ...previous, provider, model }))
         // A provider's own list (a local daemon, or a gateway that publishes one) arrives AFTER
         // the first paint: awaiting it here made the panel wait seconds before drawing.
         for (const row of providers) {
           if (row.local_only || row.public_models) void loadModels(row.id)
         }
-        if (prefs.conversation) await openConversation(prefs.conversation)
+        if (prefs.conversation && !activeRef.current) await openConversation(prefs.conversation)
       } catch (failure) {
         setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
       } finally {
@@ -812,6 +816,27 @@ export function useAiSession() {
     [bootstrap, config, ensureConversation, patchAssistant, pending, quote, references, startStream],
   )
 
+  /** The key and provider the server will actually resume or retry with.
+   *
+   * The composer's picker names the NEXT turn's brain; `/answer` and `/retry` read the conversation
+   * or the last turn instead. Sending the picker's key after a mid-turn switch handed provider A
+   * the key of provider B, which the server accepted (it only checks non-empty) and A rejected 401.
+   */
+  const storedProviderKey = useCallback(
+    (conversationId: string) => {
+      const row = conversations.find((item) => item.id === conversationId)
+      if (row?.runtime) return { provider: '', key: '', requires: false }
+      const providerId = String(row?.provider || config.provider || '')
+      const provider = bootstrap?.providers?.find((item) => item.id === providerId)
+      return {
+        provider: providerId,
+        key: loadPrefs().keys[providerId] || '',
+        requires: Boolean(provider?.requires_key),
+      }
+    },
+    [bootstrap, config.provider, conversations],
+  )
+
   const answer = useCallback(
     async (payload: {
       callId: string
@@ -821,9 +846,8 @@ export function useAiSession() {
     }) => {
       const conversation = activeRef.current
       if (!conversation) return
-      const prefs = loadPrefs()
-      const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
-      if (provider?.requires_key && !prefs.keys[config.provider]) {
+      const stored = storedProviderKey(conversation)
+      if (stored.requires && !stored.key) {
         setError(t('ai.keyMissing'))
         return
       }
@@ -870,7 +894,7 @@ export function useAiSession() {
           answers,
           // The card's answer resumes the turn, which calls the provider again; the key stays in the
           // browser per request, so a body without it made the provider answer 401 under the stream.
-          api_key: prefs.keys[config.provider] || '',
+          api_key: stored.key,
         },
         owner,
       )
@@ -894,7 +918,7 @@ export function useAiSession() {
         })
       }
     },
-    [bootstrap, config, patchAssistant, startStream],
+    [bootstrap, patchAssistant, startStream, storedProviderKey],
   )
 
   function findOwner(callId: string): string {
@@ -1005,13 +1029,14 @@ export function useAiSession() {
 
   const retry = useCallback(async () => {
     if (!activeRef.current) return
-    const prefs = loadPrefs()
-    const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
-    if (config.localOnly && provider && !provider.local_only) {
+    const stored = storedProviderKey(activeRef.current)
+    const provider = bootstrap?.providers?.find((row) => row.id === stored.provider)
+    // The preference, not a stale render's copy: retry is rebuilt only when the provider changes.
+    if (loadPrefs().localOnly && provider && !provider.local_only) {
       setError(t('ai.localOnlyBlocked'))
       return
     }
-    if (provider?.requires_key && !prefs.keys[config.provider]) {
+    if (stored.requires && !stored.key) {
       setError(t('ai.keyMissing'))
       return
     }
@@ -1019,12 +1044,13 @@ export function useAiSession() {
     setItems((previous) => [...previous, reply])
     await startStream(
       '/retry',
-      { conversation_id: activeRef.current, api_key: prefs.keys[config.provider] || '' },
+      { conversation_id: activeRef.current, api_key: stored.key },
       reply.id,
     )
-  }, [bootstrap, config.provider, startStream])
+  }, [bootstrap, startStream, storedProviderKey])
 
   const updateConfig = useCallback((patch: Partial<ComposerConfig>) => {
+    configTouched.current = true
     setConfig((previous) => {
       const next = { ...previous, ...patch }
       const prefs = loadPrefs()
@@ -1043,20 +1069,27 @@ export function useAiSession() {
   }, [])
 
   /** Plan mode is a conversation setting: it survives a reload and applies to answer/retry too. */
-  const setMode = useCallback(async (mode: 'build' | 'plan') => {
-    setConfig((previous) => ({ ...previous, mode }))
-    if (!activeRef.current) return true
-    try {
-      await json(`/conversations/${encodeURIComponent(activeRef.current)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ mode }),
-      })
-      return true
-    } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
-      return false
-    }
-  }, [])
+  const setMode = useCallback(
+    async (mode: 'build' | 'plan') => {
+      const previousMode = configRef.current.mode
+      setConfig((previous) => ({ ...previous, mode }))
+      if (!activeRef.current) return true
+      try {
+        await json(`/conversations/${encodeURIComponent(activeRef.current)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ mode }),
+        })
+        return true
+      } catch (failure) {
+        // The switch is a conversation fact, not a local preference: a failed write must not
+        // leave the panel claiming a mode the server never accepted.
+        setConfig((previous) => ({ ...previous, mode: previousMode }))
+        setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
+        return false
+      }
+    },
+    [],
+  )
 
   const saveProviderKey = useCallback((provider: string, key: string) => {
     setKey(provider, key)

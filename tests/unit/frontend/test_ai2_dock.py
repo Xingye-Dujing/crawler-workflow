@@ -45,6 +45,18 @@ def test_the_classic_select_popup_is_not_a_dismissal():
     assert "querySelector('.cselect-menu.open')" in dock, 'an open picker must own the next outside press'
 
 
+def test_a_closed_dock_keeps_the_session_alive_and_escape_belongs_to_the_top_layer():
+    """Closing the island used to unmount it: the draft, the queue and the reattached stream went
+    with it. It now stays mounted and hidden. Escape closes one layer, so an open dialog or the
+    command palette must not also drop the dock out of full screen."""
+    dock = (SRC / 'DockFrame.tsx').read_text(encoding='utf-8')
+    assert 'setMounted' in dock and "display: 'none'" in dock
+    assert 'standalone && !open' in dock, 'the standalone preview keeps its launcher'
+    assert 'if (event.defaultPrevented) return' in dock
+    assert "event.key !== 'Escape' || !full || !open" in dock
+    assert '[data-slot="ai-command-palette"]' in dock and '[data-slot="dialog-content"]' in dock
+
+
 def test_archived_conversations_have_a_management_surface():
     """Archiving takes a chat out of the sidebar; without a panel of its own it could never be
     seen, restored or deleted again."""

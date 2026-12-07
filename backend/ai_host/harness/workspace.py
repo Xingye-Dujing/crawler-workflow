@@ -435,3 +435,8 @@ class HarnessWorkspace(WorkspaceReads):
             return False
         runner.stop()
         return True
+
+    def forget(self, conversation_id) -> None:
+        """Drop the in-process turn bookkeeping for a conversation that no longer exists."""
+        with _ACTIVE_LOCK:
+            _ACTIVE.pop(str(conversation_id or ''), None)

@@ -13,7 +13,10 @@ export function CommandBridge() {
   const session = useSession()
   const open = usePanelStore((state) => state.open)
 
-  useEffect(() => setAiBusy(session.running), [session.running])
+  useEffect(() => {
+    setAiBusy(session.running)
+    return () => setAiBusy(false)
+  }, [session.running])
 
   useEffect(
     () =>

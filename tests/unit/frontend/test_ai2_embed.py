@@ -29,4 +29,4 @@ def test_the_panel_facade_maps_entry_points_to_commands():
     assert proc.returncode == 0, proc.stdout[-800:] + proc.stderr[-1200:]
     result = json.loads(proc.stdout)
     assert result['ok'] is True
-    assert result['checks'] >= 12
+    assert result['checks'] >= 18

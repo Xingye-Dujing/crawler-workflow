@@ -57,6 +57,54 @@ def test_the_decision_tray_sits_above_the_composer_and_answers_by_key():
     )
 
 
+def test_a_failed_stream_is_an_error_with_its_reason():
+    """`cutStream` flips running to interrupted, so testing the status *after* it made the error
+    branch dead: a dropped connection read as a generic interruption with no reason on the bubble."""
+    session = (SRC / 'useAiSession.ts').read_text(encoding='utf-8')
+    start = session.index("if ((failure as Error).name === 'AbortError')")
+    catch = session[start : start + 700]
+    assert catch.index("item.status = 'error'") < catch.index('cutStream(item)'), (
+        'the failure sets its own status and message before any generic cut'
+    )
+    assert 'item.error = (failure as Error).message' in catch
+
+
+def test_a_traced_conversation_survives_the_boot_loader_and_a_switch():
+    """A run trace opened while the panel was closed is replayed as a command; `/bootstrap` may
+    answer afterwards and used to reopen the last stored conversation over it. The follow loop also
+    painted a stale response after the reader switched away."""
+    session = (SRC / 'useAiSession.ts').read_text(encoding='utf-8')
+    assert 'prefs.conversation && !activeRef.current' in session, 'the boot loader must not override a choice'
+    follow = session[session.index('const followConversation = useCallback') : session.index('const mountGroup')]
+    assert 'if (activeRef.current !== id) return' in follow, 'a followed trace must not paint over another chat'
+    assert "setQuote('')" in follow and 'setQueueHold(false)' in follow
+    embed = (SRC / 'embed.ts').read_text(encoding='utf-8')
+    assert "if (command.type === 'open-conversation') reveal()" in embed, (
+        'a page entry point opens the dock before sending its command'
+    )
+    bridge = (SRC / 'CommandBridge.tsx').read_text(encoding='utf-8')
+    assert 'return () => setAiBusy(false)' in bridge, 'closing the dock must not leave the page thinking a turn runs'
+
+
+def test_a_card_is_answered_with_the_conversation_key_not_the_pickers():
+    """`/answer` and `/retry` read the conversation/turn provider; the picker names the next turn.
+    A mid-pause switch used to hand provider A the key of provider B."""
+    session = (SRC / 'useAiSession.ts').read_text(encoding='utf-8')
+    assert 'const storedProviderKey = useCallback' in session
+    answer = session[session.index('const answer = useCallback') : session.index('function findOwner')]
+    assert 'api_key: stored.key' in answer
+    retry = session[session.index('const retry = useCallback') : session.index('const updateConfig')]
+    assert 'api_key: stored.key' in retry and 'loadPrefs().localOnly' in retry
+
+
+def test_a_quote_and_a_stopped_queue_do_not_cross_conversations():
+    session = (SRC / 'useAiSession.ts').read_text(encoding='utf-8')
+    new_chat = session[session.index('const newChat = useCallback') : session.index('const patchAssistant')]
+    open_chat = session[session.index('const openConversation = useCallback') : session.index('const loadEarlier')]
+    for body in (new_chat, open_chat):
+        assert "setQuote('')" in body and 'setQueueHold(false)' in body
+
+
 def test_a_streaming_turn_releases_the_composer_when_the_reader_switches():
     """An aborted stream no longer owns the controller, so its `finally` skips the flag reset. Only
     `stopStream` can clear them; without that a switch left the composer in 运行中 forever."""

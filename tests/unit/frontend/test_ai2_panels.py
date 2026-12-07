@@ -60,6 +60,14 @@ def test_a_pack_change_reaches_the_open_island():
     )
 
 
+def test_a_file_the_viewer_cannot_render_says_so():
+    """`kind='file'` has no reader in the viewer; it used to render the loading line forever even
+    though the metadata already knew `viewable: false`."""
+    viewer = (SRC / 'panels' / 'viewer' / 'index.tsx').read_text(encoding='utf-8')
+    assert 'meta.viewable' in viewer and 'panel.viewer.unsupported' in viewer
+    assert "meta.kind === 'file'" in viewer
+
+
 def test_a_corrupt_layout_is_named_on_screen():
     """A layout the server could not read resets the rail; the map carries the reason and the
     shell must show it instead of silently drawing the defaults."""

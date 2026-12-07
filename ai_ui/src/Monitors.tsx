@@ -129,11 +129,10 @@ export function useMonitors(session: Session) {
   deliverRef.current = deliver
 
   const disarm = useCallback(async (id: string) => {
-    try {
-      await json(`/monitors/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => undefined)
-    } finally {
-      setMonitors((previous) => previous.filter((row) => row.id !== id))
-    }
+    // A failed delete must leave the monitor on screen: hiding it while the server still watches
+    // would show a rule as disarmed that keeps writing deliveries.
+    await json(`/monitors/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    setMonitors((previous) => previous.filter((row) => row.id !== id))
   }, [])
 
   const create = useCallback(async (spec: MonitorSpec, autoAnalyze: boolean) => {
@@ -383,7 +382,9 @@ export function MonitorsPanel({
                 <button
                   type="button"
                   className="border-border hover:bg-foreground/[0.06] rounded-sm border px-2 py-0.5"
-                  onClick={() => void controller.disarm(monitor.id)}
+                  onClick={() =>
+                    void controller.disarm(monitor.id).catch((failure) => setError((failure as Error).message))
+                  }
                 >
                   {t('ai.monitor.disarm')}
                 </button>

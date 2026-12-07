@@ -135,6 +135,38 @@ def test_a_bad_page_argument_does_not_crash_the_list(client):
     assert response.get_json()['ok'] is True
 
 
+def test_deleting_a_conversation_stops_its_live_turn_first(client, monkeypatch):
+    """A live turn belongs to this process, not to the rows: deleting the rows under it left the
+    model call running with no conversation left to stop it."""
+    from ai_host.manager import WorkspaceManager
+
+    calls = []
+
+    class FakeStore:
+        def delete_conversation(self, conversation_id, account):
+            calls.append(('delete', conversation_id))
+            return True
+
+    class FakeWorkspace:
+        store = FakeStore()
+
+        def stop(self, conversation_id):
+            calls.append(('stop', conversation_id))
+            return True
+
+        def forget(self, conversation_id):
+            calls.append(('forget', conversation_id))
+
+    monkeypatch.setattr(WorkspaceManager, 'workspace', lambda self, account: FakeWorkspace())
+    response = client.delete('/api/ai/ws/conversations/conv_live')
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert calls == [
+        ('stop', 'conv_live'),
+        ('delete', 'conv_live'),
+        ('forget', 'conv_live'),
+    ], 'the turn is stopped and its bookkeeping released before the rows go'
+
+
 def test_a_turn_under_an_unknown_conversation_is_refused(client):
     """The store has no foreign key: accepting the id wrote a turn nobody could ever open."""
     response = client.post(
