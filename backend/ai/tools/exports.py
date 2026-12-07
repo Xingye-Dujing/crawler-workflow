@@ -23,6 +23,8 @@ def tool_export_list(_args: dict, _ctx: dict) -> dict:
         stores.get_run_store().run_ledger(),
         limit=100,
     )
+    from services import documents
+
     return {
         'groups': [
             {
@@ -31,6 +33,9 @@ def tool_export_list(_args: dict, _ctx: dict) -> dict:
                 'kind': group['kind'],
                 'run_id': group.get('run_id') or '',
                 'files': [row['name'] for row in group['files']],
+                'handles': {
+                    row['name']: documents.mint('exports', g=group['id'], n=row['name']) for row in group['files']
+                },
             }
             for group in groups
         ],

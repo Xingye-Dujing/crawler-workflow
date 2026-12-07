@@ -131,7 +131,7 @@ def test_an_unknown_pinned_skill_is_refused_by_name(tmp_path):
     from ai_host.store import Store
 
     store = Store(str(tmp_path / 'ai.db'))
-    facade = HarnessWorkspace(None, 'a1', store=store)
+    facade = HarnessWorkspace(None, 'u_0123456789ab', store=store)
 
     with pytest.raises(HarnessError) as caught:
         facade._pinned_skills(['no-such-skill'])
@@ -144,7 +144,7 @@ def test_a_known_pinned_skill_carries_its_body(tmp_path):
     from ai_host.store import Store
 
     store = Store(str(tmp_path / 'ai.db'))
-    facade = HarnessWorkspace(None, 'a1', store=store)
+    facade = HarnessWorkspace(None, 'u_0123456789ab', store=store)
 
     pinned = facade._pinned_skills(['workflow'])
 

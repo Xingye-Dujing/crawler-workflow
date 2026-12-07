@@ -75,6 +75,10 @@ GROUP_GUIDANCE: dict[str, tuple[str, str]] = {
         "Search this product's documentation for how a feature works.",
         'Not a substitute for the capability catalogue when choosing an id to run.',
     ),
+    'document': (
+        'Read one exported file (PDF/CSV/Markdown/text) through a signed handle, metadata first.',
+        'A handle names a listed file, never a path; read a PDF page by page and say when the text was truncated.',
+    ),
     'export': (
         'List or delete deliverables the product wrote into the export folder.',
         "Deleting is irreversible: it needs the owner's consent and is never a cleanup shortcut.",

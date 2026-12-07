@@ -5,6 +5,7 @@ import {
   BrainIcon,
   CircleIcon,
   CodeIcon,
+  FileTextIcon,
   FolderIcon,
   MessageSquareIcon,
   PlugIcon,
@@ -22,6 +23,7 @@ const ICONS: Record<string, typeof MessageSquareIcon> = {
   memory: BrainIcon,
   python: CodeIcon,
   artifacts: ArchiveIcon,
+  viewer: FileTextIcon,
   workspace: FolderIcon,
 }
 

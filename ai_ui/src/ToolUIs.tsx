@@ -412,6 +412,14 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
           >
             {t('ai.openInstaller')}
           </button>
+        ) : kind === 'file' ? (
+          <button
+            type="button"
+            className="border-foreground bg-transparent text-foreground hover:bg-foreground/[0.06] rounded-md border px-2 py-1 text-xs"
+            onClick={() => void apply()}
+          >
+            {t('ai.openViewer')}
+          </button>
         ) : (
           <button
             type="button"

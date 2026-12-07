@@ -26,6 +26,7 @@ _BUILTIN_MODULES = (
     'ai.previews.monitor',
     'ai.previews.chart',
     'ai.previews.ui_block',
+    'ai.previews.file',
 )
 _BUILTINS_LOADED = False
 _BUILTIN_PREVIEWERS: dict[str, Previewer] = {}

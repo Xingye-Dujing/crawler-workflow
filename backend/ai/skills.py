@@ -574,6 +574,37 @@ BUILTIN = {
         keywords=('源码', '仓库', '代码', '注册', '模块', '补丁', '架构'),
         suggested=('AI 工作区的 provider 在哪里注册？', '运行恢复的入口在哪个模块？'),
     ),
+    'evidence_reader': SkillSpec(
+        id='evidence_reader',
+        name_key='ai.skill.evidence_reader.name',
+        description_key='ai.skill.evidence_reader.desc',
+        prompt=(
+            'Read a document before answering about it. Use export_list to find the file and its '
+            'handle, document_meta for its type, then document_read. For a PDF read only the pages '
+            'you need, follow next_page when the answer is incomplete, and cite [page N]. For '
+            'CSV/Markdown/text cite the file name and the row or section. Never claim text the tool '
+            'did not return; say when the result was truncated.'
+        ),
+        context=('project',),
+        tools=('export_list', 'document_meta', 'document_read'),
+        keywords=('pdf', '文件', '导出', '报告', '读一下', '第几页', '原文'),
+        suggested=('读一下这次运行导出的报告，第 2 页说了什么？', '把导出的 CSV 前几行读给我。'),
+    ),
+    'artifact_librarian': SkillSpec(
+        id='artifact_librarian',
+        name_key='ai.skill.artifact_librarian.name',
+        description_key='ai.skill.artifact_librarian.desc',
+        prompt=(
+            'Find a produced file by its run or group. Use export_list; describe a file by its group '
+            'and name, never by an absolute path. Open it with document_meta/document_read when the '
+            'user asks what is inside. Deleting is export_delete and needs the user’s explicit '
+            'request; never delete to "clean up".'
+        ),
+        context=('project',),
+        tools=('export_list', 'document_meta', 'document_read', 'export_delete'),
+        keywords=('产物', '导出文件', '运行结果', '文件在哪', '删掉这个文件'),
+        suggested=('这次运行都产出了哪些文件？', '把导出目录里的报告列出来。'),
+    ),
 }
 
 

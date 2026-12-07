@@ -121,12 +121,12 @@ def test_plan_mode_is_read_only_and_the_ledger_is_visible():
     session = SESSION.read_text(encoding='utf-8')
     runner = (ROOT / 'backend' / 'ai_host' / 'harness' / 'runner.py').read_text(encoding='utf-8')
     tools = (ROOT / 'backend' / 'ai_host' / 'harness' / 'tools.py').read_text(encoding='utf-8')
-    studio = (SRC / 'panels' / 'studio' / 'sections.tsx').read_text(encoding='utf-8')
+    studio = (SRC / 'panels' / 'artifacts' / 'index.tsx').read_text(encoding='utf-8')
     assert 'agent_mode: config.mode' in session and 'setMode' in session
     assert "read_only=self.agent_mode == 'plan'" in (SERVICE.read_text(encoding='utf-8'))
     assert "context['read_only'] = True" in runner
     assert "split(':', 1)[0] in ('write', 'exec')" in tools
-    assert "section === 'artifacts'" in studio and 'loadArtifacts' in studio
+    assert '/artifacts' in studio and 'conversation_id' in studio
 
 
 def test_dataset_and_run_rows_can_be_dragged_into_the_panel():

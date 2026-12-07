@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**530**
-- 用例（定义数，参数化会展开成更多次运行）：**9243**
+- 文件：**531**
+- 用例（定义数，参数化会展开成更多次运行）：**9250**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**12**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -51,6 +51,7 @@
 | `tests/api/test_diagnostics.py` | 15 | 0 | 0 | 0 |
 | `tests/api/test_diagnostics_problems.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_document_jobs_api.py` | 5 | 0 | 0 | 0 |
+| `tests/api/test_documents.py` | 7 | 0 | 0 | 0 |
 | `tests/api/test_error_envelope.py` | 7 | 0 | 0 | 0 |
 | `tests/api/test_exports_api.py` | 42 | 0 | 0 | 0 |
 | `tests/api/test_fan_in_fan_out_results.py` | 8 | 0 | 0 | 0 |

@@ -36,6 +36,8 @@ export type CixiOperationId =
   | 'dataset.request_access'
   | 'dataset.sample'
   | 'docs.search'
+  | 'document.meta'
+  | 'document.read'
   | 'export.delete'
   | 'export.list'
   | 'model.catalog'
@@ -304,6 +306,19 @@ export interface DatasetSampleArgs {
 export interface DocsSearchArgs {
   /** Words or a Chinese phrase to look for. */
   query: string;
+  limit?: number;
+}
+
+export interface DocumentMetaArgs {
+  /** A handle from export_list. */
+  handle: string;
+}
+
+export interface DocumentReadArgs {
+  handle: string;
+  /** First PDF page, 1-based. */
+  page?: number;
+  /** Character cap; the server applies its own ceiling. */
   limit?: number;
 }
 

@@ -12,7 +12,7 @@ from i18n import t
 
 pytestmark = pytest.mark.unit
 
-EXPECTED = frozenset({'memory', 'monitor', 'chart_spec', 'workflow', 'workflow_draft', 'ui_block'})
+EXPECTED = frozenset({'memory', 'monitor', 'chart_spec', 'workflow', 'workflow_draft', 'ui_block', 'file'})
 
 
 def test_the_registry_pins_its_builtin_kinds():

@@ -20,6 +20,7 @@ from api.components import bp as components_bp
 from api.config import bp as config_bp
 from api.data import bp as data_bp
 from api.diagnostics import bp as diagnostics_bp
+from api.documents import bp as documents_bp
 from api.exports import bp as exports_bp
 from api.history import bp as history_bp
 from api.lexicon import bp as lexicon_bp
@@ -657,6 +658,9 @@ app.register_blueprint(accounts_bp)
 # The assistant-ui panel preview (/ai2); its bundle is static and the classic page stays default.
 app.register_blueprint(ai_panel_bp)
 app.register_blueprint(exports_bp)
+# The viewer's byte door: a signed handle, never a path. Its bytes are the only route a PDF/CSV/MD
+# panel reads, and the export resolver stays the one path allowlist.
+app.register_blueprint(documents_bp)
 app.register_blueprint(data_bp)
 app.register_blueprint(diagnostics_bp)
 app.register_blueprint(lexicon_bp)

@@ -30,6 +30,7 @@ verbs and the same argument schemas.
 | `coverage` | 1 | [skill](skills/coverage.md) |
 | `dataset` | 8 | [skill](skills/dataset.md) |
 | `docs` | 1 | [skill](skills/docs.md) |
+| `document` | 2 | [skill](skills/document.md) |
 | `export` | 2 | [skill](skills/export.md) |
 | `model` | 3 | [skill](skills/model.md) |
 | `node_result` | 1 | [skill](skills/node_result.md) |

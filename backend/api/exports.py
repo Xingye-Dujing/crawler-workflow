@@ -138,6 +138,13 @@ def exports_tree():
 
     ledger = get_run_store().run_ledger()
     groups = build_tree(paths.active().export_dir, ledger, limit=_safe_int(request.args.get('limit'), 200, 1, 500))
+    # A viewer needs a handle, not a path: sign the group/name pair for each listed file so the
+    # artifacts panel can open it without a second listing route.
+    from services import documents
+
+    for group in groups:
+        for row in group['files']:
+            row['handle'] = documents.mint('exports', g=group['id'], n=row['name'])
     return jsonify(
         {
             'ok': True,

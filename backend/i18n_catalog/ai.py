@@ -46,6 +46,7 @@ ZH = {
     'ai.providerNote.ollama': '本机守护进程；云端模式无法使用。',
     # Artifact change previews: the server describes what an apply would do, by named source.
     'ai.preview.title': '变更预览',
+    'ai.preview.file': '要在查看器中打开的文件：{name}',
     'ai.preview.add': '新增',
     'ai.preview.change': '覆盖',
     'ai.preview.remove': '移除',
@@ -321,6 +322,7 @@ EN = {
     'ai.providerNote.ollama': 'The local daemon; unavailable in cloud mode.',
     # Artifact change previews: the server describes what an apply would do, by named source.
     'ai.preview.title': 'Changes to apply',
+    'ai.preview.file': 'File to open in the viewer: {name}',
     'ai.preview.add': 'Add',
     'ai.preview.change': 'Overwrite',
     'ai.preview.remove': 'Remove',

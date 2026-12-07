@@ -26,13 +26,13 @@ class BootstrapHost(Legacy):
 @pytest.fixture
 def facade(tmp_path):
     store = Store(str(tmp_path / 'ai.db'))
-    return HarnessWorkspace(Legacy(), 'a1', store=store, workspace_base=tmp_path / 'workspaces'), store
+    return HarnessWorkspace(Legacy(), 'u_0123456789ab', store=store, workspace_base=tmp_path / 'workspaces'), store
 
 
 @pytest.fixture
 def boot_facade(tmp_path):
     store = Store(str(tmp_path / 'ai.db'))
-    return HarnessWorkspace(BootstrapHost(), 'a1', store=store, workspace_base=tmp_path / 'workspaces')
+    return HarnessWorkspace(BootstrapHost(), 'u_0123456789ab', store=store, workspace_base=tmp_path / 'workspaces')
 
 
 def test_settings_come_from_the_product_schema_and_write_back(facade):
@@ -51,21 +51,21 @@ def test_settings_come_from_the_product_schema_and_write_back(facade):
 
 def test_skills_join_builtins_plugins_and_the_accounts_own(facade):
     space, _store = facade
-    ids = {row['id'] for row in space.skills.list('a1')}
+    ids = {row['id'] for row in space.skills.list('u_0123456789ab')}
     assert 'workflow' in ids
 
-    space.save_skill('a1', {'id': 'my_skill', 'name': '我的技能', 'prompt': '做事'})
-    assert 'my_skill' in {row['id'] for row in space.skills.list('a1')}
+    space.save_skill('u_0123456789ab', {'id': 'my_skill', 'name': '我的技能', 'prompt': '做事'})
+    assert 'my_skill' in {row['id'] for row in space.skills.list('u_0123456789ab')}
 
-    forked = space.fork_skill('a1', 'my_skill')
+    forked = space.fork_skill('u_0123456789ab', 'my_skill')
     assert forked['id'] == 'my_skill_copy'
-    assert space.delete_skill('a1', 'my_skill') is True
+    assert space.delete_skill('u_0123456789ab', 'my_skill') is True
 
 
 def test_a_user_skill_may_not_shadow_a_builtin(facade):
     space, _store = facade
     with pytest.raises(Exception) as refused:
-        space.save_skill('a1', {'id': 'workflow', 'prompt': 'x'})
+        space.save_skill('u_0123456789ab', {'id': 'workflow', 'prompt': 'x'})
     assert 'skill.builtinConflict' in str(refused.value)
 
 
@@ -94,7 +94,7 @@ def test_bootstrap_paints_without_waiting_on_a_gateway_catalogue(boot_facade, mo
     calls: list[str] = []
     monkeypatch.setattr(provider, 'list_models', lambda api_key='', host='', timeout=0: calls.append('go') or live)
     try:
-        answer = space.bootstrap('a1')
+        answer = space.bootstrap('u_0123456789ab')
         assert calls == [], 'bootstrap must not call the gateway'
         row = next(item for item in answer['providers'] if item['id'] == 'opencode_go')
         assert 'fresh-free' not in [model['id'] for model in row['models']], 'the declared fallback paints'
@@ -119,7 +119,7 @@ def test_a_catalogue_that_cannot_be_read_keeps_the_declared_list(boot_facade, mo
     for item in registry.PROVIDERS.values():
         if item.spec.public_models:
             monkeypatch.setattr(item, 'list_models', offline)
-    space.bootstrap('a1')
+    space.bootstrap('u_0123456789ab')
 
     models = space.models('opencode_go')
     assert any(model['id'] == 'deepseek-v4.1-flash' for model in models), 'the declared list answers'
@@ -128,13 +128,15 @@ def test_a_catalogue_that_cannot_be_read_keeps_the_declared_list(boot_facade, mo
 
 def test_traces_and_the_tree_come_from_the_store(facade):
     space, store = facade
-    conversation = store.create_conversation('a1', '追踪')
-    store.create_turn('t1', conversation['id'], 'a1')
-    root = store.add_trace('t1', conversation['id'], 'a1', kind='llm', name='provider')
-    store.add_trace('t1', conversation['id'], 'a1', kind='tool', name='dataset_query', parent=root['trace_id'])
+    conversation = store.create_conversation('u_0123456789ab', '追踪')
+    store.create_turn('t1', conversation['id'], 'u_0123456789ab')
+    root = store.add_trace('t1', conversation['id'], 'u_0123456789ab', kind='llm', name='provider')
+    store.add_trace(
+        't1', conversation['id'], 'u_0123456789ab', kind='tool', name='dataset_query', parent=root['trace_id']
+    )
 
-    assert [span['name'] for span in space.traces('t1', 'a1')] == ['provider', 'dataset_query']
-    tree = space.trace_tree('t1', 'a1')
+    assert [span['name'] for span in space.traces('t1', 'u_0123456789ab')] == ['provider', 'dataset_query']
+    tree = space.trace_tree('t1', 'u_0123456789ab')
     assert [node['name'] for node in tree['roots']] == ['provider']
     assert [child['name'] for child in tree['roots'][0]['children']] == ['dataset_query']
 
@@ -147,11 +149,11 @@ def test_apply_artifact_marks_the_row_and_calls_the_host(tmp_path):
             return {'applied': kind}
 
     store = Store(str(tmp_path / 'ai.db'))
-    space = HarnessWorkspace(HostLegacy(), 'a1', store=store)
-    conversation = store.create_conversation('a1', '产物')
-    row = store.save_artifact('a1', conversation['id'], 'markdown', {'text': 'x'})
+    space = HarnessWorkspace(HostLegacy(), 'u_0123456789ab', store=store)
+    conversation = store.create_conversation('u_0123456789ab', '产物')
+    row = store.save_artifact('u_0123456789ab', conversation['id'], 'markdown', {'text': 'x'})
 
-    result = space.apply_artifact('a1', row['id'])
+    result = space.apply_artifact('u_0123456789ab', row['id'])
     assert result['result'] == {'applied': 'markdown'}
     assert store.get_artifact(row['id'])['status'] == 'applied'
 

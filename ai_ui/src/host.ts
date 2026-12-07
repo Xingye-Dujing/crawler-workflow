@@ -140,6 +140,11 @@ export async function applyArtifact(
   if (isWorkflow(kind)) return applyWorkflow(host, payload, title, Boolean(options.run), String(options.preview || ''))
   if (kind === 'chart_spec') return renderChart(payload)
   if (kind === 'memory') return remember(String(payload.text || ''))
+  if (kind === 'file') {
+    const handle = String(payload.handle || '')
+    if (handle) host.openPanel('viewer', { handle, name: String(payload.name || '') })
+    return ''
+  }
   if (kind === 'skill_draft') {
     host.openPanel('skills', { skill: payload })
     return ''

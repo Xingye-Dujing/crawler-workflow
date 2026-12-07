@@ -39,6 +39,8 @@ CixiOperationId = Literal[
     'dataset.request_access',
     'dataset.sample',
     'docs.search',
+    'document.meta',
+    'document.read',
     'export.delete',
     'export.list',
     'model.catalog',
@@ -258,6 +260,14 @@ class DatasetSampleArgs(TypedDict, total=False):
 
 class DocsSearchArgs(TypedDict, total=False):
     query: Required[str]
+    limit: int
+
+class DocumentMetaArgs(TypedDict, total=False):
+    handle: Required[str]
+
+class DocumentReadArgs(TypedDict, total=False):
+    handle: Required[str]
+    page: int
     limit: int
 
 class ExportDeleteArgs(TypedDict, total=False):

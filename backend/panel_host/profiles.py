@@ -27,10 +27,11 @@ PROFILES = {
         'memory',
         'python',
         'artifacts',
+        'viewer',
         'workspace',
         'settings',
     ),
-    'research': ('chat', 'sessions', 'artifacts', 'workspace', 'settings'),
+    'research': ('chat', 'sessions', 'artifacts', 'viewer', 'workspace', 'settings'),
     'focus': ('chat', 'sessions', 'settings'),
     'minimal': ('chat', 'settings'),
 }

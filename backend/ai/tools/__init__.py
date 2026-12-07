@@ -42,6 +42,7 @@ from ai.tools import (
     catalog,
     code,
     datasets,
+    documents,
     exports,
     models,
     python,
@@ -67,6 +68,7 @@ _DOMAINS = (
     catalog,
     code,
     datasets,
+    documents,
     exports,
     models,
     python,
@@ -110,5 +112,6 @@ TOOLS = {
         *workflow_check.TOOLS,
         *workflows.TOOLS,
         *exports.TOOLS,
+        *documents.TOOLS,
     )
 }

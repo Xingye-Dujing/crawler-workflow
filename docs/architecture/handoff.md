@@ -21,14 +21,18 @@
   删除 `DOCKED_PANELS` 与手写 `closeDockedPanels`，11 个底部面板改由 `PanelHost` 驱动；
   `harness_panels.mjs` 的 id 来自 `PanelHost.panels()`，渲染器表与 classic 清单的相等性在
   `test_frontend_panels_js.py`。
+- **已落地（P13.4）**：`services/documents/`（签名句柄、exports 来源、路径 allowlist、
+  PDF 分页文本）、`api/documents.py`（Range/ETag/MIME、`/text`）、`viewer` 面板（PDF/CSV/MD/TXT/
+  图片）、`artifacts` 面板合并运行产物与提案产物、`present_artifact(kind="file")`、
+  `export_list` 带句柄、`document_meta`/`document_read` 工具与 `evidence_reader`/`artifact_librarian`
+  技能；`/api/exports/tree` 的每个文件带 `handle`。
 - **范围**：AI 工作区 10 个面、经典页底部 11 个面、5 个新面板（viewer/artifacts/todos/knowledge/git）
   全部迁入同一份 `PanelManifest`；两个宿主（island / classic）共读 `GET /api/panels` 的 boot map；
   面板动作即操作，停用即撤下工具/技能/操作/上下文。
 - **已确认**（2026-12-07）：面板范围选 B（经典 11 个同批迁入，不保留两套架构）；知识库账户级 +
   项目标签；第三方面板 = 数据型 `schema` + 本地管理员 `client`（云端拒绝代码）；PDF 用原生
   iframe + `pypdf` 抽取；Git 默认项目根 → 工作目录 → 手动；旧面板结构与旧文档随批次删除。
-- **下一步**：P13.4 viewer/artifacts → P13.5 todos → P13.6 knowledge → P13.7 git →
-  P13.8 生态 → P13.9 收口。
+- **下一步**：P13.5 todos → P13.6 knowledge → P13.7 git → P13.8 生态 → P13.9 收口。
 
 ## 1. 现状
 
