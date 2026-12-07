@@ -4,20 +4,24 @@
 [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md)，决策见 [ADR-001](ADR-001-kernel-replacement.md) 至
 [ADR-010](ADR-010-panels-as-plugins.md)。历史迁移日志不保留在这里。
 
-## 0. 当前主线：P13 面板插件化（已确认，未开始）
+## 0. 当前主线：P13 面板插件化（P13.0/P13.1 已落地）
 
 - **决策**：[ADR-010 面板即插件](ADR-010-panels-as-plugins.md)；**计划**：
   [panels-plan](panels-plan.md)（契约、模块地图、24 份面板声明（20 个现有 + 4 个全新；`artifacts` 由
   Studio 页签升级）、5 个新面板、批次与门禁）。
+- **已落地（`f7b2c1be`）**：`capabilities_kernel/panel.py` + 20 份现有面板声明、
+  `panel_host/`（catalog/layout/dispatch/access/health/events/profiles）、`GET /api/panels` 与
+  `POST /api/panels/<id>/call`、插件账本搬到 `services/plugins/`、`operations.set_access_gate`、
+  `shell` i18n 域；测试 `tests/unit/panels/` + `tests/api/test_panels.py`。
 - **范围**：AI 工作区 10 个面、经典页底部 11 个面、5 个新面板（viewer/artifacts/todos/knowledge/git）
   全部迁入同一份 `PanelManifest`；两个宿主（island / classic）共读 `GET /api/panels` 的 boot map；
-  面板动作即操作，停用即撤下工具/技能/操作/上下文；插件账本搬出 `ai_host` 到 `services/plugins`。
+  面板动作即操作，停用即撤下工具/技能/操作/上下文。
 - **已确认**（2026-12-07）：面板范围选 B（经典 11 个同批迁入，不保留两套架构）；知识库账户级 +
   项目标签；第三方面板 = 数据型 `schema` + 本地管理员 `client`（云端拒绝代码）；PDF 用原生
   iframe + `pypdf` 抽取；Git 默认项目根 → 工作目录 → 手动；旧面板结构与旧文档随批次删除。
-- **批次**：P13.0 契约红门 → P13.1 服务端内核 → P13.2 island 外壳 → P13.3 classic 宿主 →
-  P13.4 viewer/artifacts → P13.5 todos → P13.6 knowledge → P13.7 git → P13.8 生态 → P13.9 收口。
-- **开始条件**：无。P13.0 只写契约与门禁，不改产品行为；每批单独收口、单独提交。
+- **下一步**：P13.2 island 外壳（`ai_ui/src/shell` + `panels/*`，删 Studio/App 布尔量）→
+  P13.3 classic 宿主（`panel-host.js`，删 `DOCKED_PANELS`）→ P13.4 viewer/artifacts →
+  P13.5 todos → P13.6 knowledge → P13.7 git → P13.8 生态 → P13.9 收口。
 
 ## 1. 现状
 

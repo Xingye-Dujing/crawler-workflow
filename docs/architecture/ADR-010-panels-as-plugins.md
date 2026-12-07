@@ -80,7 +80,7 @@ DeepSeek Harness 的做法：插件向共享 context 贡献服务、类型化事
 ### D6. Profile + patch，且可查
 
 内置组合（`workspace` / `research` / `focus` / `minimal`）+ 账户布局
-（`data/users/<uid>/panels.json`）+ 项目补丁（`.cixi/panels.yml`，只能要求可见与排序）。
+（`data/users/<uid>/panels.json`）+ 项目补丁（`.cixi/panels.json`，只能要求可见与排序）。
 `cixi panel dump` 打印有效树和每个字段的来源层，与 DSH 的 `--dump-config` 同一用途。
 
 ### D7. 插件账本搬出引擎

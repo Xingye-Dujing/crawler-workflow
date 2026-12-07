@@ -94,6 +94,7 @@ BODY_ROUTES = [
     '/api/cookies/delete',
     '/api/mcp',
     '/api/operations/<group>/<verb>',
+    '/api/panels/<panel_id>/call',
     '/api/cookies/generate',
     '/api/cookies/preflight',
     '/api/cookies/rename',

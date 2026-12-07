@@ -13,6 +13,8 @@ from capabilities_kernel import panel
 from flask import Blueprint, Response, jsonify, request
 from panel_host import access, catalog, dispatch, events, layout
 
+from api.http import _bad_body, _json_body
+
 bp = Blueprint('panels', __name__, url_prefix='/api/panels')
 
 
@@ -58,9 +60,9 @@ def boot():
 
 @bp.patch('/layout')
 def patch_layout():
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return jsonify({'ok': False, 'error': 'a JSON object body is required', 'key': 'panel.layout'}), 400
+    payload = _json_body()
+    if payload is None:
+        return _bad_body()
     try:
         layout.update(_account(), payload)
     except ValueError as exc:
@@ -70,9 +72,9 @@ def patch_layout():
 
 @bp.post('/<panel_id>/call')
 def call(panel_id):
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return jsonify({'ok': False, 'error': 'a JSON object body is required', 'key': 'panel.arguments'}), 400
+    payload = _json_body()
+    if payload is None:
+        return _bad_body()
     try:
         result = dispatch.call(
             _account(),

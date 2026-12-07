@@ -59,6 +59,7 @@ def test_a_layout_patch_answers_the_new_map(client):
     assert response.status_code == 200
     data = response.get_json()
     assert data['profile'] == 'workspace'
+    assert data['active'] == 'artifacts'
     assert next(item for item in data['entries'] if item['id'] == 'plugins')['enabled'] is False
 
 

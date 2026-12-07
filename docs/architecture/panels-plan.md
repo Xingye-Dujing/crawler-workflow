@@ -1,7 +1,8 @@
 # 面板插件化与工作区重写：P13 实施计划
 
-> 状态：**已确认，未开始**。决策见 [ADR-010](ADR-010-panels-as-plugins.md)；本文是执行计划，
-> 只有在“代码 + 测试 + 文档/技能 + 门禁 + 收口”全部通过后才勾选对应项。
+> 状态：**P13.0/P13.1 已落地（2026-12-07）**；P13.2 起未开始。决策见
+> [ADR-010](ADR-010-panels-as-plugins.md)；本文是执行计划，只有在“代码 + 测试 + 文档/技能 + 门禁 +
+> 收口”全部通过后才勾选对应项。
 >
 > 一句话：**面板是插件，宿主只懂契约。** 服务端把“内置 + 已安装插件 + 账户布局 + 宿主能力”
 > 合成一张 boot map；island（React 岛）与 classic（零构建经典页）两个宿主读同一份目录，
@@ -131,7 +132,7 @@
   focus      chat
   minimal    chat（+ 必需面板）
 账户 patch   data/users/<uid>/panels.json  {profile, hidden[], order[], active, state{}}
-项目 patch   <project>/.cixi/panels.yml     {require[], order[]}（只能要求可见与排序）
+项目 patch   <project>/.cixi/panels.json    {require[], order[]}（只能要求可见与排序）
 CLI overlay  cixi panel ...（一次性，不落盘）
 ```
 

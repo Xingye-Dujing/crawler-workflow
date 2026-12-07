@@ -71,6 +71,7 @@ def boot(account: str = '', host: str = '', environment: dict | None = None) -> 
     payload = {
         'api': panel.API_VERSION,
         'profile': row['profile'],
+        'active': row['active'],
         'environment': environment,
         'entries': entries,
         'commands': sorted({name for item in live for name in item['commands']}),

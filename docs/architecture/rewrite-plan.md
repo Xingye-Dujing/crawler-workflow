@@ -105,9 +105,10 @@
 > 经典页底部 11 个面与 5 个新面板（viewer/artifacts/todos/knowledge/git）同一批迁入；动作即操作，
 > 停用即撤下能力；旧结构与旧文档随批次删除。
 
-- [ ] P13.0 契约与红门：`PanelManifest`/boot map/权限词表/i18n 域；先写失败门禁
-- [ ] P13.1 服务端内核：`capabilities_kernel/panel.py` + `panel_host/*` + `api/panels.py`；
-  插件账本搬到 `services/plugins/`；`operations.set_access_gate`
+- [x] P13.0 契约与红门：`PanelManifest`/boot map/权限词表/i18n 域；先写失败门禁
+- [x] P13.1 服务端内核：`capabilities_kernel/panel.py` + `panel_host/*` + `api/panels.py`；
+  插件账本搬到 `services/plugins/`；`operations.set_access_gate`（20 份现有面板声明已落地；
+  4 个新面板的声明随各自批次）
 - [ ] P13.2 island 外壳：`ai_ui/src/shell` + `panels/*`，删 Studio 与 App 布尔量；
   `panels_v1` 开关（owner + remove_by），parity 绿后删旧 App
 - [ ] P13.3 classic 宿主：`static/js/panel-host.js`，删 `DOCKED_PANELS`/手写关闭循环；
