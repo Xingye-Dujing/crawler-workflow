@@ -127,22 +127,31 @@ def test_two_workflows_on_one_profile_both_come_up_and_never_together(rooted, tm
 def test_a_second_crawler_reuses_the_directory_and_stops_planting(rooted, tmp_path, monkeypatch):
     """The marker is what makes the second run keep its own session.
 
-    ``_plant`` is spied rather than the crawl inspected, because the outcome that
-    matters is "the saved snapshot was not pushed over a live profile" — a run that
-    came back with rows would not show that at all.
+    ``session_cookies.plant`` is spied rather than the crawl inspected, because the outcome that
+    matters is "the saved snapshot was not pushed over a live profile" — a run that came back
+    with rows would not show that at all. The two navigations the seed would make are stubbed:
+    this case is about the import policy, and the tier reaches no site.
     """
+    from crawlers.core import session_cookies
     from crawlers.core.crawler import Crawler
+
+    def settled(self, url):
+        self.navigation_settled = True
+        return True
+
+    monkeypatch.setattr(Crawler, '_navigate', settled)
+    monkeypatch.setattr(Crawler, '_parked_on_internal_page', lambda self: False)
 
     planted = []
 
-    def spy(self, cookies):
+    def spy(driver, cookies):
         planted.append(len(cookies))
         # Accepted, nothing left over: a spy that reported refusals would send
-        # ``_load_cookies`` walking on to the next host and the count below would
+        # ``_load_cookies`` walking on to the next host, and the count below would
         # measure the host list instead of the import policy.
         return len(cookies), []
 
-    monkeypatch.setattr(Crawler, '_plant', spy)
+    monkeypatch.setattr(session_cookies, 'plant', spy)
     cookies = tmp_path / 'cookies'
     cookies.mkdir(parents=True, exist_ok=True)
     entry = '[{"name": "TESTONLY", "value": "x", "domain": ".bilibili.com"}]'
@@ -161,6 +170,8 @@ def test_a_second_crawler_reuses_the_directory_and_stops_planting(rooted, tmp_pa
         second.close()
 
     assert planted == [1], f'expected one import and then silence, saw {planted}'
+    assert first.cookie_path and os.path.isfile(first.cookie_path), 'the first launch was handed no saved file'
+    assert second.cookie_path is None, 'the second launch was handed the saved file again'
     assert profiles.is_used('bilibili') and profiles.is_imported('bilibili')
     assert _chrome_files(target), 'the second run did not boot in the first run’s profile either'
 
