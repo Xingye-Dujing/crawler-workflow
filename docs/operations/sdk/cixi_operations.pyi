@@ -70,6 +70,9 @@ CixiOperationId = Literal[
     'model.rerank',
     'node_result.apply',
     'operation.audit',
+    'panel.dump',
+    'panel.list',
+    'panel.set',
     'paper.build',
     'process.catalog',
     'project.close',
@@ -427,6 +430,18 @@ class OperationAuditArgs(TypedDict, total=False):
     limit: int
     operation: str
     caller: str
+
+class PanelDumpArgs(TypedDict, total=False):
+    pass
+
+class PanelListArgs(TypedDict, total=False):
+    host: Literal['island', 'classic', 'all']
+
+class PanelSetArgs(TypedDict, total=False):
+    profile: str
+    hidden: list[str]
+    order: dict[str, Any]
+    active: str
 
 class PaperBuildArgs(TypedDict, total=False):
     run_id: Required[str]

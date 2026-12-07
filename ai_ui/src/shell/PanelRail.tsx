@@ -54,8 +54,8 @@ export function PanelRail({
           <button
             key={entry.id}
             type="button"
-            title={t(entry.title_key)}
-            aria-label={t(entry.title_key)}
+            title={entry.title || t(entry.title_key)}
+            aria-label={entry.title || t(entry.title_key)}
             aria-pressed={active === entry.id}
             className={
               'hover:bg-foreground/[0.06] rounded-md p-1.5 ' +
@@ -71,8 +71,8 @@ export function PanelRail({
       {settings ? (
         <button
           type="button"
-          title={t(settings.title_key)}
-          aria-label={t(settings.title_key)}
+          title={settings.title || t(settings.title_key)}
+          aria-label={settings.title || t(settings.title_key)}
           aria-pressed={active === settings.id}
           className={
             'hover:bg-foreground/[0.06] rounded-md p-1.5 ' +

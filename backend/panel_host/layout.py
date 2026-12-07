@@ -137,3 +137,27 @@ def effective(account: str) -> dict:
     visible = (set(profiles.get(rows['profile'])) | set(patch['require'])) - set(rows['hidden'])
     order = {**patch['order'], **rows['order']}
     return {**rows, 'visible': visible, 'order': order, 'error': error}
+
+
+def dump(account: str) -> dict:
+    """Every layout field with the layer that supplied it (the ``--dump-config`` idea).
+
+    The account file is the only durable layer for profile/hidden/order; a project may add
+    required ids and suggest an order, which the account order then overrides.
+    """
+    error = ''
+    try:
+        rows = read(account)
+    except ValueError as exc:
+        rows, error = defaults(), str(exc)
+    patch = project()
+    on_disk = path(account).is_file()
+    return {
+        'profile': {'value': rows['profile'], 'source': 'account' if on_disk else 'builtin'},
+        'active': {'value': rows['active'], 'source': 'account' if on_disk else 'builtin'},
+        'hidden': {'value': rows['hidden'], 'source': 'account' if on_disk else 'builtin'},
+        'project': {'value': patch, 'source': 'project' if (patch['require'] or patch['order']) else ''},
+        'order': {'value': {**patch['order'], **rows['order']}, 'source': 'project < account'},
+        'visible': sorted((set(profiles.get(rows['profile'])) | set(patch['require'])) - set(rows['hidden'])),
+        'error': error,
+    }

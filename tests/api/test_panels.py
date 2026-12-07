@@ -85,3 +85,43 @@ def test_the_profile_catalogue_answers(client):
     data = client.get('/api/panels/profiles').get_json()
     assert data['default'] == 'workspace'
     assert {row['id'] for row in data['profiles']} == {'workspace', 'research', 'focus', 'minimal'}
+
+
+def test_a_client_panel_serves_its_browser_half(client):
+    from pathlib import Path
+
+    from runtime import paths
+
+    from services import plugins
+
+    root = Path(paths.scope().ai_plugins_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / 'route_board.js').write_text('export default function Board() { return null }\n', encoding='utf-8')
+    pack = {
+        'id': 'com.acme.route',
+        'name': 'Route board',
+        'version': '1.0.0',
+        'kind': 'panel-pack',
+        'api': 1,
+        'permissions': ['read:project', 'code:execute'],
+        'panels': [
+            {
+                'id': 'route_board',
+                'title': 'Route board',
+                'placement': {'host': 'island', 'region': 'main'},
+                'renderer': 'client',
+                'client': 'route_board.js',
+                'permissions': ['read:project'],
+            }
+        ],
+    }
+    plugins.install('default', pack)
+    try:
+        answer = client.get('/api/panels/route_board/client.js')
+        assert answer.status_code == 200
+        assert answer.mimetype == 'application/javascript'
+        assert b'export default' in answer.data
+        # A panel with no client half has no browser module to serve.
+        assert client.get('/api/panels/chat/client.js').status_code == 404
+    finally:
+        plugins.uninstall('default', 'com.acme.route')

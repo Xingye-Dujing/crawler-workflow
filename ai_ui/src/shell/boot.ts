@@ -22,6 +22,7 @@ export type PanelEntry = {
   id: string
   owner: string
   title_key: string
+  title: string
   description_key: string
   category: string
   enabled: boolean
@@ -41,6 +42,8 @@ export type PanelEntry = {
   events: string[]
   context_key: string
   local_only: boolean
+  client: string
+  schema: Record<string, unknown>
   order: number
 }
 
@@ -89,7 +92,8 @@ function entry(value: unknown): PanelEntry {
   return {
     id: text(row.id, 'entry.id'),
     owner: String(row.owner || 'builtin'),
-    title_key: text(row.title_key, 'entry.title_key'),
+    title_key: String(row.title_key || ''),
+    title: String(row.title || ''),
     description_key: String(row.description_key || ''),
     category: String(row.category || ''),
     enabled: Boolean(row.enabled),
@@ -109,6 +113,8 @@ function entry(value: unknown): PanelEntry {
     events: (row.events as string[]) || [],
     context_key: String(row.context_key || ''),
     local_only: Boolean(row.local_only),
+    client: String(row.client || ''),
+    schema: (row.schema as Record<string, unknown>) || {},
     order: Number(row.order || 0),
   }
 }

@@ -16,11 +16,19 @@ def _specs() -> dict:
 
 def test_the_assistant_gets_every_product_tool_and_the_internal_operations():
     from ai.tools import TOOLS
+    from capabilities_kernel import operations
+    from surfaces import register_all
 
+    register_all()
     specs = _specs()
     assert set(TOOLS) <= set(specs), 'a product tool must reach the assistant'
-    assert {'project_status', 'project_policy', 'operation_audit'} <= set(specs)
-    assert len(specs) == len(TOOLS) + 3, 'a capability offered twice is a second description'
+    assert {'project_status', 'project_policy', 'operation_audit', 'panel_list', 'panel_dump'} <= set(specs)
+    internal = {
+        operation.id.replace('.', '_') for operation in operations.all_operations() if 'internal' in operation.surface
+    }
+    # Exactly the internal operations that are not already product tools, each once: a capability
+    # offered twice would be a second description.
+    assert set(specs) - set(TOOLS) == internal - set(TOOLS)
 
 
 def test_an_internal_operation_reads_through_the_shared_dispatcher(tmp_path, monkeypatch):

@@ -10,7 +10,7 @@ import json
 import queue
 
 from capabilities_kernel import panel
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, abort, jsonify, request, send_file
 from panel_host import access, catalog, dispatch, events, layout
 
 from api.http import _bad_body, _json_body
@@ -120,3 +120,17 @@ def profiles_catalog():
     from panel_host import profiles
 
     return jsonify({'ok': True, 'profiles': profiles.public(), 'default': profiles.DEFAULT})
+
+
+@bp.get('/<panel_id>/client.js')
+def client_js(panel_id):
+    """A local panel's browser half. Code, so local/admin only; a cloud host answers 404."""
+    from core.config import Config
+    from runtime import policy
+
+    if Config.CLOUD_MODE or not policy.may_administer_machine():
+        abort(404)
+    target = catalog.client_file(_account(), panel_id)
+    if not target:
+        abort(404)
+    return send_file(target, mimetype='application/javascript', max_age=0)

@@ -91,6 +91,10 @@ GROUP_GUIDANCE: dict[str, tuple[str, str]] = {
         'Read and change the project’s git repository: status, diff, stage, commit, branches, pull/push.',
         'Writes are real: show the command first, never force/clean/reset, and push or discard only with consent.',
     ),
+    'panel': (
+        'Inspect or change which UI panels this account shows, and dump where each layout field came from.',
+        'It changes the workspace’s layout, not what a panel can do: disabling one withdraws its capability.',
+    ),
     'export': (
         'List or delete deliverables the product wrote into the export folder.',
         "Deleting is irreversible: it needs the owner's consent and is never a cleanup shortcut.",

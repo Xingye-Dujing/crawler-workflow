@@ -67,6 +67,9 @@ export type CixiOperationId =
   | 'model.rerank'
   | 'node_result.apply'
   | 'operation.audit'
+  | 'panel.dump'
+  | 'panel.list'
+  | 'panel.set'
   | 'paper.build'
   | 'process.catalog'
   | 'project.close'
@@ -532,6 +535,20 @@ export interface OperationAuditArgs {
   limit?: number;
   operation?: string;
   caller?: string;
+}
+
+export interface PanelDumpArgs {
+}
+
+export interface PanelListArgs {
+  host?: "island" | "classic" | "all";
+}
+
+export interface PanelSetArgs {
+  profile?: string;
+  hidden?: Array<string>;
+  order?: Record<string, unknown>;
+  active?: string;
 }
 
 export interface PaperBuildArgs {

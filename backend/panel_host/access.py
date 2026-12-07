@@ -21,7 +21,7 @@ def environment() -> dict:
 def _owners(account: str) -> tuple[dict, dict, dict, dict]:
     tools: dict[str, str] = {}
     skills: dict[str, str] = {}
-    operations: dict[str, str] = {}
+    operations: dict[str, set[str]] = {}
     context: dict[str, str] = {}
     for manifest in catalog.manifests(account):
         for name in manifest.tools:
@@ -29,7 +29,7 @@ def _owners(account: str) -> tuple[dict, dict, dict, dict]:
         for name in manifest.skills:
             skills[name] = manifest.id
         for operation_id in (*manifest.resources, *manifest.actions):
-            operations[operation_id] = manifest.id
+            operations.setdefault(operation_id, set()).add(manifest.id)
         if manifest.context_key:
             context[manifest.id] = manifest.context_key
     return tools, skills, operations, context
@@ -78,9 +78,10 @@ def gate(operation, _args: dict, ctx: dict) -> str:
     """A named refusal when the operation's panel is off for this account, else an empty string."""
     account = str((ctx or {}).get('account') or 'default')
     _tools, _skills, owners, _context = _owners(account)
-    panel_id = owners.get(str(getattr(operation, 'id', '') or ''))
-    if not panel_id:
+    owning = owners.get(str(getattr(operation, 'id', '') or '')) or set()
+    if not owning:
         return ''
-    if panel_id in enabled(account):
+    live = enabled(account)
+    if owning & set(live):
         return ''
-    return t('panel.disabled', panel=panel_id)
+    return t('panel.disabled', panel=sorted(owning)[0])

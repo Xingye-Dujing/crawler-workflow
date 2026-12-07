@@ -40,7 +40,11 @@ def _operation(identifier: str, read_only: bool, permission: str) -> operations.
 def isolated(monkeypatch):
     layout.path('default').unlink(missing_ok=True)
     project_context.clear(paths.scope().data_dir)
-    monkeypatch.setattr(catalog, 'manifests', lambda account='': (DEMO,))
+    monkeypatch.setattr(
+        catalog,
+        'sources',
+        lambda account='': [{'manifest': DEMO, 'owner': 'builtin', 'enabled': True, 'client': '', 'client_file': ''}],
+    )
     operations.reset_for_tests()
     operations.set_access_gate(access.gate)
     operations.register(_operation('demo.read', True, 'read:project'))

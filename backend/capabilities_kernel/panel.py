@@ -38,9 +38,11 @@ PANEL_EVENTS = (
     'panel.changed',
 )
 
-#: The data-first renderer's views. A schema panel is read-only plus declared actions; an editor is
-#: a built-in renderer, so a third-party pack can never grow a code path through a JSON field.
-SCHEMA_VIEWS = ('list', 'detail', 'actions', 'stats')
+#: The data-first renderer's views. A schema panel is read-only: a plugin's data half cannot
+#: trigger a write, which is why ``actions`` is not a view (a write needs a client half and its
+#: consent flow). An editor is a built-in renderer, so a third-party pack can never grow a code
+#: path through a JSON field.
+SCHEMA_VIEWS = ('list', 'detail', 'stats')
 
 _ID = re.compile(r'^[a-z][a-z0-9_]{2,31}$')
 _TOKEN = re.compile(r'^[a-z][a-z0-9._-]*$')
@@ -97,6 +99,9 @@ class PanelManifest:
     placements: tuple[Placement, ...]
     api_version: int = API_VERSION
     version: int = 1
+    #: A literal title for a panel that has no translation table (an installed pack). A built-in
+    #: declares ``title_key`` instead; declaring both is a manifest defect.
+    title: str = ''
     description_key: str = ''
     #: Host powers the panel needs (``user_files``, ``cmd_exec``, …). A host that lacks one hides
     #: the panel with a named reason instead of letting the click fail.
@@ -123,8 +128,10 @@ class PanelManifest:
         found = []
         if not _ID.match(str(self.id or '')):
             found.append(f'{self.id or "(empty)"}: id must be lower snake_case (3–32 characters)')
-        if not str(self.title_key or '').strip():
-            found.append(f'{self.id}: title_key is empty')
+        if not str(self.title_key or '').strip() and not str(self.title or '').strip():
+            found.append(f'{self.id}: a title_key or a literal title is required')
+        if str(self.title_key or '').strip() and str(self.title or '').strip():
+            found.append(f'{self.id}: declare a title_key or a title, not both')
         if not str(self.category or '').strip():
             found.append(f'{self.id}: category is empty')
         if self.api_version != API_VERSION:
@@ -197,6 +204,7 @@ class PanelManifest:
         return {
             'id': self.id,
             'title_key': self.title_key,
+            'title': self.title,
             'description_key': self.description_key,
             'category': self.category,
             'version': self.version,

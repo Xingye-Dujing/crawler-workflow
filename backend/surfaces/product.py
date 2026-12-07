@@ -78,6 +78,55 @@ def _operation_audit(args: dict, _ctx: dict) -> dict:
     return {'ok': True, 'entries': rows, 'count': len(rows)}
 
 
+def _account(ctx: dict) -> str:
+    return str((ctx or {}).get('account') or 'default')
+
+
+def _panel_list(args: dict, ctx: dict) -> dict:
+    from panel_host import access, catalog
+
+    from i18n import t
+
+    host = str(args.get('host') or 'island')
+    boot = catalog.boot(_account(ctx), host, access.environment())
+    return {
+        'ok': True,
+        'rev': boot['rev'],
+        'profile': boot['profile'],
+        'entries': [
+            {
+                'id': item['id'],
+                'title': item['title'] or t(item['title_key']),
+                'owner': item['owner'],
+                'enabled': item['enabled'],
+                'withheld': item['withheld'],
+                'health': item['health'],
+                'placements': [f'{place["host"]}/{place["region"]}' for place in item['placements']],
+            }
+            for item in boot['entries']
+        ],
+    }
+
+
+def _panel_dump(args: dict, ctx: dict) -> dict:
+    from panel_host import layout
+
+    return {'ok': True, **layout.dump(_account(ctx))}
+
+
+def _panel_set(args: dict, ctx: dict) -> dict:
+    from panel_host import layout
+
+    patch = {key: args[key] for key in ('profile', 'hidden', 'order', 'active') if key in args}
+    if not patch:
+        raise OperationError('panel.nothingToSet', 'name profile/hidden/order/active', status=400)
+    try:
+        layout.update(_account(ctx), patch)
+    except ValueError as exc:
+        raise OperationError('panel.layout', str(exc), status=400) from exc
+    return {'ok': True, **layout.dump(_account(ctx))}
+
+
 def _declared() -> tuple[Operation, ...]:
     return (
         Operation(
@@ -146,6 +195,48 @@ def _declared() -> tuple[Operation, ...]:
             output_schema={'type': 'object'},
             annotations={'readOnlyHint': True, 'idempotentHint': True, 'openWorldHint': False},
             surface=('mcp', 'cli', 'openapi', 'internal'),
+        ),
+        Operation(
+            id='panel.list',
+            title='List panels',
+            description='The boot map one host draws: id, title, owner, enabled/withheld and health.',
+            input_schema={
+                'type': 'object',
+                'properties': {'host': {'type': 'string', 'enum': ['island', 'classic', 'all']}},
+            },
+            handler=_panel_list,
+            output_schema={'type': 'object'},
+            annotations={'readOnlyHint': True, 'idempotentHint': True, 'openWorldHint': False},
+            surface=('cli', 'openapi', 'internal'),
+        ),
+        Operation(
+            id='panel.dump',
+            title='Dump the panel layout',
+            description='Every layout field with the layer that supplied it (builtin/account/project).',
+            input_schema={'type': 'object', 'properties': {}},
+            handler=_panel_dump,
+            output_schema={'type': 'object'},
+            annotations={'readOnlyHint': True, 'idempotentHint': True, 'openWorldHint': False},
+            surface=('cli', 'openapi', 'internal'),
+        ),
+        Operation(
+            id='panel.set',
+            title='Change the panel layout',
+            description='Set this account’s profile, hidden ids, order or active panel.',
+            input_schema={
+                'type': 'object',
+                'properties': {
+                    'profile': {'type': 'string'},
+                    'hidden': {'type': 'array', 'items': {'type': 'string'}},
+                    'order': {'type': 'object'},
+                    'active': {'type': 'string'},
+                },
+            },
+            handler=_panel_set,
+            output_schema={'type': 'object'},
+            annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': True},
+            errors=('panel.layout', 'panel.nothingToSet'),
+            surface=('cli', 'openapi'),
         ),
     )
 

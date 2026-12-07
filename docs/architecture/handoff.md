@@ -36,6 +36,10 @@
 - **已落地（P13.7）**：`services/git/`（仓库发现、argv 构造、无 shell 执行、每仓库锁、超时、按字节解码、
   凭据脱敏）、`git.*` 操作（读 5 个、写 8 个、审批 3 个：push/discard/amend）、16 个 `git_*` 工具、
   `repo_steward` 技能、`git` 面板（每个写按钮先 `git.plan` 显示 argv，确认后执行同一组 argv）。
+- **已落地（P13.8 部分）**：`panel-pack` 插件类型（`panels` 贡献；旧的 `ui` 贡献按名拒绝）、
+  island 的 `schema` 通用渲染器（list/detail/stats，只读）与 `client` 半部（本地/管理员，
+  云端 404）、面板 id 冲突检查、`cixi panel list/dump/set`（`panel.list/dump/set` 操作）。
+  **剩余**：classic 宿主的 schema 渲染器、`commands/previews/tool_uis` 贡献、插件管理器显示各包健康。
 - **范围**：AI 工作区 10 个面、经典页底部 11 个面、5 个新面板（viewer/artifacts/todos/knowledge/git）
   全部迁入同一份 `PanelManifest`；两个宿主（island / classic）共读 `GET /api/panels` 的 boot map；
   面板动作即操作，停用即撤下工具/技能/操作/上下文。

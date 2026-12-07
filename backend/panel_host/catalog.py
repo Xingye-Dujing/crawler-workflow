@@ -3,10 +3,14 @@
 The map is the only wire between the server and either host. It carries ids, placement, renderer,
 permissions, the contributions a panel makes and a named health state — never markup, never a
 per-panel route list the client could call on its own.
+
+A panel comes from one of two owners: the built-in tree, or an installed ``panel-pack``. Both are
+the same ``PanelManifest``; only the extra facts (owner, client half, pack enabled) differ.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 
@@ -15,9 +19,24 @@ from capabilities_kernel import panel
 from panel_host import health, layout, profiles
 
 
-def manifests(_account: str = '') -> tuple[panel.PanelManifest, ...]:
-    """Every panel this host can draw. Installed packs join here once the pack kind lands."""
-    return panel.manifests()
+def sources(account: str = '') -> list[dict]:
+    """Every declared panel with its owner: ``{manifest, owner, enabled, client, client_file}``."""
+    from panel_host import installed
+
+    out = [
+        {'manifest': manifest, 'owner': 'builtin', 'enabled': True, 'client': '', 'client_file': ''}
+        for manifest in panel.manifests()
+    ]
+    # An unreadable plugin ledger must not take the whole panel list down: the map still has
+    # the built-ins, and the Plugins panel reports the ledger itself.
+    with contextlib.suppress(ValueError):
+        out.extend(installed.rows(account))
+    return out
+
+
+def manifests(account: str = '') -> tuple[panel.PanelManifest, ...]:
+    """Every panel this host can draw (built-in and installed)."""
+    return tuple(row['manifest'] for row in sources(account))
 
 
 def _visible(manifest: panel.PanelManifest, host: str) -> bool:
@@ -37,35 +56,51 @@ def _order(manifest: panel.PanelManifest, host: str, row: dict) -> int:
     return int(row['order'].get(manifest.id, placement.order))
 
 
-def entry(manifest: panel.PanelManifest, host: str, row: dict, environment: dict) -> dict:
+def entry(source: dict, host: str, row: dict, environment: dict) -> dict:
+    manifest = source['manifest']
     placement = _placement(manifest, host)
     state = health.state(manifest, environment, set(row['hidden']))
+    if not source.get('enabled', True):
+        state = {'state': 'disabled'}
+    elif source.get('client') and str(environment.get('kind') or '') == 'cloud':
+        state = {'state': 'failed', 'reason': 'cloud_refused'}
+    elif source.get('client') and not source.get('client_file'):
+        state = {'state': 'failed', 'reason': 'client_missing'}
     placements = [item.public() for item in manifest.placements if not host or item.host == host] or [
         placement.public()
     ]
     # Two different questions: ``withheld`` is a capability switch (the account hid the panel, or
     # the host cannot run it), ``enabled`` is a UI question that also honours the profile's set.
-    # A profile that omits a panel narrows the rail; it must not withdraw the assistant's tools.
+    # A profile narrows the rail; it must not withdraw the assistant's tools. An installed panel is
+    # the user's own choice, so the product's profile does not hide it.
     withheld = state['state'] != 'active'
-    in_profile = host == 'classic' or manifest.id in row['visible']
+    in_profile = host == 'classic' or source['owner'] != 'builtin' or manifest.id in row['visible']
     return {
         **manifest.public(),
-        'owner': 'builtin',
+        'owner': source['owner'],
         'enabled': (not withheld) and in_profile,
         'withheld': withheld,
         'in_profile': in_profile,
         'health': state,
+        'client': f'/api/panels/{manifest.id}/client.js' if source.get('client_file') else '',
         'placements': placements,
         'order': _order(manifest, host, row),
     }
 
 
-def boot(account: str = '', host: str = '', environment: dict | None = None) -> dict:
-    environment = environment or {'kind': 'local_web', 'capabilities': {}}
+def _layout_row(account: str) -> dict:
     row = layout.effective(account)
     required = {item.id for item in manifests(account) for placement in item.placements if placement.required}
     row['visible'] = set(row['visible']) | required
-    entries = [entry(manifest, host, row, environment) for manifest in manifests(account) if _visible(manifest, host)]
+    return row
+
+
+def boot(account: str = '', host: str = '', environment: dict | None = None) -> dict:
+    environment = environment or {'kind': 'local_web', 'capabilities': {}}
+    row = _layout_row(account)
+    entries = [
+        entry(source, host, row, environment) for source in sources(account) if _visible(source['manifest'], host)
+    ]
     entries.sort(key=lambda item: (item['order'], item['id']))
     live = [item for item in entries if not item['withheld']]
     payload = {
@@ -94,10 +129,16 @@ def _profile_ids() -> tuple[str, ...]:
 def find(account: str, panel_id: str, environment: dict | None = None) -> tuple[panel.PanelManifest, dict] | None:
     """One panel and its health for this account, or ``None`` (the caller words the refusal)."""
     environment = environment or {'kind': 'local_web', 'capabilities': {}}
-    row = layout.effective(account)
-    required = {item.id for item in manifests(account) for placement in item.placements if placement.required}
-    row['visible'] = set(row['visible']) | required
-    for manifest in manifests(account):
-        if manifest.id == str(panel_id or ''):
-            return manifest, entry(manifest, '', row, environment)
+    row = _layout_row(account)
+    for source in sources(account):
+        if source['manifest'].id == str(panel_id or ''):
+            return source['manifest'], entry(source, '', row, environment)
     return None
+
+
+def client_file(account: str, panel_id: str) -> str:
+    """The absolute JS file of a panel's client half, or '' (missing, or not a client panel)."""
+    for source in sources(account):
+        if source['manifest'].id == str(panel_id or ''):
+            return str(source.get('client_file') or '')
+    return ''

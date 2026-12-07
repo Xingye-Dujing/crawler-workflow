@@ -37,6 +37,7 @@ verbs and the same argument schemas.
 | `model` | 3 | [skill](skills/model.md) |
 | `node_result` | 1 | [skill](skills/node_result.md) |
 | `operation` | 1 | [skill](skills/operation.md) |
+| `panel` | 3 | [skill](skills/panel.md) |
 | `paper` | 1 | [skill](skills/paper.md) |
 | `process` | 1 | [skill](skills/process.md) |
 | `project` | 9 | [skill](skills/project.md) |

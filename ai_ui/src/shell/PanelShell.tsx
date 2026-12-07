@@ -118,7 +118,7 @@ export function PanelShell({ session }: { session: PanelProps['session'] }) {
           ) : null}
         </button>
         <div className="min-w-0 flex-1 truncate text-[13px] font-medium">
-          {current ? t(current.title_key) : t('ai.title')}
+          {current ? current.title || t(current.title_key) : t('ai.title')}
         </div>
         <button
           type="button"

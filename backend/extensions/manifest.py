@@ -54,9 +54,9 @@ PERMISSIONS = frozenset(
     }
 )
 
-KINDS = frozenset({'skill-pack', 'provider-pack', 'tool-pack', 'mcp-server', 'code'})
+KINDS = frozenset({'skill-pack', 'provider-pack', 'tool-pack', 'panel-pack', 'mcp-server', 'code'})
 
-CONTRIBUTIONS = frozenset({'skills', 'providers', 'tools', 'ui'})
+CONTRIBUTIONS = frozenset({'skills', 'providers', 'tools', 'panels'})
 
 
 @dataclass(frozen=True)
@@ -70,7 +70,7 @@ class Manifest:
     skills: tuple = ()
     providers: tuple = ()
     tools: tuple = ()
-    ui: tuple = ()
+    panels: tuple = ()
     entry: str = ''
     description: str = ''
     raw: dict = field(default_factory=dict, compare=False)
@@ -86,7 +86,7 @@ class Manifest:
             'skills': list(self.skills),
             'providers': list(self.providers),
             'tools': list(self.tools),
-            'ui': list(self.ui),
+            'panels': list(self.panels),
             'entry': self.entry,
             'description': self.description,
         }
@@ -188,6 +188,79 @@ def _validate_code(payload: dict) -> None:
         raise ValueError('a code plugin entry must be a relative .py path')
 
 
+def _panel_manifest(entry: dict):
+    """One declared panel as the panel contract, validated by its own ``problems()``.
+
+    The contract lives in ``capabilities_kernel.panel`` (the kernel is standard-library only), so a
+    plugin's panel entry is checked against exactly the rules a built-in one is. This returns the
+    manifest; the caller keeps the raw entry for the client half.
+    """
+    from capabilities_kernel.panel import PanelManifest, Placement
+
+    placement = entry.get('placement')
+    if not isinstance(placement, dict):
+        raise ValueError('a panel needs a placement object')
+    try:
+        order = int(placement.get('order') or 100)
+        min_width = int(placement.get('min_width') or 0)
+    except (TypeError, ValueError) as exc:
+        raise ValueError('a panel placement order/min_width must be a number') from exc
+    renderer = str(entry.get('renderer') or 'schema')
+    if renderer not in ('schema', 'client'):
+        raise ValueError(f'unknown panel renderer: {renderer}')
+    manifest = PanelManifest(
+        id=str(entry.get('id') or ''),
+        title_key='',
+        title=str(entry.get('title') or ''),
+        category='plugin',
+        placements=(
+            Placement(
+                host=str(placement.get('host') or ''),
+                region=str(placement.get('region') or ''),
+                order=order,
+                renderer=renderer,
+                min_width=min_width,
+            ),
+        ),
+        capabilities=tuple(str(item) for item in entry.get('capabilities') or ()),
+        permissions=tuple(str(item) for item in entry.get('permissions') or ()),
+        resources=tuple(str(item) for item in entry.get('resources') or ()),
+        actions=tuple(str(item) for item in entry.get('actions') or ()),
+        schema=dict(entry.get('schema') or {}),
+    )
+    problems = manifest.problems()
+    if problems:
+        raise ValueError('; '.join(problems))
+    return manifest
+
+
+def _validate_panel_pack(payload: dict, permissions: frozenset) -> None:
+    entries = payload.get('panels')
+    if not entries:
+        raise ValueError('a panel pack must declare at least one panel')
+    ids = set()
+    for index, entry in enumerate(entries, 1):
+        if not isinstance(entry, dict):
+            raise ValueError(f'panel {index} must be an object')
+        manifest = _panel_manifest(entry)
+        if manifest.id in ids:
+            raise ValueError(f'panel {manifest.id} is declared twice')
+        ids.add(manifest.id)
+        over = set(manifest.permissions) - permissions
+        if over:
+            raise ValueError(
+                f'panel {manifest.id} claims permissions the pack did not request: {", ".join(sorted(over))}'
+            )
+        if entry.get('renderer') == 'client':
+            from pathlib import PurePosixPath as _Path
+
+            client = _Path(str(entry.get('client') or ''))
+            if client.is_absolute() or '..' in client.parts or client.suffix != '.js':
+                raise ValueError(f'panel {manifest.id} client must be a relative .js path')
+            if 'code:execute' not in permissions:
+                raise ValueError(f'panel {manifest.id} runs local code and must request code:execute')
+
+
 def validate_manifest(payload) -> Manifest:
     if not isinstance(payload, dict):
         raise ValueError('manifest must be an object')
@@ -216,24 +289,23 @@ def validate_manifest(payload) -> Manifest:
         raise ValueError('a tool pack must request net:http')
     if kind == 'mcp-server' and 'net:http' not in permissions:
         raise ValueError('an mcp-server pack must request net:http')
-    if kind == 'skill-pack' and tuple(payload.get('ui') or ()):
+    if kind == 'skill-pack' and (tuple(payload.get('panels') or ()) or tuple(payload.get('ui') or ())):
         # A skill pack writes only this account's skill library, which is why the install route
-        # lets a non-admin add one. ``ui`` contributions go into the PROCESS-WIDE host registry,
-        # so allowing them here would turn that exemption into an authorization bypass.
-        raise ValueError('a skill pack may not register process-wide ui contributions')
+        # lets a non-admin add one. A panel contribution is its own kind (``panel-pack``), so
+        # allowing it here would widen that exemption by accident.
+        raise ValueError('only a panel-pack contributes panels')
+    if payload.get('ui'):
+        raise ValueError('ui contributions were removed; declare panels in a panel-pack')
     # Every contribution list is walked with ``.get`` by the installer, so an entry that is not an
-    # object used to be an AttributeError deep inside install — an HTML 500 the panel cannot parse —
-    # instead of the named bad-manifest the route already turns into a 400. A ui entry also needs
-    # its own id: that id is half of the process-wide registration name.
-    for list_name in ('skills', 'providers', 'tools', 'ui'):
+    # object used to be an AttributeError deep inside install - an HTML 500 the panel cannot parse -
+    # instead of the named bad-manifest the route already turns into a 400.
+    for list_name in ('skills', 'providers', 'tools', 'panels'):
         entries = payload.get(list_name) or ()
         if not isinstance(entries, (list, tuple)):
             raise ValueError(f'{list_name} must be a list')
         for index, item in enumerate(entries, 1):
             if not isinstance(item, dict):
                 raise ValueError(f'{list_name} entry {index} must be an object')
-            if list_name == 'ui' and not str(item.get('id') or '').strip():
-                raise ValueError(f'ui entry {index} needs an id')
     if kind == 'tool-pack':
         if not payload.get('tools'):
             raise ValueError('a tool pack must declare at least one tool')
@@ -248,6 +320,8 @@ def validate_manifest(payload) -> Manifest:
             _validate_provider(provider, index)
     if kind == 'code':
         _validate_code(payload)
+    if kind == 'panel-pack':
+        _validate_panel_pack(payload, permissions)
     return Manifest(
         id=plugin_id,
         name=name,
@@ -258,7 +332,7 @@ def validate_manifest(payload) -> Manifest:
         skills=tuple(payload.get('skills') or ()),
         providers=tuple(payload.get('providers') or ()),
         tools=tuple(payload.get('tools') or ()),
-        ui=tuple(payload.get('ui') or ()),
+        panels=tuple(payload.get('panels') or ()),
         entry=str(payload.get('entry') or ''),
         description=str(payload.get('description') or ''),
         raw=dict(payload),

@@ -82,6 +82,17 @@ def _check_conflicts(manifest: dict, rows: dict, mcp_tools: list | None = None, 
         identifier = str(provider.get('id') or '')
         if identifier in taken_providers:
             raise PluginError('plugin.builtinConflict', detail=identifier)
+    from capabilities_kernel import panel as panel_contract
+
+    taken_panels = {item.id for item in panel_contract.manifests()}
+    for row in rows.values():
+        for entry in _manifest(row).get('panels') or ():
+            if isinstance(entry, dict):
+                taken_panels.add(str(entry.get('id') or ''))
+    for entry in manifest.get('panels') or ():
+        identifier = str((entry or {}).get('id') or '')
+        if identifier in taken_panels:
+            raise PluginError('plugin.builtinConflict', detail=identifier)
 
 
 def list_installed(account: str) -> list[dict]:
@@ -100,6 +111,7 @@ def install(account: str, payload: dict) -> dict:
     if manifest.kind == 'mcp-server':
         discovered = _discover(manifest.raw)
     code = _load_code(manifest, account)
+    _load_client(manifest, account)
     _check_conflicts(manifest.to_dict(), rows, discovered, code)
     rows[manifest.id] = {
         'id': manifest.id,
@@ -131,6 +143,37 @@ def _load_code(manifest, account: str):
         return code.load(path, manifest.id)
     except ValueError as exc:
         raise PluginError('plugin.codeFailed', detail=str(exc)) from exc
+
+
+def _load_client(manifest, account: str) -> None:
+    """A panel pack's browser half: local/admin only, and it must exist before it is installed.
+
+    The client half is JavaScript that runs in the page under this origin, so it is the same kind
+    of trust as a code plugin; a data-only panel pack needs none of this.
+    """
+    clients = [
+        str(entry.get('client') or '')
+        for entry in manifest.panels
+        if isinstance(entry, dict) and str(entry.get('renderer') or '') == 'client'
+    ]
+    if not clients:
+        return
+    from core.config import Config
+
+    if Config.CLOUD_MODE:
+        raise PluginError('plugin.codeCloudRefused', kind='capability', detail=manifest.id)
+    from runtime import policy
+
+    if not policy.may_administer_machine():
+        raise PluginError(policy.machine_refusal_key(), kind='refused', detail=manifest.id)
+    from services.plugins import code
+
+    root = code.root_for(account)
+    for client in clients:
+        try:
+            code.resolve(root, client, suffix='.js')
+        except ValueError as exc:
+            raise PluginError('plugin.codeFailed', detail=str(exc)) from exc
 
 
 def _discover(manifest: dict) -> list[dict]:

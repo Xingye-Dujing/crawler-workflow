@@ -37,15 +37,19 @@ def root_for(account: str) -> Path:
     return Path(paths.for_account(account).ai_plugins_dir)
 
 
-def resolve(root: Path, entry: str) -> Path:
-    """The entry file under *root*, or a refusal naming which rule it broke."""
+def resolve(root: Path, entry: str, suffix: str = '.py') -> Path:
+    """The entry file under *root*, or a refusal naming which rule it broke.
+
+    ``suffix`` is the file type the caller means (a Python plugin entry, a panel's browser half);
+    the path rules are the same for both.
+    """
     relative = PurePosixPath(str(entry or ''))
     if relative.is_absolute() or not relative.parts:
         raise ValueError('an entry must be a relative path')
     if '..' in relative.parts:
         raise ValueError('an entry may not climb out of the plugin directory')
-    if relative.suffix != '.py':
-        raise ValueError('a code plugin entry must be a .py file')
+    if relative.suffix != suffix:
+        raise ValueError(f'a plugin entry must be a {suffix} file')
     base = Path(root).resolve()
     target = (base / relative).resolve()
     if base not in target.parents:

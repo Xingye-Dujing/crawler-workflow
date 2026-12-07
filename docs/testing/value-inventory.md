@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**535**
-- 用例（定义数，参数化会展开成更多次运行）：**9283**
+- 文件：**536**
+- 用例（定义数，参数化会展开成更多次运行）：**9295**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**12**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -69,7 +69,7 @@
 | `tests/api/test_nodes_execution.py` | 69 | 0 | 0 | 0 |
 | `tests/api/test_operations_api.py` | 6 | 0 | 0 | 0 |
 | `tests/api/test_page_not_arrived.py` | 12 | 0 | 0 | 0 |
-| `tests/api/test_panels.py` | 9 | 0 | 0 | 0 |
+| `tests/api/test_panels.py` | 10 | 0 | 0 | 0 |
 | `tests/api/test_phases_api.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_pool_api.py` | 6 | 0 | 0 | 0 |
 | `tests/api/test_privacy_leaks.py` | 8 | 0 | 0 | 0 |
@@ -487,6 +487,7 @@
 | `tests/unit/panels/test_catalog.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/panels/test_contract.py` | 10 | 0 | 0 | 0 |
 | `tests/unit/panels/test_cross_registry.py` | 4 | 0 | 0 | 0 |
+| `tests/unit/panels/test_installed_pack.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/panels/test_layout.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_contracts.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_health.py` | 5 | 0 | 0 | 0 |
