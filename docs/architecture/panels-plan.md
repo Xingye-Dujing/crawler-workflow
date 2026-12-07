@@ -109,8 +109,11 @@
 ```
 
 - `GET /api/panels?host=island|classic`：同一份 map 的宿主视图；`rev` 覆盖整张表，配 `ETag`/304。
+  `host=all` 是同一函数的 every-host 视图，由 `catalog.boot` 统一翻译（路由与 `panel.list` 共用一处）。
 - 客户端严格解析：未知成员、缺字段、未知 renderer → 该面板 `failed:<reason>`，其余照常启动。
 - 每次安装/启停/布局变更都换 `rev`，前端整表重取（面板 ≤30，无需增量补丁）。
+- 变更流：安装/启停/卸载与 `profile`/`hidden`/`order` 变化发布 `panel.changed`，island 订阅
+  `/api/panels/events` 后重取（保留当前面板）；只切 `active` 不发事件，否则每次点击都要重取。
 
 ### 3.4 权限词表
 
@@ -139,8 +142,9 @@ CLI overlay  cixi panel ...（一次性，不落盘）
 ### 3.6 健康
 
 `active | disabled | failed | missing`。`failed` 的原因：
-`manifest`、`renderer_missing`、`client_missing`、`requires:<cap>`、`cloud_refused`、
-`operation_missing`。栏杆显示圆点，点开是“为什么 + 停用/重试”。
+`manifest`、`renderer_missing`、`client_missing`、`client_failed`（浏览器模块加载/执行抛错，
+由 island 的错误边界就地渲染）、`requires:<cap>`、`cloud_refused`、`operation_missing`。
+栏杆显示圆点，点开是“为什么 + 停用/重试”。
 
 ### 3.7 版本
 
@@ -261,7 +265,9 @@ ai_ui/src/
 - `registry.ts`：只有 `panelRenderers`（`import.meta.glob` 的 id → loader）。
 - `contributions.ts`：`commands`、`previews`、`toolUIs` 三张有主表，登记/撤销见 §3.8。
 - `schema` 面板 v1 只支持 `list` / `detail` / `stats`（只读），不支持任意表单与代码；写动作需要
-  client 半部或内置渲染器，因此数据包没有触发写入的路径。
+  client 半部或内置渲染器，因此数据包没有触发写入的路径。内核也拒绝这种声明：
+  `PanelManifest.problems()` 不接受 schema 面板的 `actions`，`schema.operation` 必须是它的
+  `resources` 之一（否则数据包能把“读”指到写操作上）。
 - `client` 面板：`lazy(() => import(/* @vite-ignore */ entry.client))`，仅本地/管理员；
   云端 `/client.js` 404。
 
