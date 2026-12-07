@@ -130,6 +130,23 @@ class Operation:
 
 _REGISTRY: dict[str, Operation] = {}
 
+#: One optional policy hook, installed by the panel host: it answers a refusal for an operation
+#: whose panel is disabled for the calling account. The kernel stays standard-library only; the
+#: product installs the callable at boot, and every surface (CLI/MCP/HTTP/panel) passes through it.
+_ACCESS_GATE = None
+
+
+def set_access_gate(gate) -> None:
+    """Install (or clear, with ``None``) the panel-ownership policy."""
+    global _ACCESS_GATE
+    _ACCESS_GATE = gate if callable(gate) else None
+
+
+def _access_refusal(operation: Operation, args: dict, ctx: dict) -> str:
+    if _ACCESS_GATE is None:
+        return ''
+    return str(_ACCESS_GATE(operation, args, ctx) or '')
+
 
 def register(operation: Operation) -> Operation:
     """Add one operation; a duplicate or malformed declaration is refused by name."""
@@ -196,6 +213,9 @@ def run(operation: Operation, args: dict, ctx: dict) -> dict:
         refusal = _boundary_refusal(operation, ctx)
         if refusal:
             raise OperationError('project.forbidden', refusal, status=403)
+        refusal = _access_refusal(operation, args, ctx)
+        if refusal:
+            raise OperationError('panel.disabled', refusal, status=403)
         if operation.approval and not _consented(operation, args, ctx):
             raise OperationError('approval.required', _approval_text(operation, args), status=409)
         result = operation.handler(args, ctx)
@@ -254,4 +274,6 @@ def _file(operation: Operation, args: dict, ctx: dict, result: str, payload=None
 
 def reset_for_tests() -> None:
     """Drop every registration; a test registers only the operations it means to exercise."""
+    global _ACCESS_GATE
     _REGISTRY.clear()
+    _ACCESS_GATE = None

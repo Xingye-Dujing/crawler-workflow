@@ -28,6 +28,7 @@ from api.locks import bp as locks_bp
 from api.mcp import bp as mcp_bp
 from api.node_types import bp as node_types_bp
 from api.operations import bp as operations_bp
+from api.panels import bp as panels_bp
 from api.phases import bp as phases_bp
 from api.pool import bp as pool_bp
 from api.processes import bp as processes_bp
@@ -691,6 +692,9 @@ app.register_blueprint(create_ai_workspace_blueprint(ai_workspace_manager))
 app.register_blueprint(create_ai_browser_blueprint())
 app.register_blueprint(create_ai_surface_blueprint())
 app.register_blueprint(mcp_bp)
+# The panel host (`/api/panels`): one boot map for the React island and the classic page, one
+# action door for a panel click. It reads the panel tree and the account layout, never a panel.
+app.register_blueprint(panels_bp)
 # The operation registry over HTTP (`/api/operations*`): the third projection of the same
 # declaration, for a client that speaks neither MCP nor the CLI (a GPT Action, a tunnel, a script).
 app.register_blueprint(operations_bp)

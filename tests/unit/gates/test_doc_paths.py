@@ -39,6 +39,7 @@ _PROJECT_DIRS = (
     'i18n_catalog',
     'ml_train',
     'nodes',
+    'panel_host',
     'samples',
     'runtime',
     'scheduling',

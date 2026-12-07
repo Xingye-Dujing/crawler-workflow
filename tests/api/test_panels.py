@@ -1,0 +1,86 @@
+"""The panel host over HTTP: one boot map, one layout patch, one action door."""
+
+from __future__ import annotations
+
+import pytest
+from panel_host import layout
+
+pytestmark = pytest.mark.api
+
+
+@pytest.fixture(autouse=True)
+def clean_layout():
+    layout.write('default', layout.defaults())
+    yield
+    layout.write('default', layout.defaults())
+
+
+def test_the_island_reads_a_boot_map_for_the_workspace_profile(client):
+    response = client.get('/api/panels')
+    assert response.status_code == 200, response.get_data(as_text=True)
+    data = response.get_json()
+    assert data['api'] == 1
+    assert data['profile'] == 'workspace'
+    assert [item['id'] for item in data['entries']][0] == 'chat'
+    assert len(data['entries']) == 10
+    assert data['rev']
+
+
+def test_the_map_is_unchanged_until_the_layout_moves(client):
+    first = client.get('/api/panels')
+    etag = first.headers['ETag']
+    again = client.get('/api/panels', headers={'If-None-Match': etag})
+    assert again.status_code == 304
+    client.patch('/api/panels/layout', json={'hidden': ['plugins']})
+    moved = client.get('/api/panels', headers={'If-None-Match': etag})
+    assert moved.status_code == 200
+    assert moved.get_json()['rev'] != first.get_json()['rev']
+
+
+def test_each_host_gets_its_own_view(client):
+    classic = client.get('/api/panels?host=classic').get_json()
+    assert [item['id'] for item in classic['entries']][0] == 'console'
+    assert len(classic['entries']) == 11
+    every = client.get('/api/panels?host=all').get_json()
+    assert len(every['entries']) == 20
+    assert client.get('/api/panels?host=bogus').status_code == 400
+
+
+def test_a_hidden_panel_is_reported_disabled(client):
+    client.patch('/api/panels/layout', json={'hidden': ['plugins']})
+    data = client.get('/api/panels').get_json()
+    entry = next(item for item in data['entries'] if item['id'] == 'plugins')
+    assert entry['enabled'] is False
+    assert entry['health'] == {'state': 'disabled'}
+
+
+def test_a_layout_patch_answers_the_new_map(client):
+    response = client.patch('/api/panels/layout', json={'hidden': ['plugins'], 'active': 'artifacts'})
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data['profile'] == 'workspace'
+    assert next(item for item in data['entries'] if item['id'] == 'plugins')['enabled'] is False
+
+
+def test_an_invalid_layout_is_refused_by_name(client):
+    response = client.patch('/api/panels/layout', json={'profile': 'nope'})
+    assert response.status_code == 400
+    assert response.get_json()['key'] == 'panel.layout'
+
+
+def test_a_panel_refuses_an_operation_it_does_not_offer(client):
+    response = client.post('/api/panels/chat/call', json={'operation': 'workflow.run'})
+    assert response.status_code == 400
+    assert response.get_json()['key'] == 'panel.operationNotOffered'
+
+
+def test_an_unknown_panel_is_a_named_not_found(client):
+    response = client.post('/api/panels/nope/call', json={'operation': 'workflow.run'})
+    assert response.status_code == 404
+    assert response.get_json()['key'] == 'panel.unknown'
+
+
+def test_the_profile_catalogue_answers(client):
+    data = client.get('/api/panels/profiles').get_json()
+    assert data['default'] == 'workspace'
+    assert {row['id'] for row in data['profiles']} == {'workspace', 'research', 'focus', 'minimal'}

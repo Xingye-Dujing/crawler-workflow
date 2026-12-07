@@ -10,7 +10,7 @@ import './styles.css'
 function loadCatalogues(): Promise<unknown> {
   const globals = globalThis as { I18N_CATALOGUES?: unknown[] }
   if (globals.I18N_CATALOGUES?.length) return Promise.resolve()
-  const files = ['/js/i18n/nodes.js', '/js/i18n/misc.js', '/js/i18n/chrome.js', '/js/i18n/ai.js']
+  const files = ['/js/i18n/nodes.js', '/js/i18n/misc.js', '/js/i18n/chrome.js', '/js/i18n/ai.js', '/js/i18n/shell.js']
   return Promise.all(
     files.map(
       (src) =>

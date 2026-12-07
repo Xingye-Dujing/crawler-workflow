@@ -157,6 +157,7 @@ _BACKEND_PACKAGES = {
     'i18n',
     'i18n_catalog',
     'nodes',
+    'panel_host',
     'runtime',
     'scheduling',
     'services',

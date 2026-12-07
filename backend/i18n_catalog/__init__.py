@@ -24,6 +24,7 @@ from i18n_catalog import (
     run,
     sched,
     settings,
+    shell,
 )
 
 MODULES = (
@@ -42,4 +43,5 @@ MODULES = (
     components,
     desktop,
     ai,
+    shell,
 )

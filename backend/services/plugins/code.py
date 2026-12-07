@@ -1,7 +1,7 @@
 """Local code plugins: the one kind that executes third-party Python, and its bounds.
 
-A ``code`` manifest points at a ``.py`` file inside the account's own ``ai_plugins/`` directory.
-The file exposes ``register(registry)`` and contributes tools, providers and skills through the
+A ``code`` manifest points at a ``.py`` file inside the account's own ``plugins/`` directory. The
+file exposes ``register(registry)`` and contributes tools, providers and skills through the
 registrar below. Nothing is registered into a process-wide table: a contribution is loaded for the
 account whose ledger names it, merged into that account's overlay, and disappears with the plugin.
 

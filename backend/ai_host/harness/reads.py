@@ -395,7 +395,7 @@ class WorkspaceReads:
     def plugins_list(self) -> list[dict]:
         from ai_host.harness import plugins
 
-        return plugins.list_installed(self._store_for_reads())
+        return plugins.list_installed(self._store_for_reads(), self._account)
 
     def install_plugin(self, manifest: dict, account: str = 'default') -> dict:
         from ai_host.harness import plugins
@@ -411,10 +411,10 @@ class WorkspaceReads:
         self._reset_engine()
         return row
 
-    def uninstall_plugin(self, plugin_id: str, _account: str = 'default') -> bool:
+    def uninstall_plugin(self, plugin_id: str, account: str = 'default') -> bool:
         from ai_host.harness import plugins
 
-        removed = plugins.uninstall(self._store_for_reads(), plugin_id)
+        removed = plugins.uninstall(self._store_for_reads(), plugin_id, account or self._account)
         self._reset_engine()
         return removed
 
