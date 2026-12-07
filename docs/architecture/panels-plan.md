@@ -152,6 +152,21 @@ CLI overlay  cixi panel ...（一次性，不落盘）
 `PANEL_API = 1`；插件清单继续用 `extensions.manifest.API_VERSION`。契约变更走 ADR + `doctor`
 警告 + 一个弃用窗口，不做双读。
 
+### 3.8 客户端半部的额外贡献
+
+一个 `renderer: client` 的面板，其浏览器代码（`client` 指向的 ES 模块）除默认导出组件外，还可以命名导出：
+
+```js
+export default function Board(props) { … }
+export const commands = [{ id: 'board.refresh', title: '刷新看板', run() { … } }]
+export const previews = [{ kind: 'board_card', async apply(artifact, host, options) { … } }]
+export const toolUIs = [{ name: 'board_lookup', render: LookupCard }]
+```
+
+- 注册是**有主**的：面板挂载时登记，卸载时只撤销它自己的行（`shell/contributions.ts` 的 owner 作用域）。
+- 重名按名拒绝；内置的命令/预览/工具卡优先，贡献只能新增名字，不能替换产品的。
+- 清单不再列这些名字：模块导出就是唯一声明，避免“清单说有一个命令、代码里没有”的死名。
+
 ## 4. 服务端
 
 ### 4.1 文件地图
@@ -398,7 +413,7 @@ Viewer 只声称读过实际读过的页/行。
 | **P13.5 todos** | 存储、操作、工具、面板、Plan 桥、技能 | Plan/TODO 不共享存储；完成语义；拖拽持久；双语言 |
 | **P13.6 knowledge** | FTS 存储、集合/引用、导入、面板、`@knowledge`、记忆页签合并 | 搜索/片段；PDF 导入截断；项目标签；删除审批 |
 | **P13.7 git** | argv 服务、操作、工具、面板、技能 | 三平台临时仓库；无 shell；非快进拒绝；审批；凭据零泄漏 |
-| **P13.8 生态** | `panel-pack`、`panels` 贡献、schema 两宿主、本地代码面板、`plugins` 面板、`cixi panel`、`panel.list`（`panel-pack`、`panels`、两个宿主的 schema 渲染器、client 面板、插件管理器健康行、`cixi panel list/dump/set`、`panel.list/dump/set` 均已落地；`commands/previews/tool_uis` 贡献等前端注册表重构后再加） | 安装示例数据面板即出现/可停用/健康；卸载撤销注册；云端拒绝代码面板；CLI dump |
+| **P13.8 生态** | `panel-pack`、`panels` 贡献、schema 两宿主、本地代码面板、`plugins` 面板、`cixi panel`、`panel.list`（全部已落地：`panel-pack`、`panels`、两个宿主的 schema 渲染器、client 面板及其 `commands/previews/toolUIs` 导出、插件管理器健康行、`cixi panel list/dump/set`、`panel.list/dump/set`） | 安装示例数据面板即出现/可停用/健康；卸载撤销注册；云端拒绝代码面板；CLI dump |
 | **P13.9 收口** | 全量门禁、设备层、三平台、文档删除/改写、README、桌面载荷 | 关闭门禁全绿；无“需要改的文件” |
 
 依赖：P13.1 → P13.2 / P13.3；P13.2 → P13.4–P13.7；P13.3 可与 P13.4+ 并行；P13.2/P13.3 → P13.8。

@@ -8,6 +8,8 @@ import { CornerDownLeftIcon, HistoryIcon, PlusIcon, SearchIcon } from 'lucide-re
 
 import { t } from './i18n'
 import { useSession } from './session-context'
+import { registeredCommands } from './shell/contributions'
+import { useContributions } from './shell/useContributions'
 
 type Props = {
   open: boolean
@@ -22,6 +24,7 @@ type Action = { id: string; label: string; hint?: string; run: () => void }
 
 export function CommandPalette({ open, onClose, onSessions, onSettings, onMonitors, onStudio }: Props) {
   const session = useSession()
+  const contributions = useContributions()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
@@ -54,8 +57,16 @@ export function CommandPalette({ open, onClose, onSessions, onSettings, onMonito
         run: () => void session.openConversation(row.id),
       })
     }
+    /* Client panels contribute commands; an id the shell already owns is skipped, so a
+       contribution can add a command but never replace one. */
+    const taken = new Set(rows.map((row) => row.id))
+    for (const row of registeredCommands()) {
+      if (taken.has(row.id)) continue
+      taken.add(row.id)
+      rows.push({ id: row.id, label: row.title, hint: row.hint || '', run: row.run })
+    }
     return rows
-  }, [onMonitors, onSessions, onSettings, onStudio, session])
+  }, [contributions, onMonitors, onSessions, onSettings, onStudio, session])
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()

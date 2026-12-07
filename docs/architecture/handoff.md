@@ -38,16 +38,16 @@
   `repo_steward` 技能、`git` 面板（每个写按钮先 `git.plan` 显示 argv，确认后执行同一组 argv）。
 - **已落地（P13.8）**：`panel-pack` 插件类型（`panels` 贡献；旧的 `ui` 贡献按名拒绝）、
   两个宿主的 `schema` 通用渲染器（list/detail/stats，只读）与 `client` 半部（本地/管理员，
-  云端 404）、插件管理器显示各包面板健康、面板 id 冲突检查、`cixi panel list/dump/set`
-  （`panel.list/dump/set` 操作）。`commands/previews/tool_uis` 贡献留到前端注册表重构后再加。
+  云端 404）、客户端半部可导出 `commands/previews/toolUIs` 并随面板卸载撤销
+  （`ai_ui/src/shell/contributions.ts`）、插件管理器显示各包面板健康、面板 id 冲突检查、
+  `cixi panel list/dump/set`（`panel.list/dump/set` 操作）。
 - **范围**：AI 工作区 10 个面、经典页底部 11 个面、5 个新面板（viewer/artifacts/todos/knowledge/git）
   全部迁入同一份 `PanelManifest`；两个宿主（island / classic）共读 `GET /api/panels` 的 boot map；
   面板动作即操作，停用即撤下工具/技能/操作/上下文。
 - **已确认**（2026-12-07）：面板范围选 B（经典 11 个同批迁入，不保留两套架构）；知识库账户级 +
   项目标签；第三方面板 = 数据型 `schema` + 本地管理员 `client`（云端拒绝代码）；PDF 用原生
   iframe + `pypdf` 抽取；Git 默认项目根 → 工作目录 → 手动；旧面板结构与旧文档随批次删除。
-- **下一步**：P13 已收口（2026-12-07）。剩余的是推送后的三平台 CI 复核，以及 P13.8 里有意推迟的
-  `commands/previews/tool_uis` 贡献（需要前端注册表重构）。
+- **下一步**：P13 已收口（2026-12-07）。剩余的是推送后的三平台 CI 复核。
 
 ## 1. 现状
 

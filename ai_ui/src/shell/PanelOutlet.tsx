@@ -1,9 +1,14 @@
 /* Resolve one panel's renderer and draw it. Three renderer kinds, one rule: an id with no
- * implementation is a named failure, never a fallback to some other panel. */
-import { Suspense, lazy, useMemo } from 'react'
+ * implementation is a named failure, never a fallback to some other panel.
+ *
+ * A client panel is a local ES module. While it is mounted, the commands/previews/tool cards it
+ * exports are registered in the island's contribution tables; unmounting takes exactly those back.
+ */
+import { Suspense, lazy, useEffect, useMemo } from 'react'
 import type { ComponentType } from 'react'
 
 import { t } from '../i18n'
+import { registerClientModule, type PanelClientModule } from './contributions'
 import { PanelHealth } from './PanelHealth'
 import { SchemaPanel } from './SchemaPanel'
 import { panelLoader } from './registry'
@@ -29,6 +34,27 @@ export function PanelOutlet({ entry, ...props }: { entry: PanelEntry } & Omit<Pa
     if (renderer === 'schema') return null
     return loader ? lazy(loader) : null
   }, [renderer, entry.client, loader])
+
+  useEffect(() => {
+    if (renderer !== 'client' || !entry.client) return undefined
+    let dispose = () => {}
+    let live = true
+    void import(/* @vite-ignore */ entry.client)
+      .then((module) => {
+        if (!live) return
+        try {
+          dispose = registerClientModule(entry.id, module as PanelClientModule)
+        } catch (failure) {
+          // A refused contribution must not take the panel down; its reason is in the console.
+          console.warn('panel contributions refused:', (failure as Error).message)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+      dispose()
+    }
+  }, [entry.id, entry.client, renderer])
 
   if (entry.withheld) return <PanelHealth entry={entry} />
   if (renderer === 'schema') return <SchemaPanel entry={entry} params={props.params} />

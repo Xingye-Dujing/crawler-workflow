@@ -8,6 +8,7 @@
 import { post, productPost } from './api'
 import { t } from './i18n'
 import type { Artifact } from './model'
+import { previewFor } from './shell/contributions'
 
 type DialogOptions = { message: string; buttons: { label: string; value: unknown; primary?: boolean }[] }
 
@@ -153,6 +154,10 @@ export async function applyArtifact(
     host.openPanel('plugins', { manifest: JSON.stringify(payload, null, 2) })
     return ''
   }
+  // A loaded panel may render a kind of its own (a file format, a card). The product kinds above
+  // are decided first, so a contribution can add a kind but never shadow one.
+  const contributed = previewFor(kind)
+  if (contributed) return contributed.apply(artifact, host, options)
   await host.implement(t('ai.artifactImplementAsk', { title }))
   return ''
 }

@@ -7,6 +7,7 @@ import {
   useExternalStoreRuntime,
   type AppendMessage,
   type ThreadMessageLike,
+  type ToolCallMessagePartComponent,
 } from '@assistant-ui/react'
 
 import { t } from './i18n'
@@ -18,6 +19,8 @@ import { CommandBridge } from './CommandBridge'
 import { CommandPalette } from './CommandPalette'
 import { PanelShell } from './shell/PanelShell'
 import { usePanelStore } from './shell/store'
+import { useContributions } from './shell/useContributions'
+import { registeredToolUIs } from './shell/contributions'
 import {
   ApprovalToolUI,
   ArtifactToolUI,
@@ -27,17 +30,31 @@ import {
   SubagentToolUI,
 } from './ToolUIs'
 
-const toolkit = defineToolkit({
-  ask_user_question: { type: 'backend', display: 'standalone', render: QuestionToolUI },
-  request_approval: { type: 'backend', display: 'standalone', render: ApprovalToolUI },
-  present_artifact: { type: 'backend', display: 'standalone', render: ArtifactToolUI },
-  update_plan: { type: 'backend', display: 'standalone', render: PlanToolUI },
-  task: { type: 'backend', display: 'standalone', render: SubagentToolUI },
-  browser_open: { type: 'backend', display: 'standalone', render: BrowserToolUI },
-  browser_screenshot: { type: 'backend', display: 'standalone', render: BrowserToolUI },
-})
+const BUILTIN_TOOL_UIS: Record<string, ToolCallMessagePartComponent> = {
+  ask_user_question: QuestionToolUI,
+  request_approval: ApprovalToolUI,
+  present_artifact: ArtifactToolUI,
+  update_plan: PlanToolUI,
+  task: SubagentToolUI,
+  browser_open: BrowserToolUI,
+  browser_screenshot: BrowserToolUI,
+}
 
-const config = AuiConfig({ tools: Tools({ toolkit }) })
+/** One toolkit from the built-in cards plus whatever a loaded panel contributed.
+ *
+ * Built-ins win a name clash: the tables are for NEW cards, and a panel that re-registers
+ * `present_artifact` must not be able to replace the product's card. */
+function buildToolkit() {
+  const rows: Record<string, { type: 'backend'; display: 'standalone'; render: ToolCallMessagePartComponent }> = {}
+  for (const [name, render] of Object.entries(BUILTIN_TOOL_UIS)) {
+    rows[name] = { type: 'backend', display: 'standalone', render }
+  }
+  for (const row of registeredToolUIs()) {
+    if (rows[row.name]) continue
+    rows[row.name] = { type: 'backend', display: 'standalone', render: row.render }
+  }
+  return defineToolkit(rows as Parameters<typeof defineToolkit>[0])
+}
 
 function textOf(message: AppendMessage): string {
   return (message.content ?? [])
@@ -50,6 +67,9 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const openPanel = usePanelStore((state) => state.open)
   const toggleSide = usePanelStore((state) => state.toggleSide)
+  /* A loaded panel contributes tool cards; the version counter is what re-renders the toolkit. */
+  const contributions = useContributions()
+  const config = useMemo(() => AuiConfig({ tools: Tools({ toolkit: buildToolkit() }) }), [contributions])
 
   const messages = useMemo(() => session.items.map(toThreadMessage), [session.items])
 
