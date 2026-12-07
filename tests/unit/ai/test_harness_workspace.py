@@ -517,13 +517,14 @@ def test_steer_is_accepted_only_while_a_runner_is_live(tmp_path):
     from ai_host.store import Store
 
     store = Store(str(tmp_path / 'ai.db'))
+    conversation = store.create_conversation('a1', 'steer')
     service = FakeService()
     service.runner.turn_id = 't1'
-    _track('conv_1', service)
+    _track(conversation['id'], service)
     # A steer arrives in its own request, which asks the manager for a fresh facade.
     other_request = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
 
-    assert other_request.steer('conv_1', '改用 ds2') is True
+    assert other_request.steer(conversation['id'], '改用 ds2') is True
     assert store.take_turn_commands('t1') == [('steer', {'text': '改用 ds2'})]
     assert other_request.steer('unknown', 'x') is False
 
@@ -534,11 +535,43 @@ def test_stop_reaches_the_runner_from_another_request(tmp_path):
     from ai_host.store import Store
 
     store = Store(str(tmp_path / 'ai.db'))
+    conversation = store.create_conversation('a1', 'stop')
     service = FakeService()
     service.runner.turn_id = 't1'
-    _track('conv_1', service)
+    _track(conversation['id'], service)
     other_request = HarnessWorkspace(StrictLegacy(), 'a1', store=store)
 
-    assert other_request.stop('conv_1') is True
+    assert other_request.stop(conversation['id']) is True
     assert service.runner.stopped is True
     assert other_request.stop('unknown') is False
+
+
+def test_another_account_cannot_stop_steer_or_forget_a_live_turn():
+    """A conversation id is an addressing key, not an authorization.
+
+    The live service registry is process-global; without the owner on the entry a second account
+    that learned an id could stop/steer another account's turn even when the transcript itself is
+    isolated in another database.
+    """
+    from ai_host.harness.workspace import HarnessWorkspace, _track
+
+    service = FakeService('conv_b')
+    service.runner.turn_id = 't1'
+    _track('conv_b', service, 'b1')
+
+    class SharedLookup:
+        """Pretend the row is visible to the caller; only the registry owner must refuse it."""
+
+        @staticmethod
+        def get_conversation(conversation_id, account=''):
+            return {'id': conversation_id}
+
+    other = HarnessWorkspace(StrictLegacy(), 'a1', store=SharedLookup())
+    assert other.stop('conv_b') is False
+    assert other.steer('conv_b', '换一个方向') is False
+    other.forget('conv_b')
+    assert service.runner.stopped is False, 'neither stop nor steer reached the runner'
+
+    owner = HarnessWorkspace(StrictLegacy(), 'b1', store=SharedLookup())
+    assert owner.stop('conv_b') is True
+    assert service.runner.stopped is True

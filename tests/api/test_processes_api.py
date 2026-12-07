@@ -149,9 +149,12 @@ class TestScope:
     def test_the_stop_route_ends_the_conversations_children(self, client):
         from runtime import processes
 
+        conversation = client.post('/api/ai/ws/conversations', json={'title': 'stop children'}).get_json()[
+            'conversation'
+        ]
         child = _spawn()
-        processes.register('cmd', 'chat batch', child, scope='c_stop')
-        body = client.post('/api/ai/ws/stop', json={'conversation_id': 'c_stop'}).get_json()
+        processes.register('cmd', 'chat batch', child, scope=conversation['id'])
+        body = client.post('/api/ai/ws/stop', json={'conversation_id': conversation['id']}).get_json()
         assert body['stopped_processes'] == 1
         child.wait(timeout=10)
         assert child.poll() is not None

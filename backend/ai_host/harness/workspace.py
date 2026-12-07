@@ -26,14 +26,20 @@ WEB_SEARCH_DIRECTIVE = (
     '引用网页时给出链接，并把“页面说的”与“我的推断”分开。'
 )
 
-#: The runner behind each conversation streaming in THIS process.
+#: The runner behind each conversation streaming in THIS process, together with the account that
+#: opened it.
 #:
 #: One request opens the turn and a later one stops or reattaches to it, and every route asks the
 #: manager for a fresh facade — an instance attribute is empty in exactly the request that needs it,
 #: so 停止 answered "nothing to stop" and a reattach could not tell a live turn from one whose
 #: process died. Weak values keep the registry honest: the entry goes away with the streaming
-#: request that owns the runner, which is the moment the turn stops being driven.
-_ACTIVE: weakref.WeakValueDictionary[str, object] = weakref.WeakValueDictionary()
+#: request that owns the runner, which is the moment the turn stops being driven. The account is
+#: part of the entry because a conversation id is an addressing key, not an authorization: a second
+#: account on the same host must not be able to stop, steer or reattach another account's turn.
+#: A plain dict of ``(owner, weakref)`` rather than a ``WeakValueDictionary``: the entry must carry
+#: the account, and a tuple cannot be weakly referenced. The weakref is taken explicitly, so the
+#: service still goes away with the streaming request that owns it; ``_tracked`` prunes a dead one.
+_ACTIVE: dict[str, tuple[str, weakref.ReferenceType]] = {}
 _ACTIVE_LOCK = threading.RLock()
 
 #: The external agents a conversation may run on (``ai/agents/registry.py`` is the declaration).
@@ -48,14 +54,43 @@ def _runtime_options(row: dict) -> dict:
     return {'runtime': provider, 'scope': str((row or {}).get('scope') or '')}
 
 
-def _track(conversation_id: str, service) -> None:
+def _track(conversation_id: str, service, account: str = '') -> None:
+    """Remember the live service for one conversation; ``account`` empty is a test-only wildcard."""
+    key = str(conversation_id or '')
+
+    def _gone(reference) -> None:
+        # A dead service takes its entry with it, exactly as the WeakValueDictionary did before the
+        # owner joined the entry; the identity guard keeps a newer service under the same key.
+        with _ACTIVE_LOCK:
+            current = _ACTIVE.get(key)
+            if current is not None and current[1] is reference:
+                _ACTIVE.pop(key, None)
+
     with _ACTIVE_LOCK:
-        _ACTIVE[str(conversation_id or '')] = service
+        try:
+            reference = weakref.ref(service, _gone)
+        except TypeError:
+            # A non-weak-referenceable stand-in (a test double): keep it alive for the test.
+            _ACTIVE[key] = (str(account or ''), lambda: service)
+            return
+        _ACTIVE[key] = (str(account or ''), reference)
 
 
-def _tracked(conversation_id: str):
+def _tracked(account: str, conversation_id: str):
+    """The live service only when *account* opened it (an empty owner is the test wildcard)."""
+    key = str(conversation_id or '')
     with _ACTIVE_LOCK:
-        return _ACTIVE.get(str(conversation_id or ''))
+        entry = _ACTIVE.get(key)
+        if entry is None:
+            return None
+        owner, reference = entry
+        service = reference()
+        if service is None:
+            _ACTIVE.pop(key, None)
+            return None
+        if owner and account and owner != account:
+            return None
+        return service
 
 
 def _answer_value(answers, custom: str, call_id: str):
@@ -239,7 +274,7 @@ class HarnessWorkspace(WorkspaceReads):
             self._store_for_reads().set_conversation_runtime(
                 service.conversation_id, self._account, runtime, options.get('scope') or ''
             )
-        _track(service.conversation_id, service)
+        _track(service.conversation_id, service, self._account)
         return events
 
     def _reference_block(self, rows) -> str:
@@ -311,7 +346,7 @@ class HarnessWorkspace(WorkspaceReads):
         )
         value = _answer_value(answers, str(custom or ''), str(call_id or ''))
         events = service.answer(str(call_id or ''), value)
-        _track(service.conversation_id, service)
+        _track(service.conversation_id, service, self._account)
         return events
 
     def usage(self, conversation_id: str) -> dict:
@@ -366,7 +401,7 @@ class HarnessWorkspace(WorkspaceReads):
         """Replay a turn's durable log from ``after`` through the live service that drives it."""
         store = self._store_for_reads()
         turn = store.get_turn(turn_id)
-        service = _tracked(str(turn.get('conversation_id') or '')) if turn else None
+        service = _tracked(self._account, str(turn.get('conversation_id') or '')) if turn else None
         if service is not None and hasattr(service, 'subscribe'):
             return service.subscribe(turn_id, after)
         from ai_host.harness.service import read_turn_events
@@ -378,6 +413,17 @@ class HarnessWorkspace(WorkspaceReads):
         from ai_host.store._compat import message_text
 
         store = self._store_for_reads()
+        owner = account or self._account
+        conversation = store.get_conversation(str(conversation_id or ''), owner) or {}
+        if not conversation:
+            from i18n import t
+
+            raise HarnessError(
+                t('conversation.unknown'),
+                kind='not_found',
+                key='conversation.unknown',
+                detail=str(conversation_id or ''),
+            )
         last = store.last_message(conversation_id, 'user')
         if not last:
 
@@ -385,7 +431,7 @@ class HarnessWorkspace(WorkspaceReads):
                 yield {'type': 'error', 'key': 'retry.noUserTurn', 'message': '没有可重跑的用户消息'}
 
             return _empty()
-        origin = store.get_turn(str(last.get('turn_id') or ''), account or self._account) or {}
+        origin = store.get_turn(str(last.get('turn_id') or ''), owner) or {}
         provider_id = str(origin.get('provider') or '')
         from ai.agents import RUNTIMES
 
@@ -393,7 +439,6 @@ class HarnessWorkspace(WorkspaceReads):
         if not runtime:
             self._require_key(provider_id, str(api_key or ''))
             self._refuse_cooling(provider_id)
-        conversation = store.get_conversation(str(conversation_id or ''), account or self._account) or {}
         options = {
             'conversation_id': conversation_id,
             'provider_id': '' if runtime else provider_id,
@@ -408,7 +453,7 @@ class HarnessWorkspace(WorkspaceReads):
             options['scope'] = str(conversation.get('scope') or '')
         service = self._service(**options)
         events = service.retry_turn(message_text(last))
-        _track(service.conversation_id, service)
+        _track(service.conversation_id, service, owner)
         return events
 
     def steer(self, conversation_id: str, text: str) -> bool:
@@ -420,7 +465,9 @@ class HarnessWorkspace(WorkspaceReads):
         text = str(text or '').strip()
         if not text:
             return False
-        service = _tracked(str(conversation_id or ''))
+        if not self._store_for_reads().get_conversation(str(conversation_id or ''), self._account):
+            return False
+        service = _tracked(self._account, str(conversation_id or ''))
         runner = getattr(service, 'runner', None) if service is not None else None
         turn_id = str(getattr(runner, 'turn_id', '') or '')
         if not turn_id:
@@ -429,14 +476,27 @@ class HarnessWorkspace(WorkspaceReads):
         return True
 
     def stop(self, conversation_id) -> bool:
-        service = _tracked(str(conversation_id or ''))
+        if not self._store_for_reads().get_conversation(str(conversation_id or ''), self._account):
+            return False
+        service = _tracked(self._account, str(conversation_id or ''))
         runner = getattr(service, 'runner', None) if service is not None else None
         if runner is None:
             return False
         runner.stop()
         return True
 
-    def forget(self, conversation_id) -> None:
-        """Drop the in-process turn bookkeeping for a conversation that no longer exists."""
+    def forget(self, conversation_id, account: str = '') -> None:
+        """Drop the in-process turn bookkeeping for a conversation that no longer exists.
+
+        The entry carries its owner; a caller that names another account's id must not remove the
+        owner's live service from the registry.
+        """
+        owner = str(account or self._account)
+        key = str(conversation_id or '')
         with _ACTIVE_LOCK:
-            _ACTIVE.pop(str(conversation_id or ''), None)
+            entry = _ACTIVE.get(key)
+            if entry is None:
+                return
+            if entry[0] and entry[0] != owner:
+                return
+            _ACTIVE.pop(key, None)

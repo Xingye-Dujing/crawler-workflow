@@ -123,7 +123,9 @@ class WorkspaceView:
             raise HarnessError('workspace.needsConversation', kind='refused', key='workspace.needsConversation')
         root = str(getattr(group, 'root', '') or '')
         if not root or not Path(root).is_dir():
-            raise HarnessError('workspace.groupRefused', kind='not_found', key='workspace.groupRefused', detail=root)
+            from i18n import t
+
+            raise HarnessError(t('workspace.groupRefused'), kind='not_found', key='workspace.groupRefused', detail=root)
         return self.set_root(
             root, label=str(getattr(group, 'label', '') or ''), group=str(getattr(group, 'id', '') or '')
         )

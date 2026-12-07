@@ -108,7 +108,13 @@ class TranscriptMixin:
 
     def delete_conversation(self, conversation_id: str, account: str) -> bool:
         with self._lock:
-            self._db.execute('DELETE FROM conversations WHERE id=? AND account=?', (conversation_id, account))
+            removed = self._db.execute('DELETE FROM conversations WHERE id=? AND account=?', (conversation_id, account))
+            if removed.rowcount == 0:
+                # The id belongs to another account (or nothing). Do not touch the child tables:
+                # messages and turn logs carry no account column of their own, so the account-scoped
+                # conversation delete is the ONLY proof that these rows are ours to destroy.
+                self._db.commit()
+                return False
             # Conversation ids are globally unique; only the tables that carry an account column
             # can be scoped by it (messages deliberately have no account column of their own).
             self._db.execute('DELETE FROM messages WHERE conversation_id=?', (conversation_id,))
@@ -129,7 +135,13 @@ class TranscriptMixin:
         return True
 
     def export_conversation(self, conversation_id: str, account: str, fmt: str = 'json') -> str:
-        conv = self.get_conversation(conversation_id, account)
+        from ai_host.conversation_view import public_conversation
+
+        conv = public_conversation(self.get_conversation(conversation_id, account))
+        if not conv:
+            # The transcript rows carry the conversation id, not an account: an id that is not ours
+            # must never reach list_messages, or the export would read another account's chat.
+            return ''
         messages = self.list_messages(conversation_id)
         if fmt == 'md':
             lines = [f'# {conv.get("title") or "Conversation"}', '']

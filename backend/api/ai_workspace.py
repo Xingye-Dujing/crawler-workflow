@@ -362,6 +362,8 @@ def create_blueprint(manager):
     @blueprint.post('/conversations/<conversation_id>/branch')
     def branch_conversation(conversation_id):
         result = manager.workspace(account()).branch(conversation_id, str(body().get('message_id') or ''), account())
+        if isinstance(result.get('conversation'), dict):
+            result['conversation'] = public_conversation(result['conversation'])
         return jsonify({'ok': True, **result})
 
     @blueprint.patch('/conversations/<conversation_id>')
@@ -436,13 +438,19 @@ def create_blueprint(manager):
         from runtime import processes
 
         workspace = manager.workspace(account())
+        # A conversation id is an addressing key, not an authorization. Check the owner BEFORE the
+        # stop/forget/child-table delete: the store's messages and turn logs carry no account column,
+        # so a foreign id used to delete another account's transcript while leaving its conversation
+        # row in place.
+        if not workspace.store.get_conversation(conversation_id, account()):
+            return _not_found('conversation.unknown', conversation_id)
         # A live turn is this process's, not a row: deleting the rows under it used to leave the
         # model call running (and spending the account's key) with no conversation left to stop it.
         workspace.stop(conversation_id)
         workspace.store.delete_conversation(conversation_id, account())
-        workspace.forget(conversation_id)
+        workspace.forget(conversation_id, account())
         dataset_access.revoke(conversation_id)
-        stopped = processes.stop_scope(conversation_id)
+        stopped = processes.stop_scope(conversation_id, owner=account_context.scope_key())
         return jsonify({'ok': True, 'stopped_processes': stopped})
 
     @blueprint.get('/memories')
@@ -491,7 +499,10 @@ def create_blueprint(manager):
     @blueprint.get('/usage')
     def usage():
         conversation_id = str(request.args.get('conversation_id') or '')
-        return jsonify({'ok': True, 'usage': manager.workspace(account()).usage(conversation_id)})
+        workspace = manager.workspace(account())
+        if conversation_id and not workspace.store.get_conversation(conversation_id, account()):
+            return _not_found('conversation.unknown', conversation_id)
+        return jsonify({'ok': True, 'usage': workspace.usage(conversation_id)})
 
     # ── retry / context / references / health ────────────────────────────────
 
@@ -509,7 +520,12 @@ def create_blueprint(manager):
     @blueprint.get('/conversations/<conversation_id>/export')
     def export_conversation(conversation_id):
         fmt = str(request.args.get('format') or 'json')
-        data = manager.workspace(account()).store.export_conversation(conversation_id, account(), fmt)
+        workspace = manager.workspace(account())
+        # The export is a full transcript read. The store's get_conversation is account-scoped; an
+        # id that is not ours is a 404, never a page of another account's messages.
+        if not workspace.store.get_conversation(conversation_id, account()):
+            return _not_found('conversation.unknown', conversation_id)
+        data = workspace.store.export_conversation(conversation_id, account(), fmt)
         if fmt == 'md':
             return Response(data, mimetype='text/markdown')
         if fmt == 'html':
@@ -795,7 +811,7 @@ def create_blueprint(manager):
                 group = workspace.host.artifact_group(account(), group_id)
                 if group is None:
                     return jsonify(
-                        {'ok': False, 'error': 'workspace.groupRefused', 'key': 'workspace.groupRefused'}
+                        {'ok': False, 'error': t('workspace.groupRefused'), 'key': 'workspace.groupRefused'}
                     ), 404
                 state = space.mount_group(group)
             else:
@@ -1044,7 +1060,9 @@ def create_blueprint(manager):
     def traces_for_run(run_id):
         from services.llm_trace import traces_for_run as list_traces
 
-        return jsonify({'ok': True, 'conversations': list_traces(run_id)})
+        # The trace rows are conversation rows; strip the workspace path like every other browser
+        # surface (public_conversation owns the rule; the id alone is all the trace link needs).
+        return jsonify({'ok': True, 'conversations': [public_conversation(row) for row in list_traces(run_id)]})
 
     @blueprint.post('/traces/<conversation_id>/apply')
     def trace_apply(conversation_id):
@@ -1143,20 +1161,27 @@ def create_blueprint(manager):
         from runtime import processes
 
         conversation_id = str(body().get('conversation_id') or '')
-        stopped = manager.workspace(account()).stop(conversation_id)
+        workspace = manager.workspace(account())
+        if not workspace.store.get_conversation(conversation_id, account()):
+            return _not_found('conversation.unknown', conversation_id)
+        stopped = workspace.stop(conversation_id)
         # A command the assistant started is scope-tagged with the conversation; STOP ends both.
-        return jsonify({'ok': stopped, 'stopped_processes': processes.stop_scope(conversation_id)})
+        # The owner keeps a second account from stopping the first account's child processes.
+        stopped_processes = processes.stop_scope(conversation_id, owner=account_context.scope_key())
+        # ``stopped`` is the answer (a turn may already have settled); HTTP still succeeded.
+        return jsonify({'ok': True, 'stopped': stopped, 'stopped_processes': stopped_processes})
 
     @blueprint.post('/steer')
     def steer():
         payload = body()
-        return jsonify(
-            {
-                'ok': manager.workspace(account()).steer(
-                    str(payload.get('conversation_id') or ''), str(payload.get('text') or '')
-                )
-            }
-        )
+        conversation_id = str(payload.get('conversation_id') or '')
+        workspace = manager.workspace(account())
+        if not workspace.store.get_conversation(conversation_id, account()):
+            return _not_found('conversation.unknown', conversation_id)
+        if not workspace.steer(conversation_id, str(payload.get('text') or '')):
+            # A normal "no live turn" answer, not a server fault: the panel shows the sentence.
+            return jsonify({'ok': False, 'error': t('ai.steerUnavailable'), 'key': 'ai.steerUnavailable'}), 409
+        return jsonify({'ok': True})
 
     @blueprint.post('/command')
     def command():

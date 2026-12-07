@@ -143,6 +143,9 @@ def test_deleting_a_conversation_stops_its_live_turn_first(client, monkeypatch):
     calls = []
 
     class FakeStore:
+        def get_conversation(self, conversation_id, account):
+            return {'id': conversation_id}
+
         def delete_conversation(self, conversation_id, account):
             calls.append(('delete', conversation_id))
             return True
@@ -154,7 +157,7 @@ def test_deleting_a_conversation_stops_its_live_turn_first(client, monkeypatch):
             calls.append(('stop', conversation_id))
             return True
 
-        def forget(self, conversation_id):
+        def forget(self, conversation_id, account=''):
             calls.append(('forget', conversation_id))
 
     monkeypatch.setattr(WorkspaceManager, 'workspace', lambda self, account: FakeWorkspace())
@@ -177,3 +180,38 @@ def test_a_turn_under_an_unknown_conversation_is_refused(client):
     payload = response.get_json()
     assert payload['ok'] is False
     assert payload['key'] == 'conversation.unknown'
+
+
+def test_a_foreign_conversation_id_is_never_read_deleted_or_stopped(client):
+    """The id is an addressing key, not an authorization.
+
+    A conversation owned by another account must be a 404 on every id-addressed route, and the
+    store must not delete its children when the account-scoped conversation row was not removed.
+    """
+    from ai_host.manager import WorkspaceManager
+
+    store = WorkspaceManager().workspace('default').store
+    foreign = store.create_conversation('b1', 'B 的会话')
+    turn = store.create_turn('foreign-turn', foreign['id'], 'b1')
+    store.append_message(foreign['id'], turn['id'], 'user', [{'type': 'text', 'text': '不能读我'}])
+
+    for path in (
+        f'/api/ai/ws/conversations/{foreign["id"]}/export?format=json',
+        f'/api/ai/ws/conversations/{foreign["id"]}/export?format=html',
+        f'/api/ai/ws/usage?conversation_id={foreign["id"]}',
+    ):
+        response = client.get(path)
+        assert response.status_code == 404, (path, response.get_data(as_text=True))
+    attempts = (
+        client.delete(f'/api/ai/ws/conversations/{foreign["id"]}'),
+        client.post('/api/ai/ws/stop', json={'conversation_id': foreign['id']}),
+        client.post('/api/ai/ws/steer', json={'conversation_id': foreign['id'], 'text': '插话'}),
+    )
+    for response in attempts:
+        assert response.status_code == 404, response.get_data(as_text=True)
+
+    # The owner's transcript is intact: the store's account-scoped delete was the gate.
+    assert store.get_conversation(foreign['id'], 'b1')
+    assert [row['status'] for row in store.list_messages(foreign['id'])] == ['done']
+    assert store.delete_conversation(foreign['id'], 'default') is False
+    assert [row['status'] for row in store.list_messages(foreign['id'])] == ['done']
