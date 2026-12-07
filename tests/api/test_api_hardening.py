@@ -230,6 +230,9 @@ def _post_route_policies() -> dict:
         source_text = file.read_text(encoding='utf-8')
         lines = source_text.splitlines()
         prefix_match = re.search(r"Blueprint\([^)]*url_prefix='([^']+)'", source_text)
+        # A module may register its routes onto a blueprint declared elsewhere (the Python
+        # extension routes join `/api/ai/ws`); it then spells that prefix once as URL_PREFIX.
+        prefix_match = prefix_match or re.search(r"^URL_PREFIX = '([^']+)'", source_text, re.M)
         prefix = prefix_match.group(1) if prefix_match else ''
         starts = []
         for index, line in enumerate(lines):

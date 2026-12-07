@@ -180,15 +180,15 @@ def test_the_catbus_skill_asks_before_it_acts():
 
 
 def test_cloud_refuses_the_catbus_skill_by_name(monkeypatch):
-    from ai import skills
+    from ai import skill_policy, skills
     from ai.providers import get_provider
     from core.config import Config
 
     monkeypatch.setattr(Config, 'CLOUD_MODE', True)
-    allowed, reason = skills.availability(skills.BUILTIN['catbus'], get_provider('deepseek'))
+    allowed, reason = skill_policy.availability(skills.BUILTIN['catbus'], get_provider('deepseek'))
     assert allowed is False
     assert reason.startswith('ai.skillLocalOnly')
-    assert skills.reason_text(reason)[0] == 'ai.skillLocalOnly'
+    assert skill_policy.reason_text(reason)[0] == 'ai.skillLocalOnly'
 
 
 def test_the_authoritative_catbus_docs_are_searchable():

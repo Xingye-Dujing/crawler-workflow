@@ -32,9 +32,9 @@ def test_the_matrix_names_the_entry_for_each_family():
 def test_a_tool_with_no_skill_or_universal_entry_is_reported(monkeypatch):
     """The gate must be able to fail: drop every skill's tool list and a known specialized tool
     (dataset_page is not in the universal set) must appear as a missing cell."""
-    from ai import coverage, skills
+    from ai import coverage, skill_policy
 
-    monkeypatch.setattr(skills, 'all_skills', lambda: {})
+    monkeypatch.setattr(skill_policy, 'all_skills', lambda: {})
     report = coverage.audit()
     assert report['ok'] is False
     assert 'dataset_page' in report['missing']['tools']

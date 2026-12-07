@@ -116,11 +116,11 @@ class HarnessWorkspace(WorkspaceReads):
         wanted = [str(item).strip() for item in (ids or []) if str(item).strip()]
         if not wanted:
             return []
-        from ai import skills as product_skills
+        from ai import skill_policy
 
         from ai_host.harness import plugins
 
-        declared = dict(product_skills.all_skills())
+        declared = dict(skill_policy.all_skills())
         declared.update(plugins.skill_overlay(self._store_for_reads(), self._account))
         pinned = []
         for skill_id in wanted:

@@ -23,8 +23,7 @@ import threading
 from dataclasses import replace
 from pathlib import Path
 
-from ai import agents
-from ai import skills as product_skills
+from ai import agents, skill_policy
 from ai.errors import AIError
 from ai.providers import registry
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -310,12 +309,12 @@ def _graph(
             return graph
     provider = _provider(store, provider_id, account)
     root = _root(account)
-    declared = dict(product_skills.all_skills())
+    declared = dict(skill_policy.all_skills())
     declared.update(plugins.skill_overlay(store, account))
     skill_files.sync(root, declared)
     memory_path = memory_files.sync(root, memories)
     tools = build_all({**internal_tools(), **plugin_tools}) + control.control_tools()
-    system_prompt = policy.system_prompt(product_skills.GLOBAL_POLICY)
+    system_prompt = policy.system_prompt(skill_policy.GLOBAL_POLICY)
     if mode == 'plan':
         system_prompt += (
             '\n\n## 计划模式（只读）\n'

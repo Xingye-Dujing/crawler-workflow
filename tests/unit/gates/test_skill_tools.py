@@ -10,7 +10,7 @@ The remaining debt list (``DEBT``) exists for the same reason; it is empty today
 from __future__ import annotations
 
 import pytest
-from ai import skills
+from ai import skill_policy
 from ai.tools import TOOLS
 from ai.tools.policy import CONTROL_TOOLS
 
@@ -23,7 +23,7 @@ DEBT: dict[str, dict[str, str]] = {}
 
 
 def _skills() -> dict:
-    declared = skills.all_skills()
+    declared = skill_policy.all_skills()
     return declared if isinstance(declared, dict) else dict(declared)
 
 

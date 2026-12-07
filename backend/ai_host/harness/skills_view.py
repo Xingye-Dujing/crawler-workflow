@@ -7,7 +7,7 @@ shadow a built-in id — the editor must not overwrite code with data.
 
 from __future__ import annotations
 
-from ai import skills as product_skills
+from ai import skill_policy
 from ai.types import SkillSpec
 
 from ai_host.harness import plugins
@@ -20,7 +20,7 @@ class SkillsView:
         self.account = str(account or 'default')
 
     def _declared(self, account: str) -> dict:
-        rows = dict(product_skills.all_skills())
+        rows = dict(skill_policy.all_skills())
         rows.update(plugins.skill_overlay(self.store, account))
         return rows
 
