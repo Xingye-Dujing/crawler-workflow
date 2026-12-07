@@ -82,10 +82,166 @@ var PanelHost = (function () {
     }
 
     function closeDock(exceptDomId) {
-        rendererIds().forEach(function (id) {
+        dockIds().forEach(function (id) {
             if (domId(id) === exceptDomId) return;
             closeDom(id);
         });
+    }
+
+    /* ── a data panel: no page code, one declared operation ─────────────────── */
+
+    function callPanel(id, operation, args) {
+        return fetch('/api/panels/' + encodeURIComponent(id) + '/call', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ operation: operation, args: args || {} }),
+        }).then(function (response) {
+            return response.json().then(function (payload) {
+                if (!response.ok || payload.ok === false) {
+                    throw new Error(payload.error || 'HTTP ' + response.status);
+                }
+                return payload.result;
+            });
+        });
+    }
+
+    function ensureGeneric(id, row) {
+        var existing = document.getElementById(domId(id));
+        if (existing) return existing;
+        var anchor = document.getElementById('status-bar');
+        var wrapper = document.createElement('div');
+        wrapper.id = domId(id);
+        wrapper.className = 'dock-generic';
+        var head = document.createElement('div');
+        head.className = 'console-header';
+        var title = document.createElement('span');
+        title.textContent = row.title || row.title_key || id;
+        head.appendChild(title);
+        var actions = document.createElement('div');
+        actions.className = 'console-actions';
+        var close = document.createElement('button');
+        close.className = 'panel-close';
+        close.textContent = 'Close';
+        close.onclick = function () {
+            closeDom(id);
+        };
+        actions.appendChild(close);
+        head.appendChild(actions);
+        wrapper.appendChild(head);
+        var body = document.createElement('div');
+        body.id = id + '-body';
+        body.className = 'dock-generic-body';
+        wrapper.appendChild(body);
+        if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(wrapper, anchor);
+        else document.body.appendChild(wrapper);
+        return wrapper;
+    }
+
+    function paintText(container, text) {
+        container.textContent = '';
+        var line = document.createElement('p');
+        line.textContent = String(text);
+        container.appendChild(line);
+    }
+
+    function paintTable(container, rows, columns) {
+        container.textContent = '';
+        if (!rows.length) return paintText(container, '');
+        var table = document.createElement('table');
+        var head = document.createElement('tr');
+        columns.forEach(function (name) {
+            var cell = document.createElement('th');
+            cell.textContent = name;
+            head.appendChild(cell);
+        });
+        table.appendChild(head);
+        rows.forEach(function (row) {
+            var line = document.createElement('tr');
+            columns.forEach(function (name) {
+                var cell = document.createElement('td');
+                var value = row[name];
+                cell.textContent =
+                    value === null || value === undefined
+                        ? ''
+                        : typeof value === 'object'
+                          ? JSON.stringify(value)
+                          : String(value);
+                line.appendChild(cell);
+            });
+            table.appendChild(line);
+        });
+        container.appendChild(table);
+        return undefined;
+    }
+
+    function rowsOf(answer) {
+        if (Array.isArray(answer)) return answer;
+        if (answer && typeof answer === 'object') {
+            var names = ['rows', 'items', 'entries', 'results', 'files', 'data'];
+            for (var index = 0; index < names.length; index += 1) {
+                if (Array.isArray(answer[names[index]])) return answer[names[index]];
+            }
+        }
+        return [];
+    }
+
+    function paint(container, view, answer, columns) {
+        if (view === 'detail') {
+            container.textContent = '';
+            var row = answer && typeof answer === 'object' ? answer : {};
+            Object.keys(row).forEach(function (key) {
+                var value = row[key];
+                if (value !== null && typeof value === 'object') return;
+                var line = document.createElement('div');
+                var label = document.createElement('strong');
+                label.textContent = key + ': ';
+                line.appendChild(label);
+                var valueText = document.createElement('span');
+                valueText.textContent = String(value);
+                line.appendChild(valueText);
+                container.appendChild(line);
+            });
+            return;
+        }
+        if (view === 'stats') {
+            container.textContent = '';
+            var numbers = answer && typeof answer === 'object' ? answer : {};
+            Object.keys(numbers).forEach(function (key) {
+                if (typeof numbers[key] !== 'number') return;
+                var card = document.createElement('div');
+                card.className = 'blk-stat';
+                var value = document.createElement('span');
+                value.className = 'blk-value';
+                value.textContent = String(numbers[key]);
+                var label = document.createElement('span');
+                label.className = 'blk-label';
+                label.textContent = key;
+                card.appendChild(value);
+                card.appendChild(label);
+                container.appendChild(card);
+            });
+            return;
+        }
+        var rows = rowsOf(answer);
+        paintTable(container, rows, columns && columns.length ? columns : Object.keys(rows[0] || {}));
+    }
+
+    function renderGeneric(id, row) {
+        var body = document.getElementById(id + '-body');
+        var schema = row.schema || {};
+        var operation = schema.operation || (row.resources || [])[0] || '';
+        if (!operation) {
+            if (body) paintText(body, 'this panel declares no operation');
+            return Promise.resolve();
+        }
+        if (body) paintText(body, '…');
+        return callPanel(id, operation, {})
+            .then(function (answer) {
+                if (body) paint(body, schema.view || 'list', answer, schema.columns);
+            })
+            .catch(function (error) {
+                if (body) paintText(body, String((error && error.message) || error));
+            });
     }
 
     function trigger(id) {
@@ -104,11 +260,27 @@ var PanelHost = (function () {
 
     function open(id) {
         if (!enabled(id)) return false;
+        var row = spec(id);
+        if (!row) {
+            /* A panel with no page half: the boot map must declare a data renderer for this host. */
+            var data = entry(id);
+            var placement = ((data && data.placements) || []).filter(function (item) {
+                return item.host === 'classic';
+            })[0];
+            if (!placement || placement.renderer !== 'schema') return false;
+            if (isOpen(id)) {
+                closeDom(id);
+                return true;
+            }
+            closeDock('');
+            ensureGeneric(id, data).classList.add('open');
+            void renderGeneric(id, data);
+            return true;
+        }
         if (isOpen(id)) return trigger(id);
         // Check the renderer exists BEFORE closing the others: a panel with no page half must not
         // leave the dock empty.
-        var row = spec(id);
-        if (!row || typeof window[row.trigger] !== 'function') return false;
+        if (typeof window[row.trigger] !== 'function') return false;
         closeDock('');
         return trigger(id);
     }
@@ -192,6 +364,7 @@ var PanelHost = (function () {
         open: open,
         toggle: open,
         closeDock: closeDock,
+        renderGeneric: renderGeneric,
         apply: apply,
         ready: function () {
             return ready;

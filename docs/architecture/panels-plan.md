@@ -398,7 +398,7 @@ Viewer 只声称读过实际读过的页/行。
 | **P13.5 todos** | 存储、操作、工具、面板、Plan 桥、技能 | Plan/TODO 不共享存储；完成语义；拖拽持久；双语言 |
 | **P13.6 knowledge** | FTS 存储、集合/引用、导入、面板、`@knowledge`、记忆页签合并 | 搜索/片段；PDF 导入截断；项目标签；删除审批 |
 | **P13.7 git** | argv 服务、操作、工具、面板、技能 | 三平台临时仓库；无 shell；非快进拒绝；审批；凭据零泄漏 |
-| **P13.8 生态** | `panel-pack`、`panels` 贡献、island schema 渲染器、本地代码面板、`plugins` 面板、`cixi panel`、`panel.list`（**已落地**：panel-pack、panels、island schema、client 面板、`cixi panel list/dump/set`、`panel.list/dump/set`；**剩余**：classic 宿主的 schema 渲染器、commands/previews/tool_uis 贡献、插件管理器显示健康） | 安装示例数据面板即出现/可停用/健康；卸载撤销注册；云端拒绝代码面板；CLI dump |
+| **P13.8 生态** | `panel-pack`、`panels` 贡献、schema 两宿主、本地代码面板、`plugins` 面板、`cixi panel`、`panel.list`（`panel-pack`、`panels`、两个宿主的 schema 渲染器、client 面板、插件管理器健康行、`cixi panel list/dump/set`、`panel.list/dump/set` 均已落地；`commands/previews/tool_uis` 贡献等前端注册表重构后再加） | 安装示例数据面板即出现/可停用/健康；卸载撤销注册；云端拒绝代码面板；CLI dump |
 | **P13.9 收口** | 全量门禁、设备层、三平台、文档删除/改写、README、桌面载荷 | 关闭门禁全绿；无“需要改的文件” |
 
 依赖：P13.1 → P13.2 / P13.3；P13.2 → P13.4–P13.7；P13.3 可与 P13.4+ 并行；P13.2/P13.3 → P13.8。

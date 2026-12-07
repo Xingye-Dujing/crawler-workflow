@@ -330,6 +330,43 @@
   border-top-color: var(--line);
 }
 
+/* A panel an installed pack declared: the same bottom slot, one shared sizing rule (its id is
+   not known to this stylesheet, so it cannot have a per-id block). */
+.dock-generic {
+  position: fixed;
+  bottom: var(--barH);
+  left: 0;
+  width: 100%;
+  height: 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  z-index: 100;
+  transition: height 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dock-generic.open {
+  height: 240px;
+}
+.dock-generic-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.dock-generic-body table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.dock-generic-body th,
+.dock-generic-body td {
+  border-bottom: 1px solid var(--line2);
+  padding: 3px 6px;
+  text-align: start;
+  vertical-align: top;
+}
 /* ── Run records panel (docked at the bottom, console-style) ────────────── */
 #runs-panel,
 #exports-panel,
