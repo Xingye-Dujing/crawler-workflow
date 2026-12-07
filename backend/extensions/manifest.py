@@ -252,9 +252,7 @@ def _validate_panel_pack(payload: dict, permissions: frozenset) -> None:
                 f'panel {manifest.id} claims permissions the pack did not request: {", ".join(sorted(over))}'
             )
         if entry.get('renderer') == 'client':
-            from pathlib import PurePosixPath as _Path
-
-            client = _Path(str(entry.get('client') or ''))
+            client = PurePosixPath(str(entry.get('client') or ''))
             if client.is_absolute() or '..' in client.parts or client.suffix != '.js':
                 raise ValueError(f'panel {manifest.id} client must be a relative .js path')
             if 'code:execute' not in permissions:

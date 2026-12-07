@@ -109,6 +109,7 @@ def _run(argv: list[str], cwd: str, timeout: int = TIMEOUT) -> dict:
             stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=timeout,
+            check=False,
             env=_env(),
             **popen_kwargs(),
         )

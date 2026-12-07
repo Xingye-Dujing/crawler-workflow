@@ -100,11 +100,11 @@ def _pdf_text(entry: dict, *, limit: int, page: int) -> dict:
     current = page
     while current <= total and used < limit:
         try:
-            text = reader.pages[current - 1].extract_text() or ''
+            page_text = reader.pages[current - 1].extract_text() or ''
         except Exception:
-            text = ''
-        pieces.append(f'[page {current}]\n{text}')
-        used += len(text)
+            page_text = ''
+        pieces.append(f'[page {current}]\n{page_text}')
+        used += len(page_text)
         current += 1
     body = '\n\n'.join(pieces)[:limit]
     return {

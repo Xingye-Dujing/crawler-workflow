@@ -24,7 +24,7 @@ def tool_overlay(store, account: str) -> dict:
     return product_plugins.tool_overlay(account)
 
 
-def tool_signature(store, account: str) -> tuple:
+def tool_signature(_store, account: str) -> tuple:
     return product_plugins.tool_signature(account)
 
 
@@ -43,7 +43,7 @@ def list_installed(store, account: str = 'default') -> list[dict]:
     return product_plugins.list_installed(account)
 
 
-def install(store, payload: dict, account: str) -> dict:
+def install(_store, payload: dict, account: str) -> dict:
     from ai_host.harness.errors import HarnessError
     from services.plugins import PluginError
 
@@ -53,7 +53,7 @@ def install(store, payload: dict, account: str) -> dict:
         raise HarnessError(exc.key, kind=exc.kind, key=exc.key, detail=exc.detail) from exc
 
 
-def toggle(store, plugin_id: str, account: str, enabled: bool) -> dict:
+def toggle(_store, plugin_id: str, account: str, enabled: bool) -> dict:
     from ai_host.harness.errors import HarnessError
     from services.plugins import PluginError
 
@@ -63,7 +63,7 @@ def toggle(store, plugin_id: str, account: str, enabled: bool) -> dict:
         raise HarnessError(exc.key, kind=exc.kind, key=exc.key, detail=exc.detail) from exc
 
 
-def uninstall(store, plugin_id: str, account: str = 'default') -> bool:
+def uninstall(_store, plugin_id: str, account: str = 'default') -> bool:
     from ai_host.harness.errors import HarnessError
     from services.plugins import PluginError
 

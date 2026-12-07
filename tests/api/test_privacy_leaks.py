@@ -68,11 +68,17 @@ def no_outbound_calls(monkeypatch):
     monkeypatch.setattr(probe, 'ollama_reachable', lambda *_a, **_k: False)
 
 
+#: GET routes that never finish by design (server-sent events). A sweep that calls one blocks until
+#: the process is killed, so each is left out by exact rule and its own consumer test reads it.
+#: ``test_every_listed_stream_is_a_real_get_rule`` keeps this list from rotting.
+STREAMING = frozenset({'/api/panels/events'})
+
+
 def _get_rules(app):
     out = []
     for rule in app.url_map.iter_rules():
         methods = set(rule.methods or ()) - {'HEAD', 'OPTIONS'}
-        if 'GET' in methods:
+        if 'GET' in methods and str(rule.rule) not in STREAMING:
             out.append(rule)
     return sorted(out, key=lambda r: str(r.rule))
 
@@ -109,6 +115,11 @@ def _sweep(client, app_module):
 
 
 class TestTheSweepItself:
+    def test_every_listed_stream_is_a_real_get_rule(self, app_module):
+        """The skip list names streams that exist: a renamed route must not stay silently skipped."""
+        rules = {str(rule.rule) for rule in app_module.app.url_map.iter_rules()}
+        assert rules >= STREAMING, f'the skip list names rules that are gone: {sorted(STREAMING - rules)}'
+
     def test_the_route_map_is_actually_walked(self, client, app_module):
         """A sweep that silently enumerated nothing would pass forever."""
         rules = _get_rules(app_module.app)

@@ -35,13 +35,13 @@ def _b64(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
 
 
-def _unb64(text: str) -> bytes:
-    return base64.urlsafe_b64decode(text + '=' * (-len(text) % 4))
+def _unb64(value: str) -> bytes:
+    return base64.urlsafe_b64decode(value + '=' * (-len(value) % 4))
 
 
 def mint(source: str, **ref) -> str:
-    payload = {'s': str(source), **ref}
-    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+    row = {'s': str(source), **ref}
+    raw = json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
     tag = hmac.new(_key(), raw, hashlib.sha256).digest()[:16]
     return _b64(raw) + '.' + _b64(tag)
 

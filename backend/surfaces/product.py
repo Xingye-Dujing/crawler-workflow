@@ -108,7 +108,7 @@ def _panel_list(args: dict, ctx: dict) -> dict:
     }
 
 
-def _panel_dump(args: dict, ctx: dict) -> dict:
+def _panel_dump(_args: dict, ctx: dict) -> dict:
     from panel_host import layout
 
     return {'ok': True, **layout.dump(_account(ctx))}

@@ -73,6 +73,7 @@ for package in (
     'capabilities_kernel',
     'engine',
     'nodes',
+    'panel_host',
     'sessions',
     'scheduling',
     'i18n_catalog',

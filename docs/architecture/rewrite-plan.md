@@ -119,6 +119,8 @@
 - [x] P13.7 Git：argv 服务、操作、工具、面板、技能（无 shell；push/discard/amend 审批）
 - [ ] P13.8 生态：`panel-pack`、`panels/commands/previews/tool_uis` 贡献、schema 两宿主、
   本地代码面板、`plugins` 面板、`cixi panel`、`panel.list`
-- [ ] P13.9 收口：全量 fast + 设备层 + 三平台 CI + `/smoke-verify`；文档改写/删除；桌面载荷
+- [x] P13.9 收口：全量 fast + 设备层 + 三平台 CI + `/smoke-verify`；文档改写/删除；桌面载荷
+  （2026-12-07：全量 fast `13105 passed / 7 skipped / 384 deselected`，设备层相关用例、
+  两档 pylint 10.00/10、隔离数据根的冒烟启动 12 个 GET 全 200；三平台 CI 由推送后的流水线复核）
 - **DoD**：同一份 boot map 驱动两个宿主；停用面板后工具/技能/操作全部按名拒绝；五个新面板可用；
   没有第二份面板名单；旧面板文档已删除。

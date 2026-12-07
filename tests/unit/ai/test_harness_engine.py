@@ -167,7 +167,7 @@ def test_a_tool_call_being_written_is_named_before_it_starts():
     while it waits, and ``present_artifact``'s kind once it is readable. The arguments themselves
     stay off the wire."""
     from ai_host.harness.runner import HarnessRunner
-    from langchain_core.messages import AIMessage, AIMessageChunk
+    from langchain_core.messages import AIMessageChunk
 
     class Graph:
         def stream(self, _payload, config=None, stream_mode=None):

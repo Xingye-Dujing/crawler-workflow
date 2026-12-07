@@ -85,8 +85,8 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
   提议，用户点“应用”才落库；工作流草案先过结构检查与 `WorkflowEngine.validate()`。刷新后，产物卡按
   提议的 payload 与 `/artifacts` 行匹配，仍带持久 id 与应用按钮；记忆可直接应用，工作流/图表仍由画布
   自己的写入路径落库。
-- **记忆**：`memories` 表由工作室维护；助手只能 `present_artifact(kind="memory")` 提议。2000 字或 200 条
-  按名拒绝，不截断、不淘汰。
+- **记忆**：`memories` 表由知识库面板的“记忆”页签维护；助手只能 `present_artifact(kind="memory")` 提议。
+  2000 字或 200 条按名拒绝，不截断、不淘汰。
 - **配方**：`recipe_runs`/`recipe_evidence` 记录步骤与证据；配方只记录进度，不裁剪工具表。
 - **真机浏览器**：`browser_search` / `browser_open` / `browser_act` / `browser_screenshot` 走
   `services/browser/`，用 `crawlers.core.browser.launch` 在同一台 Chrome 上开一个**一次性 profile**
