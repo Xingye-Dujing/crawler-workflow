@@ -20,6 +20,7 @@ import { attachmentAdapter } from './attachments'
 import { SessionContext } from './session-context'
 import { CommandBridge } from './CommandBridge'
 import { CommandPalette } from './CommandPalette'
+import { ConfirmHost } from './ConfirmHost'
 import { PanelShell } from './shell/PanelShell'
 import { usePanelStore } from './shell/store'
 import { useContributions } from './shell/useContributions'
@@ -226,6 +227,7 @@ export default function App() {
     <SessionContext.Provider value={session}>
       <AssistantRuntimeProvider runtime={runtime} config={config}>
         <CommandBridge />
+        <ConfirmHost />
         <CommandPalette
           open={paletteOpen}
           onClose={() => setPaletteOpen(false)}

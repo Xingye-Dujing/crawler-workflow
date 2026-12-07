@@ -7,6 +7,7 @@
  */
 import { post, productPost } from './api'
 import { t } from './i18n'
+import { askConfirm } from './confirm'
 import type { Artifact } from './model'
 import { previewFor } from './shell/contributions'
 
@@ -73,12 +74,12 @@ function confirm(host: ArtifactHost, message = t('ai.confirmReplaceCanvas')): Pr
 
 /** A destructive action's yes/no, answered by the page's one dialog shell.
  *
- * The standalone `/ai2` preview has no host page and therefore no dialog; a delete there is
- * declined rather than silently performed. The product page always lends `showDialog`.
+ * The product page lends `showDialog`; the standalone `/ai2` preview has no host page, so the
+ * island draws its own confirmation there (`ConfirmHost`). A dismissed dialog is a no.
  */
 export async function confirmAction(message: string): Promise<boolean> {
   const dialog = page().showDialog
-  if (!dialog) return false
+  if (!dialog) return askConfirm(message)
   const answer = await dialog({
     message,
     buttons: [

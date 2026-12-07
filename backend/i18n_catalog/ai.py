@@ -117,6 +117,7 @@ ZH = {
     'ai.answerStale': '这个问题已经回答过了，或这一轮已经结束。',
     'ai.answerUnsupported': '这张卡片同时带着多个待批动作，当前面板无法一次性回答。',
     'ai.confirmDeleteConversation': '删除这个会话？对话记录会被永久删除，无法恢复。',
+    'ai.confirmDeleteTitle': '删除会话',
     'conversation.unknown': '这个会话已经不存在了（可能已在另一个窗口删除）。',
     'turn.unknown': '找不到这一轮对话。',
     'skill.unknown': '找不到这个技能。',
@@ -403,6 +404,7 @@ EN = {
     'ai.confirmDeleteConversation': (
         'Delete this conversation? Its transcript is removed permanently and cannot be restored.'
     ),
+    'ai.confirmDeleteTitle': 'Delete conversation',
     'conversation.unknown': 'That conversation no longer exists (it may have been deleted in another window).',
     'turn.unknown': 'That turn no longer exists.',
     'skill.unknown': 'That skill no longer exists.',

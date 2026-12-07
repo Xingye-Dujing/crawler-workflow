@@ -34,7 +34,8 @@ const catalogue = (globalThis.I18N_CATALOGUES[0] || {}).en || {};
 const built = await esbuild.build({
     stdin: {
         contents:
-            "export { applyArtifact, canvasDraft, lastApplySeq, undoArtifact } from './host.ts'\n" +
+            "export { applyArtifact, canvasDraft, lastApplySeq, undoArtifact, confirmAction } from './host.ts'\n" +
+            "export { pendingConfirm, settleConfirm } from './confirm.ts'\n" +
             "export { registerPreviews } from './shell/contributions.ts'\n",
         resolveDir: path.join(root, 'ai_ui', 'src'),
         sourcefile: 'harness-entry.ts',
@@ -47,7 +48,8 @@ const built = await esbuild.build({
     logLevel: 'silent',
 });
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64');
-const { applyArtifact, canvasDraft, lastApplySeq, undoArtifact, registerPreviews } = await import(moduleUrl);
+const { applyArtifact, canvasDraft, lastApplySeq, undoArtifact, confirmAction, pendingConfirm, settleConfirm, registerPreviews } =
+    await import(moduleUrl);
 
 const noCanvas = { openStudio: () => {}, implement: async () => {} };
 
@@ -242,6 +244,28 @@ check(
     'a contributed preview cannot shadow a product kind',
 );
 unregisterShadow();
+
+/* 10. A host with no dialog shell (the /ai2 preview) answers its own confirmation. */
+const islandAnswer = confirmAction('delete this?');
+const request = pendingConfirm();
+check(request?.message === 'delete this?', 'the island dialog carries the question');
+settleConfirm(true);
+check((await islandAnswer) === true, 'the island confirmation resolves what the reader chose');
+const refusedAnswer = confirmAction('dismiss me');
+settleConfirm(false);
+check((await refusedAnswer) === false, 'dismissing the island dialog is a no');
+check(pendingConfirm() === null, 'a settled request is no longer pending');
+
+/* 11. When the page lends showDialog, that shell is the one that answers. */
+let hostAsked = 0;
+globalThis.__cixiHost = {
+    showDialog: async (options) => {
+        hostAsked += 1;
+        return options.message === 'host';
+    },
+};
+check((await confirmAction('host')) === true && hostAsked === 1, 'the page dialog answers when lent');
+delete globalThis.__cixiHost;
 
 if (failures.length) {
     console.error(JSON.stringify({ ok: false, failures }, null, 2));
