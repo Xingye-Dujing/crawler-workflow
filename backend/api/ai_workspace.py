@@ -23,7 +23,6 @@ from flask import Blueprint, Response, abort, jsonify, request
 from runtime import account_context
 
 from i18n import get_lang, t
-from services.plugins import PluginError
 
 
 def _sse(events):
@@ -603,8 +602,6 @@ def create_blueprint(manager):
             try:
                 result = workspace.install_plugin(payload, account())
                 return jsonify({'ok': True, **result})
-            except PluginError as exc:
-                return _host_refusal(exc)
             except HarnessError as exc:
                 return _error(exc)
         return jsonify({'ok': True, 'plugins': workspace.plugins_list()})
@@ -614,8 +611,6 @@ def create_blueprint(manager):
         try:
             result = manager.workspace(account()).toggle_plugin(plugin_id, account(), bool(body().get('enabled')))
             return jsonify({'ok': True, **result})
-        except PluginError as exc:
-            return _host_refusal(exc)
         except HarnessError as exc:
             return _error(exc)
 
@@ -623,8 +618,6 @@ def create_blueprint(manager):
     def uninstall_plugin(plugin_id):
         try:
             return jsonify({'ok': manager.workspace(account()).uninstall_plugin(plugin_id, account())})
-        except PluginError as exc:
-            return _host_refusal(exc)
         except HarnessError as exc:
             return _error(exc)
 
@@ -1126,8 +1119,6 @@ def create_blueprint(manager):
             return jsonify({'ok': False, 'error': policy.machine_refusal_key(), 'key': 'machine.refused'}), 403
         try:
             result = manager.workspace(account()).install_plugin(data, account())
-        except PluginError as exc:
-            return _host_refusal(exc)
         except HarnessError as exc:
             return _error(exc)
         except ValueError as exc:

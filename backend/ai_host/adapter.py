@@ -231,11 +231,11 @@ class CaiXiHuiHost:
         The framework merges these with its store-owned files/artifacts/conversations and applies
         the query, so this method only describes product objects; it never filters or pages.
         """
-        from ai import knowledge
+        from ai import capability_docs
         from runtime import stores
 
         rows: list[dict] = []
-        for skill in knowledge.catalog(limit=knowledge.MAX_LIMIT)['skills']:
+        for skill in capability_docs.catalog(limit=capability_docs.MAX_LIMIT)['skills']:
             rows.append({'kind': 'capability', 'id': skill['id'], 'label': skill['title'], 'detail': skill['category']})
         for dataset in stores.get_dataset_store().list_datasets(limit=60):
             rows.append(
@@ -286,6 +286,21 @@ class CaiXiHuiHost:
                     'detail': f'{len(self.artifact_group_entries("", group.id))} 个文件',
                 }
             )
+        from services import knowledge as knowledge_store
+
+        try:
+            notes = knowledge_store.listing(limit=40)
+        except ValueError:  # an unreadable knowledge DB must not take the picker down
+            notes = []
+        for note in notes:
+            rows.append(
+                {
+                    'kind': 'knowledge',
+                    'id': str(note.get('id') or ''),
+                    'label': str(note.get('title') or note.get('id') or ''),
+                    'detail': str(note.get('tags') or note.get('project') or ''),
+                }
+            )
         return rows
 
     def resolve_dataset(self, dataset_id: str):
@@ -311,6 +326,7 @@ class CaiXiHuiHost:
             'workflow': reference_text.workflow,
             'export': reference_text.export,
             'capability': reference_text.skill,
+            'knowledge': reference_text.knowledge,
         }.get(str(kind or ''))
         return str(reader(str(identifier or '')) if reader else '')
 

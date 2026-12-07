@@ -621,6 +621,30 @@ BUILTIN = {
         keywords=('待办', 'todo', '记一下', '别忘了', '任务清单'),
         suggested=('把“给第三章补一条图注”记到待办。', '我的待办里还有什么没做？'),
     ),
+    'knowledge_curator': SkillSpec(
+        id='knowledge_curator',
+        name_key='ai.skill.knowledge_curator.name',
+        description_key='ai.skill.knowledge_curator.desc',
+        prompt=(
+            'Curate the user’s knowledge base. Search before writing (knowledge_search): one entry '
+            'is one idea, and a duplicate is worse than a gap. Keep the source (source_kind/source_id '
+            'or a link) with every entry, and import a produced file by its document handle instead '
+            'of pasting a whole PDF (knowledge_import summarizes a CSV and pages a PDF). Read an '
+            'entry before quoting it, cite its id, and delete only the exact entry the user asked '
+            'for. Memories are a separate store: never write a memory here.'
+        ),
+        context=('project',),
+        tools=(
+            'knowledge_list',
+            'knowledge_search',
+            'knowledge_read',
+            'knowledge_write',
+            'knowledge_import',
+            'knowledge_delete',
+        ),
+        keywords=('知识库', '笔记', '摘录', '存起来', '收藏', '批注'),
+        suggested=('把这篇论文的要点存进知识库。', '知识库里关于“准社会交往”的笔记有哪些？'),
+    ),
 }
 
 

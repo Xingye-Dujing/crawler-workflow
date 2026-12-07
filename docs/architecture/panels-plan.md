@@ -1,6 +1,6 @@
 # 面板插件化与工作区重写：P13 实施计划
 
-> 状态：**P13.0–P13.5 已落地（2026-12-07）**；P13.6 起未开始。决策见
+> 状态：**P13.0–P13.6 已落地（2026-12-07）**；P13.7 起未开始。决策见
 > [ADR-010](ADR-010-panels-as-plugins.md)；本文是执行计划，只有在“代码 + 测试 + 文档/技能 + 门禁 +
 > 收口”全部通过后才勾选对应项。
 >
@@ -186,7 +186,7 @@ backend/
 │  ├─ previews/file.py             # present_artifact(kind="file")
 │  ├─ skills.py                    # +5 技能
 │  ├─ context.py / reference_text.py   # + knowledge 引用
-│  └─ capability_docs.py           # 由 ai/knowledge.py 改名
+│  └─ capability_docs.py           # 由 ai/knowledge.py 改名（P13.6 已完成）
 └─ ai_host/harness/
    ├─ plugins.py                   # 只留 overlay 构建
    └─ tools.py                     # 按启用面板过滤 registry
@@ -259,7 +259,7 @@ ai_ui/src/
 | 会话侧栏 | `sessions` | island / side | 徽标 = 待答问题数 |
 | 设置 | `settings` | island / settings + classic / dock | 两个 placement，各自渲染器 |
 | Studio · 技能 | `skills` | island / main | 用户/内置/分叉/删除 |
-| Studio · 记忆 | `memory` | island / main | P13.6 并入 `knowledge` 的“记忆”页签 |
+| Studio · 记忆 | `memory` | island / main | 已并入 `knowledge` 的“记忆”页签（P13.6），独立面板删除 |
 | Studio · Python | `python` | island / main | 脚本列表/编辑/运行/安装 |
 | Studio · 插件 | `plugins` | island / main | 升级成插件管理器 |
 | Studio · 产物 | `artifacts` | island / main | 与运行导出合并（P13.4） |
@@ -415,7 +415,7 @@ Viewer 只声称读过实际读过的页/行。
 | `extensions/manifest.py` 的 `ui` 贡献 | P13.1（按名拒绝旧声明） |
 | `extensions/registry.py` 的空表（只留使用中的 kind） | P13.1 |
 | `ai_host/harness/plugins.py` 的账本半边 | P13.1 |
-| `ai/knowledge.py`（改名 `capability_docs.py`） | P13.1 |
+| `ai/knowledge.py`（改名 `capability_docs.py`） | 已删除（P13.6） |
 | `docs/ai_workspace.md`、`docs/frontend_modules.md`、`docs/ARCHITECTURE.md`、ADR-007 中描述旧面板结构的段落 | 对应批次改写，不留“旧架构说明” |
 | `panels_v1` 开关 + 旧 App | parity 绿后 |
 

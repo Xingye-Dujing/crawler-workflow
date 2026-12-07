@@ -2,7 +2,7 @@
 
 The same three questions the MCP server answers, for a person or a script: what capabilities exist,
 what does one of them need, and is this workflow document legal. Every answer comes from the same
-functions the app uses (``ai.knowledge`` and ``engine.workflow``), so a terminal can never print a
+functions the app uses (``ai.capability_docs`` and ``engine.workflow``), so a terminal can never print a
 capability the running product does not have.
 
 ``tools/capability_cli.py`` is the entry point (it puts ``backend/`` on ``sys.path``).
@@ -23,9 +23,11 @@ def listed(kind: str = '', query: str = '') -> list[dict]:
     ``MAX_LIMIT`` rather than the short default page: a listing surface that silently truncated would
     make a capability look undeclared (the surface gate compares exact sets).
     """
-    from ai import knowledge
+    from ai import capability_docs
 
-    return knowledge.catalog(kind=str(kind or ''), query=str(query or ''), limit=knowledge.MAX_LIMIT)['skills']
+    return capability_docs.catalog(kind=str(kind or ''), query=str(query or ''), limit=capability_docs.MAX_LIMIT)[
+        'skills'
+    ]
 
 
 def _print_listing(rows: list[dict]) -> None:
@@ -57,10 +59,10 @@ def main(argv: list[str] | None = None) -> int:
         _print_listing(rows)
         return 0
     if args.command == 'show':
-        from ai import knowledge
+        from ai import capability_docs
 
         try:
-            skill = knowledge.load(args.id)
+            skill = capability_docs.load(args.id)
         except Exception as exc:  # the refusal names the id the caller sent
             print(f'{type(exc).__name__}: {exc}', file=sys.stderr)
             return 2

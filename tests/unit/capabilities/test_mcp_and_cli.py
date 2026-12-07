@@ -73,10 +73,10 @@ class TestTheToolsAnswerFromTheOneRegistry:
         assert charts and all(row['kind'] == 'chart' for row in charts)
 
     def test_show_renders_the_same_body_as_skill_load(self):
-        from ai import knowledge
+        from ai import capability_docs
 
         body = _payload(_call('capability_load', {'skill_id': 'chart.bar'}))
-        assert body['markdown'] == knowledge.load('chart.bar')['markdown']
+        assert body['markdown'] == capability_docs.load('chart.bar')['markdown']
         assert '## Fields' in body['markdown']
 
     def test_an_unknown_address_is_a_tool_error_not_a_transport_error(self):

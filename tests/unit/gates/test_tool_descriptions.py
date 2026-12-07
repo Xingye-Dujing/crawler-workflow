@@ -38,6 +38,10 @@ PERMISSIONS = {
     'read:python',
     'write:python',
     'exec:python',
+    'read:todos',
+    'write:todos',
+    'read:knowledge',
+    'write:knowledge',
 }
 
 

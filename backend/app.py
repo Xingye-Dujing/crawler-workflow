@@ -658,8 +658,7 @@ app.register_blueprint(accounts_bp)
 # The assistant-ui panel preview (/ai2); its bundle is static and the classic page stays default.
 app.register_blueprint(ai_panel_bp)
 app.register_blueprint(exports_bp)
-# The viewer's byte door: a signed handle, never a path. Its bytes are the only route a PDF/CSV/MD
-# panel reads, and the export resolver stays the one path allowlist.
+# The viewer's byte door: a signed handle, never a path; the export resolver stays the allowlist.
 app.register_blueprint(documents_bp)
 app.register_blueprint(data_bp)
 app.register_blueprint(diagnostics_bp)

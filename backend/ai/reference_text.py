@@ -102,9 +102,30 @@ def export(name: str) -> str:
 
 def skill(skill_id: str) -> str:
     """A capability skill's L2 body, rendered from its manifest now."""
-    from ai import knowledge
+    from ai import capability_docs
 
     try:
-        return str(knowledge.load(skill_id)['markdown'])
+        return str(capability_docs.load(skill_id)['markdown'])
     except Exception:  # an unknown skill is an unresolved reference, not a failed turn
         return ''
+
+
+def knowledge(entry_id: str) -> str:
+    """One knowledge entry as bounded text: title, tags, source and the body's head."""
+    from services import knowledge as store
+
+    try:
+        entry = store.read(entry_id)
+    except Exception:  # an unknown entry is an unresolved reference, not a failed turn
+        return ''
+    lines = [f'知识条目：{entry["title"]}']
+    if entry.get('tags'):
+        lines.append(f'标签：{entry["tags"]}')
+    if entry.get('project'):
+        lines.append(f'项目：{entry["project"]}')
+    if entry.get('source_kind'):
+        lines.append(f'来源：{entry["source_kind"]} {entry.get("source_id") or ""}'.strip())
+    for link in entry.get('links') or ():
+        lines.append(f'关联：{link.get("kind")} {link.get("ref_id")} {link.get("label") or ""}'.strip())
+    lines.append(entry.get('body_md') or '')
+    return '\n'.join(lines)[:HEAD_CHARS]

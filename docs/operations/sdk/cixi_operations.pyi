@@ -43,6 +43,12 @@ CixiOperationId = Literal[
     'document.read',
     'export.delete',
     'export.list',
+    'knowledge.delete',
+    'knowledge.import',
+    'knowledge.list',
+    'knowledge.read',
+    'knowledge.search',
+    'knowledge.write',
     'model.catalog',
     'model.infer',
     'model.rerank',
@@ -281,6 +287,40 @@ class ExportDeleteArgs(TypedDict, total=False):
 
 class ExportListArgs(TypedDict, total=False):
     pass
+
+class KnowledgeDeleteArgs(TypedDict, total=False):
+    entry_id: Required[str]
+
+class KnowledgeImportArgs(TypedDict, total=False):
+    handle: Required[str]
+    title: str
+    collection_id: str
+    tags: str
+    project: str
+
+class KnowledgeListArgs(TypedDict, total=False):
+    collection_id: str
+    project: str
+    limit: int
+
+class KnowledgeReadArgs(TypedDict, total=False):
+    entry_id: Required[str]
+
+class KnowledgeSearchArgs(TypedDict, total=False):
+    query: Required[str]
+    collection_id: str
+    project: str
+    limit: int
+
+class KnowledgeWriteArgs(TypedDict, total=False):
+    entry_id: str
+    title: Required[str]
+    body_md: str
+    collection_id: str
+    tags: str
+    source_kind: str
+    source_id: str
+    links: list[dict[str, Any]]
 
 class ModelCatalogArgs(TypedDict, total=False):
     task: str

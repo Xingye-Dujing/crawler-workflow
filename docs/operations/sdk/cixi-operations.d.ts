@@ -40,6 +40,12 @@ export type CixiOperationId =
   | 'document.read'
   | 'export.delete'
   | 'export.list'
+  | 'knowledge.delete'
+  | 'knowledge.import'
+  | 'knowledge.list'
+  | 'knowledge.read'
+  | 'knowledge.search'
+  | 'knowledge.write'
   | 'model.catalog'
   | 'model.infer'
   | 'model.rerank'
@@ -333,6 +339,48 @@ export interface ExportDeleteArgs {
 }
 
 export interface ExportListArgs {
+}
+
+export interface KnowledgeDeleteArgs {
+  /** The entry id from knowledge_list or knowledge_search. */
+  entry_id: string;
+}
+
+export interface KnowledgeImportArgs {
+  handle: string;
+  title?: string;
+  collection_id?: string;
+  tags?: string;
+  project?: string;
+}
+
+export interface KnowledgeListArgs {
+  collection_id?: string;
+  project?: string;
+  limit?: number;
+}
+
+export interface KnowledgeReadArgs {
+  /** The entry id from knowledge_list or knowledge_search. */
+  entry_id: string;
+}
+
+export interface KnowledgeSearchArgs {
+  query: string;
+  collection_id?: string;
+  project?: string;
+  limit?: number;
+}
+
+export interface KnowledgeWriteArgs {
+  entry_id?: string;
+  title: string;
+  body_md?: string;
+  collection_id?: string;
+  tags?: string;
+  source_kind?: string;
+  source_id?: string;
+  links?: Array<Record<string, unknown>>;
 }
 
 export interface ModelCatalogArgs {

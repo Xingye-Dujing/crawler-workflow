@@ -2,7 +2,7 @@
  * here; the Plugins panel is where it is explained. */
 import {
   ArchiveIcon,
-  BrainIcon,
+  BookOpenIcon,
   CircleIcon,
   CodeIcon,
   FileTextIcon,
@@ -21,7 +21,7 @@ const ICONS: Record<string, typeof MessageSquareIcon> = {
   chat: MessageSquareIcon,
   skills: SparklesIcon,
   plugins: PlugIcon,
-  memory: BrainIcon,
+  knowledge: BookOpenIcon,
   python: CodeIcon,
   artifacts: ArchiveIcon,
   viewer: FileTextIcon,

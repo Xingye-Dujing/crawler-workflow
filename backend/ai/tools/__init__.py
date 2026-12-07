@@ -44,6 +44,7 @@ from ai.tools import (
     datasets,
     documents,
     exports,
+    knowledge,
     models,
     python,
     runs,
@@ -71,6 +72,7 @@ _DOMAINS = (
     datasets,
     documents,
     exports,
+    knowledge,
     models,
     python,
     runs,
@@ -116,5 +118,6 @@ TOOLS = {
         *exports.TOOLS,
         *documents.TOOLS,
         *todos.TOOLS,
+        *knowledge.TOOLS,
     )
 }

@@ -20,9 +20,9 @@ def tool_ai_coverage(_args: dict, _ctx: dict) -> dict:
 
 def tool_capability_catalog(args: dict, _ctx: dict) -> dict:
     """The level-1 capability-skill catalogue: words to select on, not bodies."""
-    from ai import knowledge
+    from ai import capability_docs
 
-    return knowledge.catalog(
+    return capability_docs.catalog(
         kind=str(args.get('kind') or ''),
         query=str(args.get('query') or ''),
         limit=_int_arg(args.get('limit'), 200, 1, 200),
@@ -31,12 +31,12 @@ def tool_capability_catalog(args: dict, _ctx: dict) -> dict:
 
 def tool_capability_load(args: dict, _ctx: dict) -> dict:
     """The level-2 body of one capability skill, with its parameter table rendered fresh."""
-    from ai import knowledge
+    from ai import capability_docs
 
     skill = str(args.get('skill_id') or '').strip()
     if not skill:
         raise AIError('ai.skillUnknown', kind='bad_request', skill='')
-    return knowledge.load(skill)
+    return capability_docs.load(skill)
 
 
 def tool_catbus_status(_args: dict, _ctx: dict) -> dict:

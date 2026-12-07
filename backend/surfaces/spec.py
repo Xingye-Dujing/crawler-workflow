@@ -83,6 +83,10 @@ GROUP_GUIDANCE: dict[str, tuple[str, str]] = {
         "Keep the user's own todo list: list, add, edit, finish or delete one item.",
         'It is not the per-turn plan: never reorder or bulk-delete, and deleting one is irreversible.',
     ),
+    'knowledge': (
+        "Keep the user's knowledge base: search, read, write, import a produced file, delete one entry.",
+        'Notes are the person’s, not the plan’s: search before writing, keep the source, and delete only on request.',
+    ),
     'export': (
         'List or delete deliverables the product wrote into the export folder.',
         "Deleting is irreversible: it needs the owner's consent and is never a cleanup shortcut.",

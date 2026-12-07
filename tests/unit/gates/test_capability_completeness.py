@@ -98,8 +98,19 @@ class TestAManifestIsWhole:
 
 
 def _manifest_modules():
+    """Every capability manifest file, excluding the kernel's own schema module.
+
+    ``capabilities_kernel/panels/`` is not a data-flow capability tree: a panel manifest is a
+    ``PanelManifest`` (``capabilities_kernel.panel``), with no ports, executor or generated
+    catalogue section, so it is not part of this comparison. Its own gate lives in
+    ``tests/unit/panels/``.
+    """
     schema = KERNEL / 'manifest.py'
-    return sorted(path for path in KERNEL.rglob('manifest.py') if path != schema and '__pycache__' not in path.parts)
+    return sorted(
+        path
+        for path in KERNEL.rglob('manifest.py')
+        if path != schema and '__pycache__' not in path.parts and 'panels' not in path.relative_to(KERNEL).parts
+    )
 
 
 class TestTheFrontendKnowsEveryCustomForm:

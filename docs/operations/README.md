@@ -32,6 +32,7 @@ verbs and the same argument schemas.
 | `docs` | 1 | [skill](skills/docs.md) |
 | `document` | 2 | [skill](skills/document.md) |
 | `export` | 2 | [skill](skills/export.md) |
+| `knowledge` | 6 | [skill](skills/knowledge.md) |
 | `model` | 3 | [skill](skills/model.md) |
 | `node_result` | 1 | [skill](skills/node_result.md) |
 | `operation` | 1 | [skill](skills/operation.md) |

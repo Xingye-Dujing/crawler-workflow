@@ -106,8 +106,36 @@
 
 | 工具 | 权限 | 读什么 / 什么时候不该用 |
 |---|---|---|
-| `export_list` | read:project | 按运行/手动文件夹分组的导出文件树；每组有文件夹 id 与文件名 |
+| `export_list` | read:project | 按运行/手动文件夹分组的导出文件树；每组有文件夹 id、文件名与打开查看器用的句柄 |
 | `export_delete` | write:project | 删一个导出文件（可按组限定）并写审计行 |
+
+### `documents.py` — 一个导出文件的内容
+
+| 工具 | 权限 | 读什么 / 什么时候不该用 |
+|---|---|---|
+| `document_meta` | read:project | 句柄对应的文件名、类型、MIME 与大小；**读正文前先看**，不要拿路径去读文件 |
+| `document_read` | read:project | 有界正文：CSV/MD/TXT/JSON 原文，PDF 按页（回答带 `next_page`/`truncated`）；整表属于数据集工具 |
+
+### `knowledge.py` — 用户自己的知识库
+
+| 工具 | 权限 | 读什么 / 什么时候不该用 |
+|---|---|---|
+| `knowledge_list` | read:knowledge | 集合与最近条目（不含正文）；用来发现 id |
+| `knowledge_search` | read:knowledge | FTS5 全文检索，每条命中带片段；**写之前先搜**，避免重复条目 |
+| `knowledge_read` | read:knowledge | 一条条目的全文、关联与附件 |
+| `knowledge_write` | write:knowledge | 保存一条笔记/摘录/批注（带 `entry_id` 即更新）；一条一事，保留来源 |
+| `knowledge_import` | write:knowledge | 按文档句柄把一个产物导入：文本原样、PDF 分页、CSV 只存表头摘要；回答说明是否截断 |
+| `knowledge_delete` | write:knowledge | 永久删除一条条目；只在用户点名要删时用（外部宿主需审批） |
+
+### `todos.py` — 用户自己的待办
+
+| 工具 | 权限 | 读什么 / 什么时候不该用 |
+|---|---|---|
+| `todo_list` | read:todos | 用户的待办（可按清单/状态）；**不是**本轮 Plan |
+| `todo_add` | write:todos | 加一条；只在用户要求记录或自己把 Plan 步骤转过来时 |
+| `todo_update` | write:todos | 改标题/备注/清单/到期/优先级/标签；从不重排 |
+| `todo_complete` | write:todos | 标记完成或重开；完成是用户的决定 |
+| `todo_delete` | write:todos | 永久删除一条；只在用户点名要删时用（外部宿主需审批） |
 
 ### `models.py` — 本机模型
 

@@ -6,7 +6,7 @@ the always-offered set so no skill has to remember them.
 """
 
 import pytest
-from ai import knowledge, tools
+from ai import capability_docs, tools
 from ai.errors import AIError
 
 pytestmark = pytest.mark.unit
@@ -44,8 +44,10 @@ class TestTheTools:
         """9999 is clamped to the largest page, and the whole catalogue still fits in it."""
         answer = tools.tool_capability_catalog({'limit': 9999}, {})
         assert answer['total'] == len(answer['skills'])
-        assert answer['total'] == len(knowledge.catalog(limit=200)['skills'])
-        assert answer['total'] >= len(knowledge.catalog()['skills']), 'the clamp must not cap below the default page'
+        assert answer['total'] == len(capability_docs.catalog(limit=200)['skills'])
+        assert answer['total'] >= len(capability_docs.catalog()['skills']), (
+            'the clamp must not cap below the default page'
+        )
 
     def test_loading_a_skill_returns_the_body_and_template(self):
         answer = tools.tool_capability_load({'skill_id': 'node.tokenize'}, {})
@@ -66,5 +68,5 @@ class TestTheTools:
         assert raised.value.key == 'ai.skillUnknown'
 
     def test_the_title_falls_back_to_the_capability_id_without_a_server_word(self):
-        row = knowledge.catalog(kind='node', limit=1)['skills'][0]
+        row = capability_docs.catalog(kind='node', limit=1)['skills'][0]
         assert row['title'] == row['capability']

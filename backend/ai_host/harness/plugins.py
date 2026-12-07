@@ -44,12 +44,30 @@ def list_installed(store, account: str = 'default') -> list[dict]:
 
 
 def install(store, payload: dict, account: str) -> dict:
-    return product_plugins.install(account, payload)
+    from ai_host.harness.errors import HarnessError
+    from services.plugins import PluginError
+
+    try:
+        return product_plugins.install(account, payload)
+    except PluginError as exc:
+        raise HarnessError(exc.key, kind=exc.kind, key=exc.key, detail=exc.detail) from exc
 
 
 def toggle(store, plugin_id: str, account: str, enabled: bool) -> dict:
-    return product_plugins.toggle(account, plugin_id, enabled)
+    from ai_host.harness.errors import HarnessError
+    from services.plugins import PluginError
+
+    try:
+        return product_plugins.toggle(account, plugin_id, enabled)
+    except PluginError as exc:
+        raise HarnessError(exc.key, kind=exc.kind, key=exc.key, detail=exc.detail) from exc
 
 
 def uninstall(store, plugin_id: str, account: str = 'default') -> bool:
-    return product_plugins.uninstall(account, plugin_id)
+    from ai_host.harness.errors import HarnessError
+    from services.plugins import PluginError
+
+    try:
+        return product_plugins.uninstall(account, plugin_id)
+    except PluginError as exc:
+        raise HarnessError(exc.key, kind=exc.kind, key=exc.key, detail=exc.detail) from exc
