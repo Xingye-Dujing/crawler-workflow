@@ -59,6 +59,22 @@ def test_the_generic_panel_speaks_through_the_catalogue(results):
     assert results['noOperationKey'] == 'panel.schema.noOperation'
 
 
+def test_a_page_backed_panel_follows_the_map_both_ways(results):
+    """A hidden entry hides the page's own button; enabling it again shows that button again."""
+    assert results['triggerShown'] is True
+    assert results['triggerHidden'] is True
+    assert results['triggerShownAgain'] is True
+
+
+def test_a_disabled_or_removed_data_panel_leaves_the_dock(results):
+    """A switched-off panel closes and comes back; an uninstalled one takes its button and dock."""
+    assert results['disabledClosed'] is True
+    assert results['disabledButton'] is True
+    assert results['reenabledButton'] is True
+    assert results['removedClosed'] is True
+    assert results['removedButton'] is True
+
+
 def test_the_generic_panel_is_not_a_second_renderer_table():
     """The boot map names a data panel; the host has no entry for its id in RENDERERS."""
     source = (ROOT / 'backend' / 'static' / 'js' / 'panel-host.js').read_text(encoding='utf-8')

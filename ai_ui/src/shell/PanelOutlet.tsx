@@ -25,8 +25,12 @@ function clientComponent(url: string): ComponentType<PanelProps> {
   })
 }
 
-/** A client module that throws while loading must not take the island down with it. */
-class ClientBoundary extends Component<{ entry: PanelEntry; children: ReactNode }, { failed: boolean }> {
+/** A panel render that throws must not take the island down with it (a client module or a data
+ *  payload the host did not expect). The failed panel draws its own named health card. */
+class PanelBoundary extends Component<
+  { entry: PanelEntry; reason: string; children: ReactNode },
+  { failed: boolean }
+> {
   state = { failed: false }
 
   static getDerivedStateFromError() {
@@ -34,7 +38,7 @@ class ClientBoundary extends Component<{ entry: PanelEntry; children: ReactNode 
   }
 
   render() {
-    if (this.state.failed) return <PanelHealth entry={this.props.entry} reason="client_failed" />
+    if (this.state.failed) return <PanelHealth entry={this.props.entry} reason={this.props.reason} />
     return this.props.children
   }
 }
@@ -76,13 +80,19 @@ export function PanelOutlet({ entry, ...props }: { entry: PanelEntry } & Omit<Pa
   }, [entry.id, entry.client, entry.withheld, renderer])
 
   if (entry.withheld) return <PanelHealth entry={entry} />
-  if (renderer === 'schema') return <SchemaPanel entry={entry} params={props.params} />
+  if (renderer === 'schema') {
+    return (
+      <PanelBoundary key={entry.id} entry={entry} reason="failed">
+        <SchemaPanel entry={entry} params={props.params} />
+      </PanelBoundary>
+    )
+  }
   if (!Component) return <PanelHealth entry={entry} reason="renderer_missing" />
   return (
-    <ClientBoundary key={entry.id} entry={entry}>
+    <PanelBoundary key={entry.id} entry={entry} reason="client_failed">
       <Suspense fallback={<p className="text-muted-foreground p-4 text-[12px]">{t('panel.loading')}</p>}>
         <Component entry={entry} {...props} />
       </Suspense>
-    </ClientBoundary>
+    </PanelBoundary>
   )
 }

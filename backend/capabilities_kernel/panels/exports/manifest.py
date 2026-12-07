@@ -6,6 +6,5 @@ MANIFEST = PanelManifest(
     id='exports',
     title_key='panel.exports.title',
     category='data',
-    events=('export.added',),
     placements=(Placement(host='classic', region='dock', order=30, renderer='exports'),),
 )

@@ -73,6 +73,14 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 fixWindow(vm, sandbox);
+/* The page's own status-bar button for a page-backed panel: the host must be able to hide it AND
+   show it again from the map, so the fixture carries the real `onclick` attribute the selector
+   reads, not a registry entry invented for the test. */
+const statusBar = sandbox.__byId('status-bar');
+const consoleButton = sandbox.document.createElement('button');
+consoleButton.id = 'btn-console';
+consoleButton.setAttribute('onclick', 'toggleConsole()');
+statusBar.appendChild(consoleButton);
 /* This harness WANTS the boot map, so the page looks like a real http page (the host skips the
    fetch in a harness whose location has no protocol, to keep the scenario's fetch answers). */
 sandbox.location.protocol = 'http:';
@@ -131,5 +139,41 @@ sandbox.PanelHost.open('acme_bare');
 sandbox.document.absent.delete('acme_bare-panel');
 const bare = sandbox.__byId('acme_bare-panel').querySelector('.dock-generic-body');
 out.noOperationKey = bare ? (bare.querySelector('p') || {}).getAttribute?.('data-i18n') || '' : '';
+
+/* 6. The map is the authority BOTH ways for a page-backed panel: a disabled entry hides its
+ *    hand-written button, and enabling it again shows the same button (a hide-only pass left it
+ *    gone until a reload). */
+const consoleRow = answers['/api/panels'].entries.find((row) => row.id === 'console');
+out.triggerShown = consoleButton.hidden === false;
+consoleRow.enabled = false;
+sandbox.PanelHost.apply();
+out.triggerHidden = consoleButton.hidden === true;
+consoleRow.enabled = true;
+sandbox.PanelHost.apply();
+out.triggerShownAgain = consoleButton.hidden === false;
+
+/* 7. A data panel switched off closes its dock (its operation is off too), and enabling it again
+ *    leaves its button usable. */
+const notesRow = answers['/api/panels'].entries.find((row) => row.id === 'acme_notes');
+sandbox.PanelHost.open('acme_notes');
+notesRow.enabled = false;
+sandbox.PanelHost.apply();
+out.disabledClosed = !sandbox.__byId('acme_notes-panel').classList.contains('open');
+out.disabledButton = sandbox.__byId('panel-btn-acme_notes').hidden === true;
+notesRow.enabled = true;
+sandbox.PanelHost.apply();
+out.reenabledButton = sandbox.__byId('panel-btn-acme_notes').hidden === false;
+
+/* 8. Uninstalled while open: the map no longer declares it, so the button AND the dock it opened
+ *    are removed — a stale wrapper would keep showing rows the account may no longer read. */
+sandbox.PanelHost.open('acme_notes');
+const entries = answers['/api/panels'].entries;
+entries.splice(
+    entries.findIndex((row) => row.id === 'acme_notes'),
+    1,
+);
+sandbox.PanelHost.apply();
+out.removedClosed = !sandbox.__byId('acme_notes-panel').classList.contains('open');
+out.removedButton = !sandbox.document.registry.has('panel-btn-acme_notes');
 
 process.stdout.write(JSON.stringify(out));

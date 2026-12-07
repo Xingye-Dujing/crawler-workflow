@@ -55,7 +55,7 @@ export const usePanelStore = create<ShellState>((set, get) => ({
       const boot = await loadBoot('island')
       const current = get().active
       const keep = boot.entries.some((item) => item.id === current && item.enabled)
-      set({ boot, active: keep ? current : firstActive(boot) })
+      set({ boot, active: keep ? current : firstActive(boot), error: '' })
     } catch (failure) {
       set({ error: (failure as Error).message })
     }
@@ -74,7 +74,7 @@ export const usePanelStore = create<ShellState>((set, get) => ({
   setLayout: async (patch) => {
     try {
       const boot = await productPatch<BootMap>('/api/panels/layout', patch)
-      set({ boot, active: firstActive(boot) })
+      set({ boot, active: firstActive(boot), error: '' })
     } catch (failure) {
       set({ error: (failure as Error).message })
     }

@@ -10,6 +10,11 @@ from __future__ import annotations
 from i18n import t
 from panel_host import catalog
 
+#: One panel contributes at most this many characters to the prompt, and all panels together no
+#: more than ``MAX_CONTEXT``; the system prompt has its own ceiling and a paragraph is not a tool.
+MAX_PARAGRAPH = 2000
+MAX_CONTEXT = 8000
+
 
 def environment() -> dict:
     """The host verdict, read once per call so a test that repoints the config agrees."""
@@ -41,30 +46,47 @@ def enabled(account: str = '') -> dict[str, dict]:
     return {item['id']: item for item in boot['entries'] if not item.get('withheld')}
 
 
-def disabled_tools(account: str = '') -> set[str]:
-    tools, _skills, _operations, _context = _owners(account)
+def withdrawal(account: str = '') -> dict:
+    """Everything off panels take away from ONE turn, in one read of the catalogue.
+
+    The harness builds its tool list, its skill set and its prompt together; computing the three
+    from three boot maps (and a hidden panel moving between them) was how the promise "off is off"
+    could silently stay only a UI matter. A caller that rebuilds a graph keys on this dict.
+    """
+    tools, skills, _operations, context = _owners(account)
     live = enabled(account)
-    return {name for name, panel_id in tools.items() if panel_id not in live}
-
-
-def disabled_skills(account: str = '') -> set[str]:
-    _tools, skills, _operations, _context = _owners(account)
-    live = enabled(account)
-    return {name for name, panel_id in skills.items() if panel_id not in live}
-
-
-def context_lines(account: str = '') -> list[str]:
-    """The prompt paragraphs enabled panels contribute, bounded per panel."""
-    _tools, _skills, _operations, context = _owners(account)
-    live = enabled(account)
-    lines = []
+    paragraphs = []
+    used = 0
     for panel_id, key in context.items():
         if panel_id not in live:
             continue
         text = str(t(key) or '').strip()
-        if text and text != key:
-            lines.append(text[:2000])
-    return lines
+        if not text or text == key:
+            continue
+        room = MAX_CONTEXT - used
+        if room <= 0:
+            break
+        text = text[: min(MAX_PARAGRAPH, room)]
+        paragraphs.append(text)
+        used += len(text)
+    return {
+        'tools': {name for name, panel_id in tools.items() if panel_id not in live},
+        'skills': {name for name, panel_id in skills.items() if panel_id not in live},
+        'paragraphs': paragraphs,
+    }
+
+
+def disabled_tools(account: str = '') -> set[str]:
+    return withdrawal(account)['tools']
+
+
+def disabled_skills(account: str = '') -> set[str]:
+    return withdrawal(account)['skills']
+
+
+def context_lines(account: str = '') -> list[str]:
+    """The prompt paragraphs enabled panels contribute, bounded per panel."""
+    return withdrawal(account)['paragraphs']
 
 
 def install_gate() -> None:

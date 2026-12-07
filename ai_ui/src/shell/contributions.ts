@@ -135,16 +135,20 @@ export function toolUIFor(name: string): ToolUIRow | undefined {
   return TABLES.toolUIs.get(String(name || '')) as ToolUIRow | undefined
 }
 
+/** One row of the toolkit `defineToolkit` accepts. A contributed card needs the same wrapper as
+ *  a built-in one: the runtime resolves `entry.render`, so a bare function would never draw. */
+export type ToolkitRow = { type: 'backend'; display: 'standalone'; render: ToolCallMessagePartComponent }
+
 /** The toolkit's rows: the product's cards first, then whatever a loaded panel added.
  *  Built-ins win a name clash, so a contribution can add a card but never replace `present_artifact`. */
-export function mergeToolUIs<T>(
-  builtins: Record<string, T>,
+export function mergeToolUIs(
+  builtins: Record<string, ToolkitRow>,
   contributed: ToolUIRow[] = registeredToolUIs(),
-): Record<string, T> {
-  const rows: Record<string, T> = { ...builtins }
+): Record<string, ToolkitRow> {
+  const rows: Record<string, ToolkitRow> = { ...builtins }
   for (const row of contributed) {
     if (rows[row.name]) continue
-    rows[row.name] = row.render as unknown as T
+    rows[row.name] = { type: 'backend', display: 'standalone', render: row.render }
   }
   return rows
 }

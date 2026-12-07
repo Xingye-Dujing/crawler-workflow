@@ -78,6 +78,21 @@ def test_an_invalid_layout_is_refused_by_name(client):
     assert response.get_json()['key'] == 'panel.layout'
 
 
+def test_a_layout_storage_failure_answers_the_panel_envelope(client, monkeypatch):
+    """A disk that refuses the write must not hand the panel an HTML 500 it cannot parse."""
+
+    def refuse(_account, _patch):
+        raise OSError('disk full')
+
+    # The route calls `update`; `write` stays real so the fixture's own cleanup works.
+    monkeypatch.setattr(layout, 'update', refuse)
+    response = client.patch('/api/panels/layout', json={'hidden': ['plugins']})
+    assert response.status_code == 500
+    data = response.get_json()
+    assert data['ok'] is False and data['key'] == 'panel.layoutUnwritable'
+    assert 'disk full' in data['error']
+
+
 def test_a_panel_refuses_an_operation_it_does_not_offer(client):
     response = client.post('/api/panels/chat/call', json={'operation': 'workflow.run'})
     assert response.status_code == 400

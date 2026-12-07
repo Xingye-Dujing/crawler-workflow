@@ -325,8 +325,8 @@ function toggleProcessesPanel() {
     var panel = document.getElementById('processes-panel');
     panel.classList.toggle('open');
     if (panel.classList.contains('open')) {
-        /* It lives in the same bottom slot as the other docks: opening it must shut them, and it
-           is listed in DOCKED_PANELS so opening any of THEM shuts this one. */
+        /* It lives in the same bottom slot as the other docks: opening it must shut them, and the
+           boot map lists it there so opening any of THEM shuts this one. */
         PanelHost.closeDock('processes-panel');
         processesPoll();
         processesPollChildren();

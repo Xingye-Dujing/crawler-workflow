@@ -83,11 +83,15 @@ def _account(ctx: dict) -> str:
 
 
 def _panel_list(args: dict, ctx: dict) -> dict:
+    from capabilities_kernel import panel as panel_contract
     from panel_host import access, catalog
 
     from i18n import t
 
     host = str(args.get('host') or 'island')
+    if host != 'all' and host not in panel_contract.HOST_REGIONS:
+        # The HTTP route refuses this by name; the operation must not answer an empty map instead.
+        raise OperationError('panel.host', host)
     boot = catalog.boot(_account(ctx), host, access.environment())
     return {
         'ok': True,

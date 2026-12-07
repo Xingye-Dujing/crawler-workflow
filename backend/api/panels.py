@@ -60,6 +60,14 @@ def patch_layout():
         layout.update(_account(), payload)
     except ValueError as exc:
         return jsonify({'ok': False, 'error': t('panel.layout', detail=str(exc)), 'key': 'panel.layout'}), 400
+    except OSError as exc:
+        # A storage failure answers in the envelope the panel parses, never an HTML 500.
+        return (
+            jsonify(
+                {'ok': False, 'error': t('panel.layoutUnwritable', detail=str(exc)), 'key': 'panel.layoutUnwritable'}
+            ),
+            500,
+        )
     return _boot('island')
 
 

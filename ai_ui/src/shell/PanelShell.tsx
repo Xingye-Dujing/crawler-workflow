@@ -190,6 +190,17 @@ export function PanelShell({ session }: { session: PanelProps['session'] }) {
         ) : null}
       </header>
 
+      {boot.layout_error ? (
+        <div className="border-border text-muted-foreground border-b px-3 py-1.5 text-[11px]">
+          {t('panel.layout', { detail: boot.layout_error })}
+        </div>
+      ) : null}
+      {error ? (
+        <div className="border-destructive/40 bg-destructive/5 text-destructive border-b px-3 py-1.5 text-[11px]">
+          {error}
+        </div>
+      ) : null}
+
       {session.error ? (
         <div className="border-destructive/40 bg-destructive/5 text-destructive aui-enter relative flex items-start gap-2 overflow-hidden border-b px-3 py-2 text-xs">
           <span aria-hidden className="aui-rule pointer-events-none absolute inset-y-0 start-0 w-0.5 bg-current opacity-60" />

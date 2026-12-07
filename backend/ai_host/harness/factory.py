@@ -27,6 +27,7 @@ from ai import agents, skill_policy
 from ai.errors import AIError
 from ai.providers import registry
 from langgraph.checkpoint.sqlite import SqliteSaver
+from panel_host import access as panel_access
 from runtime import paths
 from surfaces.agent import internal_tools
 
@@ -284,6 +285,9 @@ def _graph(
     mode = 'plan' if str(agent_mode or '').strip().lower() == 'plan' else 'build'
     store = store_for(account)
     plugin_tools = plugins.tool_overlay(store, account)
+    # A panel switched off withdraws its tools, skills and prompt paragraph; this is the one read
+    # of that rule, and every fact below (and the cache key) follows it.
+    off = panel_access.withdrawal(account)
     memories = store.list_memories(account)
     memory_digest = hashlib.sha256(memory_files.render(memories).encode('utf-8')).hexdigest()[:16]
     key = (
@@ -302,6 +306,11 @@ def _graph(
         # An installed or disabled pack changes the tool list, so it must rebuild the graph; the
         # names are the signature, because a pack cannot change a tool's schema without a reinstall.
         tuple(sorted(plugin_tools)),
+        # The same for a panel switched off: its tools and skills leave this account's turn, so the
+        # graph compiled while they were offered is not this turn's graph.
+        tuple(sorted(off['tools'])),
+        tuple(sorted(off['skills'])),
+        hashlib.sha256('\n'.join(off['paragraphs']).encode('utf-8')).hexdigest()[:16],
     )
     with _LOCK:
         graph = _GRAPHS.get(key)
@@ -311,10 +320,15 @@ def _graph(
     root = _root(account)
     declared = dict(skill_policy.all_skills())
     declared.update(plugins.skill_overlay(store, account))
+    declared = {name: spec for name, spec in declared.items() if name not in off['skills']}
     skill_files.sync(root, declared)
     memory_path = memory_files.sync(root, memories)
-    tools = build_all({**internal_tools(), **plugin_tools}) + control.control_tools()
+    offered = {**internal_tools(), **plugin_tools}
+    tools = build_all({name: spec for name, spec in offered.items() if name not in off['tools']})
+    tools += control.control_tools()
     system_prompt = policy.system_prompt(skill_policy.GLOBAL_POLICY)
+    for paragraph in off['paragraphs']:
+        system_prompt += '\n\n' + paragraph
     if mode == 'plan':
         system_prompt += (
             '\n\n## 计划模式（只读）\n'

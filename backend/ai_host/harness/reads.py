@@ -174,6 +174,7 @@ class WorkspaceReads:
         from ai import skills as product_skills
         from ai import tools as product_tools
         from ai.providers import registry
+        from panel_host import access as panel_access
 
         from services import python_runtime
 
@@ -181,6 +182,9 @@ class WorkspaceReads:
         provider_id = provider_id or registry.ORDER[0]
         provider = registry.get_provider(provider_id)
         store = self._store_for_reads()
+        # The panel paints the same set the turn will actually offer; an off panel's tools must
+        # not read as callable here while the graph no longer carries them.
+        off = panel_access.withdrawal(owner)
         return {
             'ok': True,
             'providers': registry.public_catalog(),
@@ -191,7 +195,8 @@ class WorkspaceReads:
             'preview_kinds': sorted(product_previews.registered_kinds()),
             'tools': [
                 {'name': spec.name, 'description': spec.description, 'input_schema': spec.parameters}
-                for spec in product_tools.TOOLS.values()
+                for name, spec in product_tools.TOOLS.items()
+                if name not in off['tools']
             ],
             'conversations': self.conversations(owner, limit=20),
             'memories': store.list_memories(owner),

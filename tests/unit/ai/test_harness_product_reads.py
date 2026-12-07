@@ -106,6 +106,30 @@ def test_bootstrap_paints_without_waiting_on_a_gateway_catalogue(boot_facade, mo
         provider.spec = declared
 
 
+def test_an_off_panel_withdraws_its_tools_and_skills_from_the_panel(boot_facade):
+    """The panel lists what the turn will actually offer: a switched-off panel's tool and skill
+    are not shown, and a stale picker cannot pin that skill either."""
+    from panel_host import layout
+
+    space = boot_facade
+    account = 'u_0123456789ab'
+    before = space.bootstrap(account)
+    assert 'todo_list' in {row['name'] for row in before['tools']}
+    assert 'todo_keeper' in {row['id'] for row in space.skills.list(account)}
+
+    layout.update(account, {'hidden': ['todos', 'knowledge']})
+    try:
+        after = space.bootstrap(account)
+        assert 'todo_list' not in {row['name'] for row in after['tools']}
+        offered = {row['id'] for row in space.skills.list(account)}
+        assert 'todo_keeper' not in offered and 'knowledge_curator' not in offered
+        with pytest.raises(Exception) as refused:
+            space._pinned_skills(['todo_keeper'])
+        assert refused.value.key == 'skill.unknown'
+    finally:
+        layout.path(account).unlink(missing_ok=True)
+
+
 def test_a_catalogue_that_cannot_be_read_keeps_the_declared_list(boot_facade, monkeypatch):
     from ai.providers import registry
 

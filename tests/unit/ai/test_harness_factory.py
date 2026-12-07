@@ -64,6 +64,62 @@ def test_a_memory_reaches_the_memory_file_and_rebuilds_the_graph(tmp_path, monke
         factory.reset()
 
 
+def test_a_withdrawn_panel_leaves_the_turn_not_only_the_rail(tmp_path, monkeypatch):
+    """Switching a panel off withdraws its tools, skills and paragraph from the assistant.
+
+    The panel contract says a disabled panel is off everywhere; the rail alone is not enough. The
+    withdrawn set is also part of the graph key, so the cached graph that still offered the tools
+    is not reused.
+    """
+    from ai_host.harness import factory
+
+    factory.reset()
+    monkeypatch.setattr(factory, '_data_dir', lambda account: tmp_path)
+    state = {'tools': {'todo_list'}, 'skills': {'knowledge_curator'}, 'paragraphs': ['待办面板已停用']}
+    synced = []
+    built = []
+
+    monkeypatch.setattr(factory, 'panel_access', SimpleNamespace(withdrawal=lambda account: dict(state)))
+    monkeypatch.setattr(factory, '_provider', lambda store, provider_id, account: SimpleNamespace(spec=None))
+    monkeypatch.setattr(factory, '_checkpointer', lambda account: None)
+    monkeypatch.setattr(
+        factory,
+        'plugins',
+        SimpleNamespace(tool_overlay=lambda store, account: {}, skill_overlay=lambda store, account: {}),
+    )
+    monkeypatch.setattr(
+        factory, 'skill_files', SimpleNamespace(sync=lambda root, declared: synced.append(set(declared)))
+    )
+    monkeypatch.setattr(factory, 'internal_tools', lambda: {'todo_list': 'todo-spec', 'keep_tool': 'keep-spec'})
+    monkeypatch.setattr(factory, 'build_all', sorted)
+    monkeypatch.setattr(factory, 'control', SimpleNamespace(control_tools=lambda: []))
+    monkeypatch.setattr(factory, 'build_graph', lambda **kwargs: (built.append(kwargs), object())[1])
+
+    def turn():
+        factory.service(
+            account='default',
+            provider_id='',
+            model='',
+            model_factory=lambda provider, model: 'm',
+        )
+
+    try:
+        turn()
+        assert built[-1]['tools'] == ['keep_tool'], 'the withdrawn tool is not offered'
+        assert '待办面板已停用' in built[-1]['system_prompt']
+        assert 'knowledge_curator' not in synced[-1], 'the withdrawn skill is not written for the engine'
+
+        state['tools'] = set()
+        state['skills'] = set()
+        state['paragraphs'] = []
+        turn()
+        assert len(built) == 2, 'the withdrawn set is part of the graph key, so the graph rebuilds'
+        assert built[-1]['tools'] == ['keep_tool', 'todo_list'], 'enabling it again restores the tool'
+        assert 'knowledge_curator' in synced[-1]
+    finally:
+        factory.reset()
+
+
 def test_a_graph_follows_the_key_it_was_built_with(monkeypatch):
     from ai_host.harness import factory
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from panel_host import catalog, layout
 from runtime import paths, project_context
@@ -92,3 +94,20 @@ def test_find_answers_one_panel_and_a_missing_id_is_none():
     manifest, entry = catalog.find('default', 'chat', ENV)
     assert manifest.id == 'chat' and entry['enabled'] is True
     assert catalog.find('default', 'nope', ENV) is None
+
+
+def test_a_project_order_that_is_not_a_number_still_answers_the_map(tmp_path):
+    """A shared project file is untrusted: its order is a hint, so an unusable value must not
+    reach the sort (it used to raise there and take both hosts' boot map down)."""
+    project = tmp_path / 'paper'
+    (project / '.cixi').mkdir(parents=True)
+    (project / '.cixi' / 'project.json').write_text('{}', encoding='utf-8')
+    (project / '.cixi' / 'panels.json').write_text(
+        json.dumps({'order': {'chat': 'high', 'plugins': 4}}),
+        encoding='utf-8',
+    )
+    project_context.set_root(paths.scope().data_dir, project)
+    boot = catalog.boot('default', 'island', ENV)
+    assert boot['entries'], 'the map still answers with the built-in panels'
+    assert next(item for item in boot['entries'] if item['id'] == 'plugins')['order'] == 4
+    assert next(item for item in boot['entries'] if item['id'] == 'chat')['order'] == 0

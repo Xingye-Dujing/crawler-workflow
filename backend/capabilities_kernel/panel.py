@@ -5,9 +5,8 @@ a UI host rather than by the DAG, so it stays out of ``manifest.KINDS``: the gen
 catalogue has no section for a panel, and forcing one would make every node reader handle a kind it
 never sees. This module is the whole contract — discovery, validation and the public projection.
 
-The manifest imports only the standard library. Tools, skills, previews, operations and i18n keys
-are cross-checked by the host gate, never here, because their registries import the product's
-domain.
+The manifest imports only the standard library. Tools, skills, operations and i18n keys are
+cross-checked by the host gate, never here, because their registries import the product's domain.
 """
 
 from __future__ import annotations
@@ -26,17 +25,6 @@ HOST_REGIONS = {
     'island': ('main', 'side', 'settings', 'inline'),
     'classic': ('dock', 'floating', 'settings'),
 }
-
-#: The product events a panel may subscribe to. The boot map is for rendering; a panel that wants
-#: live refresh declares one of these and the host publishes ``panel.changed`` for it.
-PANEL_EVENTS = (
-    'run.finished',
-    'export.added',
-    'todo.changed',
-    'knowledge.changed',
-    'git.changed',
-    'panel.changed',
-)
 
 #: The data-first renderer's views. A schema panel is read-only: a plugin's data half cannot
 #: trigger a write, which is why ``actions`` is not a view (a write needs a client half and its
@@ -115,7 +103,6 @@ class PanelManifest:
     actions: tuple[str, ...] = ()
     tools: tuple[str, ...] = ()
     skills: tuple[str, ...] = ()
-    events: tuple[str, ...] = ()
     context_key: str = ''
     #: A local-only panel is refused by name on a cloud host; the JS holds no second opinion.
     local_only: bool = False
@@ -140,24 +127,34 @@ class PanelManifest:
         if not self.placements:
             found.append(f'{self.id}: declares no placement')
         seen_hosts = set()
+        schema = self.schema if isinstance(self.schema, dict) else {}
         for placement in self.placements:
             found.extend(placement.problems(self.id))
             if placement.host in seen_hosts:
                 found.append(f'{self.id}: host {placement.host} is placed twice')
             seen_hosts.add(placement.host)
-            if placement.renderer == 'schema' and not self.schema:
+            if placement.renderer == 'schema' and not schema:
                 found.append(f'{self.id}: a schema renderer needs a schema view')
-            if self.schema and placement.renderer == 'schema':
-                view = str(self.schema.get('view') or '')
+            if schema and placement.renderer == 'schema':
+                view = str(schema.get('view') or '')
                 if view not in SCHEMA_VIEWS:
                     found.append(f'{self.id}: schema.view {view or "(empty)"} is not one of {SCHEMA_VIEWS}')
+        if not isinstance(self.schema, dict):
+            found.append(f'{self.id}: schema must be an object')
         schema_placements = [item for item in self.placements if item.renderer == 'schema']
         if schema_placements:
-            operation = str(self.schema.get('operation') or '')
+            operation = str(schema.get('operation') or '')
             if operation and operation not in self.resources:
                 found.append(f'{self.id}: schema.operation {operation!r} is not one of its resources')
             if len(schema_placements) == len(self.placements) and self.actions:
                 found.append(f'{self.id}: a schema panel only reads; declare actions on a client half')
+        columns = schema.get('columns')
+        if columns is not None and (
+            not isinstance(columns, list) or any(not isinstance(name, str) or not name.strip() for name in columns)
+        ):
+            # The renderer maps over this list; a string would draw its characters, a number would
+            # throw inside React. A JSON declaration is not allowed to crash a host.
+            found.append(f'{self.id}: schema.columns must be a list of column names')
         for name in self.capabilities:
             if not _TOKEN.match(str(name or '')):
                 found.append(f'{self.id}: capability {name!r} is not a token')
@@ -177,9 +174,6 @@ class PanelManifest:
             for value in values:
                 if not _TOKEN.match(str(value or '')):
                     found.append(f'{self.id}: {attr} entry {value!r} is not a token')
-        for event in self.events:
-            if event not in PANEL_EVENTS:
-                found.append(f'{self.id}: unknown event {event!r}')
         if self.context_key and not str(self.context_key).startswith('panel.'):
             found.append(f'{self.id}: context_key must name a panel.* i18n key')
         if not isinstance(self.local_only, bool):
@@ -220,7 +214,6 @@ class PanelManifest:
             'actions': list(self.actions),
             'tools': list(self.tools),
             'skills': list(self.skills),
-            'events': list(self.events),
             'context_key': self.context_key,
             'local_only': bool(self.local_only),
             'placements': [item.public() for item in self.placements],

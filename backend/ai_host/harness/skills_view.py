@@ -26,7 +26,12 @@ class SkillsView:
 
     def list(self, account: str = '') -> list[dict]:
         owner = account or self.account
-        rows = [spec.to_public() for spec in self._declared(owner).values()]
+        # A skill whose panel is switched off is not offered: the harness prunes its file and the
+        # turn refuses to pin it, so listing it here would be a third opinion.
+        from panel_host import access
+
+        off = access.disabled_skills(owner)
+        rows = [spec.to_public() for name, spec in self._declared(owner).items() if name not in off]
         seen = {row['id'] for row in rows}
         for row in self.store.list_user_skills(owner):
             payload = dict(row.get('manifest') or {})

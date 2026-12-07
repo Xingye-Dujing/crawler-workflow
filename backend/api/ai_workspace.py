@@ -69,7 +69,8 @@ def _machine_refusal():
     from runtime import policy
 
     if not policy.may_administer_machine():
-        return jsonify({'ok': False, 'error': policy.machine_refusal_key(), 'key': policy.machine_refusal_key()}), 403
+        refusal = policy.machine_refusal_key()
+        return jsonify({'ok': False, 'error': t(refusal), 'key': refusal}), 403
     return None
 
 
@@ -79,7 +80,8 @@ def _install_refusal(kind: str):
 
     refusal = product_plugins.install_refusal(kind)
     if refusal:
-        return jsonify({'ok': False, 'error': refusal, 'key': refusal}), 403
+        # A reader gets the sentence; the key stays for a program that branches on it.
+        return jsonify({'ok': False, 'error': t(refusal), 'key': refusal}), 403
     return None
 
 
@@ -758,7 +760,8 @@ def create_blueprint(manager):
         from runtime import policy
 
         if not policy.may_administer_machine():
-            return jsonify({'ok': False, 'error': policy.machine_refusal_key(), 'key': 'machine.refused'}), 403
+            refusal = policy.machine_refusal_key()
+            return jsonify({'ok': False, 'error': t(refusal), 'key': refusal}), 403
         space = manager.workspace(account()).workspace(account())
         try:
             path = str(body().get('path') or '').strip()
@@ -772,7 +775,8 @@ def create_blueprint(manager):
         from runtime import policy
 
         if not policy.may_administer_machine():
-            return jsonify({'ok': False, 'error': policy.machine_refusal_key(), 'key': 'machine.refused'}), 403
+            refusal = policy.machine_refusal_key()
+            return jsonify({'ok': False, 'error': t(refusal), 'key': refusal}), 403
         payload = body()
         workspace = manager.workspace(account())
         if not workspace.store.get_conversation(conversation_id, account()):
@@ -1007,9 +1011,8 @@ def create_blueprint(manager):
         from services import python_runtime as host_python_runtime
 
         if not policy.may_administer_machine():
-            return jsonify(
-                {'ok': False, 'error': 'this machine is administered elsewhere', 'key': 'machine.refused'}
-            ), 403
+            refusal = policy.machine_refusal_key()
+            return jsonify({'ok': False, 'error': t(refusal), 'key': refusal}), 403
         try:
             result = host_python_runtime.install_interpreter(bool(body().get('allow_download')))
         except Exception as exc:

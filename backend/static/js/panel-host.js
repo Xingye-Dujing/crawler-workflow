@@ -144,12 +144,17 @@ var PanelHost = (function () {
                 if (spec(row.id) || !isDockSchema(row)) return;
                 live[row.id] = true;
                 ensureButton(row);
+                /* A panel switched off (or whose pack went off) is closed, not left showing the
+                   rows it last read: an open wrapper outlives the right to call its operation. */
+                if (!row.enabled) closeDom(row.id);
             });
         }
         Object.keys(buttons).forEach(function (id) {
             if (live[id]) return;
+            /* Uninstalled: the map no longer declares it, so the button AND the dock it opened go. */
             var button = buttons[id];
             if (button && button.parentNode) button.parentNode.removeChild(button);
+            closeDom(id);
             delete buttons[id];
         });
     }
@@ -179,7 +184,9 @@ var PanelHost = (function () {
         var head = document.createElement('div');
         head.className = 'console-header';
         var title = document.createElement('span');
-        title.textContent = row.title || row.title_key || id;
+        var titleKey = String(row.title_key || '');
+        if (titleKey) title.setAttribute('data-i18n', titleKey);
+        title.textContent = row.title || (titleKey ? label(titleKey, titleKey) : id);
         head.appendChild(title);
         var actions = document.createElement('div');
         actions.className = 'console-actions';
@@ -296,7 +303,8 @@ var PanelHost = (function () {
             return;
         }
         var rows = rowsOf(answer);
-        paintTable(container, rows, columns && columns.length ? columns : Object.keys(rows[0] || {}));
+        var names = Array.isArray(columns) && columns.length ? columns : Object.keys(rows[0] || {});
+        paintTable(container, rows, names);
     }
 
     function renderGeneric(id, row) {
@@ -307,7 +315,7 @@ var PanelHost = (function () {
             if (body) paintKey(body, 'panel.schema.noOperation', 'This panel declared no operation to read');
             return Promise.resolve();
         }
-        if (body) paintKey(body, 'panel.loading', 'Loading…');
+        if (body) paintKey(body, 'panel.loadingData', 'Loading data…');
         return callPanel(id, operation, {})
             .then(function (answer) {
                 if (body) paint(body, schema.view || 'list', answer, schema.columns);
@@ -335,10 +343,11 @@ var PanelHost = (function () {
         if (!enabled(id)) return false;
         var row = spec(id);
         if (!row) {
-            /* A panel with no page half: the boot map must declare a data renderer for this host. */
+            /* A panel with no page half: the boot map must declare a data renderer in the DOCK for
+               this host. A settings/floating placement is drawn somewhere else and has no slot. */
             var data = entry(id);
             var placement = ((data && data.placements) || []).filter(function (item) {
-                return item.host === 'classic';
+                return item.host === 'classic' && item.region === 'dock';
             })[0];
             if (!placement || placement.renderer !== 'schema') return false;
             if (isOpen(id)) {
@@ -370,21 +379,27 @@ var PanelHost = (function () {
         return out;
     }
 
-    function hideTrigger(id) {
+    function triggerNodes(id) {
         var row = spec(id);
-        if (!row) return;
-        var nodes = document.querySelectorAll('[onclick*="' + row.trigger + '()"]');
-        for (var index = 0; index < nodes.length; index += 1) nodes[index].hidden = true;
+        if (!row) return [];
+        return document.querySelectorAll('[onclick*="' + row.trigger + '()"]');
+    }
+
+    function showTrigger(id, visible) {
+        var nodes = triggerNodes(id);
+        for (var index = 0; index < nodes.length; index += 1) nodes[index].hidden = !visible;
     }
 
     function apply() {
         if (!map) return;
         rendererIds().forEach(function (id) {
+            /* A hand-written button follows the map both ways: a panel hidden from the account is
+               hidden, and one enabled again is shown again (a hide-only pass left it gone until a
+               reload). An id the map does not declare is not drawn by this host at all. */
             var row = entry(id);
-            if (row && !row.enabled) {
-                closeDom(id);
-                hideTrigger(id);
-            }
+            var visible = Boolean(row && row.enabled);
+            if (!visible) closeDom(id);
+            showTrigger(id, visible);
         });
         syncButtons();
     }

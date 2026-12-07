@@ -55,14 +55,15 @@ export function SchemaPanel({ entry, params }: { entry: PanelEntry; params: Pane
 
   if (error) return <p className="text-destructive p-3 text-[11px]">{error}</p>
   if (answer === null) {
-    return <p className="text-muted-foreground p-3 text-[11px]">{t('panel.loading')}</p>
+    return <p className="text-muted-foreground p-3 text-[11px]">{t('panel.loadingData')}</p>
   }
 
   const view = String(schema.view || 'list')
   if (view === 'list') {
     const rows = rowsOf(answer)
     if (!rows.length) return <p className="text-muted-foreground p-3 text-[12px]">{t('panel.schema.empty')}</p>
-    const columns = schema.columns?.length ? schema.columns : Object.keys(rows[0])
+    const declared = Array.isArray(schema.columns) ? schema.columns : []
+    const columns = declared.length ? declared : Object.keys(rows[0])
     return (
       <div className="overflow-auto p-2">
         <table className="w-full border-collapse text-[11px]">

@@ -30,6 +30,15 @@ def test_each_declaration_lives_in_the_directory_that_names_it():
     assert set(panel.describe()) == {manifest.id for manifest in panel.manifests()}
 
 
+def test_every_profile_names_a_declared_panel():
+    """A profile is a set of ids, not a second catalogue: a typo would silently drop a panel."""
+    from panel_host import profiles
+
+    declared = {manifest.id for manifest in panel.manifests()}
+    for name, ids in profiles.PROFILES.items():
+        assert set(ids) <= declared, f'profile {name} names unknown panels: {sorted(set(ids) - declared)}'
+
+
 def test_an_operation_that_is_both_a_resource_and_an_action_is_refused():
     problems = _manifest(
         resources=('demo.read',),
@@ -58,6 +67,23 @@ def test_only_the_conversation_and_settings_may_be_required():
     assert any('required' in problem for problem in problems)
 
 
+def test_a_schema_column_list_is_a_list_of_names():
+    """The renderer maps over `columns`; a string would draw characters and a number would throw."""
+    problems = _manifest(
+        placements=(panel.Placement(host='island', region='main', renderer='schema'),),
+        schema={'view': 'list', 'columns': 'title'},
+    ).problems()
+    assert any('schema.columns' in problem for problem in problems)
+
+
+def test_a_schema_that_is_not_an_object_is_refused():
+    problems = _manifest(
+        placements=(panel.Placement(host='island', region='main', renderer='schema'),),
+        schema=['list'],
+    ).problems()
+    assert any('schema must be an object' in problem for problem in problems)
+
+
 def test_a_schema_renderer_needs_a_known_view():
     problems = _manifest(
         placements=(panel.Placement(host='island', region='main', renderer='schema'),),
@@ -68,11 +94,6 @@ def test_a_schema_renderer_needs_a_known_view():
         schema={'view': 'kanban'},
     ).problems()
     assert any('kanban' in problem for problem in problems)
-
-
-def test_an_unknown_event_is_named():
-    problems = _manifest(events=('run.exploded',)).problems()
-    assert any('run.exploded' in problem for problem in problems)
 
 
 def test_settings_is_placed_in_both_hosts():

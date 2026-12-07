@@ -20,7 +20,7 @@ import { CommandPalette } from './CommandPalette'
 import { PanelShell } from './shell/PanelShell'
 import { usePanelStore } from './shell/store'
 import { useContributions } from './shell/useContributions'
-import { mergeToolUIs } from './shell/contributions'
+import { mergeToolUIs, type ToolkitRow } from './shell/contributions'
 import {
   ApprovalToolUI,
   ArtifactToolUI,
@@ -45,7 +45,7 @@ const BUILTIN_TOOL_UIS: Record<string, ToolCallMessagePartComponent> = {
  * Built-ins win a name clash: the tables are for NEW cards, and a panel that re-registers
  * `present_artifact` must not be able to replace the product's card (see `mergeToolUIs`). */
 function buildToolkit() {
-  const rows: Record<string, { type: 'backend'; display: 'standalone'; render: ToolCallMessagePartComponent }> = {}
+  const rows: Record<string, ToolkitRow> = {}
   for (const [name, render] of Object.entries(BUILTIN_TOOL_UIS)) {
     rows[name] = { type: 'backend', display: 'standalone', render }
   }

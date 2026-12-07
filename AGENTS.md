@@ -508,8 +508,10 @@ repository root.
 - **The panel holds no second opinion about time or state:** `next_run_local`/`last_run_local` (in the *task's* zone), the
   trigger sentence, `runnable`/`why_not` and the clock status come from the server; an unknown token shows as itself.
   `tests/unit/frontend/test_frontend_schedules.py` drives the real `schedules.js`. `public()` and audit rows carry
-  `*_local`, and `test_frontend_accounts.py` refuses a date formatter in `accounts.js`. **A new dock belongs in
-  `DOCKED_PANELS` *and* the dock matrix** (`tests/frontend/harness_panels.mjs`, enforced by `TestTheDock`).
+  `*_local`, and `test_frontend_accounts.py` refuses a date formatter in `accounts.js`. **A new dock is a panel
+  manifest with a `classic/dock` placement plus its page renderer registration, and the dock matrix must agree with
+  the catalogue it is handed** (`tests/frontend/harness_panels.mjs`, enforced by `TestTheDock`) — there is no second
+  id list.
 
 ## Console, messages and i18n
 

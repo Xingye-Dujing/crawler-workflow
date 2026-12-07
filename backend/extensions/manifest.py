@@ -254,6 +254,20 @@ def _validate_panel_pack(payload: dict, permissions: frozenset) -> None:
                 raise ValueError(
                     f'panel {manifest.id}: {removed} belongs in the client module exports, not the manifest'
                 )
+        # A pack contributes a surface, not the capability set: tools/skills/paragraphs are
+        # built-in panel fields that the installed-pack adapter does not read, so accepting them
+        # here would store a declaration that never takes effect.
+        for unsupported in ('tools', 'skills', 'context_key', 'local_only'):
+            if unsupported in entry:
+                raise ValueError(f'panel {manifest.id}: {unsupported} is a built-in panel field, not a pack field')
+        if 'events' in entry:
+            # Panel event subscriptions were removed with P13: the panel change stream is the only
+            # host event, and data panels read on open. A pack must not store a dead subscription.
+            raise ValueError(f'panel {manifest.id}: panels do not declare event subscriptions')
+        if entry.get('client') and str(entry.get('renderer') or 'schema') != 'client':
+            # A data panel has no code path, and the host would treat the unused file as the
+            # panel's browser half (marking a schema panel `client_missing` when it is absent).
+            raise ValueError(f'panel {manifest.id}: a client file needs renderer client')
         over = set(manifest.permissions) - permissions
         if over:
             raise ValueError(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 from pathlib import Path
 
 import pytest
@@ -148,6 +149,22 @@ def test_a_panel_may_not_declare_contributions_its_module_owns():
         assert field in refused.value.detail
 
 
+def test_a_pack_may_not_declare_builtin_only_panel_fields():
+    """The installed-pack adapter reads only a surface's facts; a capability field here is dead."""
+    for field in ('tools', 'skills', 'context_key', 'local_only'):
+        with pytest.raises(Exception) as refused:
+            plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], field: True}]))
+        assert 'plugin.invalid' in str(refused.value)
+        assert field in refused.value.detail
+
+
+def test_a_pack_may_not_declare_event_subscriptions():
+    with pytest.raises(Exception) as refused:
+        plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], 'events': ['run.finished']}]))
+    assert 'plugin.invalid' in str(refused.value)
+    assert 'event' in refused.value.detail
+
+
 def test_a_client_panel_must_run_in_the_island():
     """The classic page has no local-code host; a client half there would be unreachable."""
     with pytest.raises(Exception) as refused:
@@ -167,6 +184,29 @@ def test_a_client_panel_must_run_in_the_island():
             ),
         )
     assert 'plugin.invalid' in str(refused.value)
+
+
+def test_a_data_panel_may_not_declare_a_client_file():
+    """Only a `client` renderer has a browser half; a stray file on a schema panel is a dead
+    declaration, and the host would read it as the panel's module."""
+    with pytest.raises(Exception) as refused:
+        plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], 'client': 'board.js'}]))
+    assert 'plugin.invalid' in str(refused.value)
+
+
+def test_a_stored_data_panel_with_a_stray_client_field_stays_a_data_panel():
+    """A pack stored before that rule still answers as the schema panel it declared."""
+    from services.plugins import ledger
+
+    plugins.install(ACCOUNT, _pack())
+    rows = ledger.read(ACCOUNT)
+    manifest = json.loads(rows['com.acme.notes']['manifest'])
+    manifest['panels'][0]['client'] = 'gone.js'
+    rows['com.acme.notes']['manifest'] = json.dumps(manifest)
+    ledger.write(ACCOUNT, rows)
+    row = _entry(catalog.boot(ACCOUNT, 'island', ENV), 'acme_notes')
+    assert row['health'] == {'state': 'active'}, 'an unused client field is not a missing module'
+    assert row['client'] == ''
 
 
 def test_a_client_panel_is_code_and_is_refused_on_a_cloud_host(monkeypatch):

@@ -63,7 +63,10 @@ def rows(account: str) -> list[dict]:
                 built = _manifest(entry)
             except (TypeError, ValueError):
                 continue
-            client = str(entry.get('client') or '')
+            # Only a `client` renderer has a browser half; a stray field on a data panel is not code
+            # and must not turn its health into `client_missing`. Install refuses it (named), and a
+            # pack stored before that rule still answers as the schema panel it declared.
+            client = str(entry.get('client') or '') if str(entry.get('renderer') or 'schema') == 'client' else ''
             client_file = ''
             if client:
                 try:

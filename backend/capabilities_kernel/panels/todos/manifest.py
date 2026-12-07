@@ -12,5 +12,4 @@ MANIFEST = PanelManifest(
     actions=('todo.add', 'todo.update', 'todo.complete', 'todo.delete'),
     tools=('todo_list', 'todo_add', 'todo_update', 'todo_complete', 'todo_delete'),
     skills=('todo_keeper',),
-    events=('todo.changed',),
 )

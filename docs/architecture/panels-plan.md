@@ -1,8 +1,8 @@
 # 面板插件化与工作区重写：P13 实施计划
 
-> 状态：**P13.0–P13.7 已落地（2026-12-07）**；P13.8 起未开始。决策见
-> [ADR-010](ADR-010-panels-as-plugins.md)；本文是执行计划，只有在“代码 + 测试 + 文档/技能 + 门禁 +
-> 收口”全部通过后才勾选对应项。
+> 状态：**P13 已收口（2026-12-07）**，P13.0–P13.9 全部落地；之后的改动按本文契约与
+> [ADR-010](ADR-010-panels-as-plugins.md) 进行。本文是执行计划，只有在“代码 + 测试 + 文档/技能 +
+> 门禁 + 收口”全部通过后才勾选对应项。
 >
 > 一句话：**面板是插件，宿主只懂契约。** 服务端把“内置 + 已安装插件 + 账户布局 + 宿主能力”
 > 合成一张 boot map；island（React 岛）与 classic（零构建经典页）两个宿主读同一份目录，
@@ -58,7 +58,6 @@
 | `actions` | 写操作 id | 宿主门禁：已注册且非只读；审批由操作声明 |
 | `tools` / `skills` | 贡献的 AI 工具/技能 | 存在，且全局只被一个面板声明 |
 | `context_key` | 注入系统提示的段落 | ≤2000 字符/面板 |
-| `events` | 订阅的事件 | ⊆ 事件目录 |
 | `local_only` | 云端按名拒绝 | 与 `capabilities` 不矛盾 |
 | `version` | 面板契约版本 | 当前 1 |
 
@@ -221,10 +220,12 @@ backend/
 - `capabilities_kernel.operations.set_access_gate(fn)`：应用启动时由 `panel_host` 安装；
   `run()` 在审批前调用，返回拒绝文案或空串。停用面板后，`knowledge.*` 等按名拒绝
   （`panel.disabled`），CLI/MCP 同样生效。
-- 工具：`HarnessWorkspace` 组装 registry 时按 `panel_host.access.enabled_tools(account)` 过滤，
-  `build_all` 不变。
-- 技能：`BUILTIN` + 插件 overlay 按 `enabled_skills(account)` 过滤；未知技能仍按名拒绝。
-- 上下文：`access.context_lines(account)` 返回启用面板的提示段落，`HarnessPolicy` 追加，总量有上限。
+- 工具/技能/上下文：`panel_host.access.withdrawal(account)` 一次读出停用面板撤下的
+  `tools` / `skills` / `paragraphs`；`ai_host/harness/factory._graph` 按它过滤工具表与技能声明、
+  把段落追加到系统提示，并把这组名字放进 graph 缓存键（停用/恢复都重建，不会复用还带着旧工具
+  的图）。技能目录由 `skill_files.sync` 跟着声明增删：生成过、现已不再声明的 `SKILL.md`
+  连同空目录删除，手写（无 `source_id`）目录不动。
+- 未知技能/工具仍按名拒绝，停用面板拥有的操作按名拒绝（`panel.disabled`）。
 
 ### 4.4 经典宿主
 
@@ -235,7 +236,8 @@ backend/
   - `PanelHost.open(id)` 保持“底部停靠一次只开一个”的规则；`closeDock()` 取代手写循环；
   - `PanelHost.dockIds()` 由目录生成；**状态栏按钮也由目录生成**：`classic/dock` 的 `schema` 面板
     （即没有页面代码的已安装数据面板）得到一个自己的按钮，页面自带按钮的面板不重复生成；
-    停用/卸载时按钮隐藏或移除，全页没有第二份面板名单；
+    停用/卸载时按钮隐藏或移除，且已打开的数据面板会被关掉（停用后它的操作也已被拒，留着
+    只会显示旧数据）；重新启用时手写按钮重新显示，全页没有第二份面板名单；
   - 变更流 `GET /api/panels/events`：安装/启停/布局变化后经典页重取 boot map，新按钮即时出现；
   - 未注册渲染器、`requires` 不满足、云端拒绝 → 不渲染，`plugins` 面板说明原因。
 - `workflow.js` 的 `DOCKED_PANELS` 与 `closeDockedPanels` 手写名单删除；底部停靠的 resize 句柄仍是
@@ -373,13 +375,17 @@ ai_ui/src/
 
 ## 8. 工具 / 技能 / 操作 / 事件
 
-| 面板 | AI 工具 | 技能 | 只读操作 | 写操作（审批） | 事件 |
-|---|---|---|---|---|---|
-| viewer | `document_meta`、`document_read` | `evidence_reader` | `document.meta/read` | — | — |
-| artifacts | `export_list`、`artifact_lineage` | `artifact_librarian` | `artifact.tree/stat/lineage` | `artifact.mount`、`export.delete`（审批） | `run.finished`、`export.added` |
-| todos | `todo_list/add/update/complete` | `todo_keeper` | `todo.lists/list` | `todo.add/update/complete`、`todo.delete`（审批） | `todo.changed` |
-| knowledge | `knowledge_search/read/write/delete` | `knowledge_curator` | `knowledge.collections/search/read` | `knowledge.write/import`、`knowledge.delete`（审批） | `knowledge.changed` |
-| git | `git_status/diff/commit/push/pull/branch` | `repo_steward` | `git.status/diff/log/branches` | `git.stage/commit/stash/checkout/…`、`git.push/discard/amend`（审批） | `git.changed` |
+| 面板 | AI 工具 | 技能 | 只读操作 | 写操作（审批） |
+|---|---|---|---|---|
+| viewer | `document_meta`、`document_read` | `evidence_reader` | `document.meta/read` | — |
+| artifacts | `export_list`、`artifact_lineage` | `artifact_librarian` | `artifact.tree/stat/lineage` | `artifact.mount`、`export.delete`（审批） |
+| todos | `todo_list/add/update/complete` | `todo_keeper` | `todo.lists/list` | `todo.add/update/complete`、`todo.delete`（审批） |
+| knowledge | `knowledge_search/read/write/delete` | `knowledge_curator` | `knowledge.collections/search/read` | `knowledge.write/import`、`knowledge.delete`（审批） |
+| git | `git_status/diff/commit/push/pull/branch` | `repo_steward` | `git.status/diff/log/branches` | `git.stage/commit/stash/checkout/…`、`git.push/discard/amend`（审批） |
+
+面板不声明事件订阅：实时性由 monitor 通道（`runtime.run_events` → `ai.monitors`）与
+`panel.changed` 变更流承担，面板数据在打开时读取；将来需要面板级事件刷新时按新决策加回字段，
+不再保留一个没有消费者的声明。
 
 技能正文要点：先读后写、带来源、删除前确认、不 force/clean、TODO 完成需用户确认、
 Viewer 只声称读过实际读过的页/行。

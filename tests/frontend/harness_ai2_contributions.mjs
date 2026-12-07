@@ -121,17 +121,24 @@ for (const [kind, register, missing, expected] of [
     check(reason.includes(`no ${expected} function`), `a ${kind} row without ${expected} is refused: ` + reason);
 }
 
-/* 8. The toolkit's rows: a contribution is added, a product name is never replaced, and the default
- *    reads the live table (the same merge App.tsx hands to `defineToolkit`). */
+/* 8. The toolkit's rows: a contribution is added as the SAME row shape a built-in has (the runtime
+ *    reads `entry.render`; a bare function never draws), a product name is never replaced, and the
+ *    default reads the live table (the same merge App.tsx hands to `defineToolkit`). */
 const card = { render: () => null };
-const merged = C.mergeToolUIs({ present_artifact: { render: 'builtin' } }, [
+const merged = C.mergeToolUIs({ present_artifact: { type: 'backend', display: 'standalone', render: 'builtin' } }, [
     { name: 'board_lookup', render: card.render },
     { name: 'present_artifact', render: card.render },
 ]);
 check(merged.board_lookup !== undefined, 'a contributed card joins the toolkit');
+check(
+    merged.board_lookup.type === 'backend' &&
+        merged.board_lookup.display === 'standalone' &&
+        typeof merged.board_lookup.render === 'function',
+    'a contributed card is a toolkit row, not a bare renderer: ' + JSON.stringify(Object.keys(merged.board_lookup || {})),
+);
 check(merged.present_artifact.render === 'builtin', 'a built-in card wins a name clash');
 const offLate = C.registerToolUIs([{ name: 'late_card', render: card.render }], 'late');
-check(C.mergeToolUIs({}).late_card !== undefined, 'the default reads the live table');
+check(C.mergeToolUIs({}).late_card.render === card.render, 'the default reads the live table');
 offLate();
 check(C.mergeToolUIs({}).late_card === undefined, 'a disposed card leaves the toolkit');
 

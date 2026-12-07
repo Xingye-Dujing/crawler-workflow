@@ -19,5 +19,4 @@ MANIFEST = PanelManifest(
         'knowledge_delete',
     ),
     skills=('knowledge_curator',),
-    events=('knowledge.changed',),
 )

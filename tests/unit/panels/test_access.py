@@ -71,6 +71,27 @@ def test_hiding_a_panel_withdraws_its_tools_skills_and_paragraph():
     assert access.context_lines('default') == []
 
 
+def test_withdrawal_reads_the_three_facts_once():
+    """The harness builds tools, skills and prompt together; one read keeps them consistent."""
+    layout.update('default', {'hidden': ['demo']})
+    off = access.withdrawal('default')
+    assert off == {
+        'tools': {'demo_tool'},
+        'skills': {'demo_skill'},
+        'paragraphs': [],
+    }
+    assert off['tools'] == access.disabled_tools('default')
+    assert off['skills'] == access.disabled_skills('default')
+    assert off['paragraphs'] == access.context_lines('default')
+
+
+def test_a_context_paragraph_is_bounded(monkeypatch):
+    """A panel's paragraph is a sentence of context, not a second prompt: it is cut per panel."""
+    monkeypatch.setattr(access, 't', lambda key: 'x' * 9000)
+    lines = access.context_lines('default')
+    assert lines and len(lines[0]) == access.MAX_PARAGRAPH
+
+
 def test_a_disabled_panel_refuses_its_operation_by_name():
     layout.update('default', {'hidden': ['demo']})
     with pytest.raises(OperationError) as caught:

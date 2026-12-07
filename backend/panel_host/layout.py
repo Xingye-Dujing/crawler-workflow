@@ -110,6 +110,26 @@ def update(account: str, patch: dict) -> dict:
     return cleaned
 
 
+def _suggested_order(raw) -> dict:
+    """A project's order is a HINT, never authority: keep the entries a host can compare.
+
+    The map sorts by ``int(order)``; a shared project file is untrusted input, so a value that is
+    not a number used to raise there and take the whole boot map down (a 500 for both hosts).
+    Dropping such a hint is the honest answer: the account's own order still wins, and the panel
+    falls back to the placement order its manifest declares.
+    """
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for key, value in raw.items():
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            continue
+        out[str(key)] = max(0, min(1000, number))
+    return out
+
+
 def project() -> dict:
     """The open project's patch: ``{"require": [...], "order": {...}}``; empty when none is open."""
     root = project_context.root(paths.scope().data_dir)
@@ -125,10 +145,9 @@ def project() -> dict:
     if not isinstance(raw, dict):
         return {'require': [], 'order': {}}
     require = raw.get('require') or []
-    order = raw.get('order') or {}
     return {
         'require': [str(item) for item in require if str(item or '').strip()] if isinstance(require, list) else [],
-        'order': order if isinstance(order, dict) else {},
+        'order': _suggested_order(raw.get('order')),
     }
 
 

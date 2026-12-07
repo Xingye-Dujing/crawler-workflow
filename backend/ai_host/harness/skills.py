@@ -63,8 +63,52 @@ def render(spec) -> str:
     return '\n'.join(lines)
 
 
+def _source_id(path: Path) -> str:
+    """The ``source_id`` our renderer wrote into the frontmatter, or '' for a file we did not write."""
+    try:
+        text = path.read_text(encoding='utf-8')
+    except OSError:
+        return ''
+    for line in text.splitlines()[:16]:
+        if line.strip().startswith('source_id:'):
+            try:
+                return str(json.loads(line.split(':', 1)[1].strip() or '""'))
+            except ValueError:
+                return ''
+    return ''
+
+
+def _prune(base: Path, live: set[str]) -> list[str]:
+    """Remove a GENERATED skill the declaration no longer holds (a switched-off panel's skill).
+
+    The harness discovers skills from disk, so leaving the folder would keep offering a skill the
+    panel that owns it has withdrawn. A folder whose SKILL.md carries no ``source_id`` is not ours
+    and stays untouched.
+    """
+    removed: list[str] = []
+    if not base.is_dir():
+        return removed
+    for folder in sorted(base.iterdir()):
+        if not folder.is_dir():
+            continue
+        skill_id = _source_id(folder / 'SKILL.md')
+        if not skill_id or _folder(skill_id) in live:
+            continue
+        (folder / 'SKILL.md').unlink(missing_ok=True)
+        try:
+            folder.rmdir()
+        except OSError:
+            continue
+        removed.append(skill_id)
+    return removed
+
+
 def sync(root: str | Path, specs: dict) -> list[str]:
-    """Write every changed skill under ``<root>/skills/<id>/SKILL.md``; returns the ids it touched."""
+    """Write every changed skill under ``<root>/skills/<id>/SKILL.md``; returns the ids it touched.
+
+    A skill that is no longer declared is removed with its folder, so ``specs`` is the whole truth
+    about what the harness can load rather than an addition to whatever was there before.
+    """
     base = Path(root) / 'skills'
     changed: list[str] = []
     for skill_id, spec in specs.items():
@@ -77,6 +121,7 @@ def sync(root: str | Path, specs: dict) -> list[str]:
             continue
         path.write_text(text, encoding='utf-8')
         changed.append(str(skill_id))
+    changed.extend(_prune(base, {_folder(str(skill_id)) for skill_id in specs}))
     return changed
 
 

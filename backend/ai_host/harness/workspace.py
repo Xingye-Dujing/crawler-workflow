@@ -117,11 +117,16 @@ class HarnessWorkspace(WorkspaceReads):
         if not wanted:
             return []
         from ai import skill_policy
+        from panel_host import access as panel_access
 
         from ai_host.harness import plugins
 
         declared = dict(skill_policy.all_skills())
         declared.update(plugins.skill_overlay(self._store_for_reads(), self._account))
+        # A switched-off panel withdraws its skill from this account's turn, exactly as the list
+        # stops offering it; a stale picker cannot pin what is off.
+        off = panel_access.disabled_skills(self._account)
+        declared = {name: spec for name, spec in declared.items() if name not in off}
         pinned = []
         for skill_id in wanted:
             spec = declared.get(skill_id)

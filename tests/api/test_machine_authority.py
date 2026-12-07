@@ -91,6 +91,19 @@ def test_the_python_gate_names_the_same_sentence_as_every_machine_route(python_r
         body = client.post('/api/ai/ws/python/scripts', json={'name': 'x', 'code': 'print(1)'}).get_json()
     assert body['ok'] is False
     assert body['key'] == policy.machine_refusal_key()
+    assert body['error'] != body['key'], 'a reader gets the sentence, never the raw catalogue key'
+
+
+def test_every_machine_route_answers_a_sentence_not_a_key(client, monkeypatch):
+    """The workspace folder, the interpreter install and the install doors share one refusal."""
+    _accounts_on(monkeypatch)
+    with account_context.use(READER):
+        for path in ('/api/ai/ws/workspace', '/api/ai/ws/python/install', '/api/ai/ws/plugins/install'):
+            answer = client.post(path, json={'path': '', 'allow_download': False, 'kind': 'panel-pack'})
+            assert answer.status_code == 403, path
+            body = answer.get_json()
+            assert body['key'] == policy.machine_refusal_key(), path
+            assert body['error'] and body['error'] != body['key'], path
 
 
 def test_only_a_skill_pack_escapes_the_install_admin_rule(monkeypatch):
@@ -113,4 +126,6 @@ def test_both_install_doors_refuse_the_same_kind_for_an_ordinary_account(client,
         for path in ('/api/ai/ws/plugins', '/api/ai/ws/plugins/install'):
             answer = client.post(path, json=pack)
             assert answer.status_code == 403, path
-            assert answer.get_json()['key'] == policy.machine_refusal_key(), path
+            body = answer.get_json()
+            assert body['key'] == policy.machine_refusal_key(), path
+            assert body['error'] != body['key'], path + ': the panel shows a sentence, not the key'

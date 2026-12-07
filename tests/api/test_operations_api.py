@@ -51,6 +51,13 @@ def test_a_domain_refusal_keeps_its_code_and_status(client):
     assert 'no-such-dataset' in body['error']['message']
 
 
+def test_the_panel_list_operation_refuses_an_unknown_host(client):
+    """``cixi panel list --host bogus`` must not read as "no panels declared"."""
+    refused = client.post('/api/operations/panel/list', json={'host': 'bogus'})
+    assert refused.status_code == 400
+    assert refused.get_json()['error']['code'] == 'panel.host'
+
+
 def test_a_body_that_is_not_an_object_is_the_standard_400(client):
     refused = client.post('/api/operations/capability/list', json=[1, 2])
     assert refused.status_code == 400

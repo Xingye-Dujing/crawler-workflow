@@ -60,6 +60,14 @@ def test_a_pack_change_reaches_the_open_island():
     )
 
 
+def test_a_corrupt_layout_is_named_on_screen():
+    """A layout the server could not read resets the rail; the map carries the reason and the
+    shell must show it instead of silently drawing the defaults."""
+    shell = (SRC / 'shell' / 'PanelShell.tsx').read_text(encoding='utf-8')
+    assert 'boot.layout_error' in shell
+    assert "t('panel.layout'" in shell, 'the reason is the translated sentence, not a raw field'
+
+
 @pytest.mark.skipif(shutil.which('node') is None, reason='node not installed')
 def test_the_boot_parser_refuses_a_malformed_map_by_name():
     proc = run_node(str(HARNESS))

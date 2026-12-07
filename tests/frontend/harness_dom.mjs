@@ -26,8 +26,11 @@ function _matchesPart(el, part) {
         if (token.startsWith(':not(')) return !_matchesPart(el, token.slice(5, -1));
         if (token[0] === '[') {
             const inner = token.slice(1, -1);
-            const eq = inner.indexOf('=');
-            const raw = eq < 0 ? inner : inner.slice(0, eq);
+            /* All the attribute operators a page uses, not just `=`: `[onclick*="toggle()"]` is how
+               the panel host finds the hand-written button it must hide, and reading `*=` as part
+               of the name made that lookup answer nothing at all. */
+            const parsed = inner.match(/^([^=~^$*|]+?)\s*([*^$~]?=)\s*(.*)$/);
+            const raw = String(parsed ? parsed[1] : inner).trim();
             const isData = raw.startsWith('data-');
             const key = isData ? _camelize(raw.slice(5)) : _camelize(raw);
             /* A `[data-port="out"]` selector addresses `dataset.port`, not
@@ -41,9 +44,15 @@ function _matchesPart(el, part) {
             let held;
             if (isData) held = el.dataset ? el.dataset[key] : undefined;
             else held = el[key] !== undefined ? el[key] : el.dataset ? el.dataset[key] : undefined;
-            if (eq < 0) return held !== undefined;
-            const want = inner.slice(eq + 1).replace(/^["']|["']$/g, '');
-            return String(held === undefined ? '' : held) === want;
+            if (!parsed) return held !== undefined;
+            const operator = parsed[2];
+            const want = parsed[3].replace(/^["']|["']$/g, '');
+            const heldText = String(held === undefined ? '' : held);
+            if (operator === '*=') return heldText.includes(want);
+            if (operator === '^=') return heldText.startsWith(want);
+            if (operator === '$=') return heldText.endsWith(want);
+            if (operator === '~=') return heldText.split(/\s+/).includes(want);
+            return heldText === want;
         }
         return String(el.tagName || '').toUpperCase() === token.toUpperCase();
     });

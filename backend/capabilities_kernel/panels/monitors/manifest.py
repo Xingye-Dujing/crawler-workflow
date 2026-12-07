@@ -6,6 +6,5 @@ MANIFEST = PanelManifest(
     id='monitors',
     title_key='panel.monitors.title',
     category='ai',
-    events=('run.finished',),
     placements=(Placement(host='island', region='side', order=50, renderer='monitors', min_width=320),),
 )

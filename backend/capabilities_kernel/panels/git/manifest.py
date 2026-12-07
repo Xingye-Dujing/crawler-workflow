@@ -43,5 +43,4 @@ MANIFEST = PanelManifest(
         'git_amend',
     ),
     skills=('repo_steward',),
-    events=('git.changed',),
 )

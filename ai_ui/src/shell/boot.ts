@@ -36,7 +36,6 @@ export type PanelEntry = {
   actions: string[]
   tools: string[]
   skills: string[]
-  events: string[]
   context_key: string
   local_only: boolean
   client: string
@@ -101,7 +100,6 @@ function entry(value: unknown): PanelEntry {
     actions: (row.actions as string[]) || [],
     tools: (row.tools as string[]) || [],
     skills: (row.skills as string[]) || [],
-    events: (row.events as string[]) || [],
     context_key: String(row.context_key || ''),
     local_only: Boolean(row.local_only),
     client: String(row.client || ''),

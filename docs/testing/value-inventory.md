@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**538**
-- 用例（定义数，参数化会展开成更多次运行）：**9317**
+- 文件：**539**
+- 用例（定义数，参数化会展开成更多次运行）：**9336**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**14**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -59,7 +59,7 @@
 | `tests/api/test_harness_switch.py` | 1 | 0 | 0 | 0 |
 | `tests/api/test_lexicon_api.py` | 6 | 0 | 0 | 0 |
 | `tests/api/test_locks_api.py` | 11 | 0 | 0 | 0 |
-| `tests/api/test_machine_authority.py` | 8 | 0 | 0 | 0 |
+| `tests/api/test_machine_authority.py` | 9 | 0 | 0 | 0 |
 | `tests/api/test_mcp_transport.py` | 6 | 0 | 0 | 0 |
 | `tests/api/test_models_api.py` | 7 | 0 | 0 | 0 |
 | `tests/api/test_multi_model_api.py` | 13 | 0 | 0 | 0 |
@@ -67,9 +67,9 @@
 | `tests/api/test_node_types_api.py` | 7 | 0 | 0 | 0 |
 | `tests/api/test_node_types_contract.py` | 8 | 0 | 0 | 0 |
 | `tests/api/test_nodes_execution.py` | 69 | 0 | 0 | 0 |
-| `tests/api/test_operations_api.py` | 6 | 0 | 0 | 0 |
+| `tests/api/test_operations_api.py` | 7 | 0 | 0 | 0 |
 | `tests/api/test_page_not_arrived.py` | 12 | 0 | 0 | 0 |
-| `tests/api/test_panels.py` | 11 | 0 | 0 | 0 |
+| `tests/api/test_panels.py` | 12 | 0 | 0 | 0 |
 | `tests/api/test_phases_api.py` | 3 | 0 | 0 | 0 |
 | `tests/api/test_pool_api.py` | 6 | 0 | 0 | 0 |
 | `tests/api/test_privacy_leaks.py` | 9 | 0 | 0 | 0 |
@@ -173,18 +173,19 @@
 | `tests/unit/ai/test_dataset_query.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/ai/test_file_text.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_engine.py` | 13 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_factory.py` | 2 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_factory.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_guidance.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_models.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_monitors.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_parity.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_plugins.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_policy.py` | 5 | 0 | 0 | 0 |
-| `tests/unit/ai/test_harness_product_reads.py` | 10 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_product_reads.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_projection.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_recipes.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_request_fields.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_service.py` | 10 | 0 | 0 | 0 |
+| `tests/unit/ai/test_harness_skills.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/ai/test_harness_workspace.py` | 21 | 0 | 0 | 0 |
 | `tests/unit/ai/test_internal_tools.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/ai/test_knowledge_tools.py` | 9 | 0 | 0 | 0 |
@@ -376,7 +377,7 @@
 | `tests/unit/frontend/test_ai2_embed.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_host.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_motion.py` | 8 | 0 | 1 | 0 |
-| `tests/unit/frontend/test_ai2_panels.py` | 5 | 0 | 1 | 0 |
+| `tests/unit/frontend/test_ai2_panels.py` | 6 | 0 | 1 | 0 |
 | `tests/unit/frontend/test_ai2_style.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_transcript.py` | 1 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_ai2_turn_control.py` | 11 | 0 | 0 | 0 |
@@ -439,7 +440,7 @@
 | `tests/unit/frontend/test_frontend_wfmgr_js.py` | 21 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_workflow_deeplink.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_zenviz_parse.py` | 10 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_panel_host.py` | 7 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_panel_host.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/gates/test_account_paths_resolve_at_call.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/gates/test_agent_engine_boundary.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/gates/test_ai_coverage.py` | 4 | 0 | 0 | 0 |
@@ -485,11 +486,11 @@
 | `tests/unit/operations/test_operations.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/operations/test_project_boundary.py` | 12 | 0 | 0 | 0 |
 | `tests/unit/operations/test_projects.py` | 18 | 0 | 0 | 0 |
-| `tests/unit/panels/test_access.py` | 6 | 0 | 0 | 0 |
-| `tests/unit/panels/test_catalog.py` | 8 | 0 | 0 | 0 |
-| `tests/unit/panels/test_contract.py` | 10 | 0 | 0 | 0 |
+| `tests/unit/panels/test_access.py` | 8 | 0 | 0 | 0 |
+| `tests/unit/panels/test_catalog.py` | 9 | 0 | 0 | 0 |
+| `tests/unit/panels/test_contract.py` | 12 | 0 | 0 | 0 |
 | `tests/unit/panels/test_cross_registry.py` | 4 | 0 | 0 | 0 |
-| `tests/unit/panels/test_installed_pack.py` | 16 | 0 | 0 | 0 |
+| `tests/unit/panels/test_installed_pack.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/panels/test_layout.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_contracts.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_health.py` | 5 | 0 | 0 | 0 |
