@@ -17,6 +17,7 @@
         "node-types-fallback.js"
     ],
     "workflow.js": [
+        "panel-host.js",
         "job-poll.js",
         "workflow-active.js",
         "panels/data-views.js",

@@ -4,7 +4,7 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**530**
-- 用例（定义数，参数化会展开成更多次运行）：**9242**
+- 用例（定义数，参数化会展开成更多次运行）：**9243**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**12**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -417,7 +417,7 @@
 | `tests/unit/frontend/test_frontend_palette_js.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_panel_actions_js.py` | 113 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_panel_wrap.py` | 3 | 0 | 0 | 0 |
-| `tests/unit/frontend/test_frontend_panels_js.py` | 8 | 0 | 0 | 0 |
+| `tests/unit/frontend/test_frontend_panels_js.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_phase_log_js.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_pool.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/frontend/test_frontend_profiles_js.py` | 32 | 0 | 0 | 0 |

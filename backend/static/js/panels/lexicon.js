@@ -27,7 +27,7 @@ var lexiconManager = {
             this.close();
             return;
         }
-        closeDockedPanels('lexicon-panel');
+        PanelHost.closeDock('lexicon-panel');
         panel.classList.add('open');
         this.refresh();
     },

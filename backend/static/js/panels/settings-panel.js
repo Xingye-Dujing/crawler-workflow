@@ -18,7 +18,7 @@ const SettingsPanel = {
     _loading: false,
 
     async open() {
-        closeDockedPanels('settings-panel');
+        PanelHost.closeDock('settings-panel');
         const panel = document.getElementById('settings-panel');
         if (!panel) return;
         panel.classList.add('open');

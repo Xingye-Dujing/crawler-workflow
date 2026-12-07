@@ -53,7 +53,7 @@ MCP/CLI/OpenAPI、项目目录）见 [ADR-009](architecture/ADR-009-operation-fi
 | 文件 | 职责 |
 |---|---|
 | `canvas.js` | `canvas` 对象（图模型、节点 CRUD、选择、连线、绘制、序列化）；**一个全局由多文件 `Object.assign`**：`canvas-view.js`（相机）、`canvas-snapshot.js`（`getState`/`restoreState`/撤销）、`canvas-visuals.js`、`canvas-auto-layout.js`。 |
-| `workflow.js` | 工作流控制器（文件生命周期、运行前闸门、`execute`/`stop`、控制台重连）与跨面板工具；停靠面板在 `panels/*.js`，排布在 `workflow-layout.js`。 |
+| `workflow.js` | 工作流控制器（文件生命周期、运行前闸门、`execute`/`stop`、控制台重连）与跨面板工具；停靠面板的列表与单槽规则在 `panel-host.js`（boot map 的 classic 投影），各面板在 `panels/*.js`，排布在 `workflow-layout.js`。 |
 | `app.js` | 入口：`X-Lang` fetch 补丁、`I18n`/`_mergeCatalogues`、`RunState`、`Settings`、主题、`CloudMode`、`boot()`；切片为 `llm-settings.js`/`app-settings.js`/`floating-panels.js`。 |
 | `ai-bridge.js` + `ai_ui/` | 右侧智能体工作台是 assistant-ui 岛：`ai_ui/`（Vite + React + TS）构建到 `backend/static/ai2/`，首页经 `/assistant/island.js|css` 挂进 `#ai-root`，`/ai2` 为预览页；`ai-bridge.js` 只提供 `window.__cixiHost`（画布/对话框/图表查看器）与顶栏开关，外部入口统一走 `window.CixiAiPanel` 命令。旧的 `js/ai/*.js` 已删除。**P13 规划中**：服务端面板宿主已落地（`panel_host/` + `/api/panels`）；AI 工作区 10 个面与经典页底部 11 个面的前端外壳待 P13.2/P13.3 迁移，见 [ADR-010](architecture/ADR-010-panels-as-plugins.md) 与 [panels-plan](architecture/panels-plan.md)。 |
 | `zenviz-page.js` | Chart Studio 页应用，刻意不拆；`zenviz.html` 只是标记，页面另加载 `zenviz-bridge.js`。 |

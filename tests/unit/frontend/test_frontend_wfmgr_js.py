@@ -133,9 +133,8 @@ class TestPageWiring:
         assert re.search(r'function toggleWorkflowsPanel\(\)\s*\{\s*wfFiles\.toggle\(\);', source)
 
     def test_the_panel_is_a_docked_mutual_exclusive_one(self):
-        source = WORKFLOW_JS.read_text(encoding='utf-8')
-        docked = re.search(r'var DOCKED_PANELS = \[(.*?)\];', source, re.S).group(1)
-        assert "'workflows-panel'" in docked
+        host = (WORKFLOW_JS.parent / 'panel-host.js').read_text(encoding='utf-8')
+        assert "workflows: { trigger: 'toggleWorkflowsPanel', dom: 'workflows-panel' }" in host
 
     def test_the_css_sized_for_the_other_docks_covers_it_too(self):
         css = css_text()

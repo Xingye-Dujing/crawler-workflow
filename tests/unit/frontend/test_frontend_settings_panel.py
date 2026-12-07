@@ -122,9 +122,9 @@ def test_an_outside_click_dismisses_the_settings_page():
     assert "e.target.closest('.settings-open-full')" in block, 'the opener would close-then-reopen the panel'
 
 
-def test_the_settings_dock_is_in_the_shared_dock_list_and_has_a_resize_handler():
+def test_the_settings_dock_is_in_the_renderer_table_and_has_a_resize_handler():
     js_dir = Path(__file__).resolve().parents[3] / 'backend' / 'static' / 'js'
-    workflow = (js_dir / 'workflow.js').read_text(encoding='utf-8')
+    host = (js_dir / 'panel-host.js').read_text(encoding='utf-8')
     floating = (js_dir / 'floating-panels.js').read_text(encoding='utf-8')
-    assert "'settings-panel'" in workflow.split('var DOCKED_PANELS', 1)[1].split('];', 1)[0]
+    assert "settings: { trigger: 'toggleSettingsPanel', dom: 'settings-panel' }" in host
     assert "initDockResize('settings-resize-handle', 'settings-panel')" in floating

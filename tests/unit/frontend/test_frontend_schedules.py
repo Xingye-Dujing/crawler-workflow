@@ -10,14 +10,13 @@ Two halves, and neither is visible to the other.
   is quoted rather than paraphrased, and a 立即执行 that really started takes the live console up
   while a queued fire leaves it alone.
 * The static half is what a page boot needs, and every missing piece there is silent: a dock with no
-  resize handle cannot be grown, a panel absent from ``DOCKED_PANELS`` stacks on top of the console,
-  a dock that app.js does not wire has a handle that does nothing, and a panel left out of the
-  language fan-out keeps the old language after a switch. The panel is checked to be in the dock
-  matrix (``harness_panels.mjs``) as well — a new dock belongs in that list.
+  resize handle cannot be grown, a panel absent from the host's renderer table stacks on top of the
+  console, a dock that app.js does not wire has a handle that does nothing, and a panel left out of
+  the language fan-out keeps the old language after a switch. The panel is checked against the
+  classic manifests in ``test_frontend_panels_js.py`` as well — a new dock belongs in that table.
 """
 
 import json
-import re
 import shutil
 from pathlib import Path
 
@@ -231,18 +230,17 @@ def test_two_places_open_the_panel_and_each_one_is_an_opening():
 
 
 def test_the_panel_script_loads_after_the_two_files_it_borrows_from():
-    """``schedules.js`` calls ``fetchJSON``/``showDialog``/``closeDockedPanels``/``attrJsArg`` and
+    """``schedules.js`` calls ``fetchJSON``/``showDialog``/``PanelHost.closeDock``/``attrJsArg`` and
     reads ``I18n`` — all declared by the files before it, so the order is the contract."""
     html = _html()
     after = html.index('js/schedules.js')
     assert html.index('js/workflow.js') < after
     assert html.index('js/app.js') < after
+    assert html.index('js/panel-host.js') < after
 
 
-def test_the_dock_list_holds_it_and_the_stylesheet_sizes_it():
-    docked = re.search(r'var DOCKED_PANELS = \[([^\]]*)\]', _js('workflow.js'))
-    assert docked is not None
-    assert "'schedules-panel'" in docked.group(1), 'opening the panel would stack it on the console'
+def test_the_renderer_table_holds_it_and_the_stylesheet_sizes_it():
+    assert "schedules: { trigger: 'toggleSchedulesPanel', dom: 'schedules-panel' }" in _js('panel-host.js')
     css = _css()
     for selector in (
         '#schedules-panel {',
@@ -263,13 +261,10 @@ def test_a_language_switch_reaches_the_panel():
     assert "if (typeof schedulesManager !== 'undefined') schedulesManager.onLanguageChange();" in _js('panels/shell.js')
 
 
-def test_the_dock_matrix_in_the_shared_harness_still_covers_every_panel():
-    """``harness_panels.mjs`` is the one place that proves "opening a dock closes the others", so a
-    panel added to ``DOCKED_PANELS`` without being added there is a panel nobody checks."""
-    docked = re.search(r'var DOCKED_PANELS = \[([^\]]*)\]', _js('workflow.js'))
-    ids = re.findall(r"'([\w-]+)'", docked.group(1))
+def test_the_dock_matrix_derives_its_list_from_the_host():
+    """``harness_panels.mjs`` is the one place that proves "opening a dock closes the others". Its
+    ids come from ``PanelHost.rendererIds()``; the table itself is compared with the classic
+    manifests in ``test_frontend_panels_js.py``, so a new dock belongs in that table."""
     harness = (Path(__file__).resolve().parents[2] / 'frontend' / 'harness_panels.mjs').read_text(encoding='utf-8')
-    listed = re.search(r'const ids = \[([^\]]*)\]', harness)
-    assert listed is not None
-    for panel_id in ids:
-        assert f"'{panel_id}'" in listed.group(1), f'{panel_id} is docked but not in the dock matrix'
+    assert 'sandbox.PanelHost.rendererIds()' in harness
+    assert 'const ids = [' not in harness, 'the harness keeps a second dock list'

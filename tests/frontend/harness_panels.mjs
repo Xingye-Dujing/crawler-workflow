@@ -13,9 +13,9 @@
  *   · the cookie dialog's resize bounds follow the viewport instead of a fixed
  *     500px ceiling.
  *
- * The list below is the dock matrix and is meant to hold one entry per
- * `DOCKED_PANELS` member — `test_frontend_schedules.py` fails a panel that is
- * docked but missing here, because a dock nobody drives is a dock nobody checks.
+ * The list below is no longer a second source of truth: it is `PanelHost.rendererIds()` from the
+ * real `js/panel-host.js`, and the Python driver compares that table with the classic manifests.
+ * `test_frontend_schedules.py` fails a panel that is docked but missing from the matrix.
  *
  * Usage: node harness_panels.mjs <module.js> …   (workflow.js, app.js's catalogue, app.js, schedules.js)
  */
@@ -42,7 +42,11 @@ vm.createContext(sandbox);
 fixWindow(vm, sandbox);
 for (const code of sources) vm.runInContext(code, sandbox);
 
-const ids = ['console-panel', 'runs-panel', 'exports-panel', 'dataset-panel', 'workflows-panel', 'cookies-panel', 'lexicon-panel', 'schedules-panel', 'processes-panel', 'biblio-panel', 'settings-panel'];
+/* Every dock id comes from the host's renderer table, which is checked against the classic
+   manifests by the Python driver. The harness keeps no second list. */
+const panels = sandbox.PanelHost.panels();
+const ids = panels.map((row) => row.dom);
+const idForDom = Object.fromEntries(panels.map((row) => [row.dom, row.id]));
 
 function state() {
     const out = {};
@@ -55,35 +59,22 @@ function state() {
 
 const out = {};
 /* The REAL panels/settings-panel.js is loaded by the Python driver (see the file list):
-   its open() calls closeDockedPanels and clears height, which is the dock rule this
+   its open() calls PanelHost.closeDock and clears height, which is the dock rule this
    matrix measures. Only refresh() is neutralised, so no schema request is booted. */
 vm.runInContext('if (typeof SettingsPanel !== "undefined") SettingsPanel.refresh = async function () {};', sandbox);
-/* Each opening must leave exactly one panel open, with no stale inline height. */
+/* Each opening must leave exactly one panel open, with no stale inline height. The target is
+   cleared first so the host's open() sees a closed panel and asks the page's own toggle. */
 for (const target of ids) {
     for (const id of ids) {
         const el = sandbox.__byId(id);
         el.classList.add('open');
         el.style.height = '300px';
     }
-    const togglers = {
-        'console-panel': 'toggleConsole()',
-        'runs-panel': 'runsManager.toggle()',
-        'exports-panel': 'exportsManager.toggle()',
-        'dataset-panel': 'datasetManager.toggle()',
-        'workflows-panel': 'wfFiles.toggle()',
-        'cookies-panel': 'toggleCookiesPanel()',
-        'lexicon-panel': 'lexiconManager.toggle()',
-        'schedules-panel': 'toggleSchedulesPanel()',
-        'processes-panel': 'toggleProcessesPanel()',
-        'biblio-panel': 'toggleBiblioPanel()',
-        'settings-panel': 'toggleSettingsPanel()',
-    };
-    const toggler = togglers[target];
     sandbox.__byId(target).classList.remove('open');
     try {
-        vm.runInContext(toggler, sandbox);
+        sandbox.PanelHost.open(idForDom[target]);
     } catch (e) {
-        out[toggler] = 'THREW ' + String(e).slice(0, 120);
+        out[target] = 'THREW ' + String(e).slice(0, 120);
         continue;
     }
     const after = state();
@@ -93,11 +84,14 @@ for (const target of ids) {
     };
 }
 
+out.renderers = sandbox.PanelHost.rendererIds();
+out.domIds = sandbox.PanelHost.domIds();
+out.dockIds = sandbox.PanelHost.dockIds();
 out.exportHandle = !!sandbox.__byId('exports-resize-handle');
 out.datasetHandle = !!sandbox.__byId('dataset-resize-handle');
 out.workflowsHandle = !!sandbox.__byId('workflows-resize-handle');
 out.lexiconHandle = !!sandbox.__byId('lexicon-resize-handle');
-out.dockedList = typeof sandbox.closeDockedPanels === 'function' ? 'helper present' : 'MISSING helper';
+out.dockedList = typeof sandbox.PanelHost.closeDock === 'function' ? 'helper present' : 'MISSING helper';
 
 /* The lexicon search box is rebuilt by render() on every keystroke. Focus has to return to the
    NEW element, or the first character lands and the rest goes to <body> (canvas shortcuts). */

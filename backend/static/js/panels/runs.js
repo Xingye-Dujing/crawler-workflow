@@ -127,7 +127,7 @@ function toggleConsole() {
         /* Opening the console from the button must clear the other two docked
            panels; only run-records was cleared before, so 导出产物 stayed open
            underneath and the two overlapped. */
-        closeDockedPanels('console-panel');
+        PanelHost.closeDock('console-panel');
     }
     if (panel.classList.contains('popout')) {
         toggleConsolePopout(); /* Dock first, then close */
@@ -226,7 +226,7 @@ var runsManager = {
         var opening = !panel.classList.contains('open');
         /* Same bottom slot as the console and the export list — none stack. */
         if (opening) {
-            closeDockedPanels('runs-panel');
+            PanelHost.closeDock('runs-panel');
             panel.classList.add('open');
             this.refresh();
         } else {

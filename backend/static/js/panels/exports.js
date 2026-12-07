@@ -27,7 +27,7 @@ var exportsManager = {
             this.close();
             return;
         }
-        closeDockedPanels('exports-panel');
+        PanelHost.closeDock('exports-panel');
         panel.classList.add('open');
         this.refresh();
     },

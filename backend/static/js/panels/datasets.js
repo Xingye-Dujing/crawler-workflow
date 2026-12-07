@@ -48,7 +48,7 @@ var datasetManager = {
             this.close();
             return;
         }
-        closeDockedPanels('dataset-panel');
+        PanelHost.closeDock('dataset-panel');
         panel.classList.add('open');
         this.refresh();
     },

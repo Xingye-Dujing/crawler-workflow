@@ -53,7 +53,7 @@ var biblioWorkspace = {
             this.close();
             return;
         }
-        closeDockedPanels('biblio-panel');
+        PanelHost.closeDock('biblio-panel');
         panel.classList.add('open');
         if (this._runs.length || this._error) this.render();
         else this.refresh();

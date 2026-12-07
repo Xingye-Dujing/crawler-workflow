@@ -259,10 +259,10 @@ initDockResize('exports-resize-handle', 'exports-panel');
 initDockResize('dataset-resize-handle', 'dataset-panel');
 initDockResize('workflows-resize-handle', 'workflows-panel');
 /* The saved-logins dock is a dock like these: same bottom slot, same one-handle-to-resize,
-   and ``closeDockedPanels`` already lists it, so opening it shuts the other five. */
+   and ``PanelHost.closeDock`` already lists it, so opening it shuts the other five. */
 initDockResize('cookies-resize-handle', 'cookies-panel');
 /* The scheduled-task dock is a dock like these: same bottom slot, same one-handle-to-resize,
-   and ``closeDockedPanels`` lists it, so opening it shuts the other six. */
+   and ``PanelHost.closeDock`` lists it, so opening it shuts the other six. */
 initDockResize('schedules-resize-handle', 'schedules-panel');
 /* The lexicon dock carries the same handle markup but was never given a handler, so the bar
    dragged with no effect — the eighth dock wired exactly like the other seven. */

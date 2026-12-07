@@ -32,7 +32,7 @@ var wfFiles = {
             this.close();
             return;
         }
-        closeDockedPanels('workflows-panel');
+        PanelHost.closeDock('workflows-panel');
         panel.classList.add('open');
         this.refresh();
     },
@@ -213,7 +213,7 @@ var wfFiles = {
         if (!panel) return;
         if (typeof closeStyleMenu === 'function') closeStyleMenu();
         if (!panel.classList.contains('open')) {
-            closeDockedPanels('workflows-panel');
+            PanelHost.closeDock('workflows-panel');
             panel.classList.add('open');
         }
         this._tab = 'history';

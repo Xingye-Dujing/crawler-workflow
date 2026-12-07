@@ -53,7 +53,7 @@ sandbox.fetch = (url, opts) => {
 sandbox.showToast = (text) => toasts.push(String(text));
 sandbox.showDialog = () => Promise.resolve('go');
 sandbox.escapeHtml = (value) => String(value === undefined || value === null ? '' : value);
-sandbox.closeDockedPanels = () => {};
+sandbox.PanelHost = { closeDock: () => {} };
 const LABELS = {
     'settingsPanel.effective': '≈ {seconds} s (baseline {base} s × {scale})',
     'settingsPanel.search': 'Search settings…',

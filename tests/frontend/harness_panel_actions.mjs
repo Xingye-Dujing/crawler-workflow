@@ -53,7 +53,7 @@ vm.runInContext(
     `${src}
      ;globalThis.__pa = { resumeBar, runsManager, exportsManager, datasetManager, dataNodes,
                           workflow, canvas, historyPanel, processesPoll, killProcess,
-                          togglePin, setBg, setLang, closeDockedPanels, RunState, wfFiles,
+                          togglePin, setBg, setLang, RunState, wfFiles,
                           Diagnostics, estimateCost, renderCostSummary, lexiconManager };`,
     sandbox,
 );

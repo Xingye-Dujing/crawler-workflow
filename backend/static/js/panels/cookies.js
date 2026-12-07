@@ -1226,7 +1226,7 @@ function toggleCookiesPanel() {
         cookiesManager.close();
         return;
     }
-    closeDockedPanels('cookies-panel');
+    PanelHost.closeDock('cookies-panel');
     panel.classList.add('open');
     cookiesManager.refresh();
 }

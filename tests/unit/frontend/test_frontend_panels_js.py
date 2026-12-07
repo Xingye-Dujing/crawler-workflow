@@ -14,7 +14,6 @@ Loads the real workflow.js + app.js in node and drives their toggles. Pinned:
   behind an unremovable cap.
 """
 
-import re
 import shutil
 from pathlib import Path
 
@@ -96,12 +95,22 @@ def test_a_docked_panel_without_a_handle_cannot_be_grown(results, handle):
     assert json.loads(results)[handle] is True
 
 
-def test_the_matrix_names_exactly_the_panels_the_dock_closes():
-    """A panel added to ``DOCKED_PANELS`` but not here is a dock nobody drives."""
-    workflow = (JS_DIR / 'workflow.js').read_text(encoding='utf-8')
-    block = workflow.split('var DOCKED_PANELS', 1)[1].split('];', 1)[0]
-    docked = set(re.findall(r"'([^']+)'", block))
-    assert docked == set(PANELS), f'dock matrix drifted: {sorted(docked ^ set(PANELS))}'
+def test_the_renderer_table_is_the_classic_catalogue(results):
+    """The renderer table is the classic host's half of the contract: every classic manifest must
+    have a page entry point, and no page entry point may outlive its declaration."""
+    import json
+
+    from capabilities_kernel import panel
+
+    expected = {manifest.id for manifest in panel.manifests() if manifest.placement('classic') is not None}
+    out = json.loads(results)
+    assert set(out['renderers']) == expected
+    assert set(out['domIds']) == set(PANELS), 'the DOM ids drifted from the host table'
+
+
+def test_the_page_loads_the_host_before_workflow():
+    html = (REPO / 'backend' / 'static' / 'index.html').read_text(encoding='utf-8')
+    assert html.index('js/panel-host.js') < html.index('js/workflow.js')
 
 
 def test_the_dock_helper_is_reachable(results):

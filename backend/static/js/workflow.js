@@ -925,7 +925,7 @@ const workflow = {
         if (typeof RunState !== 'undefined' && RunState.setRunning) RunState.setRunning(true);
         var statusText = document.getElementById('status-text');
         if (statusText) statusText.textContent = I18n.t('status.running');
-        closeDockedPanels('console-panel');
+        PanelHost.closeDock('console-panel');
         document.getElementById('console-panel').classList.add('open');
         if (window.runsManager) runsManager.refreshIfOpen();
         this.pollStatus();
@@ -1232,7 +1232,7 @@ const workflow = {
                 if (window.runsManager) runsManager.refreshIfOpen();
                 /* One bottom slot for console / run records / export artefacts.
                    Cleared only now: until this answer there was no run of ours. */
-                closeDockedPanels('console-panel');
+                PanelHost.closeDock('console-panel');
                 document.getElementById('console-panel').classList.add('open');
                 if (_clearConsoleBeforeRun()) {
                     /* The option is on: wipe everything the console owns — tabs and
@@ -1391,7 +1391,7 @@ const workflow = {
            user something they did not ask for. */
         var panel = document.getElementById('console-panel');
         if (panel && !panel.classList.contains('open')) {
-            closeDockedPanels('console-panel');
+            PanelHost.closeDock('console-panel');
             panel.classList.add('open');
         }
         RunState.setRunning(true);
@@ -2252,24 +2252,10 @@ function togglePalette() {
     btn.title = I18n.t(collapsed ? 'palette.expand' : 'palette.collapse');
 }
 
-/* ─── Three docked panels share one slot ─────────────────────────
-   Console, 运行记录 and 导出产物 are all bottom-docked, and each writes an inline
-   height when its resize handle is dragged. That inline height beats the CSS
-   `height: 0` which hides a panel, so closing one by dropping `.open` alone
-   leaves it visually expanded — two panels then overlap in the same slot. All
-   three toggles live in this file, so the helper is called directly rather than
-   reached for through `window`. */
-var DOCKED_PANELS = ['console-panel', 'runs-panel', 'exports-panel', 'dataset-panel', 'workflows-panel', 'cookies-panel', 'lexicon-panel', 'schedules-panel', 'processes-panel', 'biblio-panel', 'settings-panel'];
-
-function closeDockedPanels(exceptId) {
-    DOCKED_PANELS.forEach(function (id) {
-        if (id === exceptId) return;
-        var other = document.getElementById(id);
-        if (!other) return;
-        other.classList.remove('open');
-        other.style.height = '';
-    });
-}
+/* ─── Dock coordination ─────────────────────────────────────────
+   The one-slot rule lives in js/panel-host.js: the panel list is the server's boot map, and a
+   closed dock must lose the inline height its resize handle wrote. The toggles below stay here
+   because they are this file's own UI; the host calls them by name. */
 
 /* One run at a time is the product's rule, and this panel's three actions all
    reach into the canvas the live run is writing: 打开 would re-key the run's

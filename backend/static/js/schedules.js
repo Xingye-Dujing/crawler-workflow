@@ -58,7 +58,7 @@ var schedulesManager = {
             this.close();
             return;
         }
-        closeDockedPanels('schedules-panel');
+        PanelHost.closeDock('schedules-panel');
         panel.classList.add('open');
         this.refresh();
     },

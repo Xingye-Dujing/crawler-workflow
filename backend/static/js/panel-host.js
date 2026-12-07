@@ -1,0 +1,203 @@
+/* panel-host.js — the classic page's panel host.
+ *
+ * The bottom dock used to be a hand-written list (`DOCKED_PANELS`) in workflow.js: adding a panel
+ * meant editing that list, the toggle wiring and the harness. It is now a projection of the same
+ * boot map the React island reads (`GET /api/panels?host=classic`): the server says which panels
+ * exist, their order and whether the account hid one; this file only knows how the page opens a
+ * panel (the renderer table below) and the one-slot rule.
+ *
+ * The rule this file exists for: a closed dock must lose its inline height, or the resize handle's
+ * height beats the CSS `height: 0` and two panels overlap in the same slot.
+ */
+var PanelHost = (function () {
+    /* id -> the page's own toggle function and its DOM id. The boot map names the panels; this
+       table is the classic renderer registry (the island's `shell/registry.ts` is its counterpart).
+       `datasets` is the one id whose markup predates the convention (`dataset-panel`). */
+    var RENDERERS = {
+        console: { trigger: 'toggleConsole', dom: 'console-panel' },
+        runs: { trigger: 'toggleRunsPanel', dom: 'runs-panel' },
+        exports: { trigger: 'toggleExportsPanel', dom: 'exports-panel' },
+        datasets: { trigger: 'toggleDatasetPanel', dom: 'dataset-panel' },
+        workflows: { trigger: 'toggleWorkflowsPanel', dom: 'workflows-panel' },
+        cookies: { trigger: 'toggleCookiesPanel', dom: 'cookies-panel' },
+        lexicon: { trigger: 'toggleLexiconPanel', dom: 'lexicon-panel' },
+        schedules: { trigger: 'toggleSchedulesPanel', dom: 'schedules-panel' },
+        processes: { trigger: 'toggleProcessesPanel', dom: 'processes-panel' },
+        biblio: { trigger: 'toggleBiblioPanel', dom: 'biblio-panel' },
+        settings: { trigger: 'toggleSettingsPanel', dom: 'settings-panel' },
+    };
+    var extra = {};
+    var map = null;
+    var failure = '';
+
+    function rendererIds() {
+        return Object.keys(RENDERERS).concat(Object.keys(extra));
+    }
+
+    function spec(id) {
+        return RENDERERS[id] || extra[id] || null;
+    }
+
+    function panels() {
+        return rendererIds().map(function (id) {
+            var row = spec(id);
+            return { id: id, dom: row.dom, trigger: row.trigger };
+        });
+    }
+
+    function domIds() {
+        return panels().map(function (row) {
+            return row.dom;
+        });
+    }
+
+    function domId(id) {
+        var row = spec(id);
+        return row ? row.dom : id + '-panel';
+    }
+
+    function entry(id) {
+        if (!map) return null;
+        for (var index = 0; index < map.entries.length; index += 1) {
+            if (map.entries[index].id === id) return map.entries[index];
+        }
+        return null;
+    }
+
+    function enabled(id) {
+        var row = entry(id);
+        return row ? Boolean(row.enabled) : true;
+    }
+
+    function isOpen(id) {
+        var element = document.getElementById(domId(id));
+        return Boolean(element && element.classList.contains('open'));
+    }
+
+    function closeDom(id) {
+        var element = document.getElementById(domId(id));
+        if (!element) return;
+        element.classList.remove('open');
+        element.style.height = '';
+    }
+
+    function closeDock(exceptDomId) {
+        rendererIds().forEach(function (id) {
+            if (domId(id) === exceptDomId) return;
+            closeDom(id);
+        });
+    }
+
+    function trigger(id) {
+        var row = spec(id);
+        if (!row) return false;
+        var fn = window[row.trigger];
+        if (typeof fn !== 'function') return false;
+        fn();
+        return true;
+    }
+
+    function register(id, row) {
+        if (RENDERERS[id] || extra[id]) return;
+        extra[id] = row || {};
+    }
+
+    function open(id) {
+        if (!enabled(id)) return false;
+        if (isOpen(id)) return trigger(id);
+        // Check the renderer exists BEFORE closing the others: a panel with no page half must not
+        // leave the dock empty.
+        var row = spec(id);
+        if (!row || typeof window[row.trigger] !== 'function') return false;
+        closeDock('');
+        return trigger(id);
+    }
+
+    function dockIds() {
+        if (!map) return rendererIds();
+        var out = [];
+        map.entries.forEach(function (row) {
+            var dock = row.placements.some(function (placement) {
+                return placement.host === 'classic' && placement.region === 'dock';
+            });
+            if (dock) out.push(row.id);
+        });
+        return out;
+    }
+
+    function hideTrigger(id) {
+        var row = spec(id);
+        if (!row) return;
+        var nodes = document.querySelectorAll('[onclick*="' + row.trigger + '()"]');
+        for (var index = 0; index < nodes.length; index += 1) nodes[index].hidden = true;
+    }
+
+    function apply() {
+        if (!map) return;
+        rendererIds().forEach(function (id) {
+            var row = entry(id);
+            if (row && !row.enabled) {
+                closeDom(id);
+                hideTrigger(id);
+            }
+        });
+    }
+
+    function parse(wire) {
+        if (!wire || typeof wire !== 'object' || Number(wire.api) !== 1 || !Array.isArray(wire.entries)) {
+            throw new Error('the panel map is unusable');
+        }
+        return wire;
+    }
+
+    function canFetch() {
+        /* A harness runs the page with a stubbed `fetch` and a `location` without a protocol; it
+           must not consume the scenario's first request with the panel map. A real page has http(s). */
+        if (typeof fetch !== 'function' || typeof location === 'undefined') return false;
+        return /^https?:$/.test(String(location.protocol || ''));
+    }
+
+    function load() {
+        if (!canFetch()) return Promise.resolve(null);
+        return fetch('/api/panels?host=classic', { headers: { Accept: 'application/json' } })
+            .then(function (response) {
+                if (!response.ok) throw new Error('panel map ' + response.status);
+                return response.json();
+            })
+            .then(function (wire) {
+                map = parse(wire);
+                apply();
+                return map;
+            })
+            .catch(function (error) {
+                failure = String((error && error.message) || error);
+                if (typeof console !== 'undefined' && console.warn) {
+                    console.warn('PanelHost: ' + failure);
+                }
+                return null;
+            });
+    }
+
+    var ready = load();
+
+    return {
+        register: register,
+        panels: panels,
+        rendererIds: rendererIds,
+        domIds: domIds,
+        dockIds: dockIds,
+        entry: entry,
+        enabled: enabled,
+        isOpen: isOpen,
+        open: open,
+        toggle: open,
+        closeDock: closeDock,
+        apply: apply,
+        ready: function () {
+            return ready;
+        },
+        failure: function () {
+            return failure;
+        },
+    };
+})();
