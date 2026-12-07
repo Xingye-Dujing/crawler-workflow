@@ -1,7 +1,26 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <script>window.__CRAWLER_BASE__=(location.pathname.indexOf('/crawler')===0?'/crawler':'');window.__cu=function(p){return (window.__CRAWLER_BASE__||'')+p;};</script>
+    <script>
+      window.__CRAWLER_BASE__ = location.pathname.indexOf('/crawler') === 0 ? '/crawler' : '';
+      window.__cu = function (p) { return (window.__CRAWLER_BASE__ || '') + p; };
+      /* The AI island is served through the build manifest under the page's OWN subpath. A bare
+         /assistant/island.js under the /crawler reverse proxy lands on a neighbour, so both the
+         stylesheet and the module are mounted from __CRAWLER_BASE__. The module waits for the
+         page's own scripts (app.js installs the /api prefix + CSRF fetch wrapper) and for #ai-root
+         to exist; the static island.css link at the end of the head keeps the cascade order. */
+      (function () {
+        document.addEventListener('DOMContentLoaded', function () {
+          var base = window.__CRAWLER_BASE__ || '';
+          var style = document.getElementById('ai-island-style');
+          if (style) style.href = base + '/assistant/island.css';
+          var island = document.createElement('script');
+          island.type = 'module';
+          island.src = base + '/assistant/island.js';
+          document.body.appendChild(island);
+        });
+      })();
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>采析绘</title>
@@ -25,7 +44,7 @@
     <link rel="stylesheet" href="css/workspace.css" />
     <link rel="stylesheet" href="css/dialog.css" />
     <link rel="stylesheet" href="css/overlays.css" />
-    <link rel="stylesheet" href="/assistant/island.css" />
+    <link rel="stylesheet" id="ai-island-style" />
     <link rel="stylesheet" href="css/accounts.css" />
     <link rel="stylesheet" href="css/update.css" />
     <link rel="icon" href="icon.ico" type="image/x-icon" />
@@ -2621,9 +2640,9 @@
     <script src="js/reusable.js"></script>
     <script src="js/components.js"></script>
     <script src="js/ai-bridge.js"></script>
-    <!-- The AI island: one ES module, served through routes that follow the build manifest. -->
+    <!-- The AI island: one ES module, mounted by the subpath-aware bootstrap in <head>; the
+         manifest routes keep a rebuild from leaving a stale hashed name on the page. -->
     <div id="ai-root"></div>
-    <script type="module" src="/assistant/island.js"></script>
 
     <div id="components-panel" class="env-overlay" hidden>
       <div class="env-card">

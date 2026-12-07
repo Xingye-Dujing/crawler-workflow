@@ -56,10 +56,11 @@ function buildManifest(): Plugin {
   }
 }
 
-// The built page is served by Flask at /ai2; assets keep that prefix so one route is enough.
+// Relative asset URLs keep the preview and the island pointer working under both `/ai2` and the
+// `/crawler/ai2` subpath the reverse proxy serves; the island shim imports `../ai2/<entry>`.
 export default defineConfig({
   plugins: [react(), tailwindcss(), buildManifest()],
-  base: '/ai2/',
+  base: './',
   resolve: {
     alias: { '@': path.resolve(root, 'src') },
   },

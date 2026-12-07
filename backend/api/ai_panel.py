@@ -45,12 +45,14 @@ def preview():
 
 @bp.get('/assistant/island.js')
 def island_js():
-    """The stable URL, as a one-line module that imports the hashed entry by its absolute path.
+    """The stable URL, as a one-line module that imports the hashed entry by a relative path.
 
     The bundle is split into chunks, and the entry imports them with paths relative to ITS OWN url
     (``./npm-react-<hash>.js``). Served from ``/assistant/island.js`` those would resolve under
-    ``/assistant/`` and 404. The shim keeps the entry at ``/ai2/assets/``, where they resolve, and
-    the classic page still has one stable URL to mount.
+    ``/assistant/`` and 404. The shim keeps the entry at ``../ai2/assets/``, where they resolve, and
+    the classic page still has one stable URL to mount. The relative form also survives the
+    ``/crawler`` reverse proxy: ``/crawler/assistant/island.js`` points at ``/crawler/ai2/assets/``,
+    which the proxy strips back to this app.
 
     The shim is a POINTER to the build, so it must not be cached: after a rebuild the old copy
     imported a deleted hash and the panel mounted nowhere (an empty ``#ai-root``) until the reader
@@ -59,8 +61,12 @@ def island_js():
     name = str(_manifest().get('entry') or '')
     if not name.startswith('assets/') or '..' in name:
         abort(404)
+    # A relative import keeps the subpath deployment working: from /assistant/island.js it names
+    # /ai2/<entry>, and from /crawler/assistant/island.js it names /crawler/ai2/<entry>. A root
+    # absolute /ai2 would send the /crawler request to a neighbour. The entry's own chunk imports
+    # stay relative to its URL, which is why the pointer must land in /ai2/assets/ either way.
     return Response(
-        f'import "/ai2/{name}";\n',
+        f'import "../ai2/{name}";\n',
         mimetype='application/javascript',
         headers={'Cache-Control': 'no-cache'},
     )

@@ -443,7 +443,10 @@ var PanelHost = (function () {
        layout moves. One refetch per message; the map's rev decides whether anything really moved. */
     function watch() {
         if (stream || typeof EventSource === 'undefined' || !canFetch()) return;
-        stream = new EventSource('/api/panels/events');
+        /* Same subpath rule as every /api fetch: EventSource does not pass through the
+           page's fetch wrapper, so the page's own prefix has to be applied here. */
+        var eventsUrl = typeof window.__cu === 'function' ? window.__cu('/api/panels/events') : '/api/panels/events';
+        stream = new EventSource(eventsUrl);
         stream.addEventListener('message', function () {
             void load();
         });

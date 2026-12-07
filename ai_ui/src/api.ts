@@ -6,6 +6,25 @@
  */
 export const AI_BASE = '/api/ai/ws'
 
+/** The page's own deployment prefix: ``''`` at the root, ``/crawler`` behind the reverse proxy.
+ *
+ *  ``app.js`` already prefixes every `/api/...` fetch it owns, so this is only for URLs the browser
+ *  follows on its own — a stylesheet, an image, an iframe, an EventSource or a `window.open`.
+ *  Piping those through the fetch wrapper would double the prefix. The standalone preview has no
+ *  `__CRAWLER_BASE__`, so the address bar is the fallback. */
+export function pageBase(): string {
+  const declared = (globalThis as { __CRAWLER_BASE__?: string }).__CRAWLER_BASE__
+  if (typeof declared === 'string') return declared
+  if (typeof location === 'undefined') return ''
+  const path = location.pathname
+  return path === '/crawler' || path.startsWith('/crawler/') ? '/crawler' : ''
+}
+
+/** A server path as a URL the browser itself fetches (not the prefixed `/api` fetch wrapper). */
+export function productUrl(path: string): string {
+  return path.startsWith('/') ? pageBase() + path : path
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -67,7 +86,7 @@ export function productPatch<T = Json>(path: string, body: unknown): Promise<T> 
 
 /** A conversation as one static page: the browser opens it, the server never scripts it. */
 export function exportPageUrl(conversationId: string): string {
-  return `${AI_BASE}/conversations/${encodeURIComponent(conversationId)}/export?format=html`
+  return productUrl(`${AI_BASE}/conversations/${encodeURIComponent(conversationId)}/export?format=html`)
 }
 
 /** One line of a preview walkthrough; ``action`` is add/change/remove/wire/info. */
