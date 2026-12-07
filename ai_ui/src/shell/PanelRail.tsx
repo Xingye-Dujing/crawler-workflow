@@ -7,6 +7,7 @@ import {
   CodeIcon,
   FileTextIcon,
   FolderIcon,
+  ListTodoIcon,
   MessageSquareIcon,
   PlugIcon,
   SettingsIcon,
@@ -24,6 +25,7 @@ const ICONS: Record<string, typeof MessageSquareIcon> = {
   python: CodeIcon,
   artifacts: ArchiveIcon,
   viewer: FileTextIcon,
+  todos: ListTodoIcon,
   workspace: FolderIcon,
 }
 

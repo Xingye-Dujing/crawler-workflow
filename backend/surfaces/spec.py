@@ -79,6 +79,10 @@ GROUP_GUIDANCE: dict[str, tuple[str, str]] = {
         'Read one exported file (PDF/CSV/Markdown/text) through a signed handle, metadata first.',
         'A handle names a listed file, never a path; read a PDF page by page and say when the text was truncated.',
     ),
+    'todo': (
+        "Keep the user's own todo list: list, add, edit, finish or delete one item.",
+        'It is not the per-turn plan: never reorder or bulk-delete, and deleting one is irreversible.',
+    ),
     'export': (
         'List or delete deliverables the product wrote into the export folder.',
         "Deleting is irreversible: it needs the owner's consent and is never a cleanup shortcut.",

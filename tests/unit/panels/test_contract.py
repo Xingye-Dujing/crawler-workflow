@@ -21,7 +21,7 @@ def _manifest(**kwargs):
 
 def test_every_builtin_panel_is_complete():
     manifests = panel.manifests()
-    assert len(manifests) == 21
+    assert len(manifests) == 22
     assert [manifest.id for manifest in manifests if manifest.problems()] == []
     assert [manifest.id for manifest in manifests] == sorted(manifest.id for manifest in manifests)
 
@@ -30,9 +30,12 @@ def test_each_declaration_lives_in_the_directory_that_names_it():
     assert set(panel.describe()) == {manifest.id for manifest in panel.manifests()}
 
 
-def test_an_unknown_operation_is_named():
-    problems = _manifest(resources=('nope.read',)).problems()
-    assert any('nope.read' in problem for problem in problems)
+def test_an_operation_that_is_both_a_resource_and_an_action_is_refused():
+    problems = _manifest(
+        resources=('demo.read',),
+        actions=('demo.read',),
+    ).problems()
+    assert any('both a resource and an action' in problem for problem in problems)
 
 
 def test_a_host_gets_only_the_regions_it_can_draw():

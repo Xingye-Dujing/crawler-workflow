@@ -8717,6 +8717,636 @@
         "x-cixi-dry-run": false
       }
     },
+    "/api/operations/todo/add": {
+      "post": {
+        "operationId": "todo.add",
+        "summary": "Todo Add",
+        "description": "Add one item to the user’s todo list. Only when the user asked to record it, or for a plan step they chose to convert.",
+        "tags": [
+          "todo"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "notes_md": {
+                    "type": "string"
+                  },
+                  "list_id": {
+                    "type": "string"
+                  },
+                  "due_date": {
+                    "type": "string",
+                    "description": "Local calendar date, YYYY-MM-DD."
+                  },
+                  "priority": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "origin": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "plan",
+                      "ai"
+                    ]
+                  },
+                  "conversation_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:todos"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/todo/complete": {
+      "post": {
+        "operationId": "todo.complete",
+        "summary": "Todo Complete",
+        "description": "Mark one todo done (or reopen it with done=false). Finishing is the user’s call: do it when they say it is finished.",
+        "tags": [
+          "todo"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "todo_id": {
+                    "type": "string",
+                    "description": "The todo row id from todo_list or todo_add."
+                  },
+                  "done": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "required": [
+                  "todo_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:todos"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/todo/delete": {
+      "post": {
+        "operationId": "todo.delete",
+        "summary": "Todo Delete",
+        "description": "Delete one todo permanently. The user must have asked for this exact item. Requires the owner's consent for this exact call: the first answer is 409 approval.required with the digest to grant on this machine (`cixi approval grant <digest>`).",
+        "tags": [
+          "todo"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "todo_id": {
+                    "type": "string",
+                    "description": "The todo row id from todo_list or todo_add."
+                  }
+                },
+                "required": [
+                  "todo_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:todos"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": true,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/todo/list": {
+      "post": {
+        "operationId": "todo.list",
+        "summary": "Todo List",
+        "description": "List the user’s own todos (optionally one list or one status). This is not the assistant plan.",
+        "tags": [
+          "todo"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "list_id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "done"
+                    ]
+                  },
+                  "limit": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "read:todos"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
+    "/api/operations/todo/update": {
+      "post": {
+        "operationId": "todo.update",
+        "summary": "Todo Update",
+        "description": "Edit one todo’s title, notes, list, due date, priority or tags. Never reorders the list.",
+        "tags": [
+          "todo"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "todo_id": {
+                    "type": "string",
+                    "description": "The todo row id from todo_list or todo_add."
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "notes_md": {
+                    "type": "string"
+                  },
+                  "list_id": {
+                    "type": "string"
+                  },
+                  "due_date": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "tags": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "todo_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation result, under one envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A named refusal: bad arguments or a domain rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project's agent boundary refuses this group, or a grant is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The addressed dataset, run or workflow does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A human must consent to this call, or the project is busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The handler failed; the message names the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              }
+            }
+          }
+        },
+        "x-cixi-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "x-cixi-permissions": [
+          "write:todos"
+        ],
+        "x-cixi-errors": [],
+        "x-cixi-approval": false,
+        "x-cixi-dry-run": false
+      }
+    },
     "/api/operations/web/fetch": {
       "post": {
         "operationId": "web.fetch",

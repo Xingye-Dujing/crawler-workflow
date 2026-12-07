@@ -76,6 +76,11 @@ CixiOperationId = Literal[
     'scholar.collect',
     'scholar.search',
     'term.lookup',
+    'todo.add',
+    'todo.complete',
+    'todo.delete',
+    'todo.list',
+    'todo.update',
     'web.fetch',
     'web.search',
     'workflow.create',
@@ -424,6 +429,36 @@ class ScholarSearchArgs(TypedDict, total=False):
 class TermLookupArgs(TypedDict, total=False):
     term: Required[str]
     sources: list[str]
+
+class TodoAddArgs(TypedDict, total=False):
+    title: Required[str]
+    notes_md: str
+    list_id: str
+    due_date: str
+    priority: int
+    origin: Literal['user', 'plan', 'ai']
+    conversation_id: str
+
+class TodoCompleteArgs(TypedDict, total=False):
+    todo_id: Required[str]
+    done: bool
+
+class TodoDeleteArgs(TypedDict, total=False):
+    todo_id: Required[str]
+
+class TodoListArgs(TypedDict, total=False):
+    list_id: str
+    status: Literal['open', 'done']
+    limit: int
+
+class TodoUpdateArgs(TypedDict, total=False):
+    todo_id: Required[str]
+    title: str
+    notes_md: str
+    list_id: str
+    due_date: str
+    priority: int
+    tags: str
 
 class WebFetchArgs(TypedDict, total=False):
     url: Required[str]

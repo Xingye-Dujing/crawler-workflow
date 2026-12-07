@@ -67,6 +67,9 @@ class DataPaths:
     ai_db: str
     ai_files_dir: str
     ai_plugins_dir: str
+    #: The user's own task list (the TODO panel). Per account because a list is a person's notes;
+    #: project items carry a project tag rather than living in the project directory.
+    todos_db: str
     #: The AI's Python extension surface: saved scripts (shared by the AI tools and the canvas's
     #: Python node) and the files those scripts read/write. Per account, because a script can read
     #: that account's datasets and its output is that person's work.
@@ -121,6 +124,7 @@ def system() -> DataPaths:
         ai_db=os.path.join(data_dir, 'ai.db'),
         ai_files_dir=os.path.join(data_dir, 'ai_files'),
         ai_plugins_dir=os.path.join(data_dir, 'ai_plugins'),
+        todos_db=os.path.join(data_dir, 'todos.db'),
         python_scripts_db=os.path.join(data_dir, 'python_scripts.db'),
         python_workspace_dir=os.path.join(data_dir, 'ai_python'),
         ai_browser_dir=os.path.join(data_dir, 'ai_browser'),
@@ -189,6 +193,7 @@ def for_user(user_id: str) -> DataPaths:
         ai_db=os.path.join(root, 'ai.db'),
         ai_files_dir=os.path.join(root, 'ai_files'),
         ai_plugins_dir=os.path.join(root, 'ai_plugins'),
+        todos_db=os.path.join(root, 'todos.db'),
         python_scripts_db=os.path.join(root, 'python_scripts.db'),
         python_workspace_dir=os.path.join(root, 'ai_python'),
         ai_browser_dir=os.path.join(root, 'ai_browser'),

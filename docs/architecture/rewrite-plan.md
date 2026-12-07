@@ -114,7 +114,7 @@
 - [x] P13.3 classic 宿主：`static/js/panel-host.js`，删 `DOCKED_PANELS`/手写关闭循环；
   11 个底部面板注册；`harness_panels.mjs` 改目录驱动
 - [x] P13.4 查看器 + 产物：文档来源注册表、`api/documents.py`、`present_artifact(kind="file")`
-- [ ] P13.5 TODO：存储、操作、工具、面板、Plan 单向桥
+- [x] P13.5 TODO：存储、操作、工具、面板、Plan 单向桥
 - [ ] P13.6 知识库：FTS5、集合/引用、PDF/MD/TXT/CSV 导入、`@knowledge`
 - [ ] P13.7 Git：argv 服务、操作、工具、面板、技能（无 shell；push/discard/amend 审批）
 - [ ] P13.8 生态：`panel-pack`、`panels/commands/previews/tool_uis` 贡献、schema 两宿主、

@@ -16,12 +16,15 @@ export function AgentPlan({
   steps,
   activeIndex,
   title = "Plan",
+  stepAction,
   className,
   ...props
 }: Omit<ComponentProps<"div">, "children" | "steps" | "activeIndex"> & {
   steps: readonly (string | AgentPlanStep)[];
   activeIndex: number;
   title?: string | undefined;
+  /** One small action beside every step (the plan → todo bridge). Absent keeps the DOM as before. */
+  stepAction?: { label: string; onSelect: (index: number) => void } | undefined;
 }) {
   const total = steps.length;
   const completed = progressOf(activeIndex, total);
@@ -105,6 +108,15 @@ export function AgentPlan({
                   </span>
                 ) : null}
               </span>
+              {stepAction ? (
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground ms-auto shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-[10px]"
+                  onClick={() => stepAction.onSelect(i)}
+                >
+                  {stepAction.label}
+                </button>
+              ) : null}
             </li>
           );
         })}

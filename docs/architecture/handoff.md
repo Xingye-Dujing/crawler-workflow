@@ -26,13 +26,16 @@
   图片）、`artifacts` 面板合并运行产物与提案产物、`present_artifact(kind="file")`、
   `export_list` 带句柄、`document_meta`/`document_read` 工具与 `evidence_reader`/`artifact_librarian`
   技能；`/api/exports/tree` 的每个文件带 `handle`。
+- **已落地（P13.5）**：`services/todos/`（账户 `todos.db`：清单/条目/显式排序/本地日期/来源）、
+  `todo.list/add/update/complete/delete` 操作（删除需审批）、`todo_*` 工具、`todo_keeper` 技能、
+  `todos` 面板、Plan 卡片的“转为待办”单向桥（用户点击才写入）。Plan 与 TODO 不共享存储。
 - **范围**：AI 工作区 10 个面、经典页底部 11 个面、5 个新面板（viewer/artifacts/todos/knowledge/git）
   全部迁入同一份 `PanelManifest`；两个宿主（island / classic）共读 `GET /api/panels` 的 boot map；
   面板动作即操作，停用即撤下工具/技能/操作/上下文。
 - **已确认**（2026-12-07）：面板范围选 B（经典 11 个同批迁入，不保留两套架构）；知识库账户级 +
   项目标签；第三方面板 = 数据型 `schema` + 本地管理员 `client`（云端拒绝代码）；PDF 用原生
   iframe + `pypdf` 抽取；Git 默认项目根 → 工作目录 → 手动；旧面板结构与旧文档随批次删除。
-- **下一步**：P13.5 todos → P13.6 knowledge → P13.7 git → P13.8 生态 → P13.9 收口。
+- **下一步**：P13.6 knowledge → P13.7 git → P13.8 生态 → P13.9 收口。
 
 ## 1. 现状
 

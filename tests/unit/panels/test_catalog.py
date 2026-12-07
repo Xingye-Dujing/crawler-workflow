@@ -32,7 +32,7 @@ def test_the_island_gets_the_workspace_profile_in_order():
     assert boot['profile'] == 'workspace'
     assert boot['entries'][0]['id'] == 'chat'
     assert boot['entries'][-1]['id'] == 'settings'
-    assert len(boot['entries']) == 11
+    assert len(boot['entries']) == 12
     assert all(item['health'] == {'state': 'active'} for item in boot['entries'])
 
 

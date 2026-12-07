@@ -43,6 +43,7 @@ verbs and the same argument schemas.
 | `run` | 6 | [skill](skills/run.md) |
 | `scholar` | 2 | [skill](skills/scholar.md) |
 | `term` | 1 | [skill](skills/term.md) |
+| `todo` | 5 | [skill](skills/todo.md) |
 | `web` | 2 | [skill](skills/web.md) |
 | `workflow` | 13 | [skill](skills/workflow.md) |
 | `workspace` | 1 | [skill](skills/workspace.md) |

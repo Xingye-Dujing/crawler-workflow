@@ -14,6 +14,7 @@ import { applyArtifact, undoArtifact } from './host'
 import type { Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
 import { useSession } from './session-context'
+import { callPanel } from './shell/actions'
 import { usePanelStore } from './shell/store'
 import { activityLabel, artifactActivity } from './activity'
 import { has, t } from '@/i18n'
@@ -205,6 +206,9 @@ export const ApprovalToolUI: ToolCallMessagePartComponent = ({ args, approval, r
 }
 
 export const PlanToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
+  const session = useSession()
+  const openPanel = usePanelStore((state) => state.open)
+  const [bridge, setBridge] = useState('')
   const steps = ((result as { steps?: { title?: string; status?: string }[] })?.steps ||
     (args as { steps?: { title?: string; status?: string }[] })?.steps ||
     []) as {
@@ -213,12 +217,33 @@ export const PlanToolUI: ToolCallMessagePartComponent = ({ args, result }) => {
   }[]
   if (!steps.length) return null
   const active = steps.findIndex((step) => step.status === 'in_progress' || step.status === 'running')
+  /* A plan step becomes a TODO only when the user clicks it: the plan is the model's, the todo list
+     is the person's, and the two live in different stores on purpose. */
+  const toTodo = async (index: number) => {
+    const title = String(steps[index].title || '').trim()
+    if (!title) return
+    try {
+      await callPanel('todos', 'todo.add', {
+        title,
+        origin: 'plan',
+        conversation_id: session.activeId || '',
+      })
+      setBridge(t('ai.planToTodoDone'))
+      openPanel('todos')
+    } catch (failure) {
+      setBridge((failure as Error).message)
+    }
+  }
   return (
-    <AgentPlan
-      title={t('ai.plan')}
-      steps={steps.map((step) => ({ label: String(step.title || '') }))}
-      activeIndex={active < 0 ? steps.filter((step) => step.status === 'done' || step.status === 'completed').length : active}
-    />
+    <div className="flex flex-col gap-1">
+      <AgentPlan
+        title={t('ai.plan')}
+        steps={steps.map((step) => ({ label: String(step.title || '') }))}
+        activeIndex={active < 0 ? steps.filter((step) => step.status === 'done' || step.status === 'completed').length : active}
+        stepAction={{ label: t('ai.planToTodo'), onSelect: (index) => void toTodo(index) }}
+      />
+      {bridge ? <p className="text-muted-foreground text-[11px]">{bridge}</p> : null}
+    </div>
   )
 }
 

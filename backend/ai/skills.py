@@ -605,6 +605,22 @@ BUILTIN = {
         keywords=('产物', '导出文件', '运行结果', '文件在哪', '删掉这个文件'),
         suggested=('这次运行都产出了哪些文件？', '把导出目录里的报告列出来。'),
     ),
+    'todo_keeper': SkillSpec(
+        id='todo_keeper',
+        name_key='ai.skill.todo_keeper.name',
+        description_key='ai.skill.todo_keeper.desc',
+        prompt=(
+            'Keep the user’s own todo list, never the plan. The plan is what you are doing in this '
+            'turn (update_plan); a todo is the person’s durable list. Add an item only when the user '
+            'asks to record it ("记一下", "加到待办") or converts a plan step themselves; mark one done '
+            'only when they say it is finished. Never reorder, rewrite or bulk-delete the list, and '
+            'never report a todo as done because your work on it finished.'
+        ),
+        context=('project',),
+        tools=('todo_list', 'todo_add', 'todo_update', 'todo_complete', 'todo_delete'),
+        keywords=('待办', 'todo', '记一下', '别忘了', '任务清单'),
+        suggested=('把“给第三章补一条图注”记到待办。', '我的待办里还有什么没做？'),
+    ),
 }
 
 

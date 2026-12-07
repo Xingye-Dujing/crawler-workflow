@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**531**
-- 用例（定义数，参数化会展开成更多次运行）：**9250**
+- 文件：**533**
+- 用例（定义数，参数化会展开成更多次运行）：**9263**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**12**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -484,6 +484,7 @@
 | `tests/unit/panels/test_access.py` | 5 | 0 | 0 | 0 |
 | `tests/unit/panels/test_catalog.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/panels/test_contract.py` | 10 | 0 | 0 | 0 |
+| `tests/unit/panels/test_cross_registry.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/panels/test_layout.py` | 7 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_contracts.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/pool/test_pool_health.py` | 5 | 0 | 0 | 0 |
@@ -528,6 +529,7 @@
 | `tests/unit/sessions/test_session_naming.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/sessions/test_session_verdict.py` | 18 | 0 | 0 | 0 |
 | `tests/unit/test_update_feed_signature.py` | 4 | 0 | 0 | 0 |
+| `tests/unit/todos/test_todo_store.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/tools/test_backup.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/tools/test_check_release_version.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/tools/test_ci_lint_tiers.py` | 6 | 0 | 0 | 0 |

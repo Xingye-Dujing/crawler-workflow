@@ -22,7 +22,7 @@ def test_the_island_reads_a_boot_map_for_the_workspace_profile(client):
     assert data['api'] == 1
     assert data['profile'] == 'workspace'
     assert [item['id'] for item in data['entries']][0] == 'chat'
-    assert len(data['entries']) == 11
+    assert len(data['entries']) == 12
     assert data['rev']
 
 
@@ -42,7 +42,7 @@ def test_each_host_gets_its_own_view(client):
     assert [item['id'] for item in classic['entries']][0] == 'console'
     assert len(classic['entries']) == 11
     every = client.get('/api/panels?host=all').get_json()
-    assert len(every['entries']) == 21
+    assert len(every['entries']) == 22
     assert client.get('/api/panels?host=bogus').status_code == 400
 
 

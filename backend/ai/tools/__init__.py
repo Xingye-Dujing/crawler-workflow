@@ -47,6 +47,7 @@ from ai.tools import (
     models,
     python,
     runs,
+    todos,
     web,
     workflow_check,
     workflows,
@@ -73,6 +74,7 @@ _DOMAINS = (
     models,
     python,
     runs,
+    todos,
     web,
     workflow_check,
     workflows,
@@ -113,5 +115,6 @@ TOOLS = {
         *workflows.TOOLS,
         *exports.TOOLS,
         *documents.TOOLS,
+        *todos.TOOLS,
     )
 }

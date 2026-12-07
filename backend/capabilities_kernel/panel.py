@@ -5,9 +5,9 @@ a UI host rather than by the DAG, so it stays out of ``manifest.KINDS``: the gen
 catalogue has no section for a panel, and forcing one would make every node reader handle a kind it
 never sees. This module is the whole contract — discovery, validation and the public projection.
 
-The manifest imports only the standard library and ``capabilities_kernel.operations`` (also
-stdlib-only). Tools, skills, previews and i18n keys are cross-checked by the gate, never here,
-because their registries import the product's domain.
+The manifest imports only the standard library. Tools, skills, previews, operations and i18n keys
+are cross-checked by the host gate, never here, because their registries import the product's
+domain.
 """
 
 from __future__ import annotations
@@ -16,8 +16,6 @@ import importlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-
-from capabilities_kernel import operations
 
 #: The panel wire version. A host that speaks another version refuses by name.
 API_VERSION = 1
@@ -158,7 +156,7 @@ class PanelManifest:
                 'spawn:process',
             ):
                 found.append(f'{self.id}: permission {name!r} is not a permission token')
-        found.extend(self._operation_problems())
+        found.extend(self._declaration_problems())
         for attr in ('tools', 'skills', 'previews', 'tool_uis', 'commands'):
             values = getattr(self, attr)
             if len(set(values)) != len(values):
@@ -175,23 +173,20 @@ class PanelManifest:
             found.append(f'{self.id}: local_only must be a bool')
         return found
 
-    def _operation_problems(self) -> list[str]:
+    def _declaration_problems(self) -> list[str]:
+        """Structural only: a manifest is loaded before the product registers its operations.
+
+        Whether a named operation/tool/skill/preview exists is a cross-registry fact, checked by the
+        host gate (``tests/unit/panels/test_cross_registry.py``) and refused at call time
+        (``panel_host.dispatch``) rather than by making the kernel import the product.
+        """
         found = []
         overlap = set(self.resources) & set(self.actions)
         if overlap:
             found.append(f'{self.id}: {", ".join(sorted(overlap))} is both a resource and an action')
-        for operation_id in self.resources:
-            op = operations.get(operation_id)
-            if op is None:
-                found.append(f'{self.id}: resource {operation_id} is not a registered operation')
-            elif not op.annotations.get('readOnlyHint'):
-                found.append(f'{self.id}: resource {operation_id} is not read-only')
-        for operation_id in self.actions:
-            op = operations.get(operation_id)
-            if op is None:
-                found.append(f'{self.id}: action {operation_id} is not a registered operation')
-            elif op.annotations.get('readOnlyHint'):
-                found.append(f'{self.id}: action {operation_id} is read-only; declare it as a resource')
+        for operation_id in (*self.resources, *self.actions):
+            if not _TOKEN.match(str(operation_id or '')):
+                found.append(f'{self.id}: operation {operation_id!r} is not a group.verb id')
         return found
 
     def placement(self, host: str) -> Placement | None:

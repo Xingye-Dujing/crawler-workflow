@@ -1,6 +1,6 @@
 # 面板插件化与工作区重写：P13 实施计划
 
-> 状态：**P13.0–P13.4 已落地（2026-12-07）**；P13.5 起未开始。决策见
+> 状态：**P13.0–P13.5 已落地（2026-12-07）**；P13.6 起未开始。决策见
 > [ADR-010](ADR-010-panels-as-plugins.md)；本文是执行计划，只有在“代码 + 测试 + 文档/技能 + 门禁 +
 > 收口”全部通过后才勾选对应项。
 >
@@ -54,8 +54,8 @@
 | `placements` | 每个宿主一条 `Placement(host, region, order, renderer, min_width)` | `(host, region)` 在宿主区域表内；`required` 只能出现在 `chat`/`settings` |
 | `capabilities` | 宿主能力（`user_files`/`cmd_exec`/`python_exec`/`browser`/`ollama`） | ⊆ `ai.environment.capabilities()` |
 | `permissions` | `read:knowledge` 等 | ⊆ 权限词表；是所引用操作权限的并集 |
-| `resources` | 只读操作 id | 已注册且 `readOnlyHint` |
-| `actions` | 写操作 id | 已注册且非只读；审批由操作声明 |
+| `resources` | 只读操作 id | 宿主门禁：已注册且 `readOnlyHint` |
+| `actions` | 写操作 id | 宿主门禁：已注册且非只读；审批由操作声明 |
 | `tools` / `skills` | 贡献的 AI 工具/技能 | 存在，且全局只被一个面板声明 |
 | `previews` | 渲染的 `present_artifact` kind | 已注册 previewer |
 | `tool_uis` | 渲染的工具卡 | 已注册工具名 |
@@ -65,7 +65,10 @@
 | `local_only` | 云端按名拒绝 | 与 `capabilities` 不矛盾 |
 | `version` | 面板契约版本 | 当前 1 |
 
-`problems()` 按字段命名缺陷：内置声明让测试红，插件安装返回 400；运行时只呈现 `health`，绝不白屏。
+`problems()` 按字段命名**结构**缺陷：内置声明让测试红，插件安装返回 400；运行时只呈现 `health`，
+绝不白屏。跨注册表的事实（操作是否存在、只读与否、工具/技能/预览是否注册、权限并集）由宿主门禁
+`tests/unit/panels/test_cross_registry.py` 检查，并在调用时按名拒绝（`panel_host.dispatch`）：
+清单在内核加载时，产品还没有注册它的操作。
 
 ### 3.2 两个宿主的区域
 

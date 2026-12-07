@@ -73,6 +73,11 @@ export type CixiOperationId =
   | 'scholar.collect'
   | 'scholar.search'
   | 'term.lookup'
+  | 'todo.add'
+  | 'todo.complete'
+  | 'todo.delete'
+  | 'todo.list'
+  | 'todo.update'
   | 'web.fetch'
   | 'web.search'
   | 'workflow.create'
@@ -529,6 +534,45 @@ export interface TermLookupArgs {
   term: string;
   /** Ids: baike, wikipedia_zh, wikipedia_en. Omit for the Chinese pair. */
   sources?: Array<string>;
+}
+
+export interface TodoAddArgs {
+  title: string;
+  notes_md?: string;
+  list_id?: string;
+  /** Local calendar date, YYYY-MM-DD. */
+  due_date?: string;
+  priority?: number;
+  origin?: "user" | "plan" | "ai";
+  conversation_id?: string;
+}
+
+export interface TodoCompleteArgs {
+  /** The todo row id from todo_list or todo_add. */
+  todo_id: string;
+  done?: boolean;
+}
+
+export interface TodoDeleteArgs {
+  /** The todo row id from todo_list or todo_add. */
+  todo_id: string;
+}
+
+export interface TodoListArgs {
+  list_id?: string;
+  status?: "open" | "done";
+  limit?: number;
+}
+
+export interface TodoUpdateArgs {
+  /** The todo row id from todo_list or todo_add. */
+  todo_id: string;
+  title?: string;
+  notes_md?: string;
+  list_id?: string;
+  due_date?: string;
+  priority?: number;
+  tags?: string;
 }
 
 export interface WebFetchArgs {

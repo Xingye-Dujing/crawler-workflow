@@ -51,6 +51,7 @@ MUTATING = frozenset(
         'workflow_run',
         'workflow_stop',
         'workflow_update',
+        'todo_delete',
     }
 )
 
@@ -70,6 +71,7 @@ APPROVAL = frozenset(
         'scholar_collect',  # writes a new dataset from what the web answered
         'workflow_delete',  # deletes a canvas file
         'workflow_run',  # starts a real crawl/analysis run: accounts, sites, money
+        'todo_delete',  # removes the user's own list item for good
     }
 )
 
