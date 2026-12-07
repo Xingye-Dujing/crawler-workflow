@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { json, post } from './api'
+import { useShell } from './DockFrame'
 import { t } from './i18n'
 import type { Session } from './useAiSession'
 
@@ -19,6 +20,7 @@ type RecipeRun = {
 }
 
 export function RecipeStrip({ session }: { session: Session }) {
+  const { visible } = useShell()
   const [recipe, setRecipe] = useState<RecipeRun | null>(null)
 
   const load = useCallback(async () => {
@@ -37,10 +39,11 @@ export function RecipeStrip({ session }: { session: Session }) {
   }, [session.activeId])
 
   useEffect(() => {
+    if (!visible) return undefined
     void load()
     const timer = window.setInterval(() => void load(), 5000)
     return () => window.clearInterval(timer)
-  }, [load])
+  }, [load, visible])
 
   if (!recipe || recipe.status !== 'running') return null
 

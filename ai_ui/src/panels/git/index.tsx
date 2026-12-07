@@ -26,7 +26,9 @@ const small = 'border-border text-muted-foreground hover:text-foreground rounded
 const APPROVAL = new Set(['push', 'discard', 'amend'])
 
 export default function GitPanel({ session }: PanelProps) {
-  const [root, setRoot] = useState(String(session.bootstrap?.workspace?.folder || ''))
+  const initialRoot = String(session.bootstrap?.workspace?.folder || '')
+  const [root, setRoot] = useState(initialRoot)
+  const [rootDraft, setRootDraft] = useState(initialRoot)
   const [repo, setRepo] = useState<Repo | null>(null)
   const [selected, setSelected] = useState<{ path: string; staged: boolean } | null>(null)
   const [diffText, setDiffText] = useState('')
@@ -50,6 +52,17 @@ export default function GitPanel({ session }: PanelProps) {
   useEffect(() => {
     void load()
   }, [load])
+
+  /* The root is a committed value, not a keystroke: the panel used to run `git status` for every
+     character typed into this box. Enter, blur or the refresh button asks; editing alone does not. */
+  const commitRoot = useCallback(() => {
+    const next = rootDraft.trim()
+    if (next === root) {
+      void load()
+      return
+    }
+    setRoot(next)
+  }, [load, root, rootDraft])
 
   const openDiff = async (path: string, staged: boolean) => {
     setError('')
@@ -102,13 +115,14 @@ export default function GitPanel({ session }: PanelProps) {
         <input
           className={input + ' min-w-0 flex-1'}
           placeholder={t('panel.git.root')}
-          value={root}
-          onChange={(event) => setRoot(event.target.value)}
+          value={rootDraft}
+          onChange={(event) => setRootDraft(event.target.value)}
+          onBlur={commitRoot}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') void load()
+            if (event.key === 'Enter') commitRoot()
           }}
         />
-        <button type="button" className={small} aria-label={t('panel.git.refresh')} onClick={() => void load()}>
+        <button type="button" className={small} aria-label={t('panel.git.refresh')} onClick={commitRoot}>
           <RefreshCwIcon className="size-3" />
         </button>
       </div>

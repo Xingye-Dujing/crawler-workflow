@@ -1,7 +1,7 @@
 """Every catalogue key the /ai2 sources name exists in the browser files the preview loads.
 
-The island resolves `t('ai.x')` against `I18N_CATALOGUES`; `main.tsx` names the four browser files
-that fill it, so the test reads that list instead of keeping a second one. A composed key
+The island resolves `t('ai.x')` against `I18N_CATALOGUES`; `main.tsx` names the five domains that
+fill it, so the test reads that list instead of keeping a second one. A composed key
 (`ai.cap.${x}`) is a prefix, not an entry: it ends in a dot and is skipped, and its tail is checked
 by its owner.
 """
@@ -24,8 +24,12 @@ KEY = re.compile(r"'((?:ai|dialog|panel)\.[A-Za-z0-9_.]+)'")
 
 def _catalogues() -> list[Path]:
     main = (SRC / 'main.tsx').read_text(encoding='utf-8')
-    names = re.findall(r'/js/i18n/([A-Za-z0-9_]+)\.js', main)
-    assert names, 'main.tsx names the catalogue files it loads'
+    # The files are mounted under the page's own base (`/crawler/js/...` behind the proxy), so the
+    # names live in one array and the prefix is computed at runtime.
+    match = re.search(r'const files = \[([^\]]+)\]', main)
+    assert match, 'main.tsx names the catalogue domains it loads'
+    names = re.findall(r"'([A-Za-z0-9_]+)'", match.group(1))
+    assert len(names) == 5, f'the preview loads its five domains: {names}'
     return [I18N / f'{name}.js' for name in names]
 
 

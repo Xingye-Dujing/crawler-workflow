@@ -56,6 +56,7 @@ const props = {
     open: true,
     onClose() {},
     onNew() {},
+    onChat() {},
     onSessions() {},
     onSettings() {},
     onMonitors() {},

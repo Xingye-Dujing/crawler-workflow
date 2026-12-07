@@ -55,6 +55,7 @@ export function ReferencePicker({ onPick }: { onPick: (row: Reference) => void }
   const [index, setIndex] = useState(0)
   const timer = useRef<number | null>(null)
   const menu = useRef<HTMLDivElement | null>(null)
+  const activeRow = useRef<HTMLButtonElement | null>(null)
   //: One answer per query: a slow response for an older `@` must not overwrite the newer one.
   const seq = useRef(0)
 
@@ -135,6 +136,10 @@ export function ReferencePicker({ onPick }: { onPick: (row: Reference) => void }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, rows, index, text])
 
+  useEffect(() => {
+    if (open) activeRow.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, index, rows])
+
   if (!open || !match) return null
 
   return (
@@ -148,6 +153,7 @@ export function ReferencePicker({ onPick }: { onPick: (row: Reference) => void }
         rows.map((row, position) => (
           <button
             key={`${row.kind}:${row.id}`}
+            ref={position === index ? activeRow : undefined}
             type="button"
             role="option"
             aria-selected={position === index}

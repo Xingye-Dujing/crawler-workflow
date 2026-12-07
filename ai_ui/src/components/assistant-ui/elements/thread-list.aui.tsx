@@ -116,9 +116,9 @@ const dateGroupLabel = (
   startOfToday: number,
   startOfYesterday: number,
 ): string => {
-  if (!date || date.getTime() >= startOfToday) return "Today";
-  if (date.getTime() >= startOfYesterday) return "Yesterday";
-  return "Earlier";
+  if (!date || date.getTime() >= startOfToday) return t("ai.date.today");
+  if (date.getTime() >= startOfYesterday) return t("ai.date.yesterday");
+  return t("ai.date.earlier");
 };
 
 const startOfLocalDay = (date: Date) =>

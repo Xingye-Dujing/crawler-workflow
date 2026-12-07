@@ -12,6 +12,7 @@ import {
   DownloadIcon,
 } from "lucide-react";
 import type { FileMessagePartComponent } from "@assistant-ui/react";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { AudioPlayer, VideoPlayer } from "./media-player";
 
@@ -143,7 +144,7 @@ function getFileLabel(mimeType: string): string {
     mimeType.toLowerCase(),
   )?.[1];
   if (!subtype || subtype === "octet-stream") return "File";
-  if (subtype === "plain") return "Text file";
+  if (subtype === "plain") return t("ai.file.text");
   return `${subtype.toUpperCase()} file`;
 }
 
@@ -215,7 +216,7 @@ function FileName({
       className={cn("min-w-0 flex-1 truncate font-medium", className)}
       {...props}
     >
-      {children || "Unnamed file"}
+      {children || t("ai.file.unnamed")}
     </span>
   );
 }

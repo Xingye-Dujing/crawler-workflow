@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2Icon, XIcon } from 'lucide-react'
 
 import { del, json, post } from '../../api'
+import { confirmAction } from '../../host'
 import { has, t } from '../../i18n'
 import { usePanelStore } from '../../shell/store'
 import type { Session } from '../../useAiSession'
@@ -275,6 +276,7 @@ function SkillsTab({
   }
 
   const remove = async (id: string) => {
+    if (!(await confirmAction(t('ai.confirmDeleteSkill')))) return
     setBusy(true)
     setStatus('')
     try {
@@ -510,6 +512,7 @@ function MemoryTab({
   }
 
   const remove = async (id: string) => {
+    if (!(await confirmAction(t('ai.confirmDeleteMemory')))) return
     setBusy(true)
     try {
       await del(`/memories/${encodeURIComponent(id)}`)
@@ -614,6 +617,7 @@ function PluginsTab({
   }
 
   const remove = async (id: string) => {
+    if (!(await confirmAction(t('ai.confirmUninstallPlugin')))) return
     setBusy(true)
     try {
       await del(`/plugins/${encodeURIComponent(id)}`)
@@ -773,6 +777,7 @@ function PythonTab({
   }
 
   const remove = async (id: string) => {
+    if (!(await confirmAction(t('ai.confirmDeleteScript')))) return
     setBusy(true)
     try {
       await del(`/python/scripts/${encodeURIComponent(id)}`)

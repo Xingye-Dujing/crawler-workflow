@@ -12,8 +12,9 @@ import {
   XIcon,
 } from 'lucide-react'
 
+import { productUrl } from '../api'
 import { useShell } from '../DockFrame'
-import { t } from '../i18n'
+import { has, t } from '../i18n'
 import { useMonitors } from '../Monitors'
 import ChatPanel from '../panels/chat'
 import { PanelOutlet } from './PanelOutlet'
@@ -36,7 +37,7 @@ export function PanelShell({ session }: { session: PanelProps['session'] }) {
      moved. A page without EventSource simply keeps the map it loaded. */
   useEffect(() => {
     if (typeof EventSource === 'undefined') return undefined
-    const stream = new EventSource('/api/panels/events')
+    const stream = new EventSource(productUrl('/api/panels/events'))
     const onChange = () => void refresh()
     stream.addEventListener('message', onChange)
     return () => {
@@ -80,7 +81,17 @@ export function PanelShell({ session }: { session: PanelProps['session'] }) {
 
   const provider = session.bootstrap?.providers?.find((row) => row.id === session.config.provider)
   const model = provider?.models?.find((row) => row.id === session.config.model)
-  const modelLabel = model?.label || model?.id || session.config.model || '—'
+  const runtimeRow = (session.bootstrap?.runtimes || []).find((row) => row.id === session.config.runtime)
+  const runtimeLabel = session.config.runtime
+    ? runtimeRow?.label_key && has(runtimeRow.label_key)
+      ? t(runtimeRow.label_key)
+      : has(`ai.runtime.${session.config.runtime}`)
+        ? t(`ai.runtime.${session.config.runtime}`)
+        : session.config.runtime
+    : ''
+  const modelLabel = session.config.runtime
+    ? `${runtimeLabel}${session.config.model ? ` · ${session.config.model}` : ''}`
+    : model?.label || model?.id || session.config.model || '—'
   const otherPending = session.otherPending?.[0]
 
   return (
@@ -205,7 +216,7 @@ export function PanelShell({ session }: { session: PanelProps['session'] }) {
         <div className="border-destructive/40 bg-destructive/5 text-destructive aui-enter relative flex items-start gap-2 overflow-hidden border-b px-3 py-2 text-xs">
           <span aria-hidden className="aui-rule pointer-events-none absolute inset-y-0 start-0 w-0.5 bg-current opacity-60" />
           <span className="flex-1 whitespace-pre-wrap">{session.error}</span>
-          <button type="button" className="aui-press" onClick={() => session.clearError()} aria-label="dismiss">
+          <button type="button" className="aui-press" onClick={() => session.clearError()} aria-label={t('ai.close')}>
             <XIcon className="size-3.5" />
           </button>
         </div>

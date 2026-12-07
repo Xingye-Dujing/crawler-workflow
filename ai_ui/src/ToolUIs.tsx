@@ -11,6 +11,7 @@ import { ThinkingIndicator } from '@/components/assistant-ui/elements/thinking-i
 import { ArtifactPreview } from './ArtifactPreview'
 import { UiBlockView, type UiBlockNode } from '@/components/UiBlock'
 import { applyArtifact, lastApplySeq, undoArtifact } from './host'
+import { productUrl } from './api'
 import { approvalDecision, type Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
 import { useSession } from './session-context'
@@ -48,8 +49,13 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
       }
     }
     const values = Array.isArray(parsed) ? parsed : Object.values((parsed as Record<string, unknown>) || {})
-    const rows = values.flatMap((value) => (Array.isArray(value) ? value : [value])) as { selected?: string[] }[]
-    const chosen = rows.flatMap((row) => row?.selected || []).filter(Boolean)
+    const rows = values.flatMap((value) => (Array.isArray(value) ? value : [value])) as {
+      selected?: string[]
+      custom?: string
+    }[]
+    const chosen = rows
+      .flatMap((row) => [...(row?.selected || []), ...(row?.custom ? [String(row.custom)] : [])])
+      .filter(Boolean)
     // The answered card reads like the question it was: the prompt on top, the reader's choice
     // below. It used to print “已回答” twice, the upper line carrying no question at all.
     const prompts = questions.map((question) => ({
@@ -199,7 +205,7 @@ export const ApprovalToolUI: ToolCallMessagePartComponent = ({ args, approval, r
   return (
     <ApprovalCard
       state={state}
-      title={t('ai.toolRunningApproval')}
+      title={t(state === 'denied' ? 'ai.approvalDeniedTitle' : state === 'done' ? 'ai.approvalDoneTitle' : 'ai.toolRunningApproval')}
       subtitle={String((args as { summary?: string })?.summary || '')}
       description={prompt}
       details={facts}
@@ -298,12 +304,16 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
     }
   }
   const apply = async (run = false) => {
+    if (busy) return
     setStatus('')
     setBusy(true)
     try {
       const message = await applyArtifact(
         artifact,
-        { openPanel, implement: (text) => session.send(text) },
+        {
+          openPanel,
+          implement: (text) => session.send(text, [], undefined, { references: [], quote: '', fromComposer: false }),
+        },
         { run, preview },
       )
       setStatus(message)
@@ -317,6 +327,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
     }
   }
   const undo = () => {
+    if (busy) return
     try {
       setStatus(undoArtifact(appliedSeq))
       setAppliedSeq(0)
@@ -325,6 +336,7 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
     }
   }
   const applyMonitor = async (auto: boolean) => {
+    if (busy) return
     setStatus('')
     setBusy(true)
     try {
@@ -525,7 +537,9 @@ export const BrowserToolUI: ToolCallMessagePartComponent = ({ result, status }) 
   }
   const shot = (data.shot || {}) as { id?: string; url?: string }
   const page = ((data.page as Record<string, unknown>) || data) as { url?: string; title?: string }
-  const src = String(shot.url || (shot.id ? `/api/ai/ws/browser/shots/${shot.id}` : ''))
+  const src = String(
+    shot.url ? productUrl(String(shot.url)) : shot.id ? productUrl(`/api/ai/ws/browser/shots/${shot.id}`) : '',
+  )
   const verdict = String(data.verdict || '')
   const line = String(page.title || page.url || '')
   if (!src && !line) {

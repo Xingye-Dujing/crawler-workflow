@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BellIcon, Loader2Icon } from 'lucide-react'
 
 import { json, post } from './api'
+import { useShell } from './DockFrame'
 import { has, t } from './i18n'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import type { Session } from './useAiSession'
@@ -65,6 +66,7 @@ export async function armMonitor(session: Session, spec: MonitorSpec, autoAnalyz
 }
 
 export function useMonitors(session: Session) {
+  const { visible } = useShell()
   const [monitors, setMonitors] = useState<Monitor[]>([])
   const [events, setEvents] = useState<MonitorDelivery[]>([])
   const [catalog, setCatalog] = useState<MonitorCatalog | null>(null)
@@ -106,10 +108,11 @@ export function useMonitors(session: Session) {
   const ack = useCallback(async (id: string) => {
     try {
       await post(`/monitors/events/${encodeURIComponent(id)}/ack`)
+      setEvents((previous) => previous.filter((row) => row.id !== id))
     } catch {
-      // the row may already be acknowledged; the next poll is the truth
+      // Keep the row on a failed ack: hiding a delivery the server still holds made it reappear
+      // ten seconds later. The next poll is the truth.
     }
-    setEvents((previous) => previous.filter((row) => row.id !== id))
   }, [])
 
   const deliver = useCallback(
@@ -119,7 +122,11 @@ export function useMonitors(session: Session) {
       // Acknowledged only once the message has actually gone out. The old order acked on "queued",
       // and the queue lives in this page: closing it acknowledged a fact that was never asked
       // about. `send` runs the callback after the request went out, not when it queues.
-      const sent = await session.send(deliveryPrompt(event), [], () => void ack(event.id))
+      const sent = await session.send(deliveryPrompt(event), [], () => void ack(event.id), {
+        references: [],
+        quote: '',
+        fromComposer: false,
+      })
       return sent
     },
     [ack, session],
@@ -142,12 +149,14 @@ export function useMonitors(session: Session) {
   }, [session])
 
   useEffect(() => {
+    if (!visible) return
     void refreshMonitors()
     void refreshCatalog()
     void refreshEvents()
-  }, [refreshCatalog, refreshEvents, refreshMonitors])
+  }, [refreshCatalog, refreshEvents, refreshMonitors, visible])
 
   useEffect(() => {
+    if (!visible) return undefined
     let cancelled = false
     const tick = async () => {
       const rows = await refreshEvents()
@@ -169,7 +178,7 @@ export function useMonitors(session: Session) {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [refreshEvents])
+  }, [refreshEvents, visible])
 
   return { monitors, events, catalog, refreshMonitors, refreshEvents, ack, deliver, disarm, create }
 }

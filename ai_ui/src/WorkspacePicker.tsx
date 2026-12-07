@@ -1,6 +1,6 @@
 /* The AI's working folder: the server's own directory listing, the other disks, and the desktop's
  * native picker. The browser never guesses a path — every root and child is the server's answer. */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FolderIcon } from 'lucide-react'
 
 import { json, post } from './api'
@@ -14,9 +14,23 @@ export function WorkspacePicker({ session }: { session: Session }) {
   const [browse, setBrowse] = useState<Browse | null>(null)
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState('')
+  const overlayRef = useRef<HTMLDivElement>(null)
   const workspace = session.bootstrap?.workspace || {}
   const cloud = Boolean(workspace.cloud)
   const name = String(workspace.folder_name || '')
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      // Capture runs before the dock's bubble listener, so Escape closes this layer and does not
+      // also drop the dock out of full screen.
+      event.preventDefault()
+      setOpen(false)
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [open])
 
   if (cloud) return null
 
@@ -81,11 +95,15 @@ export function WorkspacePicker({ session }: { session: Session }) {
       </button>
       {open ? (
         <div
+          ref={overlayRef}
           data-slot="workspace-dialog"
           role="dialog"
           aria-modal="true"
           aria-label={t('ai.workspace.title')}
           className="fixed inset-0 z-50 flex items-center justify-center bg-(--scrim)"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setOpen(false)
+          }}
         >
           <div className="border-border bg-card flex max-h-[80vh] w-[min(92vw,520px)] flex-col gap-2 rounded-lg border p-3 shadow-(--shadow)">
             <div className="flex items-center gap-2">

@@ -38,7 +38,9 @@ export default function ArtifactsPanel({ session, shell }: PanelProps) {
     return () => {
       live = false
     }
-  }, [session.activeId])
+    // A turn's artifact rows land while it streams and settle at its end; refetch at both edges so
+    // a panel kept open during the answer does not keep showing the previous proposal list.
+  }, [session.activeId, session.running])
 
   const total = useMemo(() => groups.reduce((count, group) => count + group.files.length, 0), [groups])
 

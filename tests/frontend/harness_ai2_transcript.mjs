@@ -55,6 +55,28 @@ check(Array.isArray(liveTools[0].questions) && liveTools[0].questions.length ===
 /* The answer arrives under the model's tool-call id and lands on that same block. */
 applyEvent(live, { type: 'tool_result', id: 'call-2', ok: true, result: '[{"id":"ask_10","selected":["ds1"]}]' });
 check(liveTools[0].result !== undefined, 'the answer lands on the block that asked');
+check(liveTools[0].pending === false, 'the result clears the pending flag; another tab cannot re-answer it');
+
+/* An external agent names the call id in tool_progress, the harness names the tool. Both must find
+   the running card. */
+applyEvent(live, { type: 'tool_start', id: 'call-9', name: 'read_file', arguments: {} });
+applyEvent(live, { type: 'tool_progress', tool: 'call-9', stage: 'reading the file', done: 1, total: 2 });
+const progressBlock = live.blocks.find((block) => block.type === 'tool' && block.id === 'call-9');
+check(progressBlock?.progress?.stage === 'reading the file', 'a call-id progress event reaches its card');
+
+/* An ACP plan has no update_plan tool block; the panel still draws the plan card, live and after
+   a reload. */
+const acp = assistantItem('a-acp');
+applyEvent(acp, { type: 'plan', steps: ['read', 'answer'] });
+const livePlan = acp.blocks.find((block) => block.type === 'tool' && block.name === 'update_plan');
+check(livePlan?.result?.steps?.length === 2, 'an ACP plan becomes the plan card the panel renders');
+const storedPlan = fromStored([
+    { id: 'p1', role: 'assistant', turn_id: 't-plan', blocks: [{ type: 'plan', steps: ['read', 'answer'] }] },
+]);
+const storedPlanBlock = storedPlan
+    .flatMap((item) => (item.kind === 'assistant' ? item.blocks : []))
+    .find((block) => block.type === 'tool' && block.name === 'update_plan');
+check(storedPlanBlock?.result?.steps?.length === 2, 'a stored ACP plan survives a reload as a card');
 
 /* 2. A stored turn written by the fixed engine: the question block and its answer are separate
    assistant rows of the same turn. */

@@ -36,6 +36,7 @@ type ConversationUsage = {
 
 function providerName(session: Session, id: string): string {
   const row = session.bootstrap?.providers?.find((item) => item.id === id)
+  if (row?.label) return row.label
   const key = row?.label_key || `ai.provider.${id}`
   return has(key) ? t(key) : id
 }
@@ -59,6 +60,15 @@ export function SettingsPanel({
 }) {
   const providers = session.bootstrap?.providers || []
   const provider = session.config.provider
+  const runtime = session.config.runtime
+  const runtimeRow = (session.bootstrap?.runtimes || []).find((item) => item.id === runtime)
+  const runtimeLabel = runtime
+    ? runtimeRow?.label_key && has(runtimeRow.label_key)
+      ? t(runtimeRow.label_key)
+      : has(`ai.runtime.${runtime}`)
+        ? t(`ai.runtime.${runtime}`)
+        : runtime
+    : ''
   const row = providers.find((item) => item.id === provider)
   const models = row?.models || []
   const capabilities = row?.capabilities || []
@@ -71,11 +81,17 @@ export function SettingsPanel({
 
   const save = () => {
     for (const [id, value] of Object.entries(keys)) session.saveProviderKey(id, value)
+    // The switch is local state until Save: Cancel really cancels it, like every other field here.
+    session.updateConfig({ localOnly })
     void post('/settings', { key: 'ai_context_scope', value: scope }).catch(() => undefined)
     onClose()
   }
 
   const runTest = async () => {
+    if (runtime || !provider) {
+      setTest(t('ai.runtimeTestUnavailable'))
+      return
+    }
     const model = session.config.model || models[0]?.id || ''
     setTesting(true)
     setTest('')
@@ -111,6 +127,11 @@ export function SettingsPanel({
             <XIcon className="size-4" />
           </button>
         </div>
+        {runtime ? (
+          <p className="text-muted-foreground border-border rounded-sm border px-2 py-1.5 text-[11px]">
+            {t('ai.runtimeCurrent', { name: runtimeLabel })}
+          </p>
+        ) : null}
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1 text-xs">
             <span className="text-muted-foreground">{t('ai.provider')}</span>
@@ -127,6 +148,11 @@ export function SettingsPanel({
                 if (providers.find((item) => item.id === next)?.local_only) void session.loadModels(next)
               }}
             >
+              {runtime ? (
+                <option value="" disabled>
+                  {t('ai.runtimeCurrent', { name: runtimeLabel })}
+                </option>
+              ) : null}
               {providers.map((item) => (
                 <option key={item.id} value={item.id}>
                   {providerName(session, item.id)}
@@ -139,6 +165,7 @@ export function SettingsPanel({
             <select
               className="border-border bg-background rounded-sm border px-2 py-1.5 text-[13px]"
               value={session.config.model}
+              disabled={Boolean(runtime)}
               onChange={(event) => session.updateConfig({ model: event.target.value })}
             >
               {!models.some((item) => item.id === session.config.model) && session.config.model ? (
@@ -159,6 +186,7 @@ export function SettingsPanel({
             autoComplete="off"
             className="border-border bg-background rounded-sm border px-2 py-1.5 font-mono text-[12px]"
             value={keys[provider] || ''}
+            disabled={Boolean(runtime)}
             placeholder={t('ai.keyPlaceholder')}
             onChange={(event) => setKeys((previous) => ({ ...previous, [provider]: event.target.value }))}
           />
@@ -168,10 +196,7 @@ export function SettingsPanel({
             type="checkbox"
             className="mt-0.5"
             checked={localOnly}
-            onChange={(event) => {
-              setLocalOnly(event.target.checked)
-              session.updateConfig({ localOnly: event.target.checked })
-            }}
+            onChange={(event) => setLocalOnly(event.target.checked)}
           />
           <span>{t('ai.localOnly')}</span>
         </label>
@@ -209,14 +234,15 @@ export function SettingsPanel({
           <button
             type="button"
             className="border-border text-muted-foreground hover:text-foreground rounded-sm border px-2 py-1 text-xs disabled:opacity-40"
-            disabled={testing}
+            disabled={testing || Boolean(runtime) || !provider}
             onClick={() => void runTest()}
           >
             {testing ? <Loader2Icon className="size-3 animate-spin" /> : t('ai.test')}
           </button>
           <button
             type="button"
-            className="border-border text-muted-foreground hover:text-foreground rounded-sm border px-2 py-1 text-xs"
+            className="border-border text-muted-foreground hover:text-foreground rounded-sm border px-2 py-1 text-xs disabled:opacity-40"
+            disabled={Boolean(runtime) || !provider}
             onClick={() => void refreshModels()}
           >
             {t('ai.refreshModelsBtn')}

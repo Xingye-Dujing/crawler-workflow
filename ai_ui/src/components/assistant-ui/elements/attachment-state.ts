@@ -1,6 +1,7 @@
 "use client";
 
 import { useAui, useAuiState } from "@assistant-ui/react";
+import { t } from "@/i18n";
 import { useAttachmentSrc } from "@/hooks/use-attachment-src";
 
 export function useAttachmentState() {
@@ -14,11 +15,11 @@ export function useAttachmentState() {
     const type = s.attachment.type;
     switch (type) {
       case "image":
-        return "Image";
+        return t("ai.attachmentType.image");
       case "document":
-        return "Document";
+        return t("ai.attachmentType.document");
       case "file":
-        return "File";
+        return t("ai.attachmentType.file");
       default:
         return type;
     }
@@ -42,7 +43,7 @@ export function useAttachmentState() {
   const errorMessage = useAuiState((s) =>
     s.attachment.status.type === "incomplete" &&
     s.attachment.status.reason === "error"
-      ? (s.attachment.status.message ?? "Upload failed")
+      ? (s.attachment.status.message ?? t("ai.attachmentUploadFailed"))
       : undefined,
   );
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ComponentProps, type ReactNode } from "react";
+import { t } from "@/i18n";
 import { CheckIcon, Loader2Icon, TerminalIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { field, ghostButton, inkButton, mono, paper } from "./surfaces";
@@ -8,10 +9,10 @@ import { useReceiptFocus } from "./receipt-focus";
 
 export type ApprovalState = "request" | "running" | "done" | "denied";
 
-const receiptText: Record<Exclude<ApprovalState, "request">, string> = {
-  running: "Approved, running",
-  done: "Finished",
-  denied: "Denied",
+const RECEIPT_KEY: Record<Exclude<ApprovalState, "request">, string> = {
+  running: "ai.approvalRunning",
+  done: "ai.toolStatusDone",
+  denied: "ai.approvalDeny",
 };
 
 export function ApprovalCard({
@@ -198,17 +199,17 @@ export function ApprovalCard({
             {state === "running" ? (
               <>
                 <Loader2Icon className="text-muted-foreground size-3.5 animate-spin motion-reduce:animate-none" />
-                {statusLabel ?? receiptText.running}
+                {statusLabel ?? t(RECEIPT_KEY.running)}
               </>
             ) : state === "denied" ? (
               <>
                 <XIcon className="text-muted-foreground size-3.5" />
-                {statusLabel ?? receiptText.denied}
+                {statusLabel ?? t(RECEIPT_KEY.denied)}
               </>
             ) : (
               <>
                 <CheckIcon className="size-3.5 text-emerald-500" />
-                {statusLabel ?? receiptText.done}
+                {statusLabel ?? t(RECEIPT_KEY.done)}
               </>
             )}
           </div>

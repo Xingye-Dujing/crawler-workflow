@@ -68,6 +68,29 @@ def test_a_file_the_viewer_cannot_render_says_so():
     assert "meta.kind === 'file'" in viewer
 
 
+def test_irreversible_panel_deletes_use_the_one_dialog_shell():
+    """Archived chats, user skills, memories, plugins and Python scripts are destroyed on one
+    click; each now asks through the page's dialog before the request."""
+    archived = (SRC / 'ArchivedSessions.tsx').read_text(encoding='utf-8')
+    assert 'confirmAction' in archived and 'ai.confirmDeleteConversation' in archived
+    studio = (SRC / 'panels' / 'studio' / 'sections.tsx').read_text(encoding='utf-8')
+    for key in (
+        'ai.confirmDeleteSkill',
+        'ai.confirmDeleteMemory',
+        'ai.confirmUninstallPlugin',
+        'ai.confirmDeleteScript',
+    ):
+        assert key in studio, f'{key} is missing from the destructive panel actions'
+    catalogue = (ROOT / 'backend' / 'static' / 'js' / 'i18n' / 'ai.js').read_text(encoding='utf-8')
+    for key in (
+        'ai.confirmDeleteSkill',
+        'ai.confirmDeleteMemory',
+        'ai.confirmUninstallPlugin',
+        'ai.confirmDeleteScript',
+    ):
+        assert catalogue.count(f"'{key}'") == 2, f'{key} needs both languages'
+
+
 def test_a_corrupt_layout_is_named_on_screen():
     """A layout the server could not read resets the rail; the map carries the reason and the
     shell must show it instead of silently drawing the defaults."""

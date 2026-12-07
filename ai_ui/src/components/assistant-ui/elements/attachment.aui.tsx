@@ -49,7 +49,7 @@ const AttachmentPreview: FC<AttachmentPreviewProps> = ({ src, name }) => {
     <picture className="contents">
       <img
         src={src}
-        alt={`Preview of ${name}`}
+        alt={t("ai.attachmentPreviewOf", { name })}
         className={cn(
           "block h-auto max-h-[80vh] w-auto max-w-full rounded-sm object-contain transition-opacity duration-300 motion-reduce:transition-none",
           isLoaded
@@ -89,7 +89,7 @@ const AttachmentPreviewDialog: FC<AttachmentPreviewDialogProps> = ({
       />
       <DialogContent className="aui-attachment-preview-dialog-content [&>button]:bg-foreground/60 [&>button]:hover:bg-foreground/80 [&_svg]:text-background p-2 sm:max-w-3xl [&>button]:rounded-sm [&>button]:p-1 [&>button]:opacity-100 [&>button]:ring-0!">
         <DialogTitle className="aui-sr-only sr-only">
-          Preview {name}
+          {t("ai.attachmentPreviewOf", { name })}
         </DialogTitle>
         <div className="aui-attachment-preview bg-background relative mx-auto flex max-h-[80dvh] w-full items-center justify-center overflow-hidden rounded-sm">
           <AttachmentPreview src={src} name={name} />
@@ -161,11 +161,11 @@ const AttachmentUI: FC = () => {
                   )}
                   role={src ? "button" : "group"}
                   tabIndex={0}
-                  aria-label={`${src ? `Preview ${name}` : `${typeLabel} attachment ${name}`}${
+                  aria-label={`${src ? t("ai.attachmentPreviewOf", { name }) : t("ai.attachmentName", { type: typeLabel, name })}${
                     isError
-                      ? ", upload failed"
+                      ? `, ${t("ai.attachmentUploadFailed")}`
                       : isUploading
-                        ? ", uploading"
+                        ? `, ${t("ai.attachmentUploading")}`
                         : ""
                   }`}
                 />
@@ -215,7 +215,7 @@ const AttachmentRemove: FC<{ name: string }> = ({ name }) => {
     <AttachmentPrimitive.Remove
       render={
         <TooltipIconButton
-          tooltip={`Remove ${name}`}
+          tooltip={t("ai.attachmentRemove", { name })}
           className="aui-attachment-tile-remove absolute end-1 top-1 size-5 rounded-sm bg-foreground/60 text-background after:absolute after:-inset-1.5 hover:bg-foreground/80 active:scale-[0.96] motion-reduce:transition-none"
           side="top"
         />

@@ -7,6 +7,7 @@
 import { create } from 'zustand'
 
 import { productPatch } from '../api'
+import { loadPrefs, savePrefs } from '../prefs'
 import { loadBoot, type BootMap, type PanelEntry } from './boot'
 
 export type PanelParams = Record<string, unknown>
@@ -39,7 +40,8 @@ let picked = ''
 export const usePanelStore = create<ShellState>((set, get) => ({
   boot: null,
   active: 'chat',
-  side: null,
+  // The drawer opens on first use, then follows the reader's last choice (persisted in prefs).
+  side: loadPrefs().sessions ? 'sessions' : null,
   params: {},
   loading: true,
   error: '',
@@ -74,11 +76,21 @@ export const usePanelStore = create<ShellState>((set, get) => ({
       if (!target) return
     }
     picked = id
+    // Opening another panel hides the drawer for now; that is not the reader's "keep it closed"
+    // choice, so it is not written to prefs (Settings must not permanently close the sidebar).
     set({ active: id, params, side: id === 'chat' ? current.side : null })
     void productPatch('/api/panels/layout', { active: id }).catch(() => undefined)
   },
-  toggleSide: (id) => set((state) => ({ side: state.side === id ? null : id })),
-  closeSide: () => set({ side: null }),
+  toggleSide: (id) =>
+    set((state) => {
+      const side = state.side === id ? null : id
+      savePrefs({ sessions: side === 'sessions' })
+      return { side }
+    }),
+  closeSide: () => {
+    savePrefs({ sessions: false })
+    set({ side: null })
+  },
   setLayout: async (patch) => {
     try {
       const boot = await productPatch<BootMap>('/api/panels/layout', patch)

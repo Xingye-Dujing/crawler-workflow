@@ -34,7 +34,7 @@ def test_the_turn_is_driven_by_the_backend_not_the_reader():
 
 def test_a_second_send_while_running_is_a_queued_message():
     session = SESSION.read_text(encoding='utf-8')
-    assert "post<{ ok?: boolean }>('/steer'" in session, 'mid-turn guidance uses the existing route'
+    assert "post('/steer'" in session, 'mid-turn guidance uses the existing route'
     assert 'pending.length' in session and 'ai.answerPendingFirst' in session, 'a paused turn is answered first'
     assert 'queueHold' in session and 'row.conversation === activeId' in session, 'the queue is per conversation'
     thread = THREAD.read_text(encoding='utf-8')
@@ -97,6 +97,34 @@ def test_a_card_is_answered_with_the_conversation_key_not_the_pickers():
     assert 'api_key: stored.key' in retry and 'loadPrefs().localOnly' in retry
 
 
+def test_a_queued_turn_keeps_its_references_and_quote():
+    """A message typed during a turn is still the message the reader composed.
+
+    The queue used to store only text/files, so the @ references and the selected quote were lost
+    when the turn ended (and a later reference could be attached to the queued message instead).
+    """
+    session = SESSION.read_text(encoding='utf-8')
+    assert 'references: Reference[]' in session and 'quote: string' in session
+    assert 'const attached = carried ? carried.references : references' in session
+    assert 'const selection = carried ? carried.quote : quote' in session
+    assert 'references: attached.map' in session and 'context: selection ? { selection }' in session
+    assert 'fromComposer: false' in session
+    thread = THREAD.read_text(encoding='utf-8')
+    assert 'row.references.length' in thread and '!row.quote' in thread, (
+        'a queued turn with context is not offered as a text-only steer'
+    )
+
+
+def test_choosing_a_provider_leaves_the_external_runtime():
+    """Settings used to call updateConfig({provider}) without clearing runtime; the composer then
+    named the old agent while the panel displayed the new provider."""
+    session = SESSION.read_text(encoding='utf-8')
+    assert 'patch.provider !== undefined && patch.runtime === undefined' in session
+    assert "next.runtime = ''" in session
+    settings = (SRC / 'Settings.tsx').read_text(encoding='utf-8')
+    assert 'disabled={Boolean(runtime)}' in settings and 'ai.runtimeTestUnavailable' in settings
+
+
 def test_a_quote_and_a_stopped_queue_do_not_cross_conversations():
     session = (SRC / 'useAiSession.ts').read_text(encoding='utf-8')
     new_chat = session[session.index('const newChat = useCallback') : session.index('const patchAssistant')]
@@ -132,9 +160,10 @@ def test_the_composer_survives_a_streamed_token():
     assert 'const CHAT_COMPONENTS' in chat, 'the thread component identities must be stable'
     assert 'useMemo(() => () =>' not in chat, 'a component built per render remounts the composer on every token'
     monitors = (SRC / 'Monitors.tsx').read_text(encoding='utf-8')
-    assert 'session.send(deliveryPrompt(event), [], () => void ack(event.id))' in monitors, (
+    assert 'session.send(deliveryPrompt(event), [], () => void ack(event.id), {' in monitors, (
         'a delivery is acknowledged when its turn starts, not when it is queued'
     )
+    assert 'fromComposer: false' in monitors, 'a delivery never steals the composer context'
 
 
 def test_a_settled_turn_keeps_a_receipt_and_the_stop_is_named():
@@ -193,7 +222,7 @@ def test_a_selection_becomes_a_quote_on_the_next_turn():
     session = SESSION.read_text(encoding='utf-8')
     workspace = WORKSPACE.read_text(encoding='utf-8')
     assert 'data-slot="ai-selection-quote"' in thread and 'session.setQuote(spot.text)' in thread
-    assert 'selection: quote' in session
+    assert 'context: selection ? { selection }' in session
     assert "payload.get('selection')" in workspace, 'the selected text is bounded and prepended'
 
 

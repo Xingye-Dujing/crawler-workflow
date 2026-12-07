@@ -367,8 +367,10 @@ const QueuedTurns: FC = () => {
           </span>
           <span className="min-w-0 flex-1 truncate text-[11.5px]">
             {row.text || row.files.map((file) => file.name).join(", ")}
+            {row.references.length ? ` · @${row.references.length}` : ""}
+            {row.quote ? ` · ${t("ai.quote")}` : ""}
           </span>
-          {!row.files.length ? (
+          {!row.files.length && !row.references.length && !row.quote ? (
             <button
               type="button"
               className="text-muted-foreground hover:text-foreground shrink-0 border-0 bg-transparent text-[10.5px] underline-offset-2 hover:underline"
@@ -737,7 +739,7 @@ const SelectionQuote: FC = () => {
     const onUp = () => {
       const selection = window.getSelection();
       const text = selection?.toString().trim() || "";
-      if (!text || text.length > 2000) {
+      if (!selection || selection.rangeCount === 0 || !text || text.length > 2000) {
         setSpot(null);
         return;
       }
@@ -753,9 +755,12 @@ const SelectionQuote: FC = () => {
         setSpot(null);
         return;
       }
-      const rect = selection?.getRangeAt(0).getBoundingClientRect();
+      const rect = selection.getRangeAt(0).getBoundingClientRect();
       if (!rect) return;
-      setSpot({ text, x: rect.left + rect.width / 2, y: rect.top - 36 });
+      // A selection at the top/edge of the viewport must still leave the button clickable.
+      const x = Math.min(Math.max(rect.left + rect.width / 2, 16), window.innerWidth - 16);
+      const y = Math.max(rect.top - 36, 8);
+      setSpot({ text, x, y });
     };
     const onDown = (event: MouseEvent) => {
       if (!(event.target as HTMLElement)?.closest('[data-slot="ai-selection-quote"]')) {
@@ -1081,16 +1086,18 @@ const MessageError: FC = () => {
         <TriangleAlertIcon className="hidden size-4 shrink-0 group-data-[run-state=stale]/error:block" />
         <Loader2Icon className="hidden size-4 shrink-0 animate-spin group-data-[run-state=in-progress]/error:block motion-reduce:animate-none" />
         <ErrorPrimitive.Message className="aui-message-error-message line-clamp-2 min-w-0 flex-1" />
-        <ActionBarPrimitive.Resume asChild>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 gap-1.5 border-amber-500/40 bg-transparent hover:bg-amber-500/15 disabled:hidden dark:border-amber-400/30"
-          >
-            <PlayIcon className="size-3.5" />
-            {t("ai.ui.resume")}
-          </Button>
-        </ActionBarPrimitive.Resume>
+        <AuiIf condition={(s) => Boolean(s.thread.canResume)}>
+          <ActionBarPrimitive.Resume asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1.5 border-amber-500/40 bg-transparent hover:bg-amber-500/15 disabled:hidden dark:border-amber-400/30"
+            >
+              <PlayIcon className="size-3.5" />
+              {t("ai.ui.resume")}
+            </Button>
+          </ActionBarPrimitive.Resume>
+        </AuiIf>
         <ActionBarPrimitive.RefreshRun asChild>
           <Button
             variant="ghost"

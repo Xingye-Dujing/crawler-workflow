@@ -101,8 +101,8 @@ export function canvasDraft(): Record<string, unknown> | null {
   }
 }
 
-/** The one canvas step an apply may take back: which card, and the depth it started at. */
-let lastApply: { seq: number; depth: number } | null = null
+/** The one canvas step an apply may take back: which card, where it started, where it ended. */
+let lastApply: { seq: number; depth: number; depthEnd: number } | null = null
 let applySeq = 0
 
 function canvasDepth(): number | null {
@@ -140,9 +140,23 @@ async function applyWorkflow(
   }
   if (!loaded) throw new Error(t('toast.workflowFileInvalid'))
   applySeq += 1
-  lastApply = { seq: applySeq, depth: depth ?? -1 }
+  lastApply = { seq: applySeq, depth: depth ?? -1, depthEnd: -1 }
   target.LayoutStrategy?.reset?.()
-  if (run && typeof workflow.execute === 'function') await workflow.execute()
+  // Record where THIS apply ended. An undo may only walk back to this exact depth: a later edit
+  // means the reader changed the canvas, and silently peeling those edits off is data loss.
+  lastApply.depthEnd = canvasDepth() ?? -1
+  if (run && typeof workflow.execute === 'function') {
+    try {
+      await workflow.execute()
+    } catch (failure) {
+      // The canvas was replaced before the run started; keep the apply token so the card can still
+      // take it back, and say what happened instead of leaving an applied canvas with no undo.
+      return t('ai.workflowRunFailed', {
+        name: title,
+        detail: String((failure as Error).message || failure),
+      })
+    }
+  }
   return t('ai.workflowApplied', { name: title })
 }
 
@@ -164,18 +178,23 @@ async function remember(text: string): Promise<string> {
  *
  * `seq` is the token the card was handed when it applied: only the apply that is still the last one
  * may be taken back, so an older card cannot silently undo a newer one. The undo walks the history
- * back to the depth that apply started at, leaving whatever the reader edited afterwards in place
- * when the canvas supports it.
+ * back to the depth that apply started at, but ONLY while the canvas still sits at the depth the
+ * apply ended at. A later edit is never silently discarded; the reader is told to undo first.
  */
 export function undoArtifact(seq = 0): string {
   const canvas = page().canvas
   if (!canvas || typeof canvas.undo !== 'function') throw new Error(t('ai.undoUnavailable'))
   if (!lastApply || seq !== lastApply.seq) throw new Error(t('ai.undoUnavailable'))
   const depth = lastApply.depth
+  const depthEnd = lastApply.depthEnd
+  const current = canvasDepth()
+  if (depthEnd >= 0 && current !== null && current !== depthEnd) {
+    throw new Error(t('ai.undoAfterEdits'))
+  }
   lastApply = null
-  if (depth >= 0 && typeof canvas.historyDepth === 'function') {
+  if (depth >= 0 && current !== null) {
     let guard = 0
-    while (guard < 50 && canvas.historyDepth() > depth) {
+    while (guard < 50 && (canvasDepth() ?? depth) > depth) {
       canvas.undo()
       guard += 1
     }

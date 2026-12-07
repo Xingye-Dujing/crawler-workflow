@@ -6,6 +6,7 @@ import { ArchiveIcon, Loader2Icon, RotateCcwIcon, TrashIcon } from 'lucide-react
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { del, json } from './api'
+import { confirmAction } from './host'
 import type { Conversation } from './model'
 import { useSession } from './session-context'
 import { t } from '@/i18n'
@@ -54,6 +55,8 @@ export function ArchivedSessions() {
   }
 
   const remove = async (id: string) => {
+    // Deleting is irreversible and removes the transcript; the page's one dialog shell answers.
+    if (!(await confirmAction(t('ai.confirmDeleteConversation')))) return
     setBusy(id)
     setError('')
     try {

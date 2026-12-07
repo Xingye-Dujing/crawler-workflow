@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import {
   AssistantRuntimeProvider,
   AuiConfig,
@@ -13,8 +13,9 @@ import {
 
 import { t } from './i18n'
 import { del, json } from './api'
+import { useShell } from './DockFrame'
 import { confirmAction } from './host'
-import { toThreadMessage, type Conversation } from './model'
+import { toThreadMessage, type Conversation, type Item } from './model'
 import { useAiSession } from './useAiSession'
 import { attachmentAdapter } from './attachments'
 import { SessionContext } from './session-context'
@@ -56,6 +57,36 @@ function buildToolkit() {
   return defineToolkit(mergeToolUIs(rows) as Parameters<typeof defineToolkit>[0])
 }
 
+/** The whole island, not one panel: a throw in the chat used to blank the dock with no way back. */
+class IslandBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    // One attributed line; the reader gets a reload door instead of an empty surface.
+    console.error('AI island failed:', error, info.componentStack)
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="text-[13px] font-medium">{t('ai.ui.crashed')}</p>
+        <button
+          type="button"
+          className="border-border text-muted-foreground hover:text-foreground rounded-sm border px-2 py-1 text-[11px]"
+          onClick={() => location.reload()}
+        >
+          {t('ai.ui.reload')}
+        </button>
+      </div>
+    )
+  }
+}
+
 function textOf(message: AppendMessage): string {
   return (message.content ?? [])
     .map((part) => (part.type === 'text' ? part.text : ''))
@@ -64,14 +95,39 @@ function textOf(message: AppendMessage): string {
 
 export default function App() {
   const session = useAiSession()
+  const shell = useShell()
   const [paletteOpen, setPaletteOpen] = useState(false)
+  // The product's language switch writes data-lang on <body> and repaints its own DOM. React sees
+  // no state change, so the island kept its old words until an unrelated poll re-rendered it.
+  const [langTick, bumpLanguage] = useState(0)
   const openPanel = usePanelStore((state) => state.open)
   const toggleSide = usePanelStore((state) => state.toggleSide)
   /* A loaded panel contributes tool cards; the version counter is what re-renders the toolkit. */
   const contributions = useContributions()
   const config = useMemo(() => AuiConfig({ tools: Tools({ toolkit: buildToolkit() }) }), [contributions])
 
-  const messages = useMemo(() => session.items.map(toThreadMessage), [session.items])
+  /* A streamed token replaces only the assistant item it belongs to. Converting every message into
+     a new object on every token made a long transcript re-render as one unit; the cache keeps the
+     untouched messages identical. */
+  const messageCache = useRef(new Map<string, { item: Item; message: ThreadMessageLike }>())
+  const messages = useMemo(() => {
+    const cache = messageCache.current
+    const next: ThreadMessageLike[] = []
+    const seen = new Set<string>()
+    for (const item of session.items) {
+      seen.add(item.id)
+      const hit = cache.get(item.id)
+      if (hit && hit.item === item) {
+        next.push(hit.message)
+        continue
+      }
+      const message = toThreadMessage(item)
+      cache.set(item.id, { item, message })
+      next.push(message)
+    }
+    for (const id of [...cache.keys()]) if (!seen.has(id)) cache.delete(id)
+    return next
+  }, [session.items, langTick])
 
   const threadList = useMemo(
     () => ({
@@ -130,7 +186,11 @@ export default function App() {
           session.fail((failure as Error).message)
           return
         }
-        if (id === session.activeId) session.newChat()
+        if (id === session.activeId) {
+          // Archiving hides the turn; a live runner would keep spending with no transcript in view.
+          await session.stop()
+          session.newChat()
+        }
         await session.refreshConversations()
       },
     }),
@@ -216,11 +276,39 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
+        if (!shell.visible) {
+          // The panel is mounted but display:none; a palette toggled now would be invisible. Reveal
+          // the dock and open the palette together.
+          shell.show()
+          setPaletteOpen(true)
+          return
+        }
         setPaletteOpen((open) => !open)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
+  }, [shell.show, shell.visible])
+
+  useEffect(() => {
+    // Closing the dock must not leave an invisible palette armed for the next open.
+    if (!shell.visible) setPaletteOpen(false)
+  }, [shell.visible])
+
+  useEffect(() => {
+    const body = document.body
+    if (!body || typeof MutationObserver === 'undefined') return undefined
+    let current = body.dataset.lang || ''
+    const observer = new MutationObserver(() => {
+      const next = body.dataset.lang || ''
+      if (next === current) return
+      current = next
+      // Rebuild the message objects too: their tool cards call t() while rendering.
+      messageCache.current.clear()
+      bumpLanguage((value) => value + 1)
+    })
+    observer.observe(body, { attributes: true, attributeFilter: ['data-lang'] })
+    return () => observer.disconnect()
   }, [])
 
   return (
@@ -235,12 +323,15 @@ export default function App() {
             openPanel('chat')
             session.newChat()
           }}
+          onChat={() => openPanel('chat')}
           onSessions={() => toggleSide('sessions')}
           onSettings={() => openPanel('settings')}
           onMonitors={() => openPanel('monitors')}
           onStudio={() => openPanel('skills')}
         />
-        <PanelShell session={session} />
+        <IslandBoundary>
+          <PanelShell session={session} />
+        </IslandBoundary>
       </AssistantRuntimeProvider>
     </SessionContext.Provider>
   )

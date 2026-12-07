@@ -4,7 +4,7 @@
  * through the bounded `/text` route so a huge CSV cannot freeze the panel. */
 import { useEffect, useState } from 'react'
 
-import { productJson } from '../../api'
+import { productJson, productUrl } from '../../api'
 import { t } from '../../i18n'
 import { fileSize } from '../../shell/format'
 import type { PanelProps } from '../../shell/types'
@@ -134,7 +134,7 @@ export default function ViewerPanel({ params }: PanelProps) {
     return <p className="text-muted-foreground flex h-full items-center justify-center p-6 text-[12px]">{t('panel.viewer.loading')}</p>
   }
 
-  const url = `/api/documents/${encodeURIComponent(handle)}`
+  const url = productUrl(`/api/documents/${encodeURIComponent(handle)}`)
   let content
   if (meta.kind === 'pdf') {
     content = <iframe src={url} title={meta.name} className="border-border h-full w-full border-0" />

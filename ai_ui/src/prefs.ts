@@ -8,10 +8,8 @@ export type Prefs = {
   models: Record<string, string>
   keys: Record<string, string>
   thinking: boolean
-  thinkingLocal: boolean
   search: boolean
   skills: string[]
-  scope: string
   conversation: string
   localOnly: boolean
   /* The external agent a new turn runs on, and the permission scope the owner last chose. */
@@ -33,10 +31,8 @@ const DEFAULTS: Prefs = {
   models: {},
   keys: {},
   thinking: true,
-  thinkingLocal: false,
   search: true,
   skills: [],
-  scope: 'summary',
   conversation: '',
   localOnly: false,
   runtime: '',

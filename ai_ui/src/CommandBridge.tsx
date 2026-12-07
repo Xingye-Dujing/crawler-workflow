@@ -29,9 +29,19 @@ export function CommandBridge() {
           }
           if (command.run_id) session.addReference({ kind: 'run', id: command.run_id, label: command.run_id })
           if (command.prompt) aui.composer.setText(command.prompt)
-          window.setTimeout(() => {
-            document.querySelector<HTMLTextAreaElement>('.cixi-ai-root textarea')?.focus()
-          }, 30)
+          // The boot map / panel tree may still be mounting when the command arrives; focus the
+          // composer as soon as it exists instead of losing the focus to a fixed 30 ms guess.
+          let attempt = 0
+          const focusComposer = () => {
+            const input = document.querySelector<HTMLTextAreaElement>('.cixi-ai-root textarea')
+            if (input) {
+              input.focus()
+              return
+            }
+            attempt += 1
+            if (attempt < 40) window.setTimeout(focusComposer, 50)
+          }
+          window.setTimeout(focusComposer, 30)
           return
         }
         if (command.type === 'open-conversation') {
@@ -45,6 +55,8 @@ export function CommandBridge() {
           return
         }
         if (command.type === 'mount-group') {
+          // The group is pinned to the conversation; the reader must land on the chat that uses it.
+          open('chat')
           try {
             await session.mountGroup(command.id)
           } catch (failure) {

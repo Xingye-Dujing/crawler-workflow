@@ -163,8 +163,15 @@ globalThis.canvas = {
     },
     historyDepth: () => depth,
 };
+/* The page's loadFromJSON records its own history step while it runs, exactly like the real
+   canvas.saveState; the depth the apply ends at is therefore 5, not the pre-apply 4. */
+globalThis.workflow = {
+    loadFromJSON() {
+        depth += 1;
+        return true;
+    },
+};
 await applyArtifact({ kind: 'workflow', payload: { nodes: [] }, title: 'U' }, noCanvas);
-depth += 1; /* the load is one history step */
 const token = lastApplySeq();
 check(token > 0, 'a successful apply hands its card a token');
 let refused = false;
@@ -174,6 +181,19 @@ try {
     refused = true;
 }
 check(refused && undone === 0, 'a card that is not the last apply cannot undo it');
+
+/* A reader edit after the apply changes the depth. Undo must refuse by name instead of peeling
+   that edit off to reach the apply's start. */
+depth += 1;
+let afterEdit = '';
+try {
+    undoArtifact(token);
+} catch (error) {
+    afterEdit = error.message;
+}
+check(afterEdit === (catalogue['ai.undoAfterEdits'] || ''), 'a later edit refuses the apply undo: ' + afterEdit);
+check(undone === 0, 'the refused undo touched nothing');
+depth -= 1;
 check(undoArtifact(token) === (catalogue['ai.workflowUndone'] || ''), 'undo reports the catalogue sentence');
 check(undone === 1 && depth === 4, 'undo walks the canvas back to the depth the apply started at');
 check(lastApplySeq() === 0, 'the token is spent once it undoes');

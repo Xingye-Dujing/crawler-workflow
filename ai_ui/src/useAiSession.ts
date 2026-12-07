@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ApiError, json, post, streamGet, streamPost, type WireEvent } from './api'
+import { useShell } from './DockFrame'
 import { t } from './i18n'
 import { loadPrefs, modelFor, savePrefs, setKey } from './prefs'
 import {
@@ -64,6 +65,9 @@ export type QueuedMessage = {
   conversation: string
   text: string
   files: { id: string; name: string }[]
+  /** The @ references and quoted selection belong to THIS typed message, not to the next one. */
+  references: Reference[]
+  quote: string
   /** Runs once the turn actually starts — a monitor's delivery is acknowledged only then. */
   after?: () => void
 }
@@ -125,6 +129,7 @@ function clone(item: Extract<Item, { kind: 'assistant' }>): Extract<Item, { kind
 }
 
 export function useAiSession() {
+  const shell = useShell()
   const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null)
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeId, setActiveId] = useState('')
@@ -143,6 +148,8 @@ export function useAiSession() {
   const [queued, setQueued] = useState<QueuedMessage[]>([])
   const [queueHold, setQueueHold] = useState(false)
   const [quote, setQuote] = useState<string>('')
+  //: A saved provider key is browser-local; the composer's missing-key chip must hear about it.
+  const [keysVersion, setKeysVersion] = useState(0)
   const [config, setConfig] = useState<ComposerConfig>(() => {
     const prefs = loadPrefs()
     return {
@@ -232,7 +239,7 @@ export function useAiSession() {
 
   const refreshConversations = useCallback(async () => {
     try {
-      const payload = await json<{ conversations?: Conversation[] }>('/conversations?limit=50')
+      const payload = await json<{ conversations?: Conversation[] }>('/conversations?limit=500')
       setConversations(payload.conversations || [])
     } catch {
       // a list refresh is a convenience; the open conversation stays usable
@@ -254,10 +261,13 @@ export function useAiSession() {
   }, [])
 
   useEffect(() => {
+    // A closed dock keeps its React tree mounted on purpose (a draft and a reattached stream must
+    // survive), but a hidden panel must not keep asking the server every twenty seconds.
+    if (!shell.visible) return undefined
     void refreshPending()
     const timer = window.setInterval(() => void refreshPending(), 20_000)
     return () => window.clearInterval(timer)
-  }, [refreshPending])
+  }, [refreshPending, shell.visible])
 
   /** The conversation this turn belongs to, creating one only when the composer had none. */
   const ensureConversation = useCallback(async () => {
@@ -719,6 +729,9 @@ export function useAiSession() {
         }
         setBootstrap(payload)
         setConversations(payload.conversations || [])
+        // `/bootstrap` paints twenty rows for the first frame; the list and its local search want
+        // the same page size the sidebar refresh uses (500 is the server's cap).
+        void refreshConversations()
         if (!configTouched.current) setConfig((previous) => ({ ...previous, provider, model }))
         // A provider's own list (a local daemon, or a gateway that publishes one) arrives AFTER
         // the first paint: awaiting it here made the panel wait seconds before drawing.
@@ -733,12 +746,23 @@ export function useAiSession() {
       }
     })()
     return () => stopStream()
-  }, [openConversation, stopStream])
+  }, [openConversation, refreshConversations, stopStream])
 
   const send = useCallback(
-    async (text: string, files: { id: string; name: string }[] = [], after?: () => void) => {
+    async (
+      text: string,
+      files: { id: string; name: string }[] = [],
+      after?: () => void,
+      carried?: { references: Reference[]; quote: string; fromComposer?: boolean },
+    ) => {
       const trimmed = text.trim()
       if (!trimmed && !files.length) return false
+      // Only the composer lends its pending @ references / quote to the message. A programmatic
+      // turn (a monitor delivery, a palette summary, an artifact implementation) passes an empty
+      // context instead of silently stealing what the reader is composing.
+      const attached = carried ? carried.references : references
+      const selection = carried ? carried.quote : quote
+      const fromComposer = carried ? Boolean(carried.fromComposer) : true
       if (pending.length) {
         setError(t('ai.answerPendingFirst'))
         return false
@@ -751,9 +775,15 @@ export function useAiSession() {
             conversation: activeRef.current,
             text: trimmed,
             files,
+            references: attached.map((row) => ({ ...row })),
+            quote: selection,
             after,
           },
         ])
+        if (fromComposer) {
+          setReferences([])
+          setQuote('')
+        }
         setError('')
         return true
       }
@@ -803,12 +833,14 @@ export function useAiSession() {
         web_search: !runtime && config.search && (provider?.capabilities || []).includes('web_search'),
         agent_mode: config.mode,
         skills: runtime ? [] : config.skills,
-        context: quote ? { selection: quote } : {},
-        references: references.map((row) => ({ kind: row.kind, id: row.id })),
+        context: selection ? { selection } : {},
+        references: attached.map((row) => ({ kind: row.kind, id: row.id })),
         attachments: files.map((file) => file.id),
       }
-      setReferences([])
-      setQuote('')
+      if (fromComposer) {
+        setReferences([])
+        setQuote('')
+      }
       const outcome = await startStream('/chat', body, reply.id)
       if (outcome === 'ok') after?.()
       return true
@@ -938,14 +970,10 @@ export function useAiSession() {
       const trimmed = text.trim()
       if (!trimmed || !activeRef.current) return false
       try {
-        const payload = await post<{ ok?: boolean }>('/steer', {
+        await post('/steer', {
           conversation_id: activeRef.current,
           text: trimmed,
         })
-        if (!payload.ok) {
-          setError(t('ai.steerUnavailable'))
-          return false
-        }
         const running = itemsRef.current.find(
           (item): item is Extract<Item, { kind: 'assistant' }> =>
             item.kind === 'assistant' && item.status === 'running',
@@ -974,11 +1002,15 @@ export function useAiSession() {
         conversation: activeRef.current,
         text: trimmed,
         files,
+        references: references.map((row) => ({ ...row })),
+        quote,
       },
     ])
+    setReferences([])
+    setQuote('')
     setError('')
     return true
-  }, [])
+  }, [quote, references])
 
   const removeQueued = useCallback((id: string) => {
     setQueued((previous) => previous.filter((row) => row.id !== id))
@@ -1001,11 +1033,11 @@ export function useAiSession() {
     if (hold) setQueueHold(true)
     setStopping(true)
     try {
-      const answer = await post<{ ok?: boolean }>('/stop', { conversation_id: activeRef.current })
-      // `ok: false` means no live runner owns this conversation in this process (the turn may be
-      // driven by another window, or already finished). Nothing is stopping, so do not leave the
+      const answer = await post<{ stopped?: boolean }>('/stop', { conversation_id: activeRef.current })
+      // `stopped: false` means no live runner owns this conversation in this process (the turn may
+      // be driven by another window, or already finished). Nothing is stopping, so do not leave the
       // composer saying 正在停止: the open stream settles on its own.
-      if (answer.ok === false) setStopping(false)
+      if (answer.stopped === false) setStopping(false)
     } catch {
       setStopping(false)
     }
@@ -1020,7 +1052,11 @@ export function useAiSession() {
     const next = queued.find((row) => row.conversation === activeId)
     if (!next || dispatching.current) return
     dispatching.current = next.id
-    void send(next.text, next.files, next.after).then((sent) => {
+    void send(next.text, next.files, next.after, {
+      references: next.references,
+      quote: next.quote,
+      fromComposer: false,
+    }).then((sent) => {
       dispatching.current = ''
       if (sent) setQueued((previous) => previous.filter((row) => row.id !== next.id))
       else setQueueHold(true)
@@ -1053,6 +1089,10 @@ export function useAiSession() {
     configTouched.current = true
     setConfig((previous) => {
       const next = { ...previous, ...patch }
+      // Choosing a built-in provider is a switch away from an external agent. Every provider door
+      // (the composer, Settings, the page's setProvider command) goes through this one place; the
+      // runtime picker is the only caller that names `runtime` explicitly.
+      if (patch.provider !== undefined && patch.runtime === undefined) next.runtime = ''
       const prefs = loadPrefs()
       savePrefs({
         provider: next.provider,
@@ -1093,6 +1133,7 @@ export function useAiSession() {
 
   const saveProviderKey = useCallback((provider: string, key: string) => {
     setKey(provider, key)
+    setKeysVersion((value) => value + 1)
   }, [])
 
   /** The studio edits skills outside the composer; the picker's list is the same server answer. */
@@ -1123,6 +1164,7 @@ export function useAiSession() {
     loadEarlier,
     error,
     config,
+    keysVersion,
     references,
     quote,
     setQuote,

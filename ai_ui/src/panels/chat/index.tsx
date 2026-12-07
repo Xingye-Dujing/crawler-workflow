@@ -1,6 +1,6 @@
 /* The conversation: the island's home panel, rendered by the shell and kept mounted while another
  * panel is open so a streaming turn never loses its place. */
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BrainIcon,
   ChevronDownIcon,
@@ -68,10 +68,14 @@ function Welcome() {
 function ChatComposerBar() {
   const session = useSession()
   const openPanel = usePanelStore((state) => state.open)
-  const needsKey =
-    !session.config.runtime &&
-    Boolean(session.bootstrap?.providers?.find((row) => row.id === session.config.provider)?.requires_key) &&
-    !loadPrefs().keys[session.config.provider]
+  const needsKey = useMemo(
+    () =>
+      !session.config.runtime &&
+      Boolean(session.bootstrap?.providers?.find((row) => row.id === session.config.provider)?.requires_key) &&
+      !loadPrefs().keys[session.config.provider],
+    // `session.bootstrap` is stable across a turn; a token must not read/parse localStorage again.
+    [session.bootstrap, session.config.provider, session.config.runtime, session.keysVersion],
+  )
   return <ComposerControls session={session} needsKey={needsKey} onOpenSettings={() => openPanel('settings')} />
 }
 
@@ -120,6 +124,26 @@ function ComposerControls({
   const thinkingOn = session.config.thinking && thinkingSupported
   const searchOn = session.config.search && capabilities.includes('web_search')
   const [skillsOpen, setSkillsOpen] = useState(false)
+  const skillsRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!skillsOpen) return undefined
+    const onDown = (event: PointerEvent) => {
+      if (skillsRef.current?.contains(event.target as Node)) return
+      setSkillsOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setSkillsOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [skillsOpen])
 
   return (
     <div className="relative flex flex-col gap-1 px-1">
@@ -260,7 +284,7 @@ function ComposerControls({
           </button>
         </div>
 
-        <div className="relative">
+        <div className="relative" ref={skillsRef}>
           <button
             type="button"
             className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] disabled:cursor-not-allowed disabled:opacity-40"

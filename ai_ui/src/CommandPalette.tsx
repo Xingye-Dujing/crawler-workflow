@@ -16,6 +16,8 @@ type Props = {
   onClose: () => void
   /** A new chat is opened on the conversation panel, not left behind whatever panel is showing. */
   onNew: () => void
+  /** Any action that starts or opens a turn lands on the conversation panel. */
+  onChat: () => void
   onSessions: () => void
   onSettings: () => void
   onMonitors: () => void
@@ -24,12 +26,22 @@ type Props = {
 
 type Action = { id: string; label: string; hint?: string; run: () => void }
 
-export function CommandPalette({ open, onClose, onNew, onSessions, onSettings, onMonitors, onStudio }: Props) {
+export function CommandPalette({
+  open,
+  onClose,
+  onNew,
+  onChat,
+  onSessions,
+  onSettings,
+  onMonitors,
+  onStudio,
+}: Props) {
   const session = useSession()
   const contributions = useContributions()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  const activeRow = useRef<HTMLButtonElement>(null)
 
   const actions = useMemo<Action[]>(() => {
     const rows: Action[] = [
@@ -42,13 +54,19 @@ export function CommandPalette({ open, onClose, onNew, onSessions, onSettings, o
         id: 'compact',
         label: t('ai.compact'),
         hint: t('ai.compactHint'),
-        run: () => void session.send(t('ai.compactPrompt')),
+        run: () => {
+          onChat()
+          void session.send(t('ai.compactPrompt'), [], undefined, { references: [], quote: '', fromComposer: false })
+        },
       },
       {
         id: 'summarize',
         label: t('ai.summarize'),
         hint: t('ai.summarizeHint'),
-        run: () => void session.send(t('ai.summarizePrompt')),
+        run: () => {
+          onChat()
+          void session.send(t('ai.summarizePrompt'), [], undefined, { references: [], quote: '', fromComposer: false })
+        },
       },
     ]
     for (const row of session.conversations.slice(0, 20)) {
@@ -56,7 +74,10 @@ export function CommandPalette({ open, onClose, onNew, onSessions, onSettings, o
         id: `c:${row.id}`,
         label: row.title || t('ai.noConversation'),
         hint: t('ai.sessions'),
-        run: () => void session.openConversation(row.id),
+        run: () => {
+          onChat()
+          void session.openConversation(row.id)
+        },
       })
     }
     /* Client panels contribute commands; an id the shell already owns is skipped, so a
@@ -68,7 +89,7 @@ export function CommandPalette({ open, onClose, onNew, onSessions, onSettings, o
       rows.push({ id: row.id, label: row.title, hint: row.hint || '', run: row.run })
     }
     return rows
-  }, [contributions, onMonitors, onNew, onSessions, onSettings, onStudio, session])
+  }, [contributions, onChat, onMonitors, onNew, onSessions, onSettings, onStudio, session])
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -84,6 +105,25 @@ export function CommandPalette({ open, onClose, onNew, onSessions, onSettings, o
   }, [open])
 
   useEffect(() => setActive(0), [query])
+
+  useEffect(() => {
+    if (!open) return undefined
+    // Escape belongs to the palette even after the pointer moved the focus onto a row. The input's
+    // own handler still owns the first press; this one is for every other focus location.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  useEffect(() => {
+    // Keyboard selection must stay visible: a list taller than the box used to move the highlight
+    // below the fold with no scroll.
+    activeRow.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [active])
 
   if (!open) return null
   const choose = (action: Action | undefined) => {
@@ -105,6 +145,25 @@ export function CommandPalette({ open, onClose, onNew, onSessions, onSettings, o
         aria-modal="true"
         aria-label={t('ai.palette')}
         className="aui-enter-soft border-border bg-card flex w-[min(560px,92vw)] flex-col overflow-hidden rounded-xl border shadow-(--shadow)"
+        onKeyDown={(event) => {
+          if (event.key !== 'Tab') return
+          const focusable = Array.from(
+            event.currentTarget.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((element) => element.getClientRects().length > 0)
+          if (!focusable.length) return
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          const active = document.activeElement
+          if (event.shiftKey && (active === first || !event.currentTarget.contains(active))) {
+            event.preventDefault()
+            last.focus()
+          } else if (!event.shiftKey && active === last) {
+            event.preventDefault()
+            first.focus()
+          }
+        }}
       >
         <div className="border-border flex items-center gap-2 border-b px-3 py-2.5">
           <SearchIcon className="text-muted-foreground size-4 shrink-0" />
@@ -138,6 +197,7 @@ export function CommandPalette({ open, onClose, onNew, onSessions, onSettings, o
             filtered.map((action, index) => (
               <button
                 key={action.id}
+                ref={index === active ? activeRow : undefined}
                 type="button"
                 role="option"
                 aria-selected={index === active}

@@ -57,6 +57,22 @@ def test_a_closed_dock_keeps_the_session_alive_and_escape_belongs_to_the_top_lay
     assert '[data-slot="ai-command-palette"]' in dock and '[data-slot="dialog-content"]' in dock
 
 
+def test_a_closed_dock_does_not_arm_an_invisible_palette_or_keep_polling():
+    """The closed dock stays mounted; its React tree used to toggle a palette inside display:none
+    and keep its polls alive. The shell now says whether it is visible, and Ctrl+K reveals it."""
+    dock = (SRC / 'DockFrame.tsx').read_text(encoding='utf-8')
+    assert 'visible: open' in dock and 'visible: boolean' in dock
+    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
+    assert 'if (!shell.visible)' in app and 'shell.show()' in app
+    assert 'setPaletteOpen(false)' in app
+    session = (SRC / 'useAiSession.ts').read_text(encoding='utf-8')
+    assert 'if (!shell.visible) return undefined' in session
+    recipes = (SRC / 'Recipes.tsx').read_text(encoding='utf-8')
+    assert 'if (!visible) return undefined' in recipes
+    monitors = (SRC / 'Monitors.tsx').read_text(encoding='utf-8')
+    assert 'if (!visible) return' in monitors
+
+
 def test_archived_conversations_have_a_management_surface():
     """Archiving takes a chat out of the sidebar; without a panel of its own it could never be
     seen, restored or deleted again."""

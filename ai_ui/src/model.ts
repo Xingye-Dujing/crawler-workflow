@@ -189,16 +189,21 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
     if (!block || block.type !== 'tool') return
     block.status = event.ok === false ? 'failed' : 'done'
     block.result = event.ok === false ? event.error : event.result
+    // The result is the answer. A card answered in another tab used to keep `pending` and stay
+    // interactive here, because only the local answer() cleared it.
+    block.pending = false
     block.endedAt = Date.now()
     return
   }
   if (type === 'tool_progress') {
     const tool = String(event.tool || '')
+    // The harness names the tool; the ACP runtime names the call id. Both identify the same
+    // running card, and a name-only match dropped every external agent's progress line.
     const block = [...item.blocks]
       .reverse()
       .find(
         (row): row is Extract<Block, { type: 'tool' }> =>
-          row.type === 'tool' && row.name === tool && row.status === 'running',
+          row.type === 'tool' && (row.id === tool || row.name === tool) && row.status === 'running',
       )
     if (!block) return
     block.progress = {
@@ -256,7 +261,21 @@ export function applyEvent(item: Extract<Item, { kind: 'assistant' }>, event: Re
       block.result = { steps }
       block.status = 'done'
       block.endedAt = Date.now()
+      return
     }
+    // An external agent (ACP) proposes a plan without calling our update_plan tool. The plan card
+    // is a tool card, so synthesize the block the registered PlanToolUI already knows; a separate
+    // `plan` block would be ignored by toThreadMessage (and vanish on reload).
+    item.blocks.push({
+      type: 'tool',
+      id: `plan-${item.blocks.length}`,
+      name: 'update_plan',
+      input: { steps },
+      status: 'done',
+      startedAt: Date.now(),
+      endedAt: Date.now(),
+      result: { steps },
+    })
     return
   }
   if (type === 'artifact') {
@@ -417,7 +436,30 @@ export function fromStored(messages: StoredMessage[]): Item[] {
           ...(block.pending_id ? { pendingId: String(block.pending_id) } : {}),
         })
       } else if (type === 'plan') {
-        turn.blocks.push({ type: 'plan', steps: (block.steps as PlanStep[]) || [] })
+        const steps = (block.steps as PlanStep[]) || []
+        // A harness plan also has a tool_use row; fold the steps into that card instead of drawing a
+        // second one. An ACP plan has no tool_use, so synthesize the card the panel can render.
+        const plan = [...turn.blocks]
+          .reverse()
+          .find(
+            (entry): entry is Extract<Block, { type: 'tool' }> =>
+              entry.type === 'tool' && entry.name === 'update_plan',
+          )
+        if (plan) {
+          plan.result = { steps }
+          plan.status = 'done'
+        } else {
+          turn.blocks.push({
+            type: 'tool',
+            id: `plan-${message.id}-${turn.blocks.length}`,
+            name: 'update_plan',
+            input: { steps },
+            status: 'done',
+            startedAt: 0,
+            endedAt: 0,
+            result: { steps },
+          })
+        }
       } else if (type === 'note') {
         turn.blocks.push({ type: 'note', text: String(block.text || '') })
       }

@@ -23,6 +23,10 @@ export type Shell = {
   mode: 'page' | 'dock'
   pinned: boolean
   full: boolean
+  /** Whether the island is on screen. A closed dock keeps the session alive but must not poll. */
+  visible: boolean
+  /** Reveal the dock (the page's entry points and a palette shortcut use it). */
+  show: () => void
   togglePin: () => void
   toggleFull: () => void
   close: () => void
@@ -32,6 +36,8 @@ export const ShellContext = createContext<Shell>({
   mode: 'page',
   pinned: false,
   full: false,
+  visible: true,
+  show: () => {},
   togglePin: () => {},
   toggleFull: () => {},
   close: () => {},
@@ -98,14 +104,14 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
       if (
         target instanceof Element &&
         target.closest(
-          '[data-slot="dialog-content"], [data-radix-popper-content-wrapper], [data-base-ui-portal], [data-slot="ai-command-palette"]',
+          '[data-slot="dialog-content"], [data-radix-popper-content-wrapper], [data-base-ui-portal], [data-slot="ai-command-palette"], #dialog-overlay.open, #dialog-box',
         )
       ) {
         return
       }
       if (
         openLayer(
-          '[data-slot="dialog-content"], [data-radix-popper-content-wrapper], [data-base-ui-portal], [data-slot="ai-command-palette"]',
+          '[data-slot="dialog-content"], [data-radix-popper-content-wrapper], [data-base-ui-portal], [data-slot="ai-command-palette"], #dialog-overlay.open, #dialog-box',
         )
       ) {
         return
@@ -205,7 +211,7 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
     savePrefs({ width: next })
   }
 
-  const shell: Shell = { mode: 'dock', pinned, full, togglePin, toggleFull, close }
+  const shell: Shell = { mode: 'dock', pinned, full, visible: open, show, togglePin, toggleFull, close }
 
   return (
     <ShellContext.Provider value={shell}>
