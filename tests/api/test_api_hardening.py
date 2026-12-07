@@ -183,6 +183,7 @@ BODYLESS_POSTS = {
     '/api/components/jobs/<job_id>/cancel': 'signals the background install job to stop; the job id is in the URL',
     '/api/data/upload': 'multipart form field, not a JSON body',
     '/api/ai/ws/artifacts/<artifact_id>/apply': 'applies one stored artifact by id; its payload is in the row',
+    '/api/ai/ws/artifacts/<artifact_id>/applied': "files the card's apply by id; the page already performed it",
     '/api/ai/ws/skills/<skill_id>/fork': 'forks one stored skill by id; the fork name is derived, not posted',
     '/api/ai/ws/monitors/events/<delivery_id>/ack': 'acknowledges one delivery; the id is in the URL',
     '/api/update/download': 'starts the updater its own state machine owns; the request carries no fields',

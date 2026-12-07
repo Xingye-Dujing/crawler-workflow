@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { requestPalette } from './commands'
 import { t } from './i18n'
 import { loadPrefs, savePrefs } from './prefs'
 
@@ -63,6 +64,20 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
   openRef.current = open
   const dockRef = useRef<HTMLElement | null>(null)
 
+  /* The dock is a fixed right-hand surface; on the product page the top menu and status bar span
+     the full window, so their right end sat underneath it. Publish the width and let their own
+     stylesheets keep their content inside the uncovered part. Full screen is modal: no inset. */
+  useEffect(() => {
+    if (standalone) return undefined
+    const body = document.body
+    body.classList.toggle('ai-dock-open', open && !full)
+    body.style.setProperty('--ai-dock-width', `${width}px`)
+    return () => {
+      body.classList.remove('ai-dock-open')
+      body.style.removeProperty('--ai-dock-width')
+    }
+  }, [full, open, standalone, width])
+
   const show = useCallback(() => {
     setMounted(true)
     setOpen(true)
@@ -71,7 +86,9 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
 
   const close = useCallback(() => {
     setOpen(false)
-    if (!standalone) savePrefs({ open: false })
+    // A full-screen dock that is closed must not reopen covering the whole page.
+    setFull(false)
+    if (!standalone) savePrefs({ open: false, full: false })
   }, [standalone])
 
   const togglePin = useCallback(() => {
@@ -87,6 +104,19 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
       return !value
     })
   }, [])
+
+  useEffect(() => {
+    // Before the first open the island (and its palette) is not mounted. DockFrame is, so it hears
+    // Ctrl+K, reveals the dock and hands the palette intent to the panel that is about to mount.
+    const onPalette = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || openRef.current) return
+      event.preventDefault()
+      show()
+      requestPalette()
+    }
+    window.addEventListener('keydown', onPalette)
+    return () => window.removeEventListener('keydown', onPalette)
+  }, [show])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -146,6 +176,9 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
       if (dockRef.current?.contains(target)) return
       if (target.closest('#btn-ai-workspace, #dialog-overlay, #dialog-box')) return
       if (target.closest('[data-slot="ai-dock-launcher"]')) return
+      // A drag begins with a pointerdown on the source row. Closing here removed the drop target
+      // before dragover, so a dataset could never be dropped on the assistant.
+      if (target.closest('[draggable="true"]')) return
       // A library menu/tooltip portals to <body>, so it is outside the dock element even though it
       // belongs to the panel. Closing the dock on its first pointerdown unmounted the menu before
       // the click could land: 更多 opened, then “Rename” did nothing.
@@ -190,6 +223,7 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
       savePrefs({ width: widthRef.current })
       document.removeEventListener('pointermove', move)
       document.removeEventListener('pointerup', up)
+      document.removeEventListener('pointercancel', up)
     }
     const grip = event.currentTarget
     if (grip.setPointerCapture) {
@@ -201,6 +235,7 @@ export function DockFrame({ children, standalone = false }: { children: ReactNod
     }
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerup', up)
+    document.addEventListener('pointercancel', up)
   }
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {

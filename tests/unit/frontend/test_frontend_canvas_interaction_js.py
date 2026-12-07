@@ -1446,3 +1446,18 @@ class TestNodeDomId:
         has, so every item would act on nothing."""
         assert ix['node_dom_id']['contextKey'] == 'dialog-overlay'
         assert ix['node_dom_id']['menuNamesNode'] is True
+
+
+class TestTheAiDockOwnsItsKeys:
+    """A key pressed while the reader is in the assistant (or a text selection there) is not a
+    canvas shortcut: Delete must not remove the selected node behind the panel."""
+
+    def test_the_keydown_guard_asks_the_companion(self):
+        canvas = (JS_DIR / 'canvas.js').read_text(encoding='utf-8')
+        assert '_aiOwnsFocus' in canvas and '_isTypingTarget' in canvas
+        assert 'data-slot="dialog-content"' in canvas and 'ai-command-palette' in canvas
+
+    def test_the_companion_recognises_the_dock_and_its_selection(self):
+        companion = (JS_DIR / 'workflow-active.js').read_text(encoding='utf-8')
+        assert '.cixi-ai-root' in companion and 'data-slot="ai-dock"' in companion
+        assert 'getSelection' in companion, 'a text selection in the answer must also claim the key'

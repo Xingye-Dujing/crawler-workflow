@@ -50,7 +50,12 @@ def _panel_events(events, *, stream: bool, with_text: bool = False):
 def _error(exc: HarnessError):
     payload = exc.to_dict()
     payload['ok'] = False
-    return jsonify(payload), 400
+    # A producer may raise with the catalogue key as its message; the browser prints `error`
+    # verbatim, so a key it does not hold must become its sentence here, not in the panel.
+    if exc.key and str(payload.get('error') or '') == exc.key:
+        payload['error'] = t(exc.key)
+    # A refusal's own status (409 for a busy/paused turn, 404 for a missing row) is part of the API.
+    return jsonify(payload), int(exc.status or 0) or 400
 
 
 def _not_found(kind: str, reason: str):
@@ -98,6 +103,9 @@ def _int_arg(value, default: int, low: int, high: int) -> int:
 def create_blueprint(manager):
     blueprint = Blueprint('ai_workspace', __name__, url_prefix='/api/ai/ws')
     register_errors(blueprint, _error)
+    # The legacy AIError carries its own localized sentence. Without this handler a provider/model
+    # request it refuses fell through to Flask's generic 500 ("内部错误").
+    blueprint.register_error_handler(HostError, lambda exc: _host_refusal(exc, getattr(exc, 'status', None) or 400))
 
     def account() -> str:
         current = account_context.current()
@@ -481,6 +489,14 @@ def create_blueprint(manager):
         except HarnessError as exc:
             return _error(exc)
 
+    @blueprint.post('/artifacts/<artifact_id>/applied')
+    def artifact_applied(artifact_id):
+        """The card applied it on the page; file the durable `applied` state."""
+        try:
+            return jsonify(manager.workspace(account()).mark_artifact_applied(account(), artifact_id))
+        except HarnessError as exc:
+            return _error(exc)
+
     @blueprint.get('/settings')
     def settings():
         workspace = manager.workspace(account())
@@ -670,6 +686,8 @@ def create_blueprint(manager):
                 return jsonify({'ok': True, 'monitor': host_monitors.public_monitor(row)})
             except HarnessError as exc:
                 return _error(exc)
+            except HostError as exc:
+                return _host_refusal(exc)
         return jsonify(
             {'ok': True, 'monitors': [host_monitors.public_monitor(row) for row in workspace.monitors_list(account())]}
         )

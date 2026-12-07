@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { GitBranchIcon, RefreshCwIcon } from 'lucide-react'
 
+import { OmmSelect } from '../../components/OmmSelect'
 import { t } from '../../i18n'
 import { callPanel } from '../../shell/actions'
 import type { PanelProps } from '../../shell/types'
@@ -136,20 +137,20 @@ export default function GitPanel({ session }: PanelProps) {
               {branch.upstream} · ↑{branch.ahead} ↓{branch.behind}
             </span>
           ) : null}
-          <select
+          <OmmSelect
             className={input + ' ms-auto max-w-40'}
             value={branch?.name || ''}
-            onChange={(event) => {
-              if (!event.target.value || event.target.value === branch?.name) return
-              void preview('checkout', { branch: event.target.value })
+            options={[
+              ...(!(repo.branches || []).includes(branch?.name || '') && branch?.name
+                ? [{ value: branch.name, label: branch.name }]
+                : []),
+              ...(repo.branches || []).map((name) => ({ value: name, label: name })),
+            ]}
+            onChange={(name) => {
+              if (!name || name === branch?.name) return
+              void preview('checkout', { branch: name })
             }}
-          >
-            {(repo.branches || []).map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+          />
           <input
             className={input + ' w-28'}
             placeholder={t('panel.git.newBranch')}

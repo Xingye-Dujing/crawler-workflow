@@ -63,5 +63,19 @@ export function installAiPanel(): AiPanelHandle {
     isBusy: aiBusy,
   }
   ;(globalThis as { CixiAiPanel?: AiPanelHandle }).CixiAiPanel = handle
+  /* Calls the page made before this module evaluated (`ai-bridge.js` holds them). The dock mounts
+     on the first commit, so replay after that frame rather than into an empty root. */
+  const queued = (globalThis as { __cixiAiPending?: { name: string; args: unknown[] }[] }).__cixiAiPending
+  ;(globalThis as { __cixiAiPending?: unknown[] }).__cixiAiPending = []
+  if (queued?.length) {
+    const replay = () => {
+      for (const call of queued) {
+        const method = (handle as unknown as Record<string, unknown>)[call.name]
+        if (typeof method === 'function') (method as (...args: unknown[]) => void).apply(handle, call.args)
+      }
+    }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(replay)
+    else setTimeout(replay, 0)
+  }
   return handle
 }

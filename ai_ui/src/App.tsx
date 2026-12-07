@@ -13,6 +13,7 @@ import {
 
 import { t } from './i18n'
 import { del, json } from './api'
+import { takePaletteRequest } from './commands'
 import { useShell } from './DockFrame'
 import { confirmAction } from './host'
 import { toThreadMessage, type Conversation, type Item } from './model'
@@ -294,6 +295,13 @@ export default function App() {
     // Closing the dock must not leave an invisible palette armed for the next open.
     if (!shell.visible) setPaletteOpen(false)
   }, [shell.visible])
+
+  useEffect(() => {
+    // Consume a Ctrl+K that arrived before this panel was mounted (DockFrame held it).
+    if (!takePaletteRequest()) return
+    if (!shell.visible) shell.show()
+    setPaletteOpen(true)
+  }, [shell.show, shell.visible])
 
   useEffect(() => {
     const body = document.body

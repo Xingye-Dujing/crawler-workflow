@@ -107,7 +107,12 @@ class WorkspaceReads:
         try:
             return self._store_for_reads().add_memory(account or self._account, text)
         except ValueError as exc:
-            raise HarnessError(str(exc), kind='refused', key=str(exc)) from exc
+            from i18n import t
+
+            key = str(exc)
+            # The store's caps refuse by key; the API's `error` is a sentence, never `memory.full`.
+            message = t(key) if key.startswith('memory.') else key
+            raise HarnessError(message, kind='refused', key=key) from exc
 
     def delete_memory(self, account: str, memory_id: str) -> bool:
         return self._store_for_reads().delete_memory(account or self._account, memory_id)
@@ -187,6 +192,9 @@ class WorkspaceReads:
         off = panel_access.withdrawal(owner)
         return {
             'ok': True,
+            # The browser keeps one preference entry per browser, not per account; the panel uses
+            # this to drop a conversation id that belongs to the account it just left.
+            'account': owner,
             'providers': registry.public_catalog(),
             'default_provider': provider_id,
             'models': [model.to_dict() for model in provider.spec.models],
@@ -238,9 +246,27 @@ class WorkspaceReads:
         artifact = store.get_artifact(str(artifact_id or ''))
         if not artifact or artifact.get('account') != (account or self._account):
             raise HarnessError('artifact.unknown', kind='not_found', key='artifact.unknown', detail=str(artifact_id))
-        result = self._host.apply_artifact(artifact['kind'], artifact['payload'])
+        try:
+            result = self._host.apply_artifact(artifact['kind'], artifact['payload'])
+        except NotImplementedError as exc:
+            # This product applies a proposal through its card (the page owns the canvas/chart
+            # writer); the generic server door names that instead of failing as an internal error.
+            from i18n import t
+
+            raise HarnessError(
+                t('ai.artifactClientApply'), kind='refused', key='ai.artifactClientApply', detail=str(exc)[:200]
+            ) from exc
         store.mark_artifact(str(artifact_id or ''), 'applied')
         return {'ok': True, 'artifact_id': str(artifact_id or ''), 'result': result}
+
+    def mark_artifact_applied(self, account: str, artifact_id: str) -> dict:
+        """Record that the card's own apply succeeded (the page performed it)."""
+        store = self._store_for_reads()
+        artifact = store.get_artifact(str(artifact_id or ''))
+        if not artifact or artifact.get('account') != (account or self._account):
+            raise HarnessError('artifact.unknown', kind='not_found', key='artifact.unknown', detail=str(artifact_id))
+        store.mark_artifact(str(artifact_id or ''), 'applied')
+        return {'ok': True, 'artifact_id': str(artifact_id or '')}
 
     def command(self, name: str, *, account: str = 'default', conversation_id: str = '') -> dict:
         """The two slash commands this product uses; anything else is refused by name."""

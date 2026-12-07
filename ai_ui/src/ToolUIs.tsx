@@ -11,7 +11,7 @@ import { ThinkingIndicator } from '@/components/assistant-ui/elements/thinking-i
 import { ArtifactPreview } from './ArtifactPreview'
 import { UiBlockView, type UiBlockNode } from '@/components/UiBlock'
 import { applyArtifact, lastApplySeq, undoArtifact } from './host'
-import { productUrl } from './api'
+import { post, productUrl } from './api'
 import { approvalDecision, type Artifact } from './model'
 import { armMonitor, type MonitorSpec } from './Monitors'
 import { useSession } from './session-context'
@@ -179,14 +179,25 @@ export const QuestionToolUI: ToolCallMessagePartComponent = ({ args, result, app
 }
 
 export const ApprovalToolUI: ToolCallMessagePartComponent = ({ args, approval, result, respondToApproval }) => {
+  const session = useSession()
   const [busy, setBusy] = useState(false)
   const prompt = String(approval?.prompt || (args as { summary?: string })?.summary || '')
   const detail = (args as { detail?: Record<string, unknown> })?.detail || {}
-  const facts = Object.entries(detail).map(([label, value]) => ({
-    label,
-    value: typeof value === 'string' ? value : JSON.stringify(value),
-  }))
+  // A batched interrupt registers one pending call carrying every action; the card's own plan says
+  // "allow once" for all of them, so list the rest instead of hiding what else is being approved.
+  const extras = (session.pending.find((row) => row.callId === approval?.id)?.questions || []).slice(1)
+  const facts = [
+    ...Object.entries(detail).map(([label, value]) => ({
+      label,
+      value: typeof value === 'string' ? value : JSON.stringify(value),
+    })),
+    ...extras.map((question) => ({
+      label: String(question.header || t('ai.approvalBatch')),
+      value: String(question.question || ''),
+    })),
+  ]
   const decision = approvalDecision(result)
+  const batch = extras.length > 0
   const state =
     approval?.approved === false || decision === false
       ? 'denied'
@@ -209,8 +220,8 @@ export const ApprovalToolUI: ToolCallMessagePartComponent = ({ args, approval, r
       subtitle={String((args as { summary?: string })?.summary || '')}
       description={prompt}
       details={facts}
-      allowOnceLabel={t('ai.approvalAllow')}
-      denyLabel={t('ai.approvalDeny')}
+      allowOnceLabel={t(batch ? 'ai.approvalAllowAll' : 'ai.approvalAllow')}
+      denyLabel={t(batch ? 'ai.approvalDenyAll' : 'ai.approvalDeny')}
       onAllowOnce={() => void respond(true)}
       onDeny={() => void respond(false)}
     />
@@ -320,6 +331,11 @@ export const ArtifactToolUI: ToolCallMessagePartComponent = ({ args, result }) =
       // The token names THIS apply; only while it is still the canvas's last one does undo appear,
       // so a second card's apply cannot be taken back by the first card's button.
       if (message && (kind === 'workflow' || kind === 'workflow_draft')) setAppliedSeq(lastApplySeq())
+      // The page owns the writer, so it also owns telling the server the proposal was used; without
+      // this the artifacts panel showed every applied card as merely proposed.
+      if (message && artifact.id) {
+        void post(`/artifacts/${encodeURIComponent(String(artifact.id))}/applied`).catch(() => undefined)
+      }
     } catch (failure) {
       setStatus((failure as Error).message)
     } finally {

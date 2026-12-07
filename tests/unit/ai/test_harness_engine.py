@@ -159,7 +159,96 @@ def test_a_tool_message_is_not_also_emitted_as_assistant_text():
     runner.turn_id = ''
     runner.thread_id = 't1'
 
-    assert list(runner._stream({})) == [{'type': 'done'}]
+    assert list(runner._stream({})) == [{'type': 'done', 'stop_reason': 'stop'}]
+
+
+def test_a_stop_that_lands_before_the_first_chunk_is_not_lost():
+    from ai_host.harness.runner import HarnessRunner
+
+    runner = object.__new__(HarnessRunner)
+    runner.graph = object()
+    runner._stopped = True
+    assert list(runner._stream({})) == [{'type': 'paused', 'reason': 'stopped'}]
+
+
+def test_a_truncated_answer_reports_max_tokens():
+    from ai_host.harness.runner import HarnessRunner
+
+    class Token:
+        id = 'm1'
+        content = 'half'
+        additional_kwargs = {}
+        tool_call_chunks = []
+        usage_metadata = None
+        response_metadata = {'finish_reason': 'length'}
+
+    class Graph:
+        def stream(self, _payload, config=None, stream_mode=None):
+            yield 'messages', (Token(), {})
+
+    runner = object.__new__(HarnessRunner)
+    runner.graph = Graph()
+    runner._usage_calls = {}
+    runner._finish_reason = ''
+    runner._stopped = False
+    runner.thread_id = 't1'
+    runner.turn_id = ''
+    events = list(runner._stream({}))
+    assert events[-1] == {'type': 'done', 'stop_reason': 'max_tokens'}
+
+
+def test_token_usage_sums_across_model_calls():
+    from ai_host.harness.runner import HarnessRunner
+
+    class Token:
+        content = ''
+        additional_kwargs = {}
+        tool_call_chunks = []
+        response_metadata = {}
+
+        def __init__(self, identifier, prompt, completion):
+            self.id = identifier
+            self.usage_metadata = {
+                'input_tokens': prompt,
+                'output_tokens': completion,
+                'total_tokens': prompt + completion,
+            }
+
+    class Graph:
+        def stream(self, _payload, config=None, stream_mode=None):
+            yield 'messages', (Token('a', 10, 5), {})
+            yield 'messages', (Token('b', 3, 2), {})
+
+    runner = object.__new__(HarnessRunner)
+    runner.graph = Graph()
+    runner._usage_calls = {}
+    runner._finish_reason = ''
+    runner._stopped = False
+    runner.thread_id = 't1'
+    runner.turn_id = ''
+    runner.context_window = 0
+    events = list(runner._stream({}))
+    usage = next(event for event in events if event['type'] == 'usage')['usage']
+    assert usage['prompt_tokens'] == 13
+    assert usage['completion_tokens'] == 7
+
+
+def test_a_batch_approval_folds_every_action():
+    from ai_host.harness.runner import HarnessRunner
+
+    pending = {'kind': 'approval', 'count': 2, 'group': ['a', 'b']}
+    assert HarnessRunner._decisions(pending, 'approve') == [
+        {'type': 'approve'},
+        {'type': 'approve'},
+    ]
+    rows = [
+        {'id': 'a', 'selected': ['批准']},
+        {'id': 'b', 'selected': ['拒绝']},
+    ]
+    assert HarnessRunner._decisions(pending, rows) == [
+        {'type': 'approve'},
+        {'type': 'reject'},
+    ]
 
 
 def test_a_tool_call_being_written_is_named_before_it_starts():

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Loader2Icon, XIcon } from 'lucide-react'
 
 import { json, post } from './api'
+import { OmmSelect } from './components/OmmSelect'
 import { has, t } from './i18n'
 import { loadPrefs, modelFor } from './prefs'
 import type { Session } from './useAiSession'
@@ -59,7 +60,6 @@ export function SettingsPanel({
   inline?: boolean
 }) {
   const providers = session.bootstrap?.providers || []
-  const provider = session.config.provider
   const runtime = session.config.runtime
   const runtimeRow = (session.bootstrap?.runtimes || []).find((item) => item.id === runtime)
   const runtimeLabel = runtime
@@ -69,6 +69,12 @@ export function SettingsPanel({
         ? t(`ai.runtime.${runtime}`)
         : runtime
     : ''
+  // Everything here is a draft until Save: Cancel must undo a provider/model switch too, and a
+  // failed settings write must not close the dialog as if it succeeded.
+  const [provider, setProvider] = useState(session.config.provider)
+  const [model, setModel] = useState(session.config.model)
+  const [providerPicked, setProviderPicked] = useState(false)
+  const [modelPicked, setModelPicked] = useState(false)
   const row = providers.find((item) => item.id === provider)
   const models = row?.models || []
   const capabilities = row?.capabilities || []
@@ -77,14 +83,25 @@ export function SettingsPanel({
   const [test, setTest] = useState('')
   const [testing, setTesting] = useState(false)
   const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [localOnly, setLocalOnly] = useState(session.config.localOnly)
 
-  const save = () => {
-    for (const [id, value] of Object.entries(keys)) session.saveProviderKey(id, value)
-    // The switch is local state until Save: Cancel really cancels it, like every other field here.
-    session.updateConfig({ localOnly })
-    void post('/settings', { key: 'ai_context_scope', value: scope }).catch(() => undefined)
-    onClose()
+  const save = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      // The server-side setting goes first: a refused write leaves the rest of the form untouched.
+      await session.saveSetting('ai_context_scope', scope)
+      for (const [id, value] of Object.entries(keys)) session.saveProviderKey(id, value)
+      if (providerPicked || modelPicked) session.updateConfig({ provider, model })
+      session.updateConfig({ localOnly })
+      onClose()
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setSaving(false)
+    }
   }
 
   const runTest = async () => {
@@ -92,12 +109,12 @@ export function SettingsPanel({
       setTest(t('ai.runtimeTestUnavailable'))
       return
     }
-    const model = session.config.model || models[0]?.id || ''
+    const chosen = model || models[0]?.id || ''
     setTesting(true)
     setTest('')
     try {
       const result = await post<{ text?: string; ok?: boolean }>(`/providers/${encodeURIComponent(provider)}/test`, {
-        model,
+        model: chosen,
         api_key: keys[provider] || '',
       })
       setTest(String(result.text || 'ok'))
@@ -135,48 +152,38 @@ export function SettingsPanel({
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1 text-xs">
             <span className="text-muted-foreground">{t('ai.provider')}</span>
-            <select
+            <OmmSelect
               className="border-border bg-background rounded-sm border px-2 py-1.5 text-[13px]"
               value={provider}
-              onChange={(event) => {
-                const next = event.target.value
-                const prefs = loadPrefs()
-                session.updateConfig({
-                  provider: next,
-                  model: modelFor(providers.find((item) => item.id === next)?.models, prefs.models[next] || ''),
-                })
+              options={[
+                ...(runtime
+                  ? [{ value: '', label: t('ai.runtimeCurrent', { name: runtimeLabel }), disabled: true }]
+                  : []),
+                ...providers.map((item) => ({ value: item.id, label: providerName(session, item.id) })),
+              ]}
+              onChange={(next) => {
+                setProvider(next)
+                setProviderPicked(true)
+                setModel(modelFor(providers.find((item) => item.id === next)?.models, loadPrefs().models[next] || ''))
                 if (providers.find((item) => item.id === next)?.local_only) void session.loadModels(next)
               }}
-            >
-              {runtime ? (
-                <option value="" disabled>
-                  {t('ai.runtimeCurrent', { name: runtimeLabel })}
-                </option>
-              ) : null}
-              {providers.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {providerName(session, item.id)}
-                </option>
-              ))}
-            </select>
+            />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             <span className="text-muted-foreground">{t('ai.model')}</span>
-            <select
+            <OmmSelect
               className="border-border bg-background rounded-sm border px-2 py-1.5 text-[13px]"
-              value={session.config.model}
+              value={model}
               disabled={Boolean(runtime)}
-              onChange={(event) => session.updateConfig({ model: event.target.value })}
-            >
-              {!models.some((item) => item.id === session.config.model) && session.config.model ? (
-                <option value={session.config.model}>{session.config.model}</option>
-              ) : null}
-              {models.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label || item.id}
-                </option>
-              ))}
-            </select>
+              options={[
+                ...(!models.some((item) => item.id === model) && model ? [{ value: model, label: model }] : []),
+                ...models.map((item) => ({ value: item.id, label: item.label || item.id })),
+              ]}
+              onChange={(next) => {
+                setModel(next)
+                setModelPicked(true)
+              }}
+            />
           </label>
         </div>
         <label className="flex flex-col gap-1 text-xs">
@@ -220,15 +227,16 @@ export function SettingsPanel({
         ) : null}
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted-foreground">{t('ai.contextScope')}</span>
-          <select
+          <OmmSelect
             className="border-border bg-background rounded-sm border px-2 py-1.5 text-[13px]"
             value={scope}
-            onChange={(event) => setScope(event.target.value)}
-          >
-            <option value="off">{t('ai.contextOff')}</option>
-            <option value="summary">{t('ai.contextSummary')}</option>
-            <option value="full">{t('ai.contextFull')}</option>
-          </select>
+            options={[
+              { value: 'off', label: t('ai.contextOff') },
+              { value: 'summary', label: t('ai.contextSummary') },
+              { value: 'full', label: t('ai.contextFull') },
+            ]}
+            onChange={setScope}
+          />
         </label>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -250,6 +258,7 @@ export function SettingsPanel({
           <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{test || status}</span>
         </div>
         <SpendBlock session={session} />
+        {error ? <p className="text-destructive text-[11px]">{error}</p> : null}
         <div className="flex justify-end gap-2">
           <button
             type="button"
@@ -260,8 +269,9 @@ export function SettingsPanel({
           </button>
           <button
             type="button"
-            className="border-foreground text-foreground hover:bg-foreground/[0.06] rounded-sm border px-3 py-1 text-xs"
-            onClick={save}
+            className="border-foreground text-foreground hover:bg-foreground/[0.06] rounded-sm border px-3 py-1 text-xs disabled:opacity-40"
+            disabled={saving}
+            onClick={() => void save()}
           >
             {t('ai.save')}
           </button>

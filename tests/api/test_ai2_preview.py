@@ -7,7 +7,13 @@ from pathlib import Path
 
 
 def test_ai2_serves_the_built_panel_and_its_assets(client):
-    response = client.get('/ai2')
+    # The bundle's own URLs are relative; `/ai2` without the slash would resolve them at `/assets`.
+    redirect = client.get('/ai2')
+    assert redirect.status_code == 308
+    assert redirect.headers['Location'].endswith('/ai2/')
+    query = client.get('/ai2?chrome=dock')
+    assert query.headers['Location'].endswith('/ai2/?chrome=dock'), 'the preview mode must survive'
+    response = client.get('/ai2/')
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     # A relative base keeps /ai2/assets reachable both at /ai2 and at /crawler/ai2.

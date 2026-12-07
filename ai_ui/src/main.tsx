@@ -31,20 +31,38 @@ function loadCatalogues(): Promise<unknown> {
 /** The product page patches `fetch` for its own `/api` calls and the subpath. The standalone
  *  preview has no app.js, so under `/crawler/ai2` it needs the same prefix for its JSON fetches;
  *  only the preview mounts `#root`, which keeps the two wrappers from stacking. */
-function patchPreviewFetch(): void {
+function patchPreviewFetch(csrf: string): void {
   const base = pageBase()
-  if (!base || !document.getElementById('root') || typeof fetch !== 'function') return
+  // The preview needs the CSRF token even at the root deployment, where `base` is empty.
+  if (!document.getElementById('root') || typeof fetch !== 'function') return
   const native = globalThis.fetch.bind(globalThis)
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/api/')) {
-      return native(base + input, init)
-    }
-    return native(input, init)
+    if (typeof input !== 'string' || !input.startsWith('/api/')) return native(input, init)
+    const method = String(init?.method || 'GET').toUpperCase()
+    const headers = new Headers(init?.headers)
+    const lang = document.body.dataset.lang || (document.documentElement.lang.startsWith('zh') ? 'zh' : 'en')
+    headers.set('X-Lang', lang)
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrf) headers.set('X-CSRF-Token', csrf)
+    return native(base + input, { ...init, headers })
   }) as typeof fetch
 }
 
-void loadCatalogues().then(() => {
-  patchPreviewFetch()
+/** The standalone preview has no app.js: take its CSRF token from the same `/api/config` it reads. */
+async function previewCsrf(): Promise<string> {
+  if (!document.getElementById('root')) return ''
+  try {
+    const native = globalThis.fetch.bind(globalThis)
+    const answer = (await native(pageBase() + '/api/config').then((response) => response.json())) as {
+      auth?: { csrf_token?: string }
+    }
+    return String(answer.auth?.csrf_token || '')
+  } catch {
+    return ''
+  }
+}
+
+void loadCatalogues().then(async () => {
+  patchPreviewFetch(await previewCsrf())
   installAiPanel()
   const preview = document.getElementById('root')
   const product = document.getElementById('ai-root')

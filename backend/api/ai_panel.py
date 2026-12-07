@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 
-from flask import Blueprint, Response, abort, current_app, send_from_directory
+from flask import Blueprint, Response, abort, current_app, redirect, request, send_from_directory
 
 bp = Blueprint('ai_panel', __name__)
 
@@ -38,6 +38,14 @@ def _asset(kind: str):
 
 
 @bp.get('/ai2')
+def preview_root():
+    """The built page uses relative asset URLs; without the trailing slash they resolve at `/assets`."""
+    target = (request.script_root or '') + '/ai2/'
+    if request.query_string:
+        target += '?' + request.query_string.decode()
+    return redirect(target, code=308)
+
+
 @bp.get('/ai2/')
 def preview():
     return send_from_directory(os.path.join(current_app.static_folder, ASSET_DIR), 'index.html')

@@ -43,13 +43,22 @@ class SkillsView:
         return rows
 
     def save(self, payload: dict, account: str = '') -> dict:
+        from ai_host.store._compat import SKILL_ID_RE
+        from i18n import t
+
         owner = account or self.account
         manifest = dict(payload or {})
         identifier = str(manifest.get('id') or '').strip()
         if not identifier:
-            raise HarnessError('skill.idRequired', kind='bad_request', key='skill.idRequired')
+            raise HarnessError(t('skill.idRequired'), kind='bad_request', key='skill.idRequired')
+        if not SKILL_ID_RE.match(identifier):
+            raise HarnessError(t('skill.idInvalid'), kind='bad_request', key='skill.idInvalid', detail=identifier)
         if identifier in self._declared(owner):
-            raise HarnessError('skill.builtinConflict', kind='refused', key='skill.builtinConflict', detail=identifier)
+            raise HarnessError(
+                t('skill.builtinConflict'), kind='refused', key='skill.builtinConflict', detail=identifier
+            )
+        if str(manifest.get('prompt') or '').strip().startswith(('import ', 'from ')):
+            raise HarnessError(t('skill.codeRefused'), kind='bad_request', key='skill.codeRefused')
         return self.store.save_skill(owner, manifest)
 
     def fork(self, skill_id: str, account: str = '') -> dict:

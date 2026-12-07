@@ -136,7 +136,11 @@ class HarnessRunner:
         self._cancel = cancel_event
         self._pending: dict[str, dict] = {}
         self._stopped = False
+        # Usage is per MODEL CALL: LangChain repeats cumulative totals across the chunks of one
+        # answer and starts a new total for the next call. Keep the max per message id, then sum.
+        self._usage_calls: dict[str, dict[str, int]] = {}
         self._usage = {'prompt': 0, 'completion': 0, 'cached': 0, 'reasoning': 0}
+        self._finish_reason = ''
         #: The model's tool-call id of the control tool it just called. The interrupt names its own
         #: pending call, so this is what lets ONE card carry both ids: the block keeps this id (the
         #: id its tool_result arrives under) and remembers the pending one for the answer.
@@ -185,11 +189,28 @@ class HarnessRunner:
         if pending is None:
             raise KeyError(f'no pending call {call_id!r} on this thread')
         if pending['kind'] == 'approval':
-            if pending['count'] != 1:
-                raise ValueError('this interrupt carries several actions; answer them together')
+            # A batch interrupt carries one decision per action, in the checkpoint's order. The
+            # panel answers them together (a list keyed by question id) or with one verdict for the
+            # whole batch; both fold to the same positional list. Refusing a batch left the card
+            # unanswerable and the turn stuck in `awaiting_user`.
+            if pending.get('group'):
+                return self.resume({'decisions': self._decisions(pending, value)})
             approved = str(value).strip().lower() in {'approve', 'approved', 'yes', 'true', '1', '批准', '允许'}
             return self.resume({'decisions': [{'type': 'approve' if approved else 'reject'}]})
         return self.resume(value)
+
+    @staticmethod
+    def _decisions(pending: dict, value) -> list[dict]:
+        """One approve/reject per action of a batch, in the order the interrupt registered them."""
+        from ai_host.harness.control import approval_verdict
+
+        group = [str(item) for item in pending.get('group') or []]
+        if isinstance(value, list):
+            chosen = {str(row.get('id') or ''): approval_verdict(row) for row in value if isinstance(row, dict)}
+            picks = [chosen.get(call_id, False) for call_id in group]
+        else:
+            picks = [approval_verdict(value)] * len(group)
+        return [{'type': 'approve' if pick else 'reject'} for pick in picks]
 
     def pending(self) -> list[dict]:
         return [{'call_id': key, **value} for key, value in self._pending.items()]
@@ -210,8 +231,14 @@ class HarnessRunner:
                 reset_guidance(guidance_token)
 
     def _stream(self, payload):
-        self._stopped = False
+        # Do not clear `_stopped` here: a Stop that lands between publishing the runner and this
+        # generator's first chunk is a real user choice, and resetting it made the turn run on.
+        if self._stopped:
+            yield {'type': 'paused', 'reason': 'stopped'}
+            return
         self._usage = {'prompt': 0, 'completion': 0, 'cached': 0, 'reasoning': 0}
+        self._usage_calls = {}
+        self._finish_reason = ''
         paused = False
         seen_calls: set[str] = set()
         drafts: dict[int, dict] = {}
@@ -237,6 +264,9 @@ class HarnessRunner:
                 if isinstance(token, ToolMessage):
                     continue
                 self._collect_usage(token)
+                finish = str((getattr(token, 'response_metadata', None) or {}).get('finish_reason') or '')
+                if finish:
+                    self._finish_reason = finish
                 # The chain of thought rides the chunk's extra kwargs, not its content: `ChatOpenAI`
                 # drops a gateway's `reasoning_content` unless the transport rescues it, and
                 # `ChatOllama` puts its `thinking` field there by design.
@@ -264,7 +294,12 @@ class HarnessRunner:
         if usage:
             yield usage
         if not paused:
-            yield {'type': 'done'}
+            # `length` is the provider's word for a response cut by max_tokens; the panel must be
+            # able to say "truncated" instead of presenting the cut text as a complete answer.
+            reason = {'length': 'max_tokens', 'max_tokens': 'max_tokens', 'tool_calls': 'tool_use'}.get(
+                self._finish_reason, self._finish_reason or 'stop'
+            )
+            yield {'type': 'done', 'stop_reason': reason}
 
     def _tool_drafts(self, token, drafts: dict[int, dict]):
         """Name the tool call the model is still writing, before its full arguments arrive.
@@ -304,7 +339,7 @@ class HarnessRunner:
             drafts.pop(index, None)
 
     def _collect_usage(self, token) -> None:
-        """Read the provider's token counts off a chunk; the last cumulative answer wins."""
+        """Read the provider's token counts off a chunk, one slot per model call."""
         meta = getattr(token, 'usage_metadata', None) or {}
         response = getattr(token, 'response_metadata', None) or {}
         usage = response.get('token_usage') or response.get('usage') or response.get('usage_metadata') or {}
@@ -317,6 +352,12 @@ class HarnessRunner:
             or 0
         )
         reasoning = int((meta.get('output_token_details') or {}).get('reasoning') or usage.get('reasoning_tokens') or 0)
+        # A chunk with no id shares the fallback slot; providers that stream anonymous chunks keep
+        # the old "largest cumulative total" behaviour instead of inventing a sum.
+        slot = self._usage_calls.setdefault(
+            str(getattr(token, 'id', '') or '') or 'call',
+            {'prompt': 0, 'completion': 0, 'cached': 0, 'reasoning': 0},
+        )
         for key, value in (
             ('prompt', prompt),
             ('completion', completion),
@@ -324,11 +365,16 @@ class HarnessRunner:
             ('reasoning', reasoning),
         ):
             if value:
-                self._usage[key] = max(self._usage[key], value)
+                slot[key] = max(slot[key], value)
 
     def _usage_event(self) -> dict | None:
-        prompt = self._usage['prompt']
-        completion = self._usage['completion']
+        totals = {
+            key: sum(slot[key] for slot in self._usage_calls.values())
+            for key in ('prompt', 'completion', 'cached', 'reasoning')
+        }
+        self._usage = totals
+        prompt = totals['prompt']
+        completion = totals['completion']
         if not prompt and not completion:
             return None
         return {
@@ -419,10 +465,11 @@ class HarnessRunner:
             value = {'question': str(value)}
         actions = value.get('action_requests') if isinstance(value.get('action_requests'), list) else []
         if actions:
+            group = []
             questions = []
             for index, action in enumerate(actions):
                 call_id = str(action.get('id') or f'{self.thread_id}-{index}')
-                self._pending[call_id] = {'kind': 'approval', 'count': len(actions)}
+                group.append(call_id)
                 questions.append(
                     {
                         'id': call_id,
@@ -436,6 +483,8 @@ class HarnessRunner:
                         'detail': json.dumps(action.get('args') or {}, ensure_ascii=False),
                     }
                 )
+            for call_id in group:
+                self._pending[call_id] = {'kind': 'approval', 'count': len(actions), 'group': group}
             return [
                 {
                     'type': 'question',

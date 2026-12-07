@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { PlusIcon, SearchIcon, TrashIcon } from 'lucide-react'
 
 import { productJson } from '../../api'
+import { OmmSelect } from '../../components/OmmSelect'
 import { t } from '../../i18n'
 import { callPanel } from '../../shell/actions'
 import type { PanelProps } from '../../shell/types'
@@ -308,21 +309,21 @@ export default function KnowledgePanel({ session }: PanelProps) {
               </div>
             ) : null}
             <div className="border-border mt-1 flex items-center gap-1 border-t pt-1.5">
-              <select
+              <OmmSelect
                 className={input}
-                aria-label={t('panel.knowledge.import')}
+                label={t('panel.knowledge.import')}
                 value={handle}
-                onChange={(event) => setHandle(event.target.value)}
-              >
-                <option value="">{t('panel.knowledge.importPick')}</option>
-                {files
-                  .filter((file) => file.handle)
-                  .map((file) => (
-                    <option key={`${file.group}/${file.name}`} value={file.handle}>
-                      {file.group}/{file.name}
-                    </option>
-                  ))}
-              </select>
+                options={[
+                  { value: '', label: t('panel.knowledge.importPick') },
+                  ...files
+                    .filter((file) => file.handle)
+                    .map((file) => ({
+                      value: String(file.handle),
+                      label: `${file.group}/${file.name}`,
+                    })),
+                ]}
+                onChange={setHandle}
+              />
               <button type="button" className={small} onClick={() => void importFile()}>
                 {t('panel.knowledge.import')}
               </button>

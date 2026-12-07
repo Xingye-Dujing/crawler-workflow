@@ -441,6 +441,15 @@ body > [data-radix-popper-content-wrapper] {
   box-shadow: none;
 }
 
+/* The product's fixed bars span the window; keep their centred content out from under the dock. */
+body.ai-dock-open #top-menu {
+  padding-inline-end: calc(var(--ai-dock-width, 520px) + 10px);
+}
+
+body.ai-dock-open #status-bar {
+  padding-inline-end: calc(var(--ai-dock-width, 520px) + 14px);
+}
+
 .cixi-ai-resizer {
   width: 6px;
   flex: none;

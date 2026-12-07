@@ -483,6 +483,11 @@ export function fromStored(messages: StoredMessage[]): Item[] {
     }
     const stopReason = String(message.meta?.stop_reason || '')
     if (stopReason) turn.stopReason = stopReason
+    if (stopReason === 'stopped') {
+      // A stopped turn is not a failed one: keep the receipt's own word after a reload.
+      turn.stopped = true
+      turn.status = 'paused'
+    }
     if (message.usage || message.meta?.usage) {
       turn.usage = (message.usage || message.meta?.usage) as Record<string, number>
     }

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2Icon, XIcon } from 'lucide-react'
 
 import { del, json, post } from '../../api'
+import { OmmSelect } from '../../components/OmmSelect'
 import { confirmAction } from '../../host'
 import { has, t } from '../../i18n'
 import { usePanelStore } from '../../shell/store'
@@ -444,17 +445,15 @@ function SkillsTab({
           </label>
           <label className={label}>
             <span>{t('ai.skillAskPolicy')}</span>
-            <select
+            <OmmSelect
               className={input}
               value={draft.ask_policy}
-              onChange={(event) => setDraft({ ...draft, ask_policy: event.target.value })}
-            >
-              {(['auto', 'always', 'never'] as const).map((value) => (
-                <option key={value} value={value}>
-                  {t({ auto: 'ai.askAuto', always: 'ai.askAlways', never: 'ai.askNever' }[value])}
-                </option>
-              ))}
-            </select>
+              options={(['auto', 'always', 'never'] as const).map((value) => ({
+                value,
+                label: t({ auto: 'ai.askAuto', always: 'ai.askAlways', never: 'ai.askNever' }[value]),
+              }))}
+              onChange={(ask_policy) => setDraft({ ...draft, ask_policy })}
+            />
           </label>
           <div className="flex items-center gap-2">
             {draft.builtin ? (
@@ -951,13 +950,12 @@ function PythonTab({
         <h3 className="text-[12px] font-medium">{t('ai.pythonTry')}</h3>
         <label className={label}>
           <span>{t('ai.pythonScript')}</span>
-          <select className={input} value={runId} onChange={(event) => setRunId(event.target.value)}>
-            {scripts.map((script) => (
-              <option key={script.id} value={script.id}>
-                {script.name}
-              </option>
-            ))}
-          </select>
+          <OmmSelect
+            className={input}
+            value={runId}
+            options={scripts.map((script) => ({ value: script.id, label: script.name }))}
+            onChange={setRunId}
+          />
         </label>
         <label className={label}>
           <span>{t('ai.rowsJson')}</span>

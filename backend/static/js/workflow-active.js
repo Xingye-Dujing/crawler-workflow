@@ -18,6 +18,21 @@
  * user is looking at (`focused`) and which page it came from (`client`). The server lets only the
  * focused page claim the record; the others are kept as `other_canvases`, never as "the canvas".
  */
+/* The canvas listens on `document`; a key pressed while the reader is in the AI dock (or has text
+   selected there) is not a canvas shortcut. Delete used to remove a node behind the panel. */
+function _aiOwnsFocus(target) {
+    const dock = '.cixi-ai-root, [data-slot="ai-dock"]';
+    if (target && target.closest && target.closest(dock)) return true;
+    try {
+        const selection = typeof window !== 'undefined' && window.getSelection && window.getSelection();
+        const anchor = selection && selection.anchorNode;
+        const element = anchor && (anchor.nodeType === 1 ? anchor : anchor.parentElement);
+        return !!(element && element.closest && element.closest(dock));
+    } catch (e) {
+        return false;
+    }
+}
+
 (function () {
     if (typeof workflow === 'undefined' || typeof canvas === 'undefined') return;
     if (workflow._activeReporterInstalled) return;

@@ -66,7 +66,8 @@ def test_a_user_skill_may_not_shadow_a_builtin(facade):
     space, _store = facade
     with pytest.raises(Exception) as refused:
         space.save_skill('u_0123456789ab', {'id': 'workflow', 'prompt': 'x'})
-    assert 'skill.builtinConflict' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'skill.builtinConflict'
+    assert str(refused.value) != 'skill.builtinConflict', 'the exception carries a sentence, not its key'
 
 
 def test_providers_and_models_are_the_product_catalog(facade, monkeypatch):

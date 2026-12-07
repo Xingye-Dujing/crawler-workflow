@@ -20,6 +20,7 @@ def test_the_workspace_bootstrap_answers_in_the_real_app(client, monkeypatch):
     assert isinstance(data['providers'], list) and data['providers']
     assert isinstance(data['skills'], list)
     assert isinstance(data['conversations'], list)
+    assert data.get('account'), 'the panel must know which account a stored conversation belongs to'
     # The studio editor offers the sources and tools the server accepts, never a browser-side list.
     from ai.skills import CONTEXT_SOURCES
 
@@ -58,6 +59,28 @@ def test_the_answer_route_asks_the_stored_provider_for_the_key(client):
     assert response.status_code == 400, response.get_data(as_text=True)
     payload = response.get_json()
     assert payload['ok'] is False and payload['key'] == 'ai.keyMissing'
+
+
+def test_answering_a_conversation_that_is_gone_is_a_404(client):
+    """A card from a deleted chat used to build a service with a blank provider and answer 500."""
+    response = client.post(
+        '/api/ai/ws/answer',
+        json={'conversation_id': 'conv_missing', 'call_id': 'q1', 'answers': {}},
+    )
+    assert response.status_code == 404, response.get_data(as_text=True)
+    assert response.get_json()['key'] == 'conversation.unknown'
+
+
+def test_an_invalid_skill_id_is_a_named_400(client):
+    response = client.post('/api/ai/ws/skills', json={'id': 'Not Valid', 'prompt': 'x'})
+    assert response.status_code == 400, response.get_data(as_text=True)
+    assert response.get_json()['key'] == 'skill.idInvalid'
+
+
+def test_a_monitor_with_no_console_needle_is_a_named_400(client):
+    response = client.post('/api/ai/ws/monitors', json={'spec': {'events': ['run.log']}})
+    assert response.status_code == 400, response.get_data(as_text=True)
+    assert response.get_json()['key'] == 'ai.monitorNeedle'
 
 
 def test_the_reference_picker_answers_under_the_wire_key_the_panel_reads(client):

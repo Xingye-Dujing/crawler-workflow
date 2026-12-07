@@ -7,6 +7,7 @@
 import { Component, Suspense, lazy, useEffect, useMemo } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 
+import { productUrl } from '../api'
 import { t } from '../i18n'
 import { registerClientModule, type PanelClientModule } from './contributions'
 import { PanelHealth } from './PanelHealth'
@@ -18,8 +19,9 @@ import type { PanelProps } from './types'
 function clientComponent(url: string): ComponentType<PanelProps> {
   return lazy(async () => {
     /* A local client half is a plain ES module served by the panel host; the URL is data from the
-       boot map, so the import must stay runtime (no bundling, no path rewriting). */
-    const module = (await import(/* @vite-ignore */ url)) as { default?: ComponentType<PanelProps> }
+       boot map, so the import must stay runtime (no bundling). `productUrl` keeps the page's
+       subpath (`/crawler`) on it, which a root-absolute `/api/...` would lose. */
+    const module = (await import(/* @vite-ignore */ productUrl(url))) as { default?: ComponentType<PanelProps> }
     if (!module.default) throw new Error(`panel client ${url} has no default export`)
     return { default: module.default }
   })
@@ -59,7 +61,7 @@ export function PanelOutlet({ entry, ...props }: { entry: PanelEntry } & Omit<Pa
     if (entry.withheld || renderer !== 'client' || !entry.client) return undefined
     let dispose = () => {}
     let live = true
-    void import(/* @vite-ignore */ entry.client)
+    void import(/* @vite-ignore */ productUrl(entry.client))
       .then((module) => {
         if (!live) return
         try {

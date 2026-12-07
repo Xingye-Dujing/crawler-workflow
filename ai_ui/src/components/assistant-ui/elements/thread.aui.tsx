@@ -1143,6 +1143,7 @@ const TurnReceipt: FC<{ messageId: string }> = ({ messageId }) => {
       {item.status === "interrupted" && !item.stopped ? (
         <span>{t("ai.turnInterrupted")}</span>
       ) : null}
+      {item.stopReason === "max_tokens" ? <span>{t("ai.turnTruncated")}</span> : null}
       <span>{duration}</span>
       {tools ? (
         <span>{t("ai.toolsUsed", { n: tools })}</span>

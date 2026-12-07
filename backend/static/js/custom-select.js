@@ -99,7 +99,7 @@
 
   /* ══ <select> ═══════════════════════════════════════════════════════════ */
   function enhance(sel) {
-    if (!sel || sel.dataset.cselect) return
+    if (!sel || sel.dataset.cselect || (sel.closest && sel.closest('.cixi-ai-root, #ai-root'))) return // React draws its own
     sel.dataset.cselect = '1'
 
     var wrap = document.createElement('span')

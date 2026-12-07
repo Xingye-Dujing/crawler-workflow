@@ -48,6 +48,26 @@ def test_the_registry_globs_the_panel_directories():
     assert 'panelLoader' in registry
 
 
+def test_every_island_dropdown_is_the_omm_control():
+    """One design language: the island renders the OMM-ZEN `.cselect` markup, not a native select."""
+    owner = (SRC / 'components' / 'OmmSelect.tsx').read_text(encoding='utf-8')
+    assert 'cselect-trigger' in owner and 'cselect-menu' in owner, 'the OMM-ZEN classes are the contract'
+    assert 'createPortal' in owner, 'the popup leaves a scrolling panel without leaving the body'
+    for name in (
+        'Settings.tsx',
+        'Monitors.tsx',
+        'panels/chat/index.tsx',
+        'panels/git/index.tsx',
+        'panels/knowledge/index.tsx',
+        'panels/studio/sections.tsx',
+    ):
+        source = (SRC / name).read_text(encoding='utf-8')
+        assert '<select' not in source, f'{name} still renders a native select'
+        assert 'OmmSelect' in source, f'{name} does not use the OMM-ZEN control'
+    classic = (ROOT / 'backend' / 'static' / 'js' / 'custom-select.js').read_text(encoding='utf-8')
+    assert '.cixi-ai-root, #ai-root' in classic, 'the classic enhancer must not wrap a React-owned select'
+
+
 def test_a_pack_change_reaches_the_open_island():
     """Installing, disabling or removing a pack changes the map; neither host may need a reload."""
     shell = (SRC / 'shell' / 'PanelShell.tsx').read_text(encoding='utf-8')

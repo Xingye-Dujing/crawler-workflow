@@ -76,7 +76,9 @@ def test_a_traced_conversation_survives_the_boot_loader_and_a_switch():
     session = (SRC / 'useAiSession.ts').read_text(encoding='utf-8')
     assert 'prefs.conversation && !activeRef.current' in session, 'the boot loader must not override a choice'
     follow = session[session.index('const followConversation = useCallback') : session.index('const mountGroup')]
-    assert 'if (activeRef.current !== id) return' in follow, 'a followed trace must not paint over another chat'
+    assert 'followRef.current !== id' in follow or 'if (activeRef.current !== id) return' in follow, (
+        'a followed trace must not paint over another chat'
+    )
     assert "setQuote('')" in follow and 'setQueueHold(false)' in follow
     embed = (SRC / 'embed.ts').read_text(encoding='utf-8')
     assert "if (command.type === 'open-conversation') reveal()" in embed, (
@@ -130,7 +132,11 @@ def test_a_quote_and_a_stopped_queue_do_not_cross_conversations():
     new_chat = session[session.index('const newChat = useCallback') : session.index('const patchAssistant')]
     open_chat = session[session.index('const openConversation = useCallback') : session.index('const loadEarlier')]
     for body in (new_chat, open_chat):
-        assert "setQuote('')" in body and 'setQueueHold(false)' in body
+        assert "setQuote('')" in body
+    assert 'setQueueHold(false)' in new_chat
+    # A stop is a fact about the conversation it happened in: returning to it keeps the hold, while
+    # another conversation starts unheld.
+    assert 'setQueueHold(queueHoldFor.current === id)' in open_chat
 
 
 def test_a_streaming_turn_releases_the_composer_when_the_reader_switches():
@@ -231,7 +237,7 @@ def test_plan_mode_is_read_only_and_the_ledger_is_visible():
     runner = (ROOT / 'backend' / 'ai_host' / 'harness' / 'runner.py').read_text(encoding='utf-8')
     tools = (ROOT / 'backend' / 'ai_host' / 'harness' / 'tools.py').read_text(encoding='utf-8')
     studio = (SRC / 'panels' / 'artifacts' / 'index.tsx').read_text(encoding='utf-8')
-    assert 'agent_mode: config.mode' in session and 'setMode' in session
+    assert 'agent_mode: chosen.mode' in session and 'setMode' in session
     assert "read_only=self.agent_mode == 'plan'" in (SERVICE.read_text(encoding='utf-8'))
     assert "context['read_only'] = True" in runner
     assert "split(':', 1)[0] in ('write', 'exec')" in tools

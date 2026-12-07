@@ -316,6 +316,12 @@ class CaiXiHuiHost:
     def resolve_reference(self, kind: str, identifier: str) -> str:
         from ai import reference_text
 
+        # The picker offers datasets and runs; the adapters below keep every reader in this one
+        # place, and a kind the host can name must also be a kind it can read.
+        if kind == 'dataset':
+            return str(self.resolve_dataset(identifier) or '')
+        if kind == 'run':
+            return str(self.resolve_run(identifier) or '')
         if kind == 'group':
             group = self.artifact_group('default', str(identifier or ''))
             if group is None:

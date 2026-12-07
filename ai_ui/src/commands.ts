@@ -26,6 +26,9 @@ const HOLD_LIMIT = 20
 let handler: Handler | null = null
 let held: AiCommand[] = []
 let busy = false
+/* Ctrl+K before the first open: the dock (and therefore App) is not mounted yet, so the shortcut
+   has to be heard by DockFrame and handed forward once the island paints. */
+let paletteRequested = false
 
 export function registerAiCommands(next: Handler): () => void {
   handler = next
@@ -53,4 +56,15 @@ export function setAiBusy(value: boolean): void {
 
 export function aiBusy(): boolean {
   return busy
+}
+
+export function requestPalette(): void {
+  paletteRequested = true
+}
+
+/** Consume the one pending Ctrl+K request; a request is a UI intent, not a queue. */
+export function takePaletteRequest(): boolean {
+  const value = paletteRequested
+  paletteRequested = false
+  return value
 }

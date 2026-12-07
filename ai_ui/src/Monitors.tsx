@@ -8,6 +8,7 @@ import { json, post } from './api'
 import { useShell } from './DockFrame'
 import { has, t } from './i18n'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { OmmSelect } from './components/OmmSelect'
 import type { Session } from './useAiSession'
 
 export type MonitorSpec = {
@@ -253,6 +254,8 @@ export function MonitorsPanel({
           </div>
         </div>
 
+        {error ? <p className="text-destructive text-[11px]">{error}</p> : null}
+
         {events.length ? (
           <div className="flex flex-col gap-1">
             <div className="text-muted-foreground text-[11px]">{t('ai.monitor.pending')}</div>
@@ -300,17 +303,15 @@ export function MonitorsPanel({
           <div className="border-border flex flex-col gap-2 rounded-sm border p-2">
             <label className="flex flex-col gap-0.5 text-[11px]">
               <span className="text-muted-foreground">{t('ai.monitor.build.event')}</span>
-              <select
+              <OmmSelect
                 className="border-border bg-card rounded-sm border px-2 py-1 text-xs"
                 value={selectedEvent}
-                onChange={(change) => setEvent(change.target.value)}
-              >
-                {eventsCatalog.map((name) => (
-                  <option key={name} value={name}>
-                    {has(`ai.monitor.event.${name}`) ? t(`ai.monitor.event.${name}`) : name}
-                  </option>
-                ))}
-              </select>
+                options={eventsCatalog.map((name) => ({
+                  value: name,
+                  label: has(`ai.monitor.event.${name}`) ? t(`ai.monitor.event.${name}`) : name,
+                }))}
+                onChange={setEvent}
+              />
             </label>
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -348,7 +349,6 @@ export function MonitorsPanel({
               <input type="checkbox" checked={auto} onChange={(change) => setAuto(change.target.checked)} />
               {t('ai.monitor.build.auto')}
             </label>
-            {error ? <div className="text-destructive text-[11px]">{error}</div> : null}
             <div className="flex justify-end gap-2">
               <button
                 type="button"

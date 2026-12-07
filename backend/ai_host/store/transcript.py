@@ -126,7 +126,21 @@ class TranscriptMixin:
                 'DELETE FROM turn_commands WHERE turn_id IN (SELECT id FROM turns WHERE conversation_id=?)',
                 (conversation_id,),
             )
-            for table in ('artifacts', 'usage', 'files', 'turns', 'pending_calls', 'turn_inbox'):
+            # Evidence hangs off the recipe run, not the conversation; drop it before its parents.
+            self._db.execute(
+                'DELETE FROM recipe_evidence WHERE run_id IN (SELECT id FROM recipe_runs WHERE conversation_id=?)',
+                (conversation_id,),
+            )
+            for table in (
+                'artifacts',
+                'usage',
+                'files',
+                'turns',
+                'pending_calls',
+                'turn_inbox',
+                'agent_traces',
+                'recipe_runs',
+            ):
                 self._db.execute(
                     f'DELETE FROM {table} WHERE conversation_id=? AND account=?', (conversation_id, account)
                 )

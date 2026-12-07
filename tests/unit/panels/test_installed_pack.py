@@ -109,13 +109,13 @@ def test_uninstalling_removes_the_declaration():
 def test_a_panel_id_that_shadows_a_builtin_is_refused():
     with pytest.raises(Exception) as refused:
         plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], 'id': 'chat'}]))
-    assert 'plugin.builtinConflict' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.builtinConflict'
 
 
 def test_a_panel_may_not_claim_a_permission_the_pack_did_not_request():
     with pytest.raises(Exception) as refused:
         plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], 'permissions': ['write:project']}]))
-    assert 'plugin.invalid' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.invalid'
 
 
 def test_a_panel_entry_is_validated_by_the_panel_contract():
@@ -123,21 +123,21 @@ def test_a_panel_entry_is_validated_by_the_panel_contract():
         plugins.install(
             ACCOUNT, _pack(panels=[{**_pack()['panels'][0], 'placement': {'host': 'island', 'region': 'dock'}}])
         )
-    assert 'plugin.invalid' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.invalid'
 
 
 def test_a_schema_panel_may_not_declare_actions():
     """A data panel is read-only: a write needs a client half or a built-in renderer."""
     with pytest.raises(Exception) as refused:
         plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], 'actions': ['panel.set']}]))
-    assert 'plugin.invalid' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.invalid'
 
 
 def test_a_schema_operation_must_be_one_of_the_panels_resources():
     entry = {**_pack()['panels'][0], 'schema': {'view': 'list', 'operation': 'panel.set'}}
     with pytest.raises(Exception) as refused:
         plugins.install(ACCOUNT, _pack(panels=[entry]))
-    assert 'plugin.invalid' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.invalid'
 
 
 def test_a_panel_may_not_declare_contributions_its_module_owns():
@@ -145,7 +145,7 @@ def test_a_panel_may_not_declare_contributions_its_module_owns():
     for field in ('previews', 'tool_uis', 'commands'):
         with pytest.raises(Exception) as refused:
             plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], field: []}]))
-        assert 'plugin.invalid' in str(refused.value)
+        assert getattr(refused.value, 'key', '') == 'plugin.invalid'
         assert field in refused.value.detail
 
 
@@ -154,14 +154,14 @@ def test_a_pack_may_not_declare_builtin_only_panel_fields():
     for field in ('tools', 'skills', 'context_key', 'local_only'):
         with pytest.raises(Exception) as refused:
             plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], field: True}]))
-        assert 'plugin.invalid' in str(refused.value)
+        assert getattr(refused.value, 'key', '') == 'plugin.invalid'
         assert field in refused.value.detail
 
 
 def test_a_pack_may_not_declare_event_subscriptions():
     with pytest.raises(Exception) as refused:
         plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], 'events': ['run.finished']}]))
-    assert 'plugin.invalid' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.invalid'
     assert 'event' in refused.value.detail
 
 
@@ -183,7 +183,7 @@ def test_a_client_panel_must_run_in_the_island():
                 ]
             ),
         )
-    assert 'plugin.invalid' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.invalid'
 
 
 def test_a_data_panel_may_not_declare_a_client_file():
@@ -191,7 +191,7 @@ def test_a_data_panel_may_not_declare_a_client_file():
     declaration, and the host would read it as the panel's module."""
     with pytest.raises(Exception) as refused:
         plugins.install(ACCOUNT, _pack(panels=[{**_pack()['panels'][0], 'client': 'board.js'}]))
-    assert 'plugin.invalid' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.invalid'
 
 
 def test_a_stored_data_panel_with_a_stray_client_field_stays_a_data_panel():
@@ -215,19 +215,19 @@ def test_a_client_panel_is_code_and_is_refused_on_a_cloud_host(monkeypatch):
     monkeypatch.setattr(Config, 'CLOUD_MODE', True)
     with pytest.raises(Exception) as refused:
         plugins.install(ACCOUNT, _client_pack())
-    assert 'plugin.codeCloudRefused' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.codeCloudRefused'
 
 
 def test_a_client_panel_must_request_code_execute():
     with pytest.raises(Exception) as refused:
         plugins.install(ACCOUNT, _client_pack(permissions=['read:project']))
-    assert 'plugin.invalid' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.invalid'
 
 
 def test_a_client_panel_whose_file_is_missing_is_refused():
     with pytest.raises(Exception) as refused:
         plugins.install(ACCOUNT, _client_pack())
-    assert 'plugin.codeFailed' in str(refused.value)
+    assert getattr(refused.value, 'key', '') == 'plugin.codeFailed'
 
 
 def _tmp_root(account: str) -> str:

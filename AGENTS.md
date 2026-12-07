@@ -269,8 +269,9 @@ repository root.
   JS-escapes then HTML-escapes; (5) a node captured before an `await` is gone after it — re-look it up (`_rowFor`); (6) a
   wrapper installed in another file is not what the harness loads — forward `(...args)` and measure behind a patched
   global in the browser tier.
-- **A canvas shortcut belongs to the canvas only while not typing:** `canvas._isTypingTarget()` (what the element IS), not
-  a tag list.
+- **A canvas shortcut belongs to the canvas only while not typing and not in the AI dock:** `canvas._isTypingTarget()`
+  (what the element IS), plus `_aiOwnsFocus()` for a target or text selection inside `.cixi-ai-root`; a Radix
+  `dialog-content`/command palette is a modal for `_modalIsOpen()` too.
 - **A module asks the door, never `fetch`:** `ai/kernel/http.js` is the ONE JSON implementation — `jsonDoor(base)`
   builds `AIHttp` (`/api/ai/ws`) and `ProductHttp` (the rest of the page); `_stream(path, body)` takes a route, so
   `AI_BASE` is spelled once. Only that file and `ai/kernel/sse.js` (a stream needs `response.body` and the

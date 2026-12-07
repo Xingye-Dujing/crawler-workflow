@@ -804,7 +804,7 @@ const canvas = {
 
         /* Keyboard shortcuts */
         document.addEventListener('keydown', (e) => {
-            if (this._isTypingTarget(e.target)) return;
+            if (this._isTypingTarget(e.target) || (typeof _aiOwnsFocus === 'function' && _aiOwnsFocus(e.target))) return;
             if (this._modalIsOpen()) return;
             if (e.key === 'Delete' || e.key === 'Backspace') {
                 if (this.selectedNodes.length > 1) this.deleteNodes(this.selectedNodes.slice());
@@ -966,7 +966,7 @@ const canvas = {
        the harness DOM may not carry the overlay at all. */
     _modalIsOpen() {
         const overlay = document.getElementById('dialog-overlay');
-        return !!(overlay && overlay.classList && overlay.classList.contains('open'));
+        return !!((overlay && overlay.classList && overlay.classList.contains('open')) || document.querySelector('[data-slot="dialog-content"], [data-slot="ai-command-palette"]'));
     },
 
     /* Node ids are keys, not labels: run records, resume cursors and the LLM

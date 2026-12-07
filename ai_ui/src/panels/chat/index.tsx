@@ -14,6 +14,7 @@ import { loadPrefs, modelFor } from '../../prefs'
 import { ActivityIndicator } from '../../ActivityStatus'
 import { RecipeStrip } from '../../Recipes'
 import { ReferenceChips, ReferencePicker } from '../../References'
+import { OmmSelect } from '../../components/OmmSelect'
 import { Thread } from '../../components/assistant-ui/elements/thread.aui'
 import { useSession } from '../../session-context'
 import { usePanelStore } from '../../shell/store'
@@ -168,13 +169,22 @@ function ComposerControls({
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-1.5">
-        <select
-          data-slot="ai-provider"
+        <OmmSelect
+          dataSlot="ai-provider"
           className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-28 rounded-sm border px-2 py-1 text-[11px] outline-none"
           value={session.config.runtime ? `runtime:${session.config.runtime}` : `provider:${session.config.provider}`}
-          onChange={(event) => {
-            const value = event.target.value
-            const prefs = loadPrefs()
+          options={[
+            ...providers.map((row) => ({ value: `provider:${row.id}`, label: providerName(row) })),
+            ...(runtimes.length
+              ? [{ value: 'runtime:', label: `── ${t('ai.runtime')} ──`, disabled: true }]
+              : []),
+            ...runtimes.map((row) => ({
+              value: `runtime:${row.id}`,
+              label: runtimeName(row) + (row.available ? '' : ` · ${t('ai.runtimeNotInstalled')}`),
+              disabled: !row.available,
+            })),
+          ]}
+          onChange={(value) => {
             if (value.startsWith('runtime:')) {
               const id = value.slice('runtime:'.length)
               // A runtime owns its model: the picker starts empty and the CLI's own default is
@@ -187,34 +197,32 @@ function ComposerControls({
             session.updateConfig({
               runtime: '',
               provider: next,
-              model: modelFor(row?.models, prefs.models[next] || ''),
+              model: modelFor(row?.models, loadPrefs().models[next] || ''),
             })
             if (row?.local_only) void session.loadModels(next)
           }}
-        >
-          {providers.map((row) => (
-            <option key={row.id} value={`provider:${row.id}`}>
-              {providerName(row)}
-            </option>
-          ))}
-          {runtimes.length ? (
-            <option disabled value="runtime:">
-              ── {t('ai.runtime')} ──
-            </option>
-          ) : null}
-          {runtimes.map((row) => (
-            <option key={row.id} value={`runtime:${row.id}`} disabled={!row.available}>
-              {runtimeName(row)}
-              {row.available ? '' : ` · ${t('ai.runtimeNotInstalled')}`}
-            </option>
-          ))}
-        </select>
-        <select
-          data-slot="ai-model"
+        />
+        <OmmSelect
+          dataSlot="ai-model"
           className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-48 rounded-sm border px-2 py-1 text-[11px] outline-none"
           value={session.config.model}
-          onChange={(event) => session.updateConfig({ model: event.target.value })}
-          onPointerDown={() => {
+          options={[
+            ...(session.config.runtime ? [{ value: '', label: t('ai.runtimeDefaultModel') }] : []),
+            ...(runtimePending
+              ? [{ value: '__loading', label: t('ai.runtimeModelsLoading'), disabled: true }]
+              : []),
+            ...(session.config.runtime &&
+            session.runtimeModels?.runtime === session.config.runtime &&
+            session.runtimeModels.error
+              ? [{ value: '__error', label: session.runtimeModels.error, disabled: true }]
+              : []),
+            ...(!models.some((row) => row.id === session.config.model) && session.config.model
+              ? [{ value: session.config.model, label: session.config.model }]
+              : []),
+            ...models.map((row) => ({ value: row.id, label: row.label || row.id })),
+          ]}
+          onChange={(value) => session.updateConfig({ model: value })}
+          onOpen={() => {
             // Opening the list is the natural retry: a first probe can lose a race with another CLI
             // process and come back empty, and the panel would otherwise show only "default".
             const current = session.runtimeModels
@@ -227,44 +235,20 @@ function ComposerControls({
               void session.loadRuntimeModels(session.config.runtime, true)
             }
           }}
-        >
-          {session.config.runtime ? <option value="">{t('ai.runtimeDefaultModel')}</option> : null}
-          {runtimePending ? (
-            <option value="" disabled>
-              {t('ai.runtimeModelsLoading')}
-            </option>
-          ) : null}
-          {session.config.runtime &&
-          session.runtimeModels?.runtime === session.config.runtime &&
-          session.runtimeModels.error ? (
-            <option value="" disabled>
-              {session.runtimeModels.error}
-            </option>
-          ) : null}
-          {!models.some((row) => row.id === session.config.model) && session.config.model ? (
-            <option value={session.config.model}>{session.config.model}</option>
-          ) : null}
-          {models.map((row) => (
-            <option key={row.id} value={row.id}>
-              {row.label || row.id}
-            </option>
-          ))}
-        </select>
+        />
         {session.config.runtime ? (
-          <select
-            data-slot="ai-runtime-scope"
+          <OmmSelect
+            dataSlot="ai-runtime-scope"
             className="border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40 max-w-32 rounded-sm border px-2 py-1 text-[11px] outline-none"
             value={session.config.scope}
             title={t(`ai.runtimeScopeHint.${session.config.scope}`)}
-            aria-label={t('ai.runtimeScope')}
-            onChange={(event) => session.updateConfig({ scope: event.target.value })}
-          >
-            {['read', 'project', 'full'].map((scope) => (
-              <option key={scope} value={scope}>
-                {t(`ai.runtimeScope.${scope}`)}
-              </option>
-            ))}
-          </select>
+            label={t('ai.runtimeScope')}
+            options={['read', 'project', 'full'].map((scope) => ({
+              value: scope,
+              label: t(`ai.runtimeScope.${scope}`),
+            }))}
+            onChange={(scope) => session.updateConfig({ scope })}
+          />
         ) : null}
 
         <div className="relative">

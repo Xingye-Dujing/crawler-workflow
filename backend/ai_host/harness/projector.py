@@ -9,8 +9,9 @@ A turn is written twice on purpose:
 
 * every event is appended as it arrives, with the store's own ``seq``, so a reload can replay from
   ``after=seq`` exactly like the old engine;
-* the assistant message is written once, when the turn settles or pauses, so the transcript has one
-  bubble per turn instead of one per token.
+* the assistant message is kept as ONE row per turn: it first appears as soon as there is something
+  to show, is refreshed at most once a second while it streams, and is settled at the end. A crash
+  therefore leaves the partial answer (marked ``interrupted`` at boot), not an empty turn.
 
 The projector never invents a state: ``streaming``, ``awaiting_user``, ``settled`` and ``interrupted``
 are the four the panel already understands.
@@ -18,6 +19,7 @@ are the four the panel already understands.
 
 from __future__ import annotations
 
+import time
 import uuid
 
 from ai_host.harness.attachments import transcript_blocks
@@ -63,7 +65,8 @@ class Projector:
         self.project = None if project is None else str(project or '')
         self.turn_id = ''
         self._blocks: list[dict] = []
-        self._message_written = False
+        self._message_id = ''
+        self._last_flush = 0.0
 
     def ensure_conversation(self) -> str:
         if self.conversation_id:
@@ -94,7 +97,8 @@ class Projector:
         """Continue a turn that paused: same turn row, a fresh assistant message for the continuation."""
         self.turn_id = str(turn_id or '')
         self._blocks = []
-        self._message_written = False
+        self._message_id = ''
+        self._last_flush = 0.0
         if self.turn_id:
             self.store.set_turn_state(self.turn_id, 'streaming')
 
@@ -136,6 +140,7 @@ class Projector:
         kind = str(event.get('type') or '')
         if kind == 'text' and event.get('text'):
             self._text(str(event['text']))
+            self._flush_streaming()
         elif kind == 'thinking' and event.get('text'):
             # A reasoning chain arrives one token at a time; one block per token would bloat the
             # stored message, exactly like text does, so consecutive deltas are one block.
@@ -143,6 +148,7 @@ class Projector:
                 self._blocks[-1]['text'] = str(self._blocks[-1].get('text') or '') + str(event['text'])
             else:
                 self._blocks.append({'type': _THINKING, 'text': str(event['text'])})
+            self._flush_streaming()
         elif kind == 'tool_start':
             self._blocks.append(
                 {
@@ -152,6 +158,7 @@ class Projector:
                     'input': event.get('arguments') or {},
                 }
             )
+            self._flush_streaming()
         elif kind == 'tool_result':
             self._blocks.append(
                 {
@@ -161,6 +168,7 @@ class Projector:
                     'is_error': not bool(event.get('ok', True)),
                 }
             )
+            self._flush_streaming()
         elif kind == 'plan':
             self._blocks.append({'type': _PLAN, 'steps': list(event.get('steps') or [])})
         elif kind == 'question':
@@ -181,7 +189,10 @@ class Projector:
             )
             if target is not None:
                 target['pending_id'] = call_id
-                target['input'] = {'questions': questions}
+                # Keep the tool's own arguments: the approval card reads `summary`/`detail` from
+                # them, and replacing the input with only the questions lost the exact operation a
+                # reloaded consent card was asking about.
+                target['input'] = {**(target.get('input') or {}), 'questions': questions}
             else:
                 self._blocks.append(
                     {
@@ -192,6 +203,9 @@ class Projector:
                         'pending_id': call_id,
                     }
                 )
+            # The card and the turn pause arrive together; persist the questions with it so a
+            # reload between this event and `paused` still finds the card's wording.
+            self._flush_streaming(force=True)
         elif kind == 'usage':
             usage = dict(event.get('usage') or {})
             self._usage = usage
@@ -206,11 +220,13 @@ class Projector:
                 reasoning=int(usage.get('reasoning_tokens') or 0),
             )
         elif kind == 'paused':
-            self._write_message()
+            reason = str(event.get('reason') or '')
+            self._write_message('done', stop_reason=reason)
             self.store.set_turn_state(self.turn_id, 'awaiting_user')
         elif kind == 'done':
-            self._write_message()
-            self.store.set_turn_state(self.turn_id, 'settled', stop_reason=str(event.get('stop_reason') or 'stop'))
+            stop_reason = str(event.get('stop_reason') or 'stop')
+            self._write_message('done', stop_reason=stop_reason)
+            self.store.set_turn_state(self.turn_id, 'settled', stop_reason=stop_reason)
         elif kind == 'error':
             message = str(event.get('message') or event.get('error') or '')[:500]
             # A turn that failed before its first token has no block to write, so the transcript
@@ -218,7 +234,7 @@ class Projector:
             # came. The failure itself is the turn's one assistant row.
             if not self._blocks:
                 self._blocks.append({'type': _ERROR, 'text': message})
-            self._write_message()
+            self._write_message('error', error=message)
             self.store.set_turn_state(self.turn_id, 'interrupted', error=message)
 
     def pending(
@@ -260,15 +276,37 @@ class Projector:
             return
         self._blocks.append({'type': _TEXT, 'text': text})
 
-    def _write_message(self) -> None:
-        if self._message_written or not self._blocks:
+    def _flush_streaming(self, force: bool = False) -> None:
+        """Keep a partial answer on disk at most one second behind the stream.
+
+        The first token writes the row immediately; a crash then leaves a ``streaming`` row that
+        boot recovery marks ``interrupted`` with the text it reached, instead of no answer at all.
+        """
+        now = time.monotonic()
+        if self._message_id and not force and now - self._last_flush < 1.0:
             return
-        self.store.append_message(
+        self._last_flush = now
+        self._write_message('streaming')
+
+    def _write_message(self, status: str = 'done', *, error: str = '', stop_reason: str = '') -> None:
+        if not self._blocks:
+            return
+        meta: dict = {}
+        if self._usage:
+            meta['usage'] = self._usage
+        if error:
+            meta['error'] = error
+        if stop_reason:
+            meta['stop_reason'] = stop_reason
+        if self._message_id:
+            self.store.update_message(self._message_id, blocks=self._blocks, meta=meta, status=status)
+            return
+        row = self.store.append_message(
             self.conversation_id,
             self.turn_id,
             'assistant',
             self._blocks,
-            meta={'usage': self._usage} if self._usage else None,
-            status='done',
+            meta=meta or None,
+            status=status,
         )
-        self._message_written = True
+        self._message_id = str(row.get('id') or '')

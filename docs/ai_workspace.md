@@ -21,14 +21,20 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 
 `ai_ui/` 的运行时是 `useExternalStoreRuntime`：面板自己持有“一轮一个气泡”的消息与事件归并，assistant-ui
 只负责渲染。构建命令 `cd ai_ui && npm ci && npm run build`（产物进 `backend/static/ai2/`，Node 只在构建期存在）；
-首页经 `#ai-root` 挂载同一份产物，`/ai2` 保留为预览页（`?chrome=dock` 预览停靠外壳）。
+首页经 `#ai-root` 挂载同一份产物，`/ai2/` 保留为预览页（`?chrome=dock` 预览停靠外壳；`/ai2` 会 308
+到带斜杠的地址，否则相对资源会解析到 `/assets/`）。
+
+**下拉控件只有一套外观**：岛内所有下拉由 `ai_ui/src/components/OmmSelect.tsx` 渲染成 OMM-ZEN 的
+`.cselect` 结构（共享 `css/controls.css`，菜单 portal 到 `<body>`）；`custom-select.js` 的扫描跳过
+`.cixi-ai-root`，不再包住 React 持有的原生节点。预览页因此也要加载 `controls.css`。
 
 **子路径部署**：首页用 `__CRAWLER_BASE__` 把 `/assistant/island.js`、`/assistant/island.css` 挂到
 页面自己的前缀（`/crawler` 反代下即 `/crawler/assistant/...`）；`island.js` 的 shim 用相对路径
-`../ai2/<entry>`，构建产物的 Vite base 是相对路径，所以 `/ai2` 与 `/crawler/ai2` 都能加载。凡是由浏览器
+`../ai2/<entry>`，构建产物的 Vite base 是相对路径，所以 `/ai2/` 与 `/crawler/ai2/` 都能加载。凡是由浏览器
 自己跟随的 URL（导出页、截图 `<img>`、查看器 `<iframe>`、面板 EventSource）都经 `productUrl()` 补页面前缀；
-`/api/...` 的 `fetch` 仍由 `app.js` 的包装统一补前缀，不能再补第二次；`/ai2` 预览页没有 `app.js`，
-所以只有它（存在 `#root` 时）在 `main.tsx` 里装同一个前缀包装，产品页不会重复。
+`/api/...` 的 `fetch` 仍由 `app.js` 的包装统一补前缀，不能再补第二次；`/ai2/` 预览页没有 `app.js`，
+所以只有它（存在 `#root` 时）在 `main.tsx` 里装同一个前缀包装，并从 `/api/config` 取 CSRF token、补
+`X-CSRF-Token` 与 `X-Lang`，产品页不会重复。
 旧的 `js/ai/*.js` 与 `css/ai.css` 已删除（ADR-007 修订）。
 
 一轮的路径：`POST /chat` → `ChatRequest` → `HarnessWorkspace.ask` → `HarnessService.turn` →

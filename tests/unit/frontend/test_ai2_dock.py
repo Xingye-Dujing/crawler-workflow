@@ -73,6 +73,20 @@ def test_a_closed_dock_does_not_arm_an_invisible_palette_or_keep_polling():
     assert 'if (!visible) return' in monitors
 
 
+def test_a_drag_start_is_not_an_outside_click_and_ctrl_k_waits_for_the_first_mount():
+    """A pointerdown on a draggable row starts a drag, not a dismissal; and the palette shortcut must
+    work before the island (and App's own listener) has ever mounted."""
+    dock = (SRC / 'DockFrame.tsx').read_text(encoding='utf-8')
+    assert '[draggable="true"]' in dock, 'a dataset drag lost its drop target when the dock closed'
+    assert 'requestPalette' in dock and "event.key.toLowerCase() !== 'k'" in dock
+    commands = (SRC / 'commands.ts').read_text(encoding='utf-8')
+    assert 'takePaletteRequest' in commands
+    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
+    assert 'takePaletteRequest()' in app, 'the held Ctrl+K must open the palette on mount'
+    bridge = (ROOT / 'backend' / 'static' / 'js' / 'ai-bridge.js').read_text(encoding='utf-8')
+    assert '__cixiAiPending' in bridge, 'an entry point before the module must not be dropped'
+
+
 def test_archived_conversations_have_a_management_surface():
     """Archiving takes a chat out of the sidebar; without a panel of its own it could never be
     seen, restored or deleted again."""

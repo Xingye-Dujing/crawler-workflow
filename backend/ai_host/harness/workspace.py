@@ -331,6 +331,13 @@ class HarnessWorkspace(WorkspaceReads):
 
     def answer(self, conversation_id, call_id, answers, *, custom: str = '', api_key: str = '', **_kwargs):
         row = self._store_for_reads().get_conversation(str(conversation_id or ''), self._account) or {}
+        if not row:
+            # A card from another window, a deleted chat, or a foreign id: the answer has no turn
+            # to resume. Building a service for it used to raise inside the provider registry and
+            # surface as a 500 instead of the named stale/404.
+            from i18n import t
+
+            raise HarnessError(t('conversation.unknown'), kind='not_found', key='conversation.unknown', status=404)
         provider_id = str(row.get('provider') or '')
         runtime = provider_id if provider_id in _RUNTIME_IDS else ''
         if not runtime:

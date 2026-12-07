@@ -98,10 +98,13 @@ export function CommandPalette({
   }, [actions, query])
 
   useEffect(() => {
-    if (!open) return
+    if (!open) return undefined
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setQuery('')
     setActive(0)
     input.current?.focus()
+    // Closing returns the keyboard to what opened the palette, not to <body>.
+    return () => opener?.focus()
   }, [open])
 
   useEffect(() => setActive(0), [query])

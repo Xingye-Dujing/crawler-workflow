@@ -72,3 +72,61 @@ def test_an_artifact_is_saved_so_apply_has_something_to_apply(workspace):
     row = projector.artifact('workflow', {'nodes': [], 'connections': []})
     assert row['id']
     assert workspace.store.get_artifact(row['id'])['kind'] == 'workflow'
+
+
+def test_a_partial_answer_is_on_disk_before_the_turn_settles(workspace):
+    """A crash between tokens must leave the half answer, not a user message with no reply."""
+    from ai_host.harness.projector import Projector
+
+    projector = Projector(workspace.store, account='default', title='半截')
+    projector.start_turn('说说')
+    projector.record({'type': 'text', 'text': '还在写'})
+
+    row = workspace.store.list_messages(projector.conversation_id)[-1]
+    assert row['status'] == 'streaming'
+    assert row['blocks'][0]['text'] == '还在写'
+
+    workspace.store.settle_streams(projector.conversation_id)
+    row = workspace.store.list_messages(projector.conversation_id)[-1]
+    assert row['status'] == 'interrupted'
+
+
+def test_a_question_keeps_the_tools_own_arguments(workspace):
+    """The consent card reads `summary`/`detail`; replacing the input lost what was being approved."""
+    from ai_host.harness.projector import Projector
+
+    projector = Projector(workspace.store, account='default', title='审批')
+    projector.start_turn('删掉它')
+    projector.record(
+        {
+            'type': 'tool_start',
+            'call_id': 'c1',
+            'tool': 'request_approval',
+            'arguments': {'summary': '删除文件 a.txt', 'detail': {'path': 'a.txt'}},
+        }
+    )
+    projector.record(
+        {
+            'type': 'question',
+            'call_id': 'q1',
+            'tool_call_id': 'c1',
+            'questions': [{'id': 'q1', 'question': '允许吗？'}],
+        }
+    )
+    block = workspace.store.list_messages(projector.conversation_id)[-1]['blocks'][0]
+    assert block['input']['summary'] == '删除文件 a.txt'
+    assert block['input']['detail'] == {'path': 'a.txt'}
+    assert block['input']['questions'][0]['id'] == 'q1'
+    assert block['pending_id'] == 'q1'
+
+
+def test_a_stopped_turn_keeps_its_word(workspace):
+    from ai_host.harness.projector import Projector
+
+    projector = Projector(workspace.store, account='default', title='停止')
+    projector.start_turn('写长一点')
+    projector.record({'type': 'text', 'text': '一半'})
+    projector.record({'type': 'paused', 'reason': 'stopped'})
+
+    row = workspace.store.list_messages(projector.conversation_id)[-1]
+    assert row['meta']['stop_reason'] == 'stopped'

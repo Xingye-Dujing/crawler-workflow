@@ -85,7 +85,10 @@ def legacy_events(events):
                 'arguments': event.get('arguments') or {},
             }
         elif kind == 'tool_result':
-            ok = not event.get('is_error')
+            # The harness and the ACP mapper publish `ok`; an older producer could publish
+            # `is_error`. Read whichever is present before stamping the panel's one field, or a
+            # failed tool was reported as a success (the card turned green until a reload).
+            ok = bool(event.get('ok', True)) if 'ok' in event else not event.get('is_error')
             payload = {**event, 'type': 'tool_result', 'id': event.get('call_id') or '', 'ok': ok}
             if ok:
                 payload['result'] = event.get('content')

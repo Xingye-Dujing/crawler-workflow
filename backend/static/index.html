@@ -17,6 +17,11 @@
           var island = document.createElement('script');
           island.type = 'module';
           island.src = base + '/assistant/island.js';
+          island.onerror = function () {
+            if (typeof showToast === 'function' && typeof I18n !== 'undefined') {
+              showToast(I18n.t('ai.loadFailed'), 8000);
+            }
+          };
           document.body.appendChild(island);
         });
       })();

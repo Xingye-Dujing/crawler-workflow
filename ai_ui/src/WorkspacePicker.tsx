@@ -15,18 +15,45 @@ export function WorkspacePicker({ session }: { session: Session }) {
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState('')
   const overlayRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
   const workspace = session.bootstrap?.workspace || {}
   const cloud = Boolean(workspace.cloud)
   const name = String(workspace.folder_name || '')
 
   useEffect(() => {
-    if (!open) return undefined
+    if (!open) {
+      opener.current?.focus()
+      return undefined
+    }
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const focusables = () =>
+      Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) || [],
+      ).filter((element) => element.getClientRects().length > 0)
+    focusables()[0]?.focus()
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      // Capture runs before the dock's bubble listener, so Escape closes this layer and does not
-      // also drop the dock out of full screen.
-      event.preventDefault()
-      setOpen(false)
+      if (event.key === 'Escape') {
+        // Capture runs before the dock's bubble listener, so Escape closes this layer and does not
+        // also drop the dock out of full screen.
+        event.preventDefault()
+        setOpen(false)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const rows = focusables()
+      if (!rows.length) return
+      const first = rows[0]
+      const last = rows[rows.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
@@ -105,7 +132,10 @@ export function WorkspacePicker({ session }: { session: Session }) {
             if (event.target === event.currentTarget) setOpen(false)
           }}
         >
-          <div className="border-border bg-card flex max-h-[80vh] w-[min(92vw,520px)] flex-col gap-2 rounded-lg border p-3 shadow-(--shadow)">
+          <div
+            ref={dialogRef}
+            className="border-border bg-card flex max-h-[80vh] w-[min(92vw,520px)] flex-col gap-2 rounded-lg border p-3 shadow-(--shadow)"
+          >
             <div className="flex items-center gap-2">
               <FolderIcon className="text-muted-foreground size-4" strokeWidth={1.4} />
               <span className="flex-1 text-[13px] font-medium">{t('ai.workspace.title')}</span>

@@ -68,6 +68,9 @@ export type QueuedMessage = {
   /** The @ references and quoted selection belong to THIS typed message, not to the next one. */
   references: Reference[]
   quote: string
+  /** The brain that was chosen when it was typed; changing the picker while it waits must not
+   *  silently send it to another provider/model. */
+  config: ComposerConfig
   /** Runs once the turn actually starts — a monitor's delivery is acknowledged only then. */
   after?: () => void
 }
@@ -82,6 +85,8 @@ export function thinkingCapable(provider: Provider | undefined, model: string): 
 }
 
 export type Bootstrap = {
+  /** The signed-in account `/bootstrap` answered for; a conversation id is only meaningful there. */
+  account?: string
   providers?: Provider[]
   /** External agents a turn may run on; each carries its own availability answer. */
   runtimes?: Runtime[]
@@ -147,6 +152,8 @@ export function useAiSession() {
   const [otherPending, setOtherPending] = useState<PendingQuestion[]>([])
   const [queued, setQueued] = useState<QueuedMessage[]>([])
   const [queueHold, setQueueHold] = useState(false)
+  //: Which conversation the reader stopped; switching away must not lose that "do not send next".
+  const queueHoldFor = useRef('')
   const [quote, setQuote] = useState<string>('')
   //: A saved provider key is browser-local; the composer's missing-key chip must hear about it.
   const [keysVersion, setKeysVersion] = useState(0)
@@ -187,6 +194,13 @@ export function useAiSession() {
   //: The oldest row the reader holds, and the guard that keeps two scroll events from racing.
   const earliestSeq = useRef(0)
   const loadingEarlierRef = useRef(false)
+  //: The trace conversation this page is following, if any. A send/stop cancels the poll loop.
+  const followRef = useRef('')
+  //: One conversation is created for a blank chat even if two sends reach the await together.
+  const ensureInFlight = useRef<Promise<string> | null>(null)
+  //: True from the click until the turn is actually running; a second click queues instead of
+  //: minting a second conversation.
+  const sendingRef = useRef(false)
 
   activeRef.current = activeId
   itemsRef.current = items
@@ -204,6 +218,7 @@ export function useAiSession() {
   const stopStream = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
+    followRef.current = ''
     setRunning(false)
     setStopping(false)
   }, [])
@@ -270,24 +285,36 @@ export function useAiSession() {
   }, [refreshPending, shell.visible])
 
   /** The conversation this turn belongs to, creating one only when the composer had none. */
-  const ensureConversation = useCallback(async () => {
-    if (activeRef.current) return activeRef.current
-    const created = await post<{ conversation?: Conversation }>('/conversations', {
-      provider: config.provider,
-      model: config.model,
-      skills: config.skills,
-      mode: config.mode,
-    })
-    const id = String(created.conversation?.id || '')
-    if (!id) throw new Error('conversation failed')
-    setActiveId(id)
-    activeRef.current = id
-    savePrefs({ conversation: id })
-    if (created.conversation) {
-      setConversations((previous) => [created.conversation as Conversation, ...previous])
-    }
-    return id
-  }, [config])
+  const ensureConversation = useCallback(
+    async (chosen: ComposerConfig = config) => {
+      if (activeRef.current) return activeRef.current
+      if (ensureInFlight.current) return ensureInFlight.current
+      const task = (async () => {
+        const created = await post<{ conversation?: Conversation }>('/conversations', {
+          provider: chosen.provider,
+          model: chosen.model,
+          skills: chosen.skills,
+          mode: chosen.mode,
+        })
+        const id = String(created.conversation?.id || '')
+        if (!id) throw new Error('conversation failed')
+        setActiveId(id)
+        activeRef.current = id
+        savePrefs({ conversation: id })
+        if (created.conversation) {
+          setConversations((previous) => [created.conversation as Conversation, ...previous])
+        }
+        return id
+      })()
+      ensureInFlight.current = task
+      try {
+        return await task
+      } finally {
+        if (ensureInFlight.current === task) ensureInFlight.current = null
+      }
+    },
+    [config],
+  )
 
   /** A provider's own live catalogue replaces the static row (a daemon, or a public gateway list). */
   const loadModels = useCallback(async (providerId: string): Promise<boolean> => {
@@ -442,15 +469,21 @@ export function useAiSession() {
     async (id: string) => {
       if (!id) return
       stopStream()
+      // Keep the row we leave behind: a failed read must put the reader back on it instead of
+      // leaving its transcript on screen under the new conversation's id (the next send would then
+      // land in a chat whose history is not what the page shows).
+      const previous = { id: activeRef.current, items: itemsRef.current, earlier: earliestSeq.current, more: hasEarlier }
       setError('')
       setReferences([])
       setQuote('')
-      setQueueHold(false)
+      setQueueHold(queueHoldFor.current === id)
       setPending([])
       setOtherPending((previous) => previous.filter((row) => row.conversation_id !== id))
       setActiveId(id)
       activeRef.current = id
       savePrefs({ conversation: id })
+      // The skeleton, not the previous transcript, while the new page is in flight.
+      setItems([])
       setLoading(true)
       setHasEarlier(false)
       earliestSeq.current = 0
@@ -587,6 +620,17 @@ export function useAiSession() {
           setError(failure.message)
           return
         }
+        if (activeRef.current === id && previous.id) {
+          // A transient failure is not a reason to lose the chat that was open. A 404 was handled
+          // above by a clean new chat, which is the only truthful destination.
+          activeRef.current = previous.id
+          setActiveId(previous.id)
+          savePrefs({ conversation: previous.id })
+          setItems(previous.items)
+          earliestSeq.current = previous.earlier
+          setHasEarlier(previous.more)
+          setLoading(false)
+        }
         setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
       } finally {
         // Only the conversation the reader is looking at may leave the switching skeleton: a stale
@@ -594,7 +638,7 @@ export function useAiSession() {
         if (activeRef.current === id || !activeRef.current) setLoading(false)
       }
     },
-    [newChat, patchAssistant, startStream, stopStream],
+    [hasEarlier, newChat, patchAssistant, startStream, stopStream],
   )
 
   /** Prepend the page before the oldest row the reader holds; the cursor is that row's seq. */
@@ -671,14 +715,15 @@ export function useAiSession() {
       setActiveId(id)
       activeRef.current = id
       savePrefs({ conversation: id })
+      followRef.current = id
       setLoading(true)
       const deadline = Date.now() + 180000
       try {
-        while (Date.now() < deadline && activeRef.current === id) {
+        while (Date.now() < deadline && activeRef.current === id && followRef.current === id) {
           const payload = await json<ConversationPayload>(`/conversations/${encodeURIComponent(id)}`)
-          // The reader may have switched while this fetch was in flight; painting now would
-          // overwrite the transcript they are actually looking at.
-          if (activeRef.current !== id) return
+          // The reader may have switched (or sent a message, which cancels the follow) while this
+          // fetch was in flight; painting now would overwrite the transcript they are looking at.
+          if (activeRef.current !== id || followRef.current !== id) return
           const messages = payload.messages || []
           setItems(fromStored(messages))
           if (payload.conversation) {
@@ -691,6 +736,7 @@ export function useAiSession() {
       } catch (failure) {
         setError((failure as Error).message)
       } finally {
+        if (followRef.current === id) followRef.current = ''
         // A reader who moved to a new chat must not inherit this trace loop's "loading" state.
         if (activeRef.current === id || !activeRef.current) setLoading(false)
       }
@@ -728,6 +774,16 @@ export function useAiSession() {
           providerRow.models = [{ id: model, label: model }, ...(providerRow.models || [])]
         }
         setBootstrap(payload)
+        // One browser, several accounts: a conversation id from the account that just signed out
+        // is a guaranteed 404 in the one that signed in. Keys stay (they are browser choices), the
+        // conversation does not.
+        const account = String(payload.account || '')
+        const storedAccount = String(prefs.account || '')
+        if (account && storedAccount && account !== storedAccount) {
+          prefs.conversation = ''
+          savePrefs({ conversation: '' })
+        }
+        if (account) savePrefs({ account })
         setConversations(payload.conversations || [])
         // `/bootstrap` paints twenty rows for the first frame; the list and its local search want
         // the same page size the sidebar refresh uses (500 is the server's cap).
@@ -753,7 +809,7 @@ export function useAiSession() {
       text: string,
       files: { id: string; name: string }[] = [],
       after?: () => void,
-      carried?: { references: Reference[]; quote: string; fromComposer?: boolean },
+      carried?: { references: Reference[]; quote: string; fromComposer?: boolean; config?: ComposerConfig },
     ) => {
       const trimmed = text.trim()
       if (!trimmed && !files.length) return false
@@ -763,11 +819,13 @@ export function useAiSession() {
       const attached = carried ? carried.references : references
       const selection = carried ? carried.quote : quote
       const fromComposer = carried ? Boolean(carried.fromComposer) : true
+      // A queued turn keeps the brain it was composed with; the live picker belongs to the next one.
+      const chosen = carried?.config || config
       if (pending.length) {
         setError(t('ai.answerPendingFirst'))
         return false
       }
-      if (runningRef.current) {
+      if (runningRef.current || sendingRef.current) {
         setQueued((previous) => [
           ...previous,
           {
@@ -777,6 +835,7 @@ export function useAiSession() {
             files,
             references: attached.map((row) => ({ ...row })),
             quote: selection,
+            config: { ...chosen },
             after,
           },
         ])
@@ -788,22 +847,23 @@ export function useAiSession() {
         return true
       }
       const prefs = loadPrefs()
-      const provider = bootstrap?.providers?.find((row) => row.id === config.provider)
-      const runtime = String(config.runtime || '')
+      const provider = bootstrap?.providers?.find((row) => row.id === chosen.provider)
+      const runtime = String(chosen.runtime || '')
       if (!runtime) {
-        if (config.localOnly && provider && !provider.local_only) {
+        if (chosen.localOnly && provider && !provider.local_only) {
           setError(t('ai.localOnlyBlocked'))
           return false
         }
-        if (provider?.requires_key && !prefs.keys[config.provider]) {
+        if (provider?.requires_key && !prefs.keys[chosen.provider]) {
           setError(t('ai.keyMissing'))
           return false
         }
-        if (!config.model) {
+        if (!chosen.model) {
           setError(t('ai.modelMissing'))
           return false
         }
       }
+      queueHoldFor.current = ''
       setQueueHold(false)
       const stamp = Date.now()
       const userItem: Item = { kind: 'user', id: `u-${stamp}`, text: trimmed, files: files.map((file) => file.name) }
@@ -811,9 +871,11 @@ export function useAiSession() {
       setItems((previous) => [...previous, userItem, reply])
       setError('')
       let conversation = activeRef.current
+      sendingRef.current = true
       try {
-        conversation = await ensureConversation()
+        conversation = await ensureConversation(chosen)
       } catch (failure) {
+        sendingRef.current = false
         patchAssistant(reply.id, (item) => {
           item.status = 'error'
           item.error = (failure as Error).message
@@ -821,18 +883,19 @@ export function useAiSession() {
         setError((failure as Error).message)
         return false
       }
+      sendingRef.current = false
       const body = {
         text: trimmed,
         conversation_id: conversation,
-        provider: runtime ? '' : config.provider,
-        model: config.model,
+        provider: runtime ? '' : chosen.provider,
+        model: chosen.model,
         runtime,
-        scope: runtime ? config.scope : '',
-        api_key: prefs.keys[config.provider] || '',
-        thinking: !runtime && config.thinking && thinkingCapable(provider, config.model),
-        web_search: !runtime && config.search && (provider?.capabilities || []).includes('web_search'),
-        agent_mode: config.mode,
-        skills: runtime ? [] : config.skills,
+        scope: runtime ? chosen.scope : '',
+        api_key: prefs.keys[chosen.provider] || '',
+        thinking: !runtime && chosen.thinking && thinkingCapable(provider, chosen.model),
+        web_search: !runtime && chosen.search && (provider?.capabilities || []).includes('web_search'),
+        agent_mode: chosen.mode,
+        skills: runtime ? [] : chosen.skills,
         context: selection ? { selection } : {},
         references: attached.map((row) => ({ kind: row.kind, id: row.id })),
         attachments: files.map((file) => file.id),
@@ -1004,19 +1067,23 @@ export function useAiSession() {
         files,
         references: references.map((row) => ({ ...row })),
         quote,
+        config: { ...config },
       },
     ])
     setReferences([])
     setQuote('')
     setError('')
     return true
-  }, [quote, references])
+  }, [config, quote, references])
 
   const removeQueued = useCallback((id: string) => {
     setQueued((previous) => previous.filter((row) => row.id !== id))
   }, [])
 
-  const resumeQueue = useCallback(() => setQueueHold(false), [])
+  const resumeQueue = useCallback(() => {
+    queueHoldFor.current = ''
+    setQueueHold(false)
+  }, [])
 
   const steerQueued = useCallback(
     async (id: string) => {
@@ -1030,7 +1097,14 @@ export function useAiSession() {
   )
 
   const stop = useCallback(async (hold = true) => {
-    if (hold) setQueueHold(true)
+    if (followRef.current) {
+      followRef.current = ''
+      setLoading(false)
+    }
+    if (hold) {
+      queueHoldFor.current = activeRef.current
+      setQueueHold(true)
+    }
     setStopping(true)
     try {
       const answer = await post<{ stopped?: boolean }>('/stop', { conversation_id: activeRef.current })
@@ -1056,10 +1130,14 @@ export function useAiSession() {
       references: next.references,
       quote: next.quote,
       fromComposer: false,
+      config: next.config,
     }).then((sent) => {
       dispatching.current = ''
       if (sent) setQueued((previous) => previous.filter((row) => row.id !== next.id))
-      else setQueueHold(true)
+      else {
+        queueHoldFor.current = activeRef.current
+        setQueueHold(true)
+      }
     })
   }, [activeId, loading, pending.length, queueHold, queued, running, send])
 
@@ -1151,6 +1229,14 @@ export function useAiSession() {
     setBootstrap((previous) => (previous ? { ...previous, workspace } : previous))
   }, [])
 
+  /** Persist one server-side setting and keep the bootstrap snapshot truthful (Settings re-reads it). */
+  const saveSetting = useCallback(async (key: string, value: unknown) => {
+    await post('/settings', { key, value })
+    setBootstrap((previous) =>
+      previous ? { ...previous, settings: { ...(previous.settings || {}), [key]: value } } : previous,
+    )
+  }, [])
+
   return {
     bootstrap,
     conversations,
@@ -1190,6 +1276,7 @@ export function useAiSession() {
     refreshConversations,
     refreshSkills,
     setWorkspace,
+    saveSetting,
     loadModels,
     runtimeModels,
     loadRuntimeModels,

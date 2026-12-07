@@ -23,8 +23,34 @@ window.__cixiHost = {
     },
 };
 
-/* The top menu's AI entry. The island owns the panel and its dock chrome, so the page only asks it
-   to toggle; before the module has evaluated there is nothing to toggle. */
+/* The top menu's AI entry. The island owns the panel and its dock chrome. */
 function openAiWorkspace() {
     if (window.CixiAiPanel) window.CixiAiPanel.toggle();
 }
+
+/* The module graph is loaded after the page's buttons exist. Until `installAiPanel` replaces this
+   stub, an entry point is a UI intent, not a function to lose: keep the calls and replay them once
+   the island has painted. `main.tsx` owns the replay (the dock is not mounted yet here). */
+(function () {
+    if (window.CixiAiPanel) return;
+    var pending = window.__cixiAiPending = [];
+    function later(name) {
+        return function () {
+            pending.push({ name: name, args: Array.prototype.slice.call(arguments) });
+        };
+    }
+    window.CixiAiPanel = {
+        command: later('command'),
+        askAbout: later('askAbout'),
+        openPanel: later('openPanel'),
+        mountArtifactGroup: later('mountArtifactGroup'),
+        setProvider: later('setProvider'),
+        setModel: later('setModel'),
+        setSkills: later('setSkills'),
+        setWidth: later('setWidth'),
+        open: later('open'),
+        close: later('close'),
+        toggle: later('toggle'),
+        isBusy: function () { return false; },
+    };
+})();

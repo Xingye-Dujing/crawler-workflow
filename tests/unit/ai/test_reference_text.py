@@ -57,3 +57,16 @@ class TestExportsAndSkills:
     def test_a_missing_export_and_a_missing_skill_are_unresolved(self):
         assert reference_text.export('no-such-export.csv') == ''
         assert reference_text.skill('node.no_such') == ''
+
+
+class TestHostDispatch:
+    def test_dataset_and_run_kinds_reach_their_readers(self, monkeypatch):
+        """The picker offers both kinds; a kind the host names must be a kind it can read."""
+        from ai_host.adapter import CaiXiHuiHost
+
+        monkeypatch.setattr(reference_text, 'dataset', lambda identifier: f'dataset {identifier}')
+        monkeypatch.setattr(reference_text, 'run', lambda identifier: f'run {identifier}')
+        host = object.__new__(CaiXiHuiHost)
+        assert host.resolve_reference('dataset', 'ds_1') == 'dataset ds_1'
+        assert host.resolve_reference('run', 'run_1') == 'run run_1'
+        assert host.resolve_reference('unknown', 'x') == ''

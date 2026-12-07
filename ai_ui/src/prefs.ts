@@ -11,6 +11,8 @@ export type Prefs = {
   search: boolean
   skills: string[]
   conversation: string
+  /** The account the stored conversation id belongs to (`/bootstrap` reports it). */
+  account: string
   localOnly: boolean
   /* The external agent a new turn runs on, and the permission scope the owner last chose. */
   runtime: string
@@ -34,6 +36,7 @@ const DEFAULTS: Prefs = {
   search: true,
   skills: [],
   conversation: '',
+  account: '',
   localOnly: false,
   runtime: '',
   runtimeScope: 'read',
