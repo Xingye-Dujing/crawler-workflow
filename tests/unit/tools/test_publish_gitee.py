@@ -4,8 +4,8 @@ Every case here is a step that failed once for real during the 2026.11.18.2 rele
 
 * a part reused because its SIZE matched (a rebuilt archive has the same first-shard length);
 * the prune refusing because the tag being published had no release entry yet;
-* Gitee answering 400 “验证失败，所有参数不能为空” for a write that carried the token only in a
-  header;
+* Gitee answering 400 “验证失败，所有参数不能为空” for a release create that carried the token
+  only in the form (2026-12-09: the same call with the token in the query string returned 201);
 * an attachment uploaded twice because the existing names were never read.
 """
 
@@ -86,21 +86,22 @@ class TestTheSplit:
 
 
 class TestTheGiteeShapes:
-    def test_creating_a_release_sends_the_token_and_owner_in_the_form(self, monkeypatch):
-        """A write with the token only in the header answers 400 “验证失败，所有参数不能为空”."""
+    def test_creating_a_release_sends_the_token_in_the_query(self, monkeypatch):
+        """A create with the token only in the form answers 400 “验证失败，所有参数不能为空”."""
         tool = _tool()
         seen = {}
 
         def fake_post(url, **kwargs):
             seen['url'] = url
+            seen['params'] = kwargs.get('params') or {}
             seen['data'] = kwargs.get('data') or {}
             return _Answer(201, {'id': 77})
 
         monkeypatch.setattr(tool.requests, 'post', fake_post)
         monkeypatch.setattr(tool, 'list_releases', lambda repo, token: [])
         assert tool.ensure_release('owner/name', 'tok', 'exe-2026-11-19.1', body='notes') == 77
-        assert seen['data']['access_token'] == 'tok'
-        assert seen['data']['owner'] == 'owner' and seen['data']['repo'] == 'name'
+        assert seen['params']['access_token'] == 'tok'
+        assert 'access_token' not in seen['data']
         assert seen['data']['tag_name'] == 'exe-2026-11-19.1'
         # An absent `body` is the 400; the notes travel with the entry.
         assert seen['data']['body'] == 'notes'
@@ -193,6 +194,21 @@ class TestTheOrder:
         tool.publish('owner/name', 'exe-2026-11-19.1', {'exe-2026-11-19.1'}, dry_run=True)
         # Only the local split runs: a dry run is the offline check made before the upload window.
         assert calls == ['write', 'write'], calls
+
+    def test_a_dry_run_on_a_fresh_dist_folder_survives_unwritten_parts(self, monkeypatch, tmp_path, capsys):
+        """The first dry run of a release has no shards on disk; hashing them used to crash."""
+        tool = _tool()
+        monkeypatch.setattr(tool, 'DIST', tmp_path)
+        for name in (*tool.ARCHIVES, *tool.STANDALONE):
+            (tmp_path / name).write_bytes(b'A' * 20)
+
+        def write_shards(path, shard=0, *, dry_run=False):
+            return [path.with_name(path.name + '.001')]
+
+        monkeypatch.setattr(tool, 'write_shards', write_shards)
+        assert tool.publish('owner/name', 'exe-2026-11-19.1', {'exe-2026-11-19.1'}, dry_run=True) == 0
+        out = capsys.readouterr().out
+        assert '.001 (would be written)' in out
 
 
 def test_the_tool_runs_as_a_script():

@@ -13,9 +13,10 @@ hard way:
 3. **Prune** — delete every attachment outside the kept tags, so the 1 GB budget has room.
 4. **Upload** the shards and the online installer, skipping a name already attached.
 
-The token is read from ``GITEE_TOKEN`` only: argv is world-readable. Gitee's v5 write endpoints want
-it as a *form field* together with ``owner``/``repo``; a path-only request answers
-400 “验证失败，所有参数不能为空”.
+The token is read from ``GITEE_TOKEN`` only: argv is world-readable. Creating a release
+wants it in the QUERY string (a token only in the form answers 400 “验证失败，所有参数不能为空”,
+measured again on 2026-12-09), while ``attach_files`` still takes it as a form field together
+with ``owner``/``repo``.
 
     set GITEE_TOKEN=...
     python tools/publish_gitee.py exe-2026-11-19.1 --keep manual-2026-11 --dry-run
@@ -113,7 +114,7 @@ def _read_headers(token: str) -> dict:
 
 
 def _form(repo: str, token: str) -> dict:
-    """What a v5 WRITE endpoint needs: the token, and the owner/repo the path already names."""
+    """What ``attach_files`` needs as form fields: the token, and the owner/repo the path names."""
     owner, name = repo.split('/', 1)
     return {'access_token': token, 'owner': owner, 'repo': name}
 
@@ -154,9 +155,10 @@ def ensure_release(repo: str, token: str, tag: str, *, body: str = '', dry_run: 
         return 0
     resp = requests.post(
         f'{API}/{repo}/releases',
-        headers=_read_headers(token),
+        # The token rides the query string here: this endpoint answers 400 “验证失败，所有参数不能为空”
+        # when it arrives only in the form (measured 2026-12-09; attach_files differs).
+        params={'access_token': token},
         data={
-            **_form(repo, token),
             'tag_name': tag,
             'name': tag,
             # An absent `body` answers `body is missing`; an empty string is a field.
@@ -247,7 +249,11 @@ def publish(repo: str, tag: str, keep: set[str], *, dry_run: bool = False, do_pr
         # needs the release entry, and the upload step asks for it anyway.
         print(f'== would publish {len(sizes)} files to {repo} at {tag}; keeping {", ".join(sorted(keep))}')
         for path in sizes:
-            print(f'  {path.name} {path.stat().st_size} {sha256(path)}')
+            # Parts are only planned in a dry run: hashing them would fail on a fresh dist/.
+            if path.exists():
+                print(f'  {path.name} {path.stat().st_size} {sha256(path)}')
+            else:
+                print(f'  {path.name} (would be written)')
         return 0
 
     token = token_from_env()
