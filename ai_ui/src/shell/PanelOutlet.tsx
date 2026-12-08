@@ -45,7 +45,11 @@ class PanelBoundary extends Component<
   }
 }
 
-export function PanelOutlet({ entry, ...props }: { entry: PanelEntry } & Omit<PanelProps, 'entry'>) {
+export function PanelOutlet({
+  entry,
+  visible = true,
+  ...props
+}: { entry: PanelEntry; visible?: boolean } & Omit<PanelProps, 'entry'>) {
   const placement = entry.placements.find((item) => item.host === 'island') || entry.placements[0]
   const renderer = placement?.renderer || 'schema'
   const loader = panelLoader(entry.id)
@@ -57,8 +61,10 @@ export function PanelOutlet({ entry, ...props }: { entry: PanelEntry } & Omit<Pa
 
   useEffect(() => {
     /* A withheld panel draws a health card; its module must not register commands, previews or
-       tool cards while the pack is off (a mount is not consent: the capability gate is). */
-    if (entry.withheld || renderer !== 'client' || !entry.client) return undefined
+       tool cards while the pack is off (a mount is not consent: the capability gate is). A panel
+       the shell keeps mounted but hides is not open either: only the visible surface contributes,
+       which is exactly what the previous unmount gave us without losing the panel's draft state. */
+    if (!visible || entry.withheld || renderer !== 'client' || !entry.client) return undefined
     let dispose = () => {}
     let live = true
     void import(/* @vite-ignore */ productUrl(entry.client))
@@ -79,7 +85,7 @@ export function PanelOutlet({ entry, ...props }: { entry: PanelEntry } & Omit<Pa
       live = false
       dispose()
     }
-  }, [entry.id, entry.client, entry.withheld, renderer])
+  }, [entry.id, entry.client, entry.withheld, renderer, visible])
 
   if (entry.withheld) return <PanelHealth entry={entry} />
   if (renderer === 'schema') {

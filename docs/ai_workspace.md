@@ -28,6 +28,12 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 `.cselect` 结构（共享 `css/controls.css`，菜单 portal 到 `<body>`）；`custom-select.js` 的扫描跳过
 `.cixi-ai-root`，不再包住 React 持有的原生节点。预览页因此也要加载 `controls.css`。
 
+**切换面板不丢草稿**：外壳（`shell/PanelShell.tsx`）把访问过的面板都保持挂载、只隐藏非当前面板
+（与对话相同的规则），所以知识库/Studio 编辑器里未保存的草稿留在组件自身状态里；不做
+`sessionStorage` 回放，旧草稿不可能被恢复进另一个条目。非当前面板不注册客户端贡献、也不轮询
+服务器（只渲染）；每个面板的打开参数按 id 记住（`store.panelParams`），点侧栏回来仍是原来那份。
+禁用或卸载的插件面板会连同其草稿一起从挂载列表移除。
+
 **子路径部署**：首页用 `__CRAWLER_BASE__` 把 `/assistant/island.js`、`/assistant/island.css` 挂到
 页面自己的前缀（`/crawler` 反代下即 `/crawler/assistant/...`）；`island.js` 的 shim 用相对路径
 `../ai2/<entry>`，构建产物的 Vite base 是相对路径，所以 `/ai2/` 与 `/crawler/ai2/` 都能加载。凡是由浏览器

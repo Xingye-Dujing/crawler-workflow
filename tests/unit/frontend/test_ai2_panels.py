@@ -111,6 +111,29 @@ def test_irreversible_panel_deletes_use_the_one_dialog_shell():
         assert catalogue.count(f"'{key}'") == 2, f'{key} needs both languages'
 
 
+def test_switching_panels_keeps_an_unsaved_draft():
+    """A panel is a surface, not a modal: leaving the knowledge or studio editor and coming back
+    must show the draft the reader left. The shell holds every visited panel mounted and hides the
+    rest (the chat's own rule), so state survives without replaying a stored draft into a
+    different entry; only the visible surface registers client contributions."""
+    shell = (SRC / 'shell' / 'PanelShell.tsx').read_text(encoding='utf-8')
+    assert 'visited' in shell and 'heldPanels' in shell
+    assert 'hidden={!shown}' in shell and 'visible={shown}' in shell
+    assert 'key={active}' not in shell, 'keying the outlet by the active id remounts on every switch'
+    assert 'sessionStorage' not in shell and 'localStorage' not in shell, 'a draft is state, not a replay'
+    outlet = (SRC / 'shell' / 'PanelOutlet.tsx').read_text(encoding='utf-8')
+    assert 'visible = true' in outlet
+    assert 'if (!visible || entry.withheld' in outlet
+    assert 'renderer, visible]' in outlet, 'a hidden panel must not keep its commands registered'
+    store = (SRC / 'shell' / 'store.ts').read_text(encoding='utf-8')
+    assert 'panelParams' in store
+    assert 'params ?? current.panelParams[id]' in store, 'a rail click keeps the payload the panel holds'
+    knowledge = (SRC / 'panels' / 'knowledge' / 'index.tsx').read_text(encoding='utf-8')
+    assert "hidden={tab !== 'memory'}" in knowledge and "hidden={tab !== 'base'}" in knowledge, (
+        'a memory draft must survive a look at the base tab'
+    )
+
+
 def test_a_corrupt_layout_is_named_on_screen():
     """A layout the server could not read resets the rail; the map carries the reason and the
     shell must show it instead of silently drawing the defaults."""

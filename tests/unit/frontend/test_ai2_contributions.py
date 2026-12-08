@@ -59,7 +59,9 @@ def test_a_client_panel_registers_only_while_mounted():
     assert 'registerClientModule(entry.id' in outlet
     assert 'dispose()' in outlet, 'unmounting must take the contributions back'
     assert 'entry.withheld' in outlet, 'a withheld panel must not contribute'
-    assert 'if (entry.withheld || renderer' in outlet, 'the REGISTRATION effect must skip a withheld panel'
+    assert 'if (!visible || entry.withheld || renderer' in outlet, (
+        'the REGISTRATION effect must skip a withheld or hidden panel'
+    )
     contributions = (SRC / 'shell' / 'contributions.ts').read_text(encoding='utf-8')
     for table in ('commands', 'previews', 'toolUIs'):
         assert f'{table}:' in contributions

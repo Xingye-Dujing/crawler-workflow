@@ -272,6 +272,11 @@ repository root.
 - **A canvas shortcut belongs to the canvas only while not typing and not in the AI dock:** `canvas._isTypingTarget()`
   (what the element IS), plus `_aiOwnsFocus()` for a target or text selection inside `.cixi-ai-root`; a Radix
   `dialog-content`/command palette is a modal for `_modalIsOpen()` too.
+- **A panel switch is not a discard:** the island keeps every visited panel mounted and hides the rest (the chat's own
+  rule), so an unsaved knowledge/Studio draft survives the round trip without replaying `sessionStorage` into another
+  entry. A hidden panel contributes no client command, preview or tool card; per-panel opening params live in
+  `store.panelParams`, so a rail click reopens the payload the panel is holding. Pinned in
+  `tests/unit/frontend/test_ai2_panels.py`.
 - **A module asks the door, never `fetch`:** `ai/kernel/http.js` is the ONE JSON implementation — `jsonDoor(base)`
   builds `AIHttp` (`/api/ai/ws`) and `ProductHttp` (the rest of the page); `_stream(path, body)` takes a route, so
   `AI_BASE` is spelled once. Only that file and `ai/kernel/sse.js` (a stream needs `response.body` and the

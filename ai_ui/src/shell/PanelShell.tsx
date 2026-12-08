@@ -1,6 +1,6 @@
 /* The island's shell: a rail of main panels, one active surface, an optional side surface, and the
  * dock controls. It reads the boot map for every list it draws — there is no second panel list. */
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   BellIcon,
   CircleHelpIcon,
@@ -26,7 +26,29 @@ import type { PanelProps } from './types'
 export function PanelShell({ session }: { session: PanelProps['session'] }) {
   const shell = useShell()
   const monitors = useMonitors(session)
-  const { boot, active, side, params, loading, error, load, refresh, open, toggleSide } = usePanelStore()
+  const { boot, active, side, params, panelParams, loading, error, load, refresh, open, toggleSide } =
+    usePanelStore()
+
+  /* A panel is a surface, not a modal: revisiting it must show the editor the reader left, not a
+     fresh one. The shell therefore keeps every visited panel mounted and hides the rest, the same
+     rule the chat already follows. Drafts stay in their own component state (no storage replay, so
+     an old draft can never appear under another entry), and only the visible surface contributes
+     commands, previews or tool cards. */
+  const [visited, setVisited] = useState<string[]>([])
+
+  useEffect(() => {
+    if (active && active !== 'chat') {
+      setVisited((previous) => (previous.includes(active) ? previous : [...previous, active]))
+    }
+  }, [active])
+
+  useEffect(() => {
+    // A pack that was disabled or removed takes its held panel (and its stale draft) with it.
+    if (!boot) return
+    setVisited((previous) =>
+      previous.filter((id) => boot.entries.some((entry) => entry.id === id && entry.enabled)),
+    )
+  }, [boot])
 
   useEffect(() => {
     void load()
@@ -93,6 +115,9 @@ export function PanelShell({ session }: { session: PanelProps['session'] }) {
     ? `${runtimeLabel}${session.config.model ? ` · ${session.config.model}` : ''}`
     : model?.label || model?.id || session.config.model || '—'
   const otherPending = session.otherPending?.[0]
+  /* The active id joins the list on this very render, so the first visit never paints an empty
+     frame while the effect above records it. */
+  const heldPanels = visited.includes(active) || active === 'chat' ? visited : [...visited, active]
 
   return (
     <div className="cixi-ai-root flex h-full min-h-0 flex-col">
@@ -238,18 +263,28 @@ export function PanelShell({ session }: { session: PanelProps['session'] }) {
               <ChatPanel entry={chat} session={session} params={params} shell={actions} monitors={monitors} />
             ) : null}
           </div>
-          {active !== 'chat' && current ? (
-            <div className="aui-fade-in absolute inset-0 overflow-y-auto">
-              <PanelOutlet
-                key={active}
-                entry={current}
-                session={session}
-                params={params}
-                shell={actions}
-                monitors={monitors}
-              />
-            </div>
-          ) : null}
+          {heldPanels.map((id) => {
+            const entry = boot.entries.find((item) => item.id === id)
+            if (!entry || !entry.enabled) return null
+            const shown = id === active
+            return (
+              <div
+                key={id}
+                hidden={!shown}
+                aria-hidden={!shown}
+                className={shown ? 'aui-fade-in absolute inset-0 overflow-y-auto' : undefined}
+              >
+                <PanelOutlet
+                  entry={entry}
+                  session={session}
+                  params={shown ? params : panelParams[id] || {}}
+                  shell={actions}
+                  monitors={monitors}
+                  visible={shown}
+                />
+              </div>
+            )
+          })}
         </main>
       </div>
     </div>

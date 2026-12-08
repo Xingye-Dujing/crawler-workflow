@@ -16,7 +16,10 @@ type ShellState = {
   boot: BootMap | null
   active: string
   side: string | null
+  /** What the active panel was opened on. */
   params: PanelParams
+  /** Each panel keeps its own opening payload: a held panel must not be fed another panel's. */
+  panelParams: Record<string, PanelParams>
   loading: boolean
   error: string
   load: () => Promise<void>
@@ -43,6 +46,7 @@ export const usePanelStore = create<ShellState>((set, get) => ({
   // The drawer opens on first use, then follows the reader's last choice (persisted in prefs).
   side: loadPrefs().sessions ? 'sessions' : null,
   params: {},
+  panelParams: {},
   loading: true,
   error: '',
   load: async () => {
@@ -69,16 +73,24 @@ export const usePanelStore = create<ShellState>((set, get) => ({
       set({ error: (failure as Error).message })
     }
   },
-  open: (id, params = {}) => {
+  open: (id, params) => {
     const current = get()
     if (current.boot) {
       const target = current.boot.entries.find((item) => item.id === id)
       if (!target) return
     }
+    /* A rail click carries no payload, and it must not erase the one the panel was opened on: the
+       panel is still holding that editor. Only an explicit params argument replaces it. */
+    const next = params ?? current.panelParams[id] ?? {}
     picked = id
     // Opening another panel hides the drawer for now; that is not the reader's "keep it closed"
     // choice, so it is not written to prefs (Settings must not permanently close the sidebar).
-    set({ active: id, params, side: id === 'chat' ? current.side : null })
+    set({
+      active: id,
+      params: next,
+      panelParams: { ...current.panelParams, [id]: next },
+      side: id === 'chat' ? current.side : null,
+    })
     void productPatch('/api/panels/layout', { active: id }).catch(() => undefined)
   },
   toggleSide: (id) =>

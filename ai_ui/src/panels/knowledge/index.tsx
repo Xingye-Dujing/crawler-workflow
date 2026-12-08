@@ -166,13 +166,17 @@ export default function KnowledgePanel({ session }: PanelProps) {
         ))}
       </div>
 
-      {tab === 'memory' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto p-2">
-          <p className="text-muted-foreground px-1 pb-2 text-[11px]">{t('panel.knowledge.memoryHint')}</p>
-          <StudioSection session={session} section="memory" params={{}} />
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1">
+      {/* Both tabs stay mounted: a half-written memory must survive a look at the base, exactly
+          like an editor panel survives a panel switch. The hidden one is display:none. */}
+      <div
+        hidden={tab !== 'memory'}
+        aria-hidden={tab !== 'memory'}
+        className="min-h-0 flex-1 overflow-y-auto p-2"
+      >
+        <p className="text-muted-foreground px-1 pb-2 text-[11px]">{t('panel.knowledge.memoryHint')}</p>
+        <StudioSection session={session} section="memory" params={{}} />
+      </div>
+      <div hidden={tab !== 'base'} aria-hidden={tab !== 'base'} className="flex min-h-0 flex-1">
           <aside className="border-border flex w-40 shrink-0 flex-col gap-1 overflow-y-auto border-e p-1.5">
             <span className="text-muted-foreground px-1 text-[10px] uppercase tracking-wide">
               {t('panel.knowledge.collections')}
@@ -330,8 +334,7 @@ export default function KnowledgePanel({ session }: PanelProps) {
             </div>
             {error ? <p className="text-destructive text-[11px]">{error}</p> : null}
           </section>
-        </div>
-      )}
+      </div>
     </div>
   )
 }

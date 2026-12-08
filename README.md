@@ -113,8 +113,10 @@ ECharts 与 Matplotlib 双引擎的论文风格图表、知识图谱与叠加图
   技能、插件、知识库、待办、产物、查看器、Git、Python 脚本、工作目录）、
   产物应用（经 `__cixiHost` 桥装载工作流/渲染图表，经 `window.CixiAiPanel` 承接外部入口）、
   设置（供应商/模型/Key/本地-only/范围/余额与用量；保存与取消都是显式动作）、停止/重试/断线续传。
-  岛内所有下拉使用 OMM-ZEN 的 `.cselect`（`OmmSelect`，与经典页共享 `css/controls.css`）。构建：
-  `cd ai_ui && npm ci && npm run build`（Node 只在构建期存在）。旧的 `js/ai/*.js` 与 `css/ai.css` 已删除。
+  岛内所有下拉使用 OMM-ZEN 的 `.cselect`（`OmmSelect`，与经典页共享 `css/controls.css`）。切换面板时
+  外壳保持访问过的面板挂载、只隐藏非当前面板，所以编辑器里未保存的草稿不会丢（非当前面板不注册贡献、
+  不轮询）；每个面板的打开参数按 id 记住。构建：`cd ai_ui && npm ci && npm run build`（Node 只在构建期存在）。
+  旧的 `js/ai/*.js` 与 `css/ai.css` 已删除。
 - **对话动效只有四个时刻**：发送、等待、流式、落定各一种。等待是一条墨线加已等待秒数，不是转圈 + 打字点 + 闪烁；
   流式只在最后一段文字末尾有一枚光标，完成即静止；卡片/按钮用同一枚弹簧，错峰只在首次出现。全部曲线与时长来自
   `ai_ui/src/styles.css` 的 `--motion-*`，`prefers-reduced-motion` 只保留淡入。
