@@ -28,6 +28,12 @@ backend/capabilities_kernel/    能力清单与 Operation 注册表（ADR-009）
 `.cselect` 结构（共享 `css/controls.css`，菜单 portal 到 `<body>`）；`custom-select.js` 的扫描跳过
 `.cixi-ai-root`，不再包住 React 持有的原生节点。预览页因此也要加载 `controls.css`。
 
+**每个会话的输入草稿各自保留**：composer 属于 assistant-ui 的 thread runtime，而切会话时该 runtime 会被
+销毁，输入内容随之消失。`ComposerDrafts.tsx` 按会话 id 保存文本（空白新会话用 `NEW_CHAT_ID`），等
+`threads.mainThreadId` 真正切到目标会话后才回填；`@` 引用与选区引用（quote）存在
+`useAiSession.draftContexts`，随会话切换存/取。发送会消耗这两份草稿；发送被拒时 composer 被回填，
+桥接再把文本存回，所以拒发不会吃掉草稿。
+
 **切换面板不丢草稿**：外壳（`shell/PanelShell.tsx`）把访问过的面板都保持挂载、只隐藏非当前面板
 （与对话相同的规则），所以知识库/Studio 编辑器里未保存的草稿留在组件自身状态里；不做
 `sessionStorage` 回放，旧草稿不可能被恢复进另一个条目。非当前面板不注册客户端贡献、也不轮询

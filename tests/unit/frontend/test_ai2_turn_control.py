@@ -43,6 +43,35 @@ def test_a_second_send_while_running_is_a_queued_message():
     assert 'aui.composer.setText("")' in thread, 'a queued message leaves the composer'
 
 
+def test_each_conversation_keeps_its_own_composer_draft():
+    """The composer belongs to the thread runtime, which is disposed on a switch. One draft per
+    conversation (the blank chat included) must survive the round trip, and a sent draft must not
+    come back when the reader starts a new chat."""
+    drafts = (SRC / 'ComposerDrafts.tsx').read_text(encoding='utf-8')
+    assert 'new Map<string, string>()' in drafts
+    assert 'aui.threads.getState().mainThreadId !== key' in drafts, (
+        'restore only after the new thread runtime replaced the disposed one'
+    )
+    assert 'aui.composer.setText(wanted)' in drafts
+    assert 'ready.current === key' in drafts, 'the leaving thread must not write under the new key'
+    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
+    assert 'threadId: session.activeId || NEW_CHAT_ID' in app, 'the blank chat is a keyed draft too'
+    assert '<ComposerDrafts session={session} />' in app
+    assert 'clearComposerDraft(session.activeId)' in app, 'a send consumes its draft'
+    session = SESSION.read_text(encoding='utf-8')
+    assert 'export const NEW_CHAT_ID' in session
+    assert 'switchDraftContext' in session and 'forgetDraftContext' in session
+    for call in (
+        "switchDraftContext(activeRef.current, '')",
+        'switchDraftContext(previous.id, id)',
+        'switchDraftContext(activeRef.current, id)',
+    ):
+        assert call in session, f'a conversation switch bypasses the draft context: {call}'
+    assert session.count('if (fromComposer) forgetDraftContext(draftKey)') == 2, (
+        'both the queued and the live send consume the composer draft'
+    )
+
+
 def test_the_decision_tray_sits_above_the_composer_and_answers_by_key():
     thread = THREAD.read_text(encoding='utf-8')
     assert '<QueuedTurns />' in thread and '<PendingDecisionTray />' in thread
@@ -79,7 +108,7 @@ def test_a_traced_conversation_survives_the_boot_loader_and_a_switch():
     assert 'followRef.current !== id' in follow or 'if (activeRef.current !== id) return' in follow, (
         'a followed trace must not paint over another chat'
     )
-    assert "setQuote('')" in follow and 'setQueueHold(false)' in follow
+    assert 'switchDraftContext(activeRef.current, id)' in follow and 'setQueueHold(false)' in follow
     embed = (SRC / 'embed.ts').read_text(encoding='utf-8')
     assert "if (command.type === 'open-conversation') reveal()" in embed, (
         'a page entry point opens the dock before sending its command'
@@ -132,7 +161,8 @@ def test_a_quote_and_a_stopped_queue_do_not_cross_conversations():
     new_chat = session[session.index('const newChat = useCallback') : session.index('const patchAssistant')]
     open_chat = session[session.index('const openConversation = useCallback') : session.index('const loadEarlier')]
     for body in (new_chat, open_chat):
-        assert "setQuote('')" in body
+        assert 'switchDraftContext(' in body, 'a switch must park the leaving draft and paint the arriving one'
+    assert 'switchDraftContext' in session and 'draftContexts.current.get(to || NEW_CHAT_ID)' in session
     assert 'setQueueHold(false)' in new_chat
     # A stop is a fact about the conversation it happened in: returning to it keeps the hold, while
     # another conversation starts unheld.

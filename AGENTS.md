@@ -464,6 +464,11 @@ repository root.
   on desktop/local web and are refused by name on cloud. Every registered tool is offered every turn, and nothing
   auto-approves: a mutating call the model judges needs human consent pauses through `request_approval` (interrupt;
   the answer comes back as `{approved}`), and `interrupt_on` stays empty.
+- **A composer draft belongs to its conversation**: the assistant-ui thread runtime (and its composer) is disposed on
+  every conversation switch, so `ComposerDrafts.tsx` keeps one text per id — the blank chat included, under
+  `NEW_CHAT_ID` — and restores only after `threads.mainThreadId` is the target. `useAiSession.draftContexts` parks the
+  `@` rows and quote per conversation the same way. A send consumes both; a refused send re-fills the composer, so its
+  draft is not eaten. Pinned in `tests/unit/frontend/test_ai2_turn_control.py`.
 - **A turn's events leave in ONE wire shape on every route**: `/chat`, a reattached `/turns/<id>/events`, `/retry` and
   `/answer` all map through `ai_host.wire.legacy_events` at the host edge. A reattach that served the engine's raw
   `tool`/`call_id` gave the panel a tool block it could not name, so the `present_artifact` card of a turn reloaded

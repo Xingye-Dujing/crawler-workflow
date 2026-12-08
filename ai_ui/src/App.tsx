@@ -17,8 +17,9 @@ import { takePaletteRequest } from './commands'
 import { useShell } from './DockFrame'
 import { confirmAction } from './host'
 import { toThreadMessage, type Conversation, type Item } from './model'
-import { useAiSession } from './useAiSession'
+import { NEW_CHAT_ID, useAiSession } from './useAiSession'
 import { attachmentAdapter } from './attachments'
+import { clearComposerDraft, ComposerDrafts } from './ComposerDrafts'
 import { SessionContext } from './session-context'
 import { CommandBridge } from './CommandBridge'
 import { CommandPalette } from './CommandPalette'
@@ -132,7 +133,9 @@ export default function App() {
 
   const threadList = useMemo(
     () => ({
-      threadId: session.activeId || undefined,
+      // A real id for the blank chat too: the composer draft is keyed the same way, and the
+      // library only swaps the thread runtime when this value changes.
+      threadId: session.activeId || NEW_CHAT_ID,
       isLoading: session.loading,
       threads: session.conversations.map((row: Conversation) => ({
         status: 'regular' as const,
@@ -216,6 +219,9 @@ export default function App() {
         id: attachment.id,
         name: attachment.name,
       }))
+      // The library cleared the composer at dispatch; this draft was just sent, so a later visit
+      // must not hand the same text back. A refusal re-fills the composer and the bridge saves it.
+      clearComposerDraft(session.activeId)
       const sent = await session.send(textOf(message), files)
       // The library cleared the draft at dispatch; a pre-flight refusal must hand it back so a
       // missing key or a waiting question card cannot eat what the reader just typed.
@@ -322,6 +328,7 @@ export default function App() {
   return (
     <SessionContext.Provider value={session}>
       <AssistantRuntimeProvider runtime={runtime} config={config}>
+        <ComposerDrafts session={session} />
         <CommandBridge />
         <ConfirmHost />
         <CommandPalette

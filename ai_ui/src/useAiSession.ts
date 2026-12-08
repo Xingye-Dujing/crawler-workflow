@@ -23,6 +23,9 @@ import {
   type Reference,
 } from './model'
 
+/** The draft key of the blank chat. A real id, not `''`, because the runtime compares ids. */
+export const NEW_CHAT_ID = '__cixi_new_chat__'
+
 export type Provider = {
   id: string
   label_key?: string
@@ -148,6 +151,8 @@ export function useAiSession() {
   const [loadingEarlier, setLoadingEarlier] = useState(false)
   const [error, setError] = useState('')
   const [references, setReferences] = useState<Reference[]>([])
+  //: The composer's `@` rows and quote belong to the conversation they were attached in.
+  const draftContexts = useRef(new Map<string, { references: Reference[]; quote: string }>())
   const [pending, setPending] = useState<PendingDecision[]>([])
   const [otherPending, setOtherPending] = useState<PendingQuestion[]>([])
   const [queued, setQueued] = useState<QueuedMessage[]>([])
@@ -181,6 +186,8 @@ export function useAiSession() {
   } | null>(null)
 
   const activeRef = useRef('')
+  const referencesRef = useRef<Reference[]>([])
+  const quoteRef = useRef('')
   const itemsRef = useRef<Item[]>([])
   const runningRef = useRef(false)
   const pendingRef = useRef<PendingDecision[]>([])
@@ -203,6 +210,8 @@ export function useAiSession() {
   const sendingRef = useRef(false)
 
   activeRef.current = activeId
+  referencesRef.current = references
+  quoteRef.current = quote
   itemsRef.current = items
   runningRef.current = running
   pendingRef.current = pending
@@ -223,23 +232,42 @@ export function useAiSession() {
     setStopping(false)
   }, [])
 
+  /** Put the `@` rows and quote the composer holds under the conversation leaving, and paint the
+   *  ones the arriving conversation had. Every switch funnels through here, so a reference added in
+   *  one chat can never be attached to another. */
+  const switchDraftContext = useCallback((from: string, to: string) => {
+    draftContexts.current.set(from || NEW_CHAT_ID, {
+      references: referencesRef.current.map((row) => ({ ...row })),
+      quote: quoteRef.current,
+    })
+    const held = draftContexts.current.get(to || NEW_CHAT_ID)
+    setReferences(held ? held.references.map((row) => ({ ...row })) : [])
+    setQuote(held?.quote || '')
+  }, [])
+
+  /** A sent message consumed the composer's context; returning to that chat must not restore it. */
+  const forgetDraftContext = useCallback((key: string) => {
+    draftContexts.current.delete(key || NEW_CHAT_ID)
+    setReferences([])
+    setQuote('')
+  }, [])
+
   /** A blank transcript whose next send creates a conversation. Also the way out of a row this
    *  page can no longer read (a conversation deleted in another window). */
   const newChat = useCallback(() => {
+    switchDraftContext(activeRef.current, '')
     stopStream()
     setActiveId('')
     activeRef.current = ''
     savePrefs({ conversation: '' })
     setItems([])
-    setReferences([])
-    setQuote('')
     setPending([])
     setQueueHold(false)
     setError('')
     setHasEarlier(false)
     earliestSeq.current = 0
     setLoading(false)
-  }, [stopStream])
+  }, [stopStream, switchDraftContext])
 
   const patchAssistant = useCallback((id: string, change: (item: Extract<Item, { kind: 'assistant' }>) => void) => {
     setItems((previous) =>
@@ -474,8 +502,7 @@ export function useAiSession() {
       // land in a chat whose history is not what the page shows).
       const previous = { id: activeRef.current, items: itemsRef.current, earlier: earliestSeq.current, more: hasEarlier }
       setError('')
-      setReferences([])
-      setQuote('')
+      switchDraftContext(previous.id, id)
       setQueueHold(queueHoldFor.current === id)
       setPending([])
       setOtherPending((previous) => previous.filter((row) => row.conversation_id !== id))
@@ -627,6 +654,7 @@ export function useAiSession() {
           setActiveId(previous.id)
           savePrefs({ conversation: previous.id })
           setItems(previous.items)
+          switchDraftContext(id, previous.id)
           earliestSeq.current = previous.earlier
           setHasEarlier(previous.more)
           setLoading(false)
@@ -638,7 +666,7 @@ export function useAiSession() {
         if (activeRef.current === id || !activeRef.current) setLoading(false)
       }
     },
-    [hasEarlier, newChat, patchAssistant, startStream, stopStream],
+    [hasEarlier, newChat, patchAssistant, startStream, stopStream, switchDraftContext],
   )
 
   /** Prepend the page before the oldest row the reader holds; the cursor is that row's seq. */
@@ -707,8 +735,7 @@ export function useAiSession() {
       if (!id) return
       stopStream()
       setError('')
-      setReferences([])
-      setQuote('')
+      switchDraftContext(activeRef.current, id)
       setQueueHold(false)
       setPending([])
       setOtherPending((previous) => previous.filter((row) => row.conversation_id !== id))
@@ -741,7 +768,7 @@ export function useAiSession() {
         if (activeRef.current === id || !activeRef.current) setLoading(false)
       }
     },
-    [stopStream],
+    [stopStream, switchDraftContext],
   )
 
   /* An artifact group is pinned to the conversation, not the page: the server records which one the
@@ -813,6 +840,9 @@ export function useAiSession() {
     ) => {
       const trimmed = text.trim()
       if (!trimmed && !files.length) return false
+      // A new chat's context lives under the blank-chat key even after `ensureConversation` mints
+      // the row, so remember which draft this message is consuming before anything moves.
+      const draftKey = activeRef.current || NEW_CHAT_ID
       // Only the composer lends its pending @ references / quote to the message. A programmatic
       // turn (a monitor delivery, a palette summary, an artifact implementation) passes an empty
       // context instead of silently stealing what the reader is composing.
@@ -839,10 +869,7 @@ export function useAiSession() {
             after,
           },
         ])
-        if (fromComposer) {
-          setReferences([])
-          setQuote('')
-        }
+        if (fromComposer) forgetDraftContext(draftKey)
         setError('')
         return true
       }
@@ -900,15 +927,22 @@ export function useAiSession() {
         references: attached.map((row) => ({ kind: row.kind, id: row.id })),
         attachments: files.map((file) => file.id),
       }
-      if (fromComposer) {
-        setReferences([])
-        setQuote('')
-      }
+      if (fromComposer) forgetDraftContext(draftKey)
       const outcome = await startStream('/chat', body, reply.id)
       if (outcome === 'ok') after?.()
       return true
     },
-    [bootstrap, config, ensureConversation, patchAssistant, pending, quote, references, startStream],
+    [
+      bootstrap,
+      config,
+      ensureConversation,
+      forgetDraftContext,
+      patchAssistant,
+      pending,
+      quote,
+      references,
+      startStream,
+    ],
   )
 
   /** The key and provider the server will actually resume or retry with.
@@ -1070,11 +1104,10 @@ export function useAiSession() {
         config: { ...config },
       },
     ])
-    setReferences([])
-    setQuote('')
+    forgetDraftContext(activeRef.current)
     setError('')
     return true
-  }, [config, quote, references])
+  }, [config, forgetDraftContext, quote, references])
 
   const removeQueued = useCallback((id: string) => {
     setQueued((previous) => previous.filter((row) => row.id !== id))
