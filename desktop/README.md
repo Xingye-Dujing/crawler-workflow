@@ -250,6 +250,14 @@ loader 才在管理员令牌下解包。其余保持 `CloseApplications=yes`、U
 
 ## 体积边界
 
+**2026-12-09 构建（2026.12.9.1：AI 工作区「AI 岛」、面板内核 P13 与插件生态、操作注册表与外部 Agent、LangGraph + Deep Agents 引擎）**：
+`CaiXiHui-win64.zip` **179,655,436 B（171.3 MB）**、`CaiXiHui-Setup.exe` **166,449,480 B（158.7 MB）**；
+`CaiXiHui-Online-Setup.exe` **17,332,234 B（16.5 MB）**——安装器自 11-30 未改动，本轮只是重打并随包上传，`patch_manifest.py --check` 仍是 `requireAdministrator`。
+构建用 `-Installer -Version 2026.12.9.1 -SkipInstall`（沿用已有构建环境），UPX 默认开：281 个二进制 260.8 → 112.9 MB（省 147.9 MB），0 跳过 0 失败；prune 释放 65.4 MB；zip 顶层仍只有 `CaiXiHui/`。
+Gitee 分片按 **99,614,720 B** 切（zip：99,614,720 + 80,040,716；Setup：99,614,720 + 66,834,760），拼接后的总摘要写在 `version.json`。
+macOS 应用 DMG 为 **238,961,179 / 243,280,977 B**（arm64 / x86_64），由 `macos-build.yml` 在 `exe-2026-12-9.1` 上构建并上传；两个在线安装器 DMG 为 18,918,167 / 20,007,417 B。
+发布前全量 fast **13212 passed / 7 skipped**，ruff 与两档 pylint 均通过；本轮没有量启动毫秒数。
+
 **2026-11-30 构建（2026.11.30.1：AI 工作区与能力清单内核重构、37 个分析算子与 30 个图表清单化、运行引擎拆包与节点血缘、批量管理与图表工作台改进、会话别名与残留流修复）**：
 `CaiXiHui-win64.zip` **150,319,741 B（143.4 MB）**、`CaiXiHui-Setup.exe` **138,938,944 B（132.5 MB）**；
 `CaiXiHui-Online-Setup.exe` **17,310,955 B（16.5 MB）**——安装器代码与组件清单自 11-18 有改动，本轮一并重打，`patch_manifest.py --check` 仍是 `requireAdministrator`。
