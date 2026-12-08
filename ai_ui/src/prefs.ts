@@ -24,6 +24,9 @@ export type Prefs = {
   open: boolean
   /* The conversation drawer: open on first use, then whatever the reader last chose. */
   sessions: boolean
+  /* Collapsed sidebar groups per account: a folder is a group, and the reader's collapse
+     choice survives a reload. Keyed by account because a browser may sign into several. */
+  collapsedGroups: Record<string, string[]>
 }
 
 const STORAGE_KEY = 'crawler_ai_workspace'
@@ -45,6 +48,7 @@ const DEFAULTS: Prefs = {
   pinned: false,
   open: false,
   sessions: true,
+  collapsedGroups: {},
 }
 
 export function loadPrefs(): Prefs {
@@ -59,6 +63,7 @@ export function loadPrefs(): Prefs {
     ...raw,
     models: { ...DEFAULTS.models, ...(raw.models || {}) },
     keys: { ...DEFAULTS.keys, ...(raw.keys || {}) },
+    collapsedGroups: { ...DEFAULTS.collapsedGroups, ...(raw.collapsedGroups || {}) },
   }
   try {
     const legacy = JSON.parse(localStorage.getItem('crawler_llm') || '{}') as {
@@ -97,4 +102,17 @@ export function modelFor(models: { id: string }[] | undefined, stored: string): 
 export function setKey(provider: string, key: string) {
   const prefs = loadPrefs()
   savePrefs({ keys: { ...prefs.keys, [provider]: key } })
+}
+
+/** The sidebar groups this account has collapsed; one browser may hold several accounts. */
+export function collapsedGroups(account: string): string[] {
+  return loadPrefs().collapsedGroups[account || 'default'] || []
+}
+
+export function saveCollapsedGroups(account: string, keys: string[]): void {
+  const prefs = loadPrefs()
+  // A folder that was deleted leaves a key nothing can ever unfold. The list is capped rather
+  // than swept (the page does not hold the full folder list here), so storage stays small.
+  const keeping = keys.slice(-200)
+  savePrefs({ collapsedGroups: { ...prefs.collapsedGroups, [account || 'default']: keeping } })
 }

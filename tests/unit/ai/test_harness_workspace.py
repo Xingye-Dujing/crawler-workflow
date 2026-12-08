@@ -508,8 +508,34 @@ def test_create_conversation_binds_a_folder_under_the_workspace_tree(tmp_path):
 
     state = facade.workspace('a1', conversation['id']).describe()
     assert state['configured'] is True and state['exists'] is True
-    assert state['folder'].endswith(conversation['id'])
+    # A chat's folder is named, not located: the browser is never handed the disk path.
+    assert 'folder' not in state
+    assert state['folder_name'] == conversation['id']
+    assert state['workspace_kind'] == 'auto'
+    assert facade.workspace('a1', conversation['id']).root().endswith(conversation['id'])
     assert facade.workspace('a1', conversation['id']).clear_root()['configured'] is False
+
+
+def test_the_account_folder_still_answers_its_path(tmp_path):
+    """The picker starts from the account default, which belongs to the person, not to one chat."""
+    from ai_host.harness.workspace import HarnessWorkspace
+    from ai_host.store import Store
+
+    store = Store(str(tmp_path / 'ai.db'))
+    facade = HarnessWorkspace(StrictLegacy(), 'a1', store=store, workspace_base=tmp_path / 'workspaces')
+    facade.workspace('a1').set_root(str(tmp_path))
+
+    state = facade.workspace('a1').describe()
+    assert state['folder'] == str(tmp_path)
+    assert state['folder_name'] == tmp_path.name
+
+
+def test_a_folder_that_is_a_filesystem_root_still_has_a_name():
+    from ai_host.harness.files import _folder_name
+
+    for root in ('D:\\', 'C:/', '\\\\server\\share'):
+        assert _folder_name(root), root
+    assert _folder_name('') == ''
 
 
 def test_steer_is_accepted_only_while_a_runner_is_live(tmp_path):

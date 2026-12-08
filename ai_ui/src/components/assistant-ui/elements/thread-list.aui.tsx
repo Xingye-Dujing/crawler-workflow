@@ -1,6 +1,5 @@
 "use client";
 
-import { exportPageUrl } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,46 +7,90 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import {
   AuiIf,
-  ThreadListItemMorePrimitive,
   ThreadListItemPrimitive,
   ThreadListPrimitive,
   useAui,
   useAuiState,
 } from "@assistant-ui/react";
 import {
-  ArchiveIcon,
-  FileDownIcon,
   Loader2Icon,
-  MoreHorizontalIcon,
-  PencilIcon,
   PlusIcon,
   SearchIcon,
-  TrashIcon,
 } from "lucide-react";
 import {
   forwardRef,
   Fragment,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ComponentPropsWithoutRef,
   type FC,
 } from "react";
 
+import { collapsedGroups, saveCollapsedGroups } from "../../../prefs";
+import { useSession } from "../../../session-context";
+import { groupSessions, sessionGroup, type SessionRow } from "../../../session-groups";
+import { SessionsUiContext, useSessionsUi } from "../../../sessions-ui";
+import { SESSION_DRAG_TYPE, SessionGroupHeader } from "../../../SessionGroupHeader";
+import { ThreadListItemMore } from "./thread-list-item-more.aui";
+
 export const ThreadList: FC = () => {
   const [search, setSearch] = useState("");
   const hasThreads = useAuiState((s) => s.threads.threadIds.length > 0);
+  const session = useSession();
+  // A browser can hold several accounts; each keeps its own collapsed folders.
+  const account = String(session.bootstrap?.account || "default");
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+    () => new Set(collapsedGroups(account)),
+  );
+  const collapsedRef = useRef(collapsed);
+  collapsedRef.current = collapsed;
+  const accountRef = useRef(account);
+  useEffect(() => {
+    if (accountRef.current === account) return;
+    accountRef.current = account;
+    const next = new Set(collapsedGroups(account));
+    collapsedRef.current = next;
+    setCollapsed(next);
+  }, [account]);
+  const remember = useCallback((next: Set<string>) => {
+    collapsedRef.current = next;
+    setCollapsed(next);
+    // Denied storage must not break the fold: the set still lives in this page.
+    saveCollapsedGroups(accountRef.current, [...next]);
+  }, []);
+  const toggle = useCallback(
+    (key: string) => {
+      const next = new Set(collapsedRef.current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      remember(next);
+    },
+    [remember],
+  );
+  const expand = useCallback(
+    (key: string) => {
+      if (!collapsedRef.current.has(key)) return;
+      const next = new Set(collapsedRef.current);
+      next.delete(key);
+      remember(next);
+    },
+    [remember],
+  );
+  const ui = useMemo(() => ({ collapsed, toggle, expand }), [collapsed, expand, toggle]);
 
   return (
-    <ThreadListRoot>
-      <ThreadListNew />
-      {hasThreads && (
-        <ThreadListSearch value={search} onValueChange={setSearch} />
-      )}
-      <ThreadListItems searchQuery={hasThreads ? search : ""} />
-    </ThreadListRoot>
+    <SessionsUiContext.Provider value={ui}>
+      <ThreadListRoot>
+        <ThreadListNew />
+        {hasThreads && (
+          <ThreadListSearch value={search} onValueChange={setSearch} />
+        )}
+        <ThreadListItems searchQuery={hasThreads ? search : ""} />
+      </ThreadListRoot>
+    </SessionsUiContext.Provider>
   );
 };
 
@@ -69,6 +112,13 @@ export const ThreadListSearch = forwardRef<
         type="search"
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
+        onKeyDown={(event) => {
+          // Escape clears the filter instead of leaving a hidden list behind.
+          if (event.nativeEvent.isComposing) return
+          if (event.key !== 'Escape' || !value) return
+          event.preventDefault()
+          onValueChange('')
+        }}
         aria-label={t("ai.searchSessions")}
         placeholder={t("ai.searchSessions")}
         className={cn("h-8 ps-8 text-sm", className)}
@@ -111,118 +161,111 @@ export const ThreadListItems: FC<
   );
 };
 
-const dateGroupLabel = (
-  date: Date | undefined,
-  startOfToday: number,
-  startOfYesterday: number,
-): string => {
-  if (!date || date.getTime() >= startOfToday) return t("ai.date.today");
-  if (date.getTime() >= startOfYesterday) return t("ai.date.yesterday");
-  return t("ai.date.earlier");
-};
-
-const startOfLocalDay = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-
-const subscribeToNextDay = (onDayChange: () => void) => {
-  let timeout: number;
-  const scheduleNextDay = () => {
-    const now = new Date();
-    const startOfTomorrow = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1,
-    ).getTime();
-    timeout = window.setTimeout(() => {
-      onDayChange();
-      scheduleNextDay();
-    }, startOfTomorrow - now.getTime());
-  };
-  scheduleNextDay();
-  return () => window.clearTimeout(timeout);
-};
-
-const getStartOfToday = () => startOfLocalDay(new Date());
-
-// A server render and hydration see no day start, so a prerender never reads
-// the clock; a client-only mount groups on its first render.
-const getServerStartOfToday = () => undefined;
-
-const useStartOfToday = () =>
-  useSyncExternalStore<number | undefined>(
-    subscribeToNextDay,
-    getStartOfToday,
-    getServerStartOfToday,
-  );
-
-export type ThreadListGroup = { label: string; indices: number[] };
-
 /**
- * Filters the thread list by title and buckets the matches by last activity
- * (Today, Yesterday, Earlier). `groups` is null when no thread carries a date
- * or while the local day start is unknown during server render and hydration,
- * in which case `filteredIndices` keeps the runtime order.
+ * The thread list as the sidebar groups it: one entry per working folder, with the chats whose
+ * folder is their own sandbox kept in one ungrouped bucket. The pure grouping lives in
+ * `session-groups.ts`; this hook only maps the runtime's items onto it.
  */
 export const useThreadListGroups = (searchQuery = "") => {
+  const ui = useSessionsUi();
   const threadIds = useAuiState((s) => s.threads.threadIds);
   const threadItems = useAuiState((s) => s.threads.threadItems);
-
-  const query = searchQuery.trim().toLowerCase();
-  const startOfToday = useStartOfToday();
-
-  return useMemo(() => {
+  const rows = useMemo<SessionRow[]>(() => {
     const itemsById = new Map(threadItems.map((item) => [item.id, item]));
-    const dates = threadIds.map((id) => itemsById.get(id)?.lastMessageAt);
-    const filteredIndices = threadIds
-      .map((id, index) => ({ id, index }))
-      .filter(
-        ({ id }) =>
-          !query ||
-          (itemsById.get(id)?.title || t("ai.noConversation"))
-            .toLowerCase()
-            .includes(query),
-      )
-      .map(({ index }) => index);
-    if (
-      startOfToday === undefined ||
-      !filteredIndices.some((index) => dates[index])
-    ) {
-      return { threadIds, filteredIndices, groups: null };
-    }
-
-    const yesterday = new Date(startOfToday);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const startOfYesterday = yesterday.getTime();
-    const time = (index: number) =>
-      dates[index]?.getTime() ?? Number.MAX_SAFE_INTEGER;
-    const sorted = [...filteredIndices].sort((a, b) => time(b) - time(a));
-
-    const result: ThreadListGroup[] = [];
-    for (const index of sorted) {
-      const label = dateGroupLabel(
-        dates[index],
-        startOfToday,
-        startOfYesterday,
-      );
-      const lastGroup = result[result.length - 1];
-      if (lastGroup?.label === label) {
-        lastGroup.indices.push(index);
-      } else {
-        result.push({ label, indices: [index] });
-      }
-    }
-    return { threadIds, filteredIndices, groups: result };
-  }, [threadIds, threadItems, query, startOfToday]);
+    return threadIds.map((id) => {
+      const item = itemsById.get(id);
+      const custom = (item?.custom || {}) as {
+        workspaceKind?: string;
+        workspaceLabel?: string;
+      };
+      return {
+        id,
+        title: item?.title || "",
+        workspaceKind: String(custom.workspaceKind || ""),
+        workspaceLabel: String(custom.workspaceLabel || ""),
+        lastMessageAt: item?.lastMessageAt?.getTime(),
+      };
+    });
+  }, [threadIds, threadItems]);
+  const grouped = useMemo(
+    () =>
+      groupSessions(rows, {
+        query: searchQuery,
+        collapsed: ui.collapsed,
+        ungroupedLabel: t("ai.sessionGroups.ungrouped"),
+      }),
+    [rows, searchQuery, ui.collapsed],
+  );
+  return { threadIds, rows, ...grouped };
 };
 
 const ThreadListItemGroups: FC<{ searchQuery?: string }> = ({
   searchQuery = "",
 }) => {
-  const { threadIds, filteredIndices, groups } =
+  const session = useSession();
+  const { expand, toggle } = useSessionsUi();
+  const { threadIds, rows, groups, flat, searching } =
     useThreadListGroups(searchQuery);
-  const query = searchQuery.trim();
+  const ungrouped = t("ai.sessionGroups.ungrouped");
+  // A cloud host has no user machine: moving a chat between folders is refused by the server, so
+  // the drop target and the folder's “new chat here” are not offered either.
+  const cloud = Boolean(session.cloud);
+  //: A folder header's badge counts the unanswered cards in its rows, plus this page's own card
+  //: for the open conversation. The header never invents a count it cannot attribute.
+  const pendingByConversation = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of session.otherPending || []) {
+      if (!row.conversation_id) continue;
+      counts.set(row.conversation_id, (counts.get(row.conversation_id) || 0) + 1);
+    }
+    if (session.activeId && session.pending.length) {
+      counts.set(session.activeId, session.pending.length);
+    }
+    return counts;
+  }, [session.activeId, session.otherPending, session.pending]);
+  //: Opening a conversation (a click, the palette, a monitor) reveals its folder once. The id
+  //: is the guard, so folding it again is not undone by the next list refresh.
+  const lastActive = useRef("");
+  useEffect(() => {
+    const id = session.activeId;
+    if (!id || lastActive.current === id) return;
+    const row = rows.find((item) => item.id === id);
+    if (!row) return;
+    lastActive.current = id;
+    expand(sessionGroup(row, ungrouped).key);
+  }, [expand, rows, session.activeId, ungrouped]);
+  useEffect(() => {
+    if (!session.activeId) return undefined;
+    // The row may mount one frame later (its group just expanded), so measure after paint.
+    const frame = window.requestAnimationFrame(() => {
+      const list = document.querySelector('[data-slot="aui_thread-list-items"]');
+      const row = list?.querySelector(
+        '[data-slot="aui_thread-list-item"][data-active]',
+      );
+      row?.scrollIntoView?.({ block: "nearest" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [session.activeId]);
 
-  if (query && filteredIndices.length === 0) {
+  const item = (index: number) => (
+    <ThreadListPrimitive.ItemByIndex
+      key={threadIds[index]}
+      index={index}
+      components={{ ThreadListItem }}
+    />
+  );
+
+  if (searching && groups.length === 0) {
+    return (
+      <div
+        data-slot="aui_thread-list-empty"
+        className="text-muted-foreground px-2.5 py-4 text-sm"
+      >
+        {t("ai.sessionGroups.noMatch")}
+      </div>
+    );
+  }
+  if (groups.length === 0) {
     return (
       <div
         data-slot="aui_thread-list-empty"
@@ -232,34 +275,48 @@ const ThreadListItemGroups: FC<{ searchQuery?: string }> = ({
       </div>
     );
   }
+  if (flat) return groups[0].indices.map(item);
 
-  if (!groups) {
-    return filteredIndices.map((index) => (
-      <ThreadListPrimitive.ItemByIndex
-        key={threadIds[index]}
-        index={index}
-        components={{ ThreadListItem }}
-      />
-    ));
-  }
-
-  return groups.map((group) => (
-    <Fragment key={group.label}>
-      <div
-        data-slot="aui_thread-list-group-label"
-        className="text-muted-foreground px-2.5 pt-3 pb-1 text-xs font-medium"
-      >
-        {group.label}
-      </div>
-      {group.indices.map((index) => (
-        <ThreadListPrimitive.ItemByIndex
-          key={threadIds[index]}
-          index={index}
-          components={{ ThreadListItem }}
+  return groups.map((group, position) => {
+    const listId = `aui-session-group-${position}`;
+    // The folder is named by a conversation already in it: the row is the browser's only handle
+    // on the path, and the server resolves the rest.
+    const anchor = threadIds[group.indices[0]] || "";
+    const pending = group.indices.reduce(
+      (total, index) => total + (pendingByConversation.get(rows[index]?.id || "") || 0),
+      0,
+    );
+    const isFolder = group.kind === "folder" || group.kind === "group";
+    const canDrop = isFolder && !cloud && Boolean(anchor);
+    return (
+      <Fragment key={group.key}>
+        <SessionGroupHeader
+          group={group}
+          listId={listId}
+          pending={pending}
+          onToggle={() => toggle(group.key)}
+          onNew={
+            isFolder && !cloud && anchor
+              ? () => {
+                  expand(group.key);
+                  void session.newConversationIn(anchor);
+                }
+              : undefined
+          }
+          onDropSession={
+            canDrop
+              ? (conversationId) => {
+                  void session.moveConversationTo(conversationId, anchor);
+                }
+              : undefined
+          }
         />
-      ))}
-    </Fragment>
-  ));
+        <div id={listId} hidden={!group.expanded} className="flex flex-col gap-0.5">
+          {group.expanded ? group.indices.map(item) : null}
+        </div>
+      </Fragment>
+    );
+  });
 };
 
 export const ThreadListNew = forwardRef<
@@ -325,6 +382,7 @@ const ThreadListSkeleton: FC = () => {
 
 export const ThreadListItem: FC = () => {
   const isRunning = useAuiState((s) => s.threadListItem.isRunning);
+  const threadId = useAuiState((s) => s.threadListItem.id);
   const [isRenaming, setIsRenaming] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
@@ -351,6 +409,14 @@ export const ThreadListItem: FC = () => {
         <ThreadListItemPrimitive.Trigger
           ref={triggerRef}
           data-slot="aui_thread-list-item-trigger"
+          // A chat is dragged onto another folder's header; the id is the only thing it carries,
+          // so the drop handler never needs a path the browser does not hold.
+          draggable
+          onDragStart={(event) => {
+            if (!threadId) return;
+            event.dataTransfer.setData(SESSION_DRAG_TYPE, threadId);
+            event.dataTransfer.effectAllowed = "move";
+          }}
           className="focus-visible:ring-ring/50 flex h-full min-w-0 flex-1 items-center rounded-md px-2.5 text-start text-sm outline-none group-hover:pe-9 group-has-focus-visible:pe-9 group-has-data-[state=open]:pe-9 group-data-active:pe-9 focus-visible:ring-1"
         >
           {isRunning && (
@@ -442,66 +508,4 @@ const ThreadListItemRename: FC<{
   );
 };
 
-const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
-  const threadId = useAuiState((s) => s.threadListItem.id);
-  return (
-    <ThreadListItemMorePrimitive.Root sharedFocusGroup>
-      <ThreadListItemMorePrimitive.Trigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          data-slot="aui_thread-list-item-more"
-          className="data-[state=open]:bg-accent absolute end-1.5 top-1/2 size-6 -translate-y-1/2 p-0 opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100 group-data-active:opacity-100 data-[state=open]:opacity-100"
-        >
-          <MoreHorizontalIcon className="size-3.5" />
-          <span className="sr-only">{t("ai.ui.moreOptions")}</span>
-        </Button>
-      </ThreadListItemMorePrimitive.Trigger>
-      <ThreadListItemMorePrimitive.Content
-        side="right"
-        align="start"
-        sideOffset={6}
-        data-slot="aui_thread-list-item-more-content"
-        className="bg-popover text-popover-foreground data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:animate-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-32 overflow-hidden rounded-xl border p-1.5"
-      >
-        <ThreadListItemMorePrimitive.Item
-          data-slot="aui_thread-list-item-more-item"
-          className="hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
-          onSelect={onRename}
-        >
-          <PencilIcon className="size-4" />
-          {t("ai.ui.rename")}
-        </ThreadListItemMorePrimitive.Item>
-        <ThreadListItemMorePrimitive.Item
-          data-slot="aui_thread-list-item-more-item"
-          data-action="export-page"
-          className="hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
-          onSelect={() => {
-            if (threadId) window.open(exportPageUrl(threadId), "_blank", "noopener");
-          }}
-        >
-          <FileDownIcon className="size-4" />
-          {t("ai.exportPage")}
-        </ThreadListItemMorePrimitive.Item>
-        <ThreadListItemPrimitive.Archive asChild>
-          <ThreadListItemMorePrimitive.Item
-            data-slot="aui_thread-list-item-more-item"
-            className="hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
-          >
-            <ArchiveIcon className="size-4" />
-            {t("ai.archived")}
-          </ThreadListItemMorePrimitive.Item>
-        </ThreadListItemPrimitive.Archive>
-        <ThreadListItemPrimitive.Delete asChild>
-          <ThreadListItemMorePrimitive.Item
-            data-slot="aui_thread-list-item-more-item"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
-          >
-            <TrashIcon className="size-4" />
-            {t("ai.delete")}
-          </ThreadListItemMorePrimitive.Item>
-        </ThreadListItemPrimitive.Delete>
-      </ThreadListItemMorePrimitive.Content>
-    </ThreadListItemMorePrimitive.Root>
-  );
-};
+

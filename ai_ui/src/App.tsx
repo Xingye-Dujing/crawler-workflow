@@ -142,9 +142,15 @@ export default function App() {
         id: row.id,
         remoteId: row.id,
         title: row.title || t('ai.noConversation'),
-        // The thread list buckets by last activity (Today/Yesterday/Earlier); without the date
-        // every row fell into one flat list and the grouping code was unreachable.
+        // Groups are working folders; a row's last activity still orders the groups and the rows
+        // inside one, so the date is carried even though the day buckets are gone.
         lastMessageAt: row.updated_at ? new Date(row.updated_at) : undefined,
+        // The sidebar groups by working folder; the label is the public identity and the kind
+        // separates a chosen folder from the conversation's own sandbox directory.
+        custom: {
+          workspaceKind: row.workspace_kind || '',
+          workspaceLabel: row.workspace_label || '',
+        },
       })),
       onSwitchToThread: (id: string) => {
         openPanel('chat')

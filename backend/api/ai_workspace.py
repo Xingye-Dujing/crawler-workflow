@@ -12,7 +12,7 @@ import base64
 import json
 
 from ai.errors import AIError as HostError
-from ai_host.conversation_view import pending_questions, public_conversation, repair_conversation_title
+from ai_host.conversation_view import pending_questions, public_conversation, repair_conversation_title, workspace_kind
 from ai_host.harness.errors import HarnessError, register_errors
 from ai_host.harness.request import ChatRequest
 from ai_host.providers import resolve_model
@@ -435,9 +435,30 @@ def create_blueprint(manager):
         if mode not in ('build', 'plan'):
             return _not_found('ai.agentModeUnsupported', mode)
         workspace = manager.workspace(account())
+        # A conversation opened from a sidebar folder starts in that folder. The browser never
+        # holds the path, so it names the folder by a conversation already in it and the server
+        # copies the binding; an id that is not this account's is a 404 like any other.
+        source_id = str(payload.get('workspace_from') or '').strip()
+        source = {}
+        if source_id:
+            source = workspace.store.get_conversation(source_id, account())
+            if not source:
+                return _not_found('conversation.unknown', source_id)
+            # A chat's own sandbox (`auto`) is not a project folder: a new chat must not inherit
+            # somebody's private scratch directory and then present it as a named group.
+            if workspace_kind(source) == 'auto':
+                source = {}
         row = workspace.create_conversation(account(), title=str(payload.get('title') or ''), mode=mode)
         if fields := {key: payload[key] for key in ('provider', 'model', 'skills') if key in payload}:
             row = workspace.store.patch_conversation(row['id'], account(), **fields)
+        if source.get('workspace_dir'):
+            row = workspace.store.patch_conversation(
+                row['id'],
+                account(),
+                workspace_dir=str(source.get('workspace_dir') or ''),
+                workspace_group=str(source.get('workspace_group') or ''),
+                workspace_label=str(source.get('workspace_label') or ''),
+            )
         return jsonify({'ok': True, 'conversation': public_conversation(row)})
 
     @blueprint.delete('/conversations/<conversation_id>')
@@ -789,77 +810,21 @@ def create_blueprint(manager):
         int_arg=_int_arg,
     )
 
-    # ── host domain: workspace folder, previews, chart, rerun ─────────────────
+    # The working folder routes live in their own module for the same reason the Python extension's
+    # do: one blueprint, one prefix, one error envelope, and a module inside its size budget.
+    from api import ai_folders
 
-    @blueprint.get('/workspace')
-    def workspace_get():
-        space = manager.workspace(account())
-        return jsonify({'ok': True, 'workspace': space.workspace(account()).describe()})
+    ai_folders.register(
+        blueprint,
+        manager=manager,
+        account=account,
+        body=body,
+        not_found=_not_found,
+        error=_error,
+        host_refusal=_host_refusal,
+    )
 
-    @blueprint.post('/workspace')
-    def workspace_set():
-        from runtime import policy
-
-        if not policy.may_administer_machine():
-            refusal = policy.machine_refusal_key()
-            return jsonify({'ok': False, 'error': t(refusal), 'key': refusal}), 403
-        space = manager.workspace(account()).workspace(account())
-        try:
-            path = str(body().get('path') or '').strip()
-            state = space.clear_root() if not path else space.set_root(path)
-        except HarnessError as exc:
-            return _error(exc)
-        return jsonify({'ok': True, 'workspace': state})
-
-    @blueprint.post('/conversations/<conversation_id>/workspace')
-    def conversation_workspace(conversation_id):
-        from runtime import policy
-
-        if not policy.may_administer_machine():
-            refusal = policy.machine_refusal_key()
-            return jsonify({'ok': False, 'error': t(refusal), 'key': refusal}), 403
-        payload = body()
-        workspace = manager.workspace(account())
-        if not workspace.store.get_conversation(conversation_id, account()):
-            return _not_found('conversation.unknown', conversation_id)
-        space = workspace.workspace(account(), conversation_id)
-        try:
-            group_id = str(payload.get('group_id') or '').strip()
-            if group_id:
-                group = workspace.host.artifact_group(account(), group_id)
-                if group is None:
-                    return jsonify(
-                        {'ok': False, 'error': t('workspace.groupRefused'), 'key': 'workspace.groupRefused'}
-                    ), 404
-                state = space.mount_group(group)
-            else:
-                path = str(payload.get('path') or '').strip()
-                state = space.clear_root() if not path else space.set_root(path)
-        except HarnessError as exc:
-            return _error(exc)
-        return jsonify({'ok': True, 'workspace': state})
-
-    @blueprint.get('/workspace/browse')
-    def workspace_browse():
-        from ai import workspace as folders
-
-        space = manager.workspace(account()).workspace(account())
-        try:
-            listing = folders.browse(str(request.args.get('path') or ''), start_folder=space.root())
-        except HostError as exc:
-            return _host_refusal(exc)
-        return jsonify({'ok': True, **listing})
-
-    @blueprint.post('/workspace/pick')
-    def workspace_pick():
-        from ai import workspace as folders
-
-        space = manager.workspace(account()).workspace(account())
-        try:
-            picked = folders.pick_folder(str(body().get('start') or ''), start_folder=space.root())
-        except HostError as exc:
-            return _host_refusal(exc)
-        return jsonify({'ok': True, **picked})
+    # ── host domain: previews, chart, rerun ───────────────────────────────────
 
     @blueprint.post('/artifacts/preview')
     def artifact_preview():

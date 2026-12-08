@@ -13,7 +13,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ai_host.conversation_view import workspace_kind
 from ai_host.harness.errors import HarnessError
+
+
+def _folder_name(folder: str) -> str:
+    """The folder's own name, for a chip that must not print a path.
+
+    ``Path('D:\\').name`` is empty, so a folder that IS a filesystem root falls back to the root's
+    own spelling instead of rendering a blank chip over a configured folder.
+    """
+    if not folder:
+        return ''
+    return Path(folder).name or folder.strip('\\/')
 
 
 class WorkspaceView:
@@ -31,15 +43,24 @@ class WorkspaceView:
     def describe(self) -> dict:
         folder = self.root()
         conversation = self._conversation()
-        return {
-            'folder': folder,
+        state = {
+            # The chip shows a name, not the path: the browser used to read a ``folder_name``
+            # nothing sent, so a bound folder still rendered as “choose folder”.
+            'folder_name': _folder_name(folder),
             'configured': bool(folder),
             'exists': bool(folder and Path(folder).is_dir()),
             'capability': 'workspace_folder',
             'conversation_id': self.conversation_id,
+            'workspace_kind': workspace_kind(conversation) if conversation else '',
             'group': str(conversation.get('workspace_group') or ''),
             'label': str(conversation.get('workspace_label') or ''),
         }
+        if not self.conversation_id:
+            # A conversation's folder is named by its label, never by its disk location: listing
+            # many chats must not hand the browser where each one lives. The account default is
+            # different — it is the picker's starting point and belongs to the person, not a chat.
+            state['folder'] = folder
+        return state
 
     def root(self) -> str:
         conversation = self._conversation()

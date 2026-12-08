@@ -10,6 +10,8 @@ ai_ui/                          assistant-ui Elements 面板源码（Vite + Reac
 backend/static/ai2/             构建产物；/ai2 预览页，首页经 /assistant/island.js|css 挂进 #ai-root
 backend/static/js/ai-bridge.js  页面交给岛的宿主桥（__cixiHost）与顶栏 AI 工作区开关
 backend/api/ai_workspace.py     HTTP/SSE 表面，唯一前缀 /api/ai/ws
+backend/api/ai_folders.py       同一蓝图上的工作文件夹路由（状态、选择器、绑定）
+backend/api/ai_library.py       同一蓝图上的 Python 扩展路由
 backend/ai/                     领域层：providers、agents、tools、skills、validators/previews、
                                 monitors、reference_text、workflow_draft、python 桥
 backend/ai_host/harness/        唯一 Agent 引擎适配层（LangGraph 1.2 + Deep Agents 0.7）
@@ -186,6 +188,14 @@ Key 发起一轮对话，服务端从不自行花钱。投递的 ack **只在消
   没绑定时回落到账号偏好 `workspace.root`；路径解析后必须留在根内，`..`/绝对路径/越界符号链接按名拒绝。
   `ai/workspace.py` 只管本机磁盘/挂载点浏览、系统文件夹对话框与表文件导入。
   `/workspace/browse` 列出本机磁盘/挂载点，`/workspace/pick` 调系统文件夹对话框；云端不提供。
+- 会话侧栏按工作文件夹分组：会话行只公开 `workspace_label`/`workspace_group` 与 `workspace_kind`
+  （`folder`/`group`/`auto`/空），绝对路径 `workspace_dir` 永远不出服务端；会话自己的沙箱目录（`auto`）
+  统一进“未分组”，折叠状态按账号记在浏览器偏好里，搜索同时匹配标题与文件夹名。
+  工作文件夹面板在有当前会话时读写**该会话**的绑定，没有会话时才改账号默认根；行菜单的
+  “移动到工作文件夹…”走同一个对话框与 `POST /conversations/<id>/workspace`，接口回带更新后的会话行。
+- 文件夹上的三个动作都不需要浏览器知道路径：组头的“+”（`POST /conversations` 带 `workspace_from=<组内任一会话>`，
+  服务端复制绑定）、把会话拖到另一个组头（同一端点改为 `from_conversation=<锚点会话>`）、组头徽标显示该组里
+  待你回答的卡片数。归档列表用同一套分组。来源 id 不是本账号的按 404 拒绝，路径始终留在服务端。
 - `workspace_import` 走上传面板同一套解析器；`run_cmd` 不是 shell，只接受白名单可执行文件、无管道/重定向、
   超时与输出上限。
 - Python 脚本库 `services/python_scripts.py` 同时服务 AI 与画布；执行契约是
@@ -221,7 +231,7 @@ Key 发起一轮对话，服务端从不自行花钱。投递的 ack **只在消
 | POST | `/artifacts/preview` · `/artifacts/<id>/apply` · `/chart/preview` · `/workflow/validate` | 预览与应用 |
 | POST | `/rerun` | 从已保存文件重跑失败节点及其下游 |
 | GET | `/references` | `@` 引用候选（`references` 键） |
-| GET | `/workspace` · `/workspace/browse` | 工作文件夹状态 / 目录选择器 |
+| GET | `/workspace` · `/workspace/browse` | 工作文件夹状态（可带 `?conversation_id=`）/ 目录选择器（同样可带，从该会话的文件夹开始） |
 | POST | `/workspace/pick` · `/settings` | 系统文件夹对话框 / 设置写回 |
 | GET/POST | `/recipes` · `/recipes/start` · `/recipes/skip` | 配方 |
 | GET | `/monitors/catalog` · `/monitors/events` | 事件词汇 / 待投递 |

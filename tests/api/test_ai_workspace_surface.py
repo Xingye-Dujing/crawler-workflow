@@ -158,6 +158,124 @@ def test_a_bad_page_argument_does_not_crash_the_list(client):
     assert response.get_json()['ok'] is True
 
 
+def test_the_workspace_state_is_read_per_conversation(client):
+    """The folder panel shows the open chat's folder, so it must ask for that one."""
+    created = client.post('/api/ai/ws/conversations', json={}).get_json()['conversation']
+    answer = client.get(f'/api/ai/ws/workspace?conversation_id={created["id"]}')
+    assert answer.status_code == 200, answer.get_data(as_text=True)
+    state = answer.get_json()['workspace']
+    assert state['conversation_id'] == created['id']
+    assert state['folder_name'], 'the chip needs a name, not only the absolute path'
+    assert 'folder' not in state, 'a chat is named by its label; its disk path stays on the server'
+    assert state['workspace_kind'] == 'auto', 'the server classifies the folder; the panel must not guess'
+    missing = client.get('/api/ai/ws/workspace?conversation_id=conv_missing')
+    assert missing.status_code == 404
+    assert missing.get_json()['key'] == 'conversation.unknown'
+    # The account-level state (no conversation) is the picker's starting point and does carry one.
+    account = client.get('/api/ai/ws/workspace').get_json()['workspace']
+    assert 'folder' in account
+
+
+def test_the_folder_walk_starts_at_the_conversations_own_folder(client, tmp_path):
+    created = client.post('/api/ai/ws/conversations', json={}).get_json()['conversation']
+    client.post(f'/api/ai/ws/conversations/{created["id"]}/workspace', json={'path': str(tmp_path)})
+    answer = client.get('/api/ai/ws/workspace/browse?path=&conversation_id=' + created['id'])
+    assert answer.status_code == 200, answer.get_data(as_text=True)
+    listing = answer.get_json()
+    assert listing['path'] == str(tmp_path), 'the picker opens where the chat already is'
+    missing = client.get('/api/ai/ws/workspace/browse?conversation_id=conv_missing')
+    assert missing.status_code == 404
+    assert missing.get_json()['key'] == 'conversation.unknown'
+
+
+def test_a_foreign_conversation_cannot_be_read_or_retargeted(client):
+    """A conversation id is an addressing key, not an authorization: both folder routes ask."""
+    from ai_host.manager import WorkspaceManager
+
+    store = WorkspaceManager().workspace('default').store
+    foreign = store.create_conversation('b1', 'B 的文件夹会话')
+    store.patch_conversation(foreign['id'], 'b1', workspace_dir='/tmp/b1', workspace_label='b1-folder')
+    for path in (
+        f'/api/ai/ws/workspace?conversation_id={foreign["id"]}',
+        f'/api/ai/ws/workspace/browse?conversation_id={foreign["id"]}',
+    ):
+        answer = client.get(path)
+        assert answer.status_code == 404, (path, answer.get_data(as_text=True))
+        assert answer.get_json()['key'] == 'conversation.unknown'
+    own = client.post('/api/ai/ws/conversations', json={}).get_json()['conversation']
+    for payload in ({'from_conversation': foreign['id']}, {'workspace_from': foreign['id']}):
+        target = (
+            f'/api/ai/ws/conversations/{own["id"]}/workspace'
+            if 'from_conversation' in payload
+            else '/api/ai/ws/conversations'
+        )
+        answer = client.post(target, json=payload)
+        assert answer.status_code == 404, (target, answer.get_data(as_text=True))
+    assert store.get_conversation(foreign['id'], 'b1')['workspace_label'] == 'b1-folder', 'untouched'
+
+
+def test_binding_a_folder_returns_the_row_the_sidebar_groups(client, tmp_path):
+    created = client.post('/api/ai/ws/conversations', json={}).get_json()['conversation']
+    answer = client.post(f'/api/ai/ws/conversations/{created["id"]}/workspace', json={'path': str(tmp_path)})
+    assert answer.status_code == 200, answer.get_data(as_text=True)
+    payload = answer.get_json()
+    assert payload['workspace']['folder_name'] == tmp_path.name
+    assert 'folder' not in payload['workspace'], 'the binding answers a name, not the disk path'
+    row = payload['conversation']
+    assert row['workspace_label'] == tmp_path.name
+    assert row['workspace_kind'] == 'folder'
+    assert 'workspace_dir' not in row, 'the browser may name the folder, never carry its absolute path'
+    state = client.get(f'/api/ai/ws/workspace?conversation_id={created["id"]}').get_json()['workspace']
+    assert state['exists'] is True and state['configured'] is True
+    assert state['workspace_kind'] == 'folder'
+
+
+def test_a_new_chat_can_start_in_an_existing_chats_folder(client, tmp_path):
+    """The folder header names a folder by a chat already in it; copying the binding is the move."""
+    anchor = client.post('/api/ai/ws/conversations', json={}).get_json()['conversation']
+    client.post(f'/api/ai/ws/conversations/{anchor["id"]}/workspace', json={'path': str(tmp_path)})
+    created = client.post('/api/ai/ws/conversations', json={'workspace_from': anchor['id']})
+    assert created.status_code == 200, created.get_data(as_text=True)
+    row = created.get_json()['conversation']
+    assert row['id'] != anchor['id']
+    assert row['workspace_label'] == tmp_path.name
+    assert row['workspace_kind'] == 'folder'
+    assert 'workspace_dir' not in row
+    missing = client.post('/api/ai/ws/conversations', json={'workspace_from': 'conv_missing'})
+    assert missing.status_code == 404
+    assert missing.get_json()['key'] == 'conversation.unknown'
+    # A chat's own sandbox is not a folder: copying it would invent a group named after a chat id.
+    own = client.post('/api/ai/ws/conversations', json={}).get_json()['conversation']
+    assert own['workspace_kind'] == 'auto', 'an unbound chat gets its own sandbox folder for this case'
+    sandbox = client.post('/api/ai/ws/conversations', json={'workspace_from': own['id']}).get_json()['conversation']
+    assert sandbox['workspace_kind'] != 'folder'
+    assert sandbox['workspace_label'] != own['id']
+
+
+def test_a_chat_moves_into_the_folder_of_another_chat(client, tmp_path):
+    first = client.post('/api/ai/ws/conversations', json={}).get_json()['conversation']
+    client.post(f'/api/ai/ws/conversations/{first["id"]}/workspace', json={'path': str(tmp_path)})
+    second = client.post('/api/ai/ws/conversations', json={}).get_json()['conversation']
+    answer = client.post(
+        f'/api/ai/ws/conversations/{second["id"]}/workspace',
+        json={'from_conversation': first['id']},
+    )
+    assert answer.status_code == 200, answer.get_data(as_text=True)
+    row = answer.get_json()['conversation']
+    assert row['id'] == second['id']
+    assert row['workspace_label'] == tmp_path.name
+    listed = client.get('/api/ai/ws/conversations?limit=200').get_json()['conversations']
+    moved = next(item for item in listed if item['id'] == second['id'])
+    assert moved['workspace_label'] == tmp_path.name, 'the list agrees with the answer'
+    # A source that is not this account's (or nothing) is refused before anything is written.
+    refused = client.post(
+        f'/api/ai/ws/conversations/{second["id"]}/workspace',
+        json={'from_conversation': 'conv_missing'},
+    )
+    assert refused.status_code == 404
+    assert refused.get_json()['key'] == 'conversation.unknown'
+
+
 def test_deleting_a_conversation_stops_its_live_turn_first(client, monkeypatch):
     """A live turn belongs to this process, not to the rows: deleting the rows under it left the
     model call running with no conversation left to stop it."""

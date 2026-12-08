@@ -87,6 +87,19 @@ export function thinkingCapable(provider: Provider | undefined, model: string): 
   return capabilities.includes('thinking')
 }
 
+export type WorkspaceState = {
+  /** Absent for a conversation: its folder is named by `label`, never by a disk path. */
+  folder?: string
+  folder_name?: string
+  configured?: boolean
+  exists?: boolean
+  capability?: string
+  conversation_id?: string
+  workspace_kind?: string
+  label?: string
+  group?: string
+}
+
 export type Bootstrap = {
   /** The signed-in account `/bootstrap` answered for; a conversation id is only meaningful there. */
   account?: string
@@ -101,8 +114,9 @@ export type Bootstrap = {
   preview_kinds?: string[]
   conversations?: Conversation[]
   settings?: Record<string, unknown>
-  runtime?: Record<string, unknown>
-  workspace?: { folder?: string; folder_name?: string; cloud?: boolean }
+  /** The host's capability answer: `cloud` is the server's verdict, not the page's guess. */
+  runtime?: { cloud?: boolean; [key: string]: unknown }
+  workspace?: WorkspaceState
 }
 
 type ComposerConfig = {
@@ -208,6 +222,9 @@ export function useAiSession() {
   //: True from the click until the turn is actually running; a second click queues instead of
   //: minting a second conversation.
   const sendingRef = useRef(false)
+  //: Only the newest conversation-list answer may paint: a slow refresh that lands after a
+  //: rename, move or delete would put the old row back.
+  const refreshSeq = useRef(0)
 
   activeRef.current = activeId
   referencesRef.current = references
@@ -281,12 +298,28 @@ export function useAiSession() {
   }, [])
 
   const refreshConversations = useCallback(async () => {
+    const seq = ++refreshSeq.current
     try {
       const payload = await json<{ conversations?: Conversation[] }>('/conversations?limit=500')
+      if (seq !== refreshSeq.current) return
       setConversations(payload.conversations || [])
     } catch {
       // a list refresh is a convenience; the open conversation stays usable
     }
+  }, [])
+
+  /** Replace one row in place after a write answered with the updated conversation.
+   *
+   * The workspace binding answered this way so the sidebar moves the chat even when the list
+   * refresh that follows fails; a positional replace keeps the reader's scroll where it was.
+   * The refresh counter is bumped first: a list read that started earlier must not land on top
+   * of this row and put the chat back in the folder it just left.
+   */
+  const mergeConversation = useCallback((conversation: Conversation) => {
+    refreshSeq.current += 1
+    setConversations((previous) =>
+      previous.map((row) => (row.id === conversation.id ? { ...row, ...conversation } : row)),
+    )
   }, [])
 
   /** Cards waiting in conversations the reader is not looking at: the header badge's source. */
@@ -669,6 +702,61 @@ export function useAiSession() {
     [hasEarlier, newChat, patchAssistant, startStream, stopStream, switchDraftContext],
   )
 
+  /** A new conversation that starts in the same folder as an existing one.
+   *
+   * The sidebar's folder header asks for this: the browser holds a label, not a path, so it names
+   * the folder by a conversation already in it and the server copies the binding.
+   */
+  const newConversationIn = useCallback(
+    async (sourceId: string) => {
+      if (!sourceId) return false
+      try {
+        const payload = await post<{ conversation?: Conversation }>('/conversations', {
+          provider: config.provider,
+          model: config.model,
+          skills: config.skills,
+          mode: config.mode,
+          workspace_from: sourceId,
+        })
+        const created = payload.conversation
+        if (!created?.id) return false
+        // Bumped before the insert: a list read already in flight must not drop the new row and
+        // leave the page on a conversation its sidebar does not show.
+        refreshSeq.current += 1
+        setConversations((previous) => [created, ...previous.filter((row) => row.id !== created.id)])
+        await openConversation(created.id)
+        return true
+      } catch (failure) {
+        setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
+        return false
+      }
+    },
+    [config.mode, config.model, config.provider, config.skills, openConversation],
+  )
+
+  /** Move a conversation into the folder another conversation sits in (a drag onto a group).
+   *
+   * Same contract as the dialog path: the server resolves the folder and answers the updated row,
+   * so the sidebar moves the chat even when the list refresh that follows fails.
+   */
+  const moveConversationTo = useCallback(
+    async (conversationId: string, sourceId: string) => {
+      if (!conversationId || !sourceId || conversationId === sourceId) return false
+      try {
+        const payload = await post<{ conversation?: Conversation }>(
+          `/conversations/${encodeURIComponent(conversationId)}/workspace`,
+          { from_conversation: sourceId },
+        )
+        if (payload.conversation) mergeConversation(payload.conversation)
+        return true
+      } catch (failure) {
+        setError(failure instanceof ApiError ? failure.message : (failure as Error).message)
+        return false
+      }
+    },
+    [mergeConversation],
+  )
+
   /** Prepend the page before the oldest row the reader holds; the cursor is that row's seq. */
   const loadEarlier = useCallback(async () => {
     const id = activeRef.current
@@ -777,9 +865,15 @@ export function useAiSession() {
     async (groupId: string) => {
       if (!groupId) return
       const conversation = await ensureConversation()
-      await post(`/conversations/${encodeURIComponent(conversation)}/workspace`, { group_id: groupId })
+      const payload = await post<{ conversation?: Conversation }>(
+        `/conversations/${encodeURIComponent(conversation)}/workspace`,
+        { group_id: groupId },
+      )
+      // The binding answered its own row: a mounted group is a new folder, so the sidebar moves
+      // the chat now instead of waiting for a list refresh that may not happen.
+      if (payload.conversation) mergeConversation(payload.conversation)
     },
-    [ensureConversation],
+    [ensureConversation, mergeConversation],
   )
 
 
@@ -1258,7 +1352,7 @@ export function useAiSession() {
   }, [])
 
   /** The working folder is the server's answer; the header chip paints what it just accepted. */
-  const setWorkspace = useCallback((workspace: NonNullable<Bootstrap['workspace']>) => {
+  const setWorkspace = useCallback((workspace: WorkspaceState) => {
     setBootstrap((previous) => (previous ? { ...previous, workspace } : previous))
   }, [])
 
@@ -1272,6 +1366,8 @@ export function useAiSession() {
 
   return {
     bootstrap,
+    /** The server's own verdict: a cloud host has no user machine, so the folder doors are gone. */
+    cloud: Boolean(bootstrap?.runtime?.cloud),
     conversations,
     activeId,
     items,
@@ -1307,6 +1403,9 @@ export function useAiSession() {
     setMode,
     saveProviderKey,
     refreshConversations,
+    mergeConversation,
+    newConversationIn,
+    moveConversationTo,
     refreshSkills,
     setWorkspace,
     saveSetting,

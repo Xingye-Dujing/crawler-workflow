@@ -3,6 +3,24 @@
 from __future__ import annotations
 
 
+def workspace_kind(row: dict) -> str:
+    """How a conversation's working folder reads as a sidebar group.
+
+    ``auto`` is the conversation's own sandbox directory: ``ensure_default`` creates
+    ``workspaces/<conversation id>`` for a chat whose account has no default root and labels it
+    with that id. It is a private scratch folder, not a project the reader chose, so the sidebar
+    keeps every one of them in a single ungrouped bucket instead of one group per chat.
+    """
+    label = str((row or {}).get('workspace_label') or '').strip()
+    if not label:
+        return ''
+    if str((row or {}).get('workspace_group') or '').strip():
+        return 'group'
+    if label == str((row or {}).get('id') or ''):
+        return 'auto'
+    return 'folder'
+
+
 def public_conversation(row: dict) -> dict:
     """One conversation as the browser may see it: the display label, never the server path.
 
@@ -12,6 +30,7 @@ def public_conversation(row: dict) -> dict:
     """
     clean = dict(row or {})
     clean.pop('workspace_dir', None)
+    clean['workspace_kind'] = workspace_kind(clean)
     return clean
 
 

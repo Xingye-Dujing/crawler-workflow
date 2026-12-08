@@ -85,6 +85,9 @@ export type Conversation = {
   /** The external agent this conversation runs on, and the scope it was last sent with. */
   runtime?: string
   scope?: string
+/** The working folder's public identity: a label and a kind, never its absolute path. */
+  workspace_label?: string
+  workspace_kind?: string
 }
 
 /** One `@` reference the composer carries into the next turn. */
