@@ -18,7 +18,6 @@ from crawlers.engine.wall import looks_blocked
 from crawlers.platforms.douyin.comment_fields import exact_declared, merge_media, read_comment, rows_of_threads
 from crawlers.platforms.douyin.comment_panel import (
     EXPAND_RE,
-    FIND_TAB_JS,
     MARK_JS,
     POPUP_CLOSE_JS,
     THREADS_JS,
@@ -74,23 +73,13 @@ def walk(session, url: str, limit: int) -> tuple:
     else:
         target = f'https://www.douyin.com/video/{post}'
     session.get(target)
-    mounted = _wait_for_panel(session)
-    # The drawer is shut on arrival on a feed/overlay page: its items are absent or sit at 0×0, and the
-    # site's own comment button is what opens it (measured by the user 2026-12-13). Ask either way.
-    panel = _open_comment_panel(session)
-    if panel == 'opened':
-        mounted = True
-    if mounted and panel == 'no-paint' and _open_comment_tab(session) not in ('already', 'clicked'):
-        # Last resort: a rail whose tab is the only control. Named either way, never fatal — a mounted
-        # list is still read by scrolling.
-        session.log(t('comment.dyBehindTab'))
+    reported = session.node_text('[data-e2e="feed-comment-icon"]')
     if looks_blocked(session.body_head()):
         # A security-check body is 风控, not a dead session: latch it on the owning
         # crawler so the node reports “退避重试”, never “重新保存 Cookie” for a session
         # that may be perfectly fine.
         session.mark_risk_blocked()
         return [], BLOCKED
-    reported = session.node_text('[data-e2e="feed-comment-icon"]')
     # The substitution test runs **before** the panel branch, not inside the “没挂载” arm: measured
     # 2026-09-28, the address can move to another video while the substitute's own panel mounts
     # happily, and a check that only fires on a failed mount would then walk the substitute's thread
@@ -110,24 +99,14 @@ def walk(session, url: str, limit: int) -> tuple:
         # the address the user pasted.
         session.log(t('comment.dyGone', url=target, shown=shown))
         return [], DEAD
-    if not mounted:
-        if not reported:
-            # Neither a panel nor the counter that would explain its absence:
-            # that is not "no comments", and reporting it as one would hide a
-            # dead session behind an empty table.
-            # Douyin's captcha speaks in the tab TITLE (which ``looks_blocked``
-            # on the body could not see), so ask the owning crawler directly: if
-            # it is walled, this is 风控 (back off), not a cookie to re-save.
-            if session.is_walled():
-                session.mark_risk_blocked()
-            session.log(t('comment.dyNoPanel', url=target))
-            return [], BLOCKED
-        session.log(t('comment.dyNone', url=target, n=parse_count(reported)))
-        if parse_count(reported) == 0:
-            # The counter says none exist: an answer, not a failed read.
-            return [], OK
-        # The video says it has comments and the list never opened — a page
-        # we could not read, which must never arrive as an empty table.
+    if reported and parse_count(reported) == 0 and not _painted_items(session):
+        # The counter says none exist: an answer, not a failed read.
+        session.log(t('comment.dyNone', url=target, n=0))
+        return [], OK
+    if not _await_open_drawer(session):
+        if session.is_walled():
+            session.mark_risk_blocked()
+        session.log(t('comment.dyDrawerClosed', url=target))
         return [], BLOCKED
     # No round budget. The loop used to be ``for _round in range(40)``, which decided the size of a
     # thread: measured 2026-09-28 on a video whose own counter reads 3388, the walk stopped at 406 rows
@@ -378,12 +357,15 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
 QUIET_ROUNDS = 3
 
 
-#: The site's own comment button (the counter bubble beside 点赞): the drawer the user opens by hand.
-COMMENT_BUTTON = '[data-e2e="feed-comment-icon"]'
+#: How long the crawl waits for the person to open the comment drawer by hand. Every automatic attempt to
+#: open it (selector click, text-rect click, tab click) missed the site's own control (measured
+#: 2026-12-13), so the crawl asks instead of clicking: the window is in front of the user and one click
+#: opens it for the whole link.
+DRAWER_WAIT = 90.0
 
 
 def _painted(element) -> bool:
-    """Whether an element is actually laid out (a list behind another tab measures 0×0)."""
+    """Whether an element is actually laid out (a list inside a shut drawer measures 0×0)."""
     try:
         size = element.size or {}
     except Exception:
@@ -391,111 +373,29 @@ def _painted(element) -> bool:
     return bool(size.get('width', 0) and size.get('height', 0))
 
 
-def _open_comment_tab(session) -> str:
-    """Open the site's 评论 tab, whose list is otherwise mounted but invisible and unscrollable.
+def _painted_items(session) -> bool:
+    """Whether at least one mounted comment is actually laid out."""
+    items = session.driver.find_elements('css selector', '[data-e2e="comment-item"]')[:3]
+    return any(_painted(el) for el in items)
 
-    Measured 2026-12-13 by the user: on a gallery post the right rail stays on 相关推荐, the comment list
-    is in the DOM at 0×0, and NOTHING scrolls until a person clicks 评论 — after that the list scrolls
-    normally. No single element answers a small-text query, so the label is located by its TEXT RECT and
-    the element drawn at those letters is clicked with a normal WebDriver click.
-    Returns ``'already'`` / ``'clicked'`` / ``'no-tab'`` / ``'no-paint'`` so the console can say what
-    happened instead of the crawl looking frozen.
+
+def _await_open_drawer(session, timeout: float = DRAWER_WAIT) -> bool:
+    """Wait for the person to open the comment drawer, and say how, instead of clicking for them.
+
+    Measured 2026-12-13: a post/overlay page arrives with the comment drawer SHUT — its items are absent
+    or sit at 0×0 — and nothing scrolls or grows until the site's comment button is clicked. The crawl
+    does not press it (three automatic strategies all missed the real control), so it names the one step
+    in the console and waits; the browser window belongs to the user, and that click stays valid for the
+    rest of the link.
     """
-    items = session.driver.find_elements('css selector', '[data-e2e="comment-item"]')
-    if items and _painted(items[0]):
-        return 'already'
-    hits = []
-    with contextlib.suppress(JavascriptException):
-        hits = session.driver.execute_script(FIND_TAB_JS) or []
-    for hit in hits:
-        try:
-            x, y = int(hit.get('x') or 0), int(hit.get('y') or 0)
-        except (AttributeError, TypeError, ValueError):
-            continue
-        if not x or not y:
-            continue
-        # Ask the page which element is drawn at those letters, then click it with a normal WebDriver
-        # click — no injected input events, so this is the same path every other click in the crawler takes.
-        element = None
-        with contextlib.suppress(JavascriptException):
-            element = session.driver.execute_script(
-                'return document.elementFromPoint(arguments[0], arguments[1]);', x, y
-            )
-        if element is None:
-            continue
-        try:
-            ActionChains(session.driver).move_to_element(element).pause(0.1).click().perform()
-        except Exception:
-            try:
-                element.click()
-            except Exception:
-                continue
-        if feed.wait_for(
-            lambda: any(
-                _painted(el) for el in session.driver.find_elements('css selector', '[data-e2e="comment-item"]')[:2]
-            ),
-            1,
-            timeout=pacing.click_wait(4.0),
-            tick=0.5,
-        ):
-            return 'clicked'
-    return 'no-tab' if not hits else 'no-paint'
 
+    def visible() -> bool:
+        return _painted_items(session)
 
-def _open_comment_panel(session) -> str:
-    """Click the site's own comment button so the comment drawer opens, then wait for its list.
-
-    Measured by the user 2026-12-13: a post page (the feed overlay included) opens with the comment
-    drawer CLOSED — a person clicks the comment counter to see 全部评论, and only then does the list
-    appear and scroll. The list's ITEMS can already be in the DOM at 0×0 while the drawer is shut, so
-    "items exist" is not "it is open": the painted box is the answer, and the button is clicked when the
-    box is empty. ``[data-e2e="feed-comment-icon"]`` is the site's own hook for that button (the same one
-    this adapter reads the declared count from), so the click is addressed, never guessed by text.
-    Returns ``'already'``, ``'opened'``, ``'no-button'`` or ``'no-paint'``.
-    """
-    items = session.driver.find_elements('css selector', '[data-e2e="comment-item"]')
-    if any(_painted(el) for el in items[:3]):
-        return 'already'
-    button = None
-    for el in session.driver.find_elements('css selector', COMMENT_BUTTON):
-        try:
-            if el.is_displayed():
-                button = el
-        except Exception:
-            continue
-    if button is None:
-        return 'no-button'
-    try:
-        ActionChains(session.driver).move_to_element(button).pause(0.1).click().perform()
-    except Exception:
-        try:
-            button.click()
-        except Exception:
-            return 'no-button'
-    painted = feed.wait_for(
-        lambda: any(
-            _painted(el) for el in session.driver.find_elements('css selector', '[data-e2e="comment-item"]')[:3]
-        ),
-        1,
-        timeout=pacing.click_wait(6.0),
-        tick=0.5,
-    )
-    return 'opened' if painted else 'no-paint'
-
-
-def _wait_for_panel(session, timeout: float = 24.0) -> bool:
-    """Poll until the comment list actually holds items.
-
-    Measured: the ``[data-e2e="comment-list"]`` container mounts on the route *before* its first comment
-    is rendered, so treating the container as "mounted" let a crawl read an empty list, break out of the
-    loop on the first pass and return zero rows as a success. The item is the evidence.
-    """
-    ticks = max(1, int(timeout / 2.0))
-    for _ in range(ticks):
-        if session.driver.find_elements('css selector', '[data-e2e="comment-item"]'):
-            return True
-        pacing.poll_tick(2.0)
-    return False
+    if visible():
+        return True
+    session.log(t('comment.dyOpenDrawer'))
+    return feed.wait_for(visible, 1, timeout=pacing.wait(timeout), tick=1.0)
 
 
 def _scroll_panel(session) -> bool:

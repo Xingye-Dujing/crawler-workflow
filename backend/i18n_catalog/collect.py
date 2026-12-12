@@ -76,9 +76,10 @@ ZH = {
         ' —— 本次收尾原因是“{reason}”，所以差额不是“这条视频就这么多”'
     ),
     'comment.dyProgress': '[抖音评论] 已读 {rows} 条主评论，继续向下滚动（评论区在“相关推荐”页签下也会后台挂载）',
-    'comment.dyBehindTab': (
-        '[抖音评论] 页面停在“相关推荐”，评论列表在后台挂载：按滚动照样读取（在窗口里点一次“评论”不影响结果）'
+    'comment.dyOpenDrawer': (
+        '[抖音评论] 评论区还没打开：请在浏览器窗口里点一下右侧的评论按钮（那条“全部评论”），我在等它展开（最多 90 秒）'
     ),
+    'comment.dyDrawerClosed': '[抖音评论] 评论区一直没有打开，这条链接按未处理收尾：{url}',
     'comment.browserFaults': '评论采集遇到浏览器故障：{n} 个链接未能证明，节点保留已采行并需要继续：{names}',
     'comment.linkFailed': '这条链接的页面加载失败，已跳过（其余链接继续）：{url}（{err}）',
     'comment.need_both': '节点 {nid}：按评论时间筛选必须同时给出开始和结束时间（半个区间无法界定范围）',
@@ -327,10 +328,11 @@ EN = {
         '[douyin comments] {rows} top-level comments read, scrolling on (the list is also mounted behind '
         'the “相关推荐” tab)'
     ),
-    'comment.dyBehindTab': (
-        '[douyin comments] the page stays on “相关推荐”; the list is mounted behind it and is read by '
-        'scrolling (clicking 评论 by hand does not change the result)'
+    'comment.dyOpenDrawer': (
+        '[douyin comments] the comment drawer is closed: click the comment button (全部评论) in the browser '
+        'window — waiting up to 90 s for it to open'
     ),
+    'comment.dyDrawerClosed': '[douyin comments] the drawer never opened, so this link is left unread: {url}',
     'comment.browserFaults': (
         'comment crawl hit a browser fault: {n} link(s) could not be proven; the stored rows are kept and the '
         'node needs 继续: {names}'

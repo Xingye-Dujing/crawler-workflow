@@ -1276,18 +1276,23 @@ class TestComments:
         session.walk('douyin', link, 0)
         assert driver.visited[0] == link, driver.visited
 
-    def test_a_closed_comment_drawer_is_named_when_the_site_shows_no_button(self, make_crawler):
-        """The drawer opens from the site's own comment button; with none, the refusal says so."""
-        from crawlers.platforms.douyin import comments as dy
-
-        _crawler, driver = make_crawler(cards=[], comment_pages=[[]])
-        assert dy._open_comment_panel(self._session(driver)) == 'no-button'
-
-    def test_an_already_open_drawer_is_left_alone(self, make_crawler):
+    def test_a_closed_drawer_asks_the_user_and_never_clicks(self, make_crawler):
+        """The crawl does not press the site's control: it names the one click the user must make."""
         from crawlers.platforms.douyin import comments as dy
 
         _crawler, driver = make_crawler(cards=[], comment_pages=[[El(COMMENT_BLOCK)]])
-        assert dy._open_comment_panel(self._session(driver)) == 'already'
+        for el in driver._mounted_items():
+            el.size = {'width': 0, 'height': 0}
+        said: list = []
+        session = CommentSession(driver, log=said.append, nap=lambda s: None)
+        assert dy._await_open_drawer(session, timeout=0.2) is False
+        assert '全部评论' in ' '.join(said), said
+
+    def test_an_already_open_drawer_is_not_waited_for(self, make_crawler):
+        from crawlers.platforms.douyin import comments as dy
+
+        _crawler, driver = make_crawler(cards=[], comment_pages=[[El(COMMENT_BLOCK)]])
+        assert dy._await_open_drawer(self._session(driver), timeout=0.2) is True
 
     def test_a_thread_is_walked_to_its_end_not_to_a_round_count(self, make_crawler):
         """No walk carries a budget (AGENTS) — measured against the live site as U43.
