@@ -13,9 +13,10 @@ from selenium.webdriver.common.action_chains import ActionChains
 
 from crawlers.commenting.protocol import BLOCKED, DEAD, OK
 from crawlers.commenting.walks import register, replies_wanted
-from crawlers.engine import feed, pacing, times
+from crawlers.engine import feed, media, pacing, times
 from crawlers.engine.counters import parse_count
 from crawlers.engine.wall import looks_blocked
+from crawlers.platforms.douyin.comment_panel import EXPAND_RE, MARK_JS, POPUP_CLOSE_JS, THREADS_JS, UNTRIED_JS
 from crawlers.platforms.douyin.rows import aweme_id
 from i18n import stop_reason_label, t
 
@@ -70,6 +71,20 @@ def douyin_comment_fields(text: str) -> tuple:
     return author, content, when, region, likes, subs
 
 
+def _kind_cells(content: str, reading) -> dict:
+    """类型 and 图片链接 for one comment, in the same vocabulary the post tables use."""
+    facts = _media_of(reading)
+    return {
+        '类型': media.kinds(
+            text=media.words_in(content),
+            emoji=facts['emoji'] or media.emoji_in(content),
+            images=bool(facts['pictures']),
+            video=facts['video'],
+        ),
+        '图片链接': media.JOIN.join(facts['pictures']),
+    }
+
+
 def parse_douyin_threads(threads: dict, url: str) -> tuple:
     """Ordered parent→reply rows and the UNCOLLECTED reply count, numbered across the whole panel.
 
@@ -99,6 +114,7 @@ def parse_douyin_threads(threads: dict, url: str) -> tuple:
                 '评论者': slot['author'],
                 '评论者主页': '',
                 '评论内容': slot['content'],
+                **_kind_cells(slot['content'], slot),
                 # The panel prints a relative wording for anything recent ("1天前"), which
                 # is the cell ``comments.py``'s own time matcher exists to find. Resolved at
                 # the row boundary so every platform's 评论时间 is one format; the region
@@ -121,6 +137,7 @@ def parse_douyin_threads(threads: dict, url: str) -> tuple:
                     '评论者': reply['author'],
                     '评论者主页': '',
                     '评论内容': reply['content'],
+                    **_kind_cells(reply['content'], reply),
                     '评论时间': times.absolute(reply['when']),
                     '评论地区': reply['region'],
                     '点赞数': reply['likes'],
@@ -132,100 +149,10 @@ def parse_douyin_threads(threads: dict, url: str) -> tuple:
     return rows, nested
 
 
-#: douyin's reply expander is a real ``button`` whose ONLY reliable opener is a native click — a
-#: synthetic ``.click()`` does not move React's delegated handler (measured on the real profile).
-#: The opener is matched by its “展开N条回复” TEXT, not the class alone: after a real expand the same
-#: slot reads “收起”, so the text is both the proof it opened and the guard against a re-click that
-#: would collapse it again. Each thread is stamped ``data-dy-tried`` so it is attempted ONCE — a comment
-#: that is deleted/hidden only pops “评论已删除 / 不可见” and never renders, so retrying it would hang the
-#: walk; it is skipped for good and its parent keeps the site's declared count.
-_EXPAND_RE = re.compile(r'展开\s*\d+\s*条回复')
-
-#: One round trip for the whole mounted panel: each TOP-LEVEL ``[data-e2e="comment-item"]`` as
-#: ``{own, replies}``. A reply is itself a ``[data-e2e="comment-item"]`` nested inside the parent's
-#: ``.replyContainer``; those are SKIPPED as parents (``it.closest``) and read only via the parent's
-#: ``replies`` — otherwise they double-file and their innerText line order (timestamp before the
-#: author) produces malformed rows with a blank region (both live bugs this guards). ``own`` is the
-#: parent's LIVE ``innerText``; ``replies`` is each ``.replyContainer``'s text. Chrome's ``innerText``
-#: on a detached ``cloneNode`` is empty, so the parent is read from the rendered element directly.
-_THREADS_JS = r"""
-    // The comment's site id (`cid`) when the rendered item prints one. Only an EXPLICIT comment id is
-    // trusted: `data-comment-id` or `id="comment-<digits>"`. A bare `data-id` is deliberately not
-    // read — on a page that decorates every node it may be the video or the author, and one shared
-    // value would collapse a whole panel into a single ledger row. Blank means the site printed
-    // none, and the content key answers instead.
-    function ownId(el) {
-      if (!el) return '';
-      var raw = String(el.getAttribute('data-comment-id') || '');
-      if (/^\d{6,}$/.test(raw)) return raw;
-      var hit = /^comment-(\d{6,})$/.exec(String(el.id || ''));
-      return hit ? hit[1] : '';
-    }
-    var items = document.querySelectorAll('[data-e2e="comment-item"]');
-    var out = [];
-    Array.prototype.forEach.call(items, function (it) {
-      if (it.closest('[class*="replyContainer"]')) return;  // a reply: read under its parent, not as a thread
-      // A container holding MORE than one reply item gives no unambiguous id for its merged text:
-      // leave it blank and let the content identity decide, rather than attributing reply A to B.
-      var reps = Array.prototype.map.call(it.querySelectorAll('[class*="replyContainer"]'), function (r) {
-        var nested = r.querySelectorAll('[data-e2e="comment-item"]');
-        return {
-          text: (r.innerText || '').trim(),
-          id: nested.length === 1 ? ownId(nested[0]) : ''
-        };
-      });
-      out.push({ own: (it.innerText || '').trim(), id: ownId(it), replies: reps });
-    });
-    return out;
-    """
-
-#: Stamps the expander's comment-item with ``data-dy-tried`` and reports whether THIS is a first try,
-#: so a thread is clicked ONCE and never re-clicked — a second click while its signed reply request is
-#: still loading can COLLAPSE it, which is what made a big thread re-open/lose-loop. False = already tried.
-_MARK_JS = r"""
-    var it = arguments[0].closest('[data-e2e="comment-item"]');
-    if (!it) { arguments[0].setAttribute('data-dy-tried', '1'); return true; }
-    if (it.hasAttribute('data-dy-tried')) return false;
-    it.setAttribute('data-dy-tried', '1');
-    return true;
-    """
-
-#: True only if some “展开N条回复” belongs to a comment-item NOT yet tried. The walk keeps going while an
-#: untried thread remains but STOPS once every thread has been tried — even a thread that will not open —
-#: otherwise one stubborn “展开” that never flips would block the exit forever.
-_UNTRIED_JS = r"""
-    var re = /展开\s*\d+\s*条回复/;
-    var btns = document.querySelectorAll('button');
-    for (var i = 0; i < btns.length; i++) {
-      if (!re.test((btns[i].innerText || '').trim())) continue;
-      var it = btns[i].closest('[data-e2e="comment-item"]');
-      if (it && it.hasAttribute('data-dy-tried')) continue;
-      return true;
-    }
-    return false;
-    """
-
-#: A failed “展开N条回复” pops a semi-ui toast/modal (评论已删除 / 该评论不可见) — a comment that is gone
-#: or hidden on the web frontend, which is genuinely UNCRAWLABLE and must be skipped, not retried (the
-#: ``data-dy-tried`` mark already guarantees one try, no retry). This only clears the popup so it can't
-#: cover the panel; it never re-clicks. Douyin ships semi-ui (``.semi-modal``/``.semi-toast`` — the same
-#: library the probe's DOM showed via ``semi-avatar``/``semi-icon``), so the close control is real, not guessed.
-_POPUP_CLOSE_JS = r"""
-    var popups = document.querySelectorAll('.semi-modal, [role="dialog"], .semi-toast, [class*="semi-toast"]');
-    var visible = [];
-    Array.prototype.forEach.call(popups, function (p) {
-      var r = p.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) visible.push(p);
-    });
-    if (!visible.length) return 'none';
-    var close = null;
-    visible.forEach(function (p) {
-      var c = p.querySelector('.semi-modal-close, [aria-label*="关闭"], [aria-label*="Close"], button[class*="close"]');
-      if (!close && c) close = c;
-    });
-    if (close) { close.click(); return 'closed'; }
-    return 'present';
-    """
+#: douyin's comment walk runs its page-side scripts out of
+#: :mod:`crawlers.platforms.douyin.comment_panel` — the panel read (``THREADS_JS``), the once-only
+#: expander marks, the popup closer and the expander's own matcher. This module stays about what a
+#: comment means, and the split is the same one ``douyin/overlay.py`` made for the post reader.
 
 
 def _exact_declared(reported) -> bool:
@@ -438,10 +365,10 @@ def _expand_reply_threads(session) -> int:
     """
     clicked = 0
     for btn in list(session.driver.find_elements('css selector', 'button')):
-        if not _EXPAND_RE.search(session.safe_text(btn)):
+        if not EXPAND_RE.search(session.safe_text(btn)):
             continue
         with contextlib.suppress(Exception):
-            if not session.driver.execute_script(_MARK_JS, btn):
+            if not session.driver.execute_script(MARK_JS, btn):
                 continue
             session.driver.execute_script('arguments[0].scrollIntoView({block:"center"});', btn)
             ActionChains(session.driver).move_to_element(btn).pause(0.1).click().perform()
@@ -455,7 +382,7 @@ def _expand_reply_threads(session) -> int:
 
 def _dismiss_popup(session) -> None:
     with contextlib.suppress(Exception):
-        state = session.driver.execute_script(_POPUP_CLOSE_JS)
+        state = session.driver.execute_script(POPUP_CLOSE_JS)
         # No close control found but a dialog is up: ESC dismisses a modal (comment mode has no video
         # overlay to hit, and ESC only fires when a popup is actually present — never blind).
         if state == 'present':
@@ -466,13 +393,35 @@ def _has_collapsed_opener(session) -> bool:
     """A thread NOT yet tried is still on the panel → the walk has more to open. Once every thread
     has been tried (opened, or failed-and-skipped) this is False, so a stubborn “展开” that only
     pops “评论已删除” cannot hang the walk — it is tried once and then skipped for good."""
-    return bool(session.driver.execute_script(_UNTRIED_JS))
+    return bool(session.driver.execute_script(UNTRIED_JS))
 
 
 def _read_threads(session) -> list:
     with contextlib.suppress(JavascriptException):
-        return session.driver.execute_script(_THREADS_JS) or []
+        return session.driver.execute_script(THREADS_JS) or []
     return []
+
+
+def _media_of(reading) -> dict:
+    """The 类型/图片链接 facts one reading carries, with the empty answer for a probe/old fixture."""
+    raw = reading.get('media') if isinstance(reading, dict) else None
+    if not isinstance(raw, dict):
+        return {'pictures': [], 'emoji': False, 'video': False}
+    return {
+        'pictures': [str(src) for src in (raw.get('pictures') or []) if str(src).strip()],
+        'emoji': bool(raw.get('emoji')),
+        'video': bool(raw.get('video')),
+    }
+
+
+def _merge_media(into: dict, reading) -> None:
+    """Fold a re-read's media in: a picture mounts late, and the same item is read every round it shows."""
+    fresh = _media_of(reading)
+    for src in fresh['pictures']:
+        if src not in into['pictures']:
+            into['pictures'].append(src)
+    into['emoji'] = into['emoji'] or fresh['emoji']
+    into['video'] = into['video'] or fresh['video']
 
 
 def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set, with_replies: bool = True) -> None:
@@ -490,7 +439,11 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
     """
     for one in readings or []:
         author, content, when, region, likes, subs = douyin_comment_fields(one.get('own'))
-        if not content:
+        # A comment that is only a picture/emoji/video prints no text at all — its innerText is the
+        # author, the date and the counters. Dropping it for an empty 评论内容 lost exactly the rows
+        # the 类型 column exists for, so the row stays when it carries media.
+        facts = _media_of(one)
+        if not content and not (facts['pictures'] or facts['emoji'] or facts['video']):
             continue
         cid = str(one.get('id') or '')
         # The site's own comment id when the item prints one; the content triple only when it does
@@ -499,6 +452,7 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
         key = ('cid', cid) if cid else (author, content, when)
         if key in threads:
             threads[key]['subs'] = max(threads[key]['subs'], subs)
+            _merge_media(threads[key]['media'], one)
         elif key in reply_seen:
             # This comment is already filed as a reply under another parent — not a top-level thread;
             # skip it (and its nested replies, which are the same comments) so it appears exactly once.
@@ -513,6 +467,7 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
                 'likes': likes,
                 'subs': subs,
                 'cid': cid,
+                'media': _media_of(one),
                 'replies': {},
             }
         slot = threads[key]
@@ -524,7 +479,8 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
             rtext = reply.get('text') if isinstance(reply, dict) else reply
             rcid = str(reply.get('id') or '') if isinstance(reply, dict) else ''
             ra, rc, rw, rr, rl, _rs = douyin_comment_fields(rtext)
-            if not rc:
+            rfacts = _media_of(reply)
+            if not rc and not (rfacts['pictures'] or rfacts['emoji'] or rfacts['video']):
                 continue
             rkey = ('cid', rcid) if rcid else (ra, rc, rw)
             if rkey in seen_identity or rkey in slot['replies']:
@@ -538,6 +494,7 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
                 'region': rr,
                 'likes': rl,
                 'cid': rcid,
+                'media': _media_of(reply),
             }
 
 

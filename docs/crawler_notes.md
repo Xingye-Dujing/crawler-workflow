@@ -62,6 +62,9 @@
   opener”；已删除/不可见的线程直接跳过；`_dismiss_douyin_popup` 关掉 `.semi-modal`/`.semi-toast`。“是否保存登录信息超过5天”
   遮罩到货后按 取消 关掉。`评论地区` 是逐视频的站点数据，没印就留空（不要用 `any(评论地区)` 作硬断言）。
   `comment.dyShort` 的欠额按 `declared − Σ子回复数` 判，不拿行数直接对站点数。
+  多模态列在同一轮页内读里取（2026-12-13 实测 DOM）：评论图是 `img` 且 URL 带 `biz_tag=aweme_comment`（与帖子图的
+  `aweme_images` 同法），渲染尺寸 > 40px 才算图片，小尺寸 `img` 记为表情；头像按头像容器/`aweme-avatar` 排除；视频评论有
+  真的 `<video>`。纯图片评论的 innerText 只有作者、日期和计数，所以“内容为空但有媒体”的行照样入表，不再被当空行丢掉。
 - **热榜**：`HOT_API` 写 18 个公开参数，**不需要签名**（假 `webid` 不改结果，退到 6 个会丢整列 `view_count`）；一次回答就是
   整块榜，不翻页、不逐条开话题页。`word` 既是标题也是话题，所以不设话题列；链接用榜自身的
   `douyin.com/hot/<sentence_id>/<词>`；榜首站点没给数字就留空、不给 0（`_published()`）。判墙只能用抖音自己的判定：
@@ -110,7 +113,9 @@
   `评论时间` 过 `_normalise_weibo_time`；`评论者主页` 用同对象的 `profile_url` 拼 `https://weibo.com`（不是头像 URL）；
   `评论内容` 先读 `text_raw` 再剥 HTML（纯表情评论剥完是空串）。楼中楼只有父行 `comments[]` 的行内预览能白拿，其余端点形状
   都拿不到整批 → 按名报差额。游标页耗尽打 `comment.weiboShort`，站点复读打 `comment.weiboReplay`，取数失败打
-  `comment.weiboFetchDied`（差额只对“游标收到的行数”判，收到==站点数则一字不说）。
+  `comment.weiboFetchDied`（差额只对“游标收到的行数”判，收到==站点数则一字不说）。评论行的 `类型`/`图片链接`：表情来自
+  `text_raw` 的 `[手指比心]`，或 `text` 里 `face.t.sinajs.cn` 的 `<img alt="[手指比心]">`（2026-12-13 实测 DOM）；图片来自
+  `pic_infos` 里若有的 URL，载荷只给 `pic_ids`/`pic_num` 时 `类型` 判 `图片` 而 `图片链接` 留空——不拿 id 编 URL。
 - **热榜**：`weibo.com/ajax/side/hotSearch` 在已加载的 `weibo.com` 文档里读（`pagefetch.fetch_json`）：`ok:1`，`data.realtime`
   51–52 行，`num` 是精确整数（所以选 JSON 不选 DOM 表）。必须等引导把浏览器送回 `weibo.com` 再发请求
   （`_await_home_frame`，每 tick 问 停止），等不到打 `crawl.weibo.hotNoHost` 并打出所在帧——从 passport 帧发同源 fetch
@@ -225,6 +230,9 @@
   它属于谁。每个父默认只挂 1 条回复，其余在 `div.show-more`（“展开 N 条回复”）后面。`.comments-container .total`（“共 N 条
   评论”）**含楼中楼**，是唯一诚实的完成分母。两级都有 `id="comment-<24hex>"` → `评论ID`；作者链接 token 每次访问都变，列里
   只留路径；`.date` + `.location`，日期走 `times.absolute`，地区单列；点赞可能是 `1千+`/`3,204`/`赞`，走 `parse_count`。
+  多模态列读卡片自己的元素（2026-12-13 实测 DOM）：表情是 `.content .note-content-emoji` 的 `<img>`（它的 innerText 是空的，
+  只看文字永远看不到），图片在 `.comment-picture img[src]`（`img.inner`），视频评论会渲染真的 `<video>`。所以 `类型` 与
+  `图片链接` 来自这些节点，作者头像被 `.comment-picture` 的范围挡在外面。
 - **走法与列**：一屏一次页内 `PANEL_JS` 读回整屏分组；`楼层` **只给顶层评论**编号 1..N，回复位置由 `父楼层` 表达；`父楼层`
   顶层空、回复指向父楼层；`子回复数` = 实际落库子行数，展开失败退回站点数；去重键 `评论ID`，退路
   `(作者,正文,时间,地区)`（旧的 `(作者,正文)` 会吞同一作者连发的两条“谢谢”）。展开器认元素 `.show-more`（登录后文案会变成

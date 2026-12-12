@@ -220,13 +220,16 @@ class TestHelpers:
         assert rows[1]['评论ID'] == ''
         # Identity-safe columns: none of the dedupe-ledger URL/author/body names. 父楼层 joins the set
         # because weibo hands back one nested reply per parent row, and 评论ID because the walker needs
-        # an id to keep the pages apart (docs/crawler_notes.md 微博第 0 步).
+        # an id to keep the pages apart (docs/crawler_notes.md 微博第 0 步). 类型/图片链接 are the
+        # comment's own media, in the vocabulary the post tables publish.
         assert set(rows[0]) == {
             '平台',
             '文章URL',
             '评论者',
             '评论者主页',
             '评论内容',
+            '类型',
+            '图片链接',
             '评论时间',
             '点赞数',
             '楼层',
@@ -502,7 +505,9 @@ class TestWeiboAdapter:
 XHS_NOTE = 'https://www.xiaohongshu.com/explore/6a9c3d18000000002502e846'
 
 
-def _xhs_comment(cid, author, body, *, date='09-06', region='四川', likes='赞', replies='1'):
+def _xhs_comment(
+    cid, author, body, *, date='09-06', region='四川', likes='赞', replies='1', emoji=False, pictures=None, video=False
+):
     """One comment as the measured panel read reports it (``PANEL_JS``'s own shape)."""
     return {
         'id': f'comment-{cid}',
@@ -513,6 +518,9 @@ def _xhs_comment(cid, author, body, *, date='09-06', region='四川', likes='赞
         'region': region,
         'likes': likes,
         'replies': replies,
+        'emoji': emoji,
+        'pictures': list(pictures or []),
+        'video': video,
     }
 
 
@@ -1819,3 +1827,140 @@ class TestTheCountsWrittenIntoTheRow:
         assert _stamp(-1) == ''
         assert _stamp(10**20) == ''
         assert _stamp(1700000000) == '2023-11-15 06:13:20'
+
+
+# ─── 评论的多模态列（类型 / 图片链接）──────────────────────────────────────
+
+
+class TestCommentMediaColumns:
+    """Every comment row says what it IS: 文本 / 表情 / 图片 / 视频, then the pictures it posted.
+
+    The post tables already publish this pair (``类型``/``图片链接``); a comment table without it
+    loses the picture comments and the emoji-only ones — the two shapes the user pointed at with real
+    DOM samples on 2026-12-13. One fixed marker order, one fixed separator, and no video link column.
+    """
+
+    def test_an_xhs_picture_comment_names_the_picture_and_its_kind(self):
+        threads = {
+            'id:a1': {
+                'own': _xhs_comment(
+                    'a1', '甲', '忍不住秀一下', pictures=['https://sns-webpic-qc.xhscdn.com/a.jpg', 'https://x/b.jpg']
+                ),
+                'subs': [],
+                'declared': 0,
+            }
+        }
+        row = xhs_comments.parse_xhs_threads(threads, XHS_NOTE)[0]
+        assert row['类型'] == '文本 | 图片'
+        assert row['图片链接'] == 'https://sns-webpic-qc.xhscdn.com/a.jpg | https://x/b.jpg'
+
+    def test_an_xhs_emoji_is_a_marker_not_part_of_the_words(self):
+        """The panel draws an emoji as ``<img class="note-content-emoji">``; its text is empty."""
+        threads = {
+            'id:a1': {'own': _xhs_comment('a1', '甲', '', emoji=True), 'subs': [], 'declared': 0},
+            'id:b1': {'own': _xhs_comment('b1', '乙', '好[完啦R]', emoji=False), 'subs': [], 'declared': 0},
+        }
+        rows = xhs_comments.parse_xhs_threads(threads, XHS_NOTE)
+        assert rows[0]['类型'] == '表情', 'an emoji-only comment is not a text comment'
+        assert rows[1]['类型'] == '文本 | 表情'
+
+    def test_an_xhs_video_comment_has_the_marker_and_no_link(self):
+        threads = {'id:a1': {'own': _xhs_comment('a1', '甲', '看这个', video=True), 'subs': [], 'declared': 0}}
+        row = xhs_comments.parse_xhs_threads(threads, XHS_NOTE)[0]
+        assert row['类型'] == '文本 | 视频'
+        assert row['图片链接'] == '' and '视频链接' not in row
+
+    def test_a_douyin_picture_only_comment_is_a_row(self):
+        """Measured: such a comment prints no text at all — its innerText is author/date/counters."""
+        from crawlers.platforms.douyin import comments as dy
+
+        picture = (
+            'https://p26-sign.douyinpic.com/tos-cn-i-p14lwwcsbr/7149~tplv-p14lwwcsbr-medium-webp.webp'
+            '?biz_tag=aweme_comment'
+        )
+        threads, reply_seen, seen = {}, set(), set()
+        dy._absorb_threads(
+            [
+                {
+                    'own': '￴￴ Meetyou\n2周前·湖南\n16',
+                    'id': '7712258146296103717',
+                    'media': {'pictures': [picture], 'emoji': False, 'video': False},
+                    'replies': [],
+                }
+            ],
+            threads,
+            reply_seen,
+            seen,
+        )
+        rows, _ = dy.parse_douyin_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
+        assert len(rows) == 1, 'a picture comment is data even when it has no text'
+        assert rows[0]['类型'] == '图片'
+        assert rows[0]['图片链接'] == picture
+
+    def test_a_douyin_picture_mounting_late_is_merged_not_lost(self):
+        from crawlers.platforms.douyin import comments as dy
+
+        threads, reply_seen, seen = {}, set(), set()
+        reading = {'own': '甲\n看\n1天前·北京\n0', 'id': '7300000000000000001', 'replies': []}
+        dy._absorb_threads([reading], threads, reply_seen, seen)
+        dy._absorb_threads(
+            [
+                {
+                    **reading,
+                    'media': {'pictures': ['https://p.douyinpic.com/a.jpg?biz_tag=aweme_comment'], 'video': False},
+                }
+            ],
+            threads,
+            reply_seen,
+            seen,
+        )
+        rows, _ = dy.parse_douyin_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
+        assert rows[0]['类型'] == '文本 | 图片'
+        assert rows[0]['图片链接'] == 'https://p.douyinpic.com/a.jpg?biz_tag=aweme_comment'
+
+    def test_a_weibo_comment_knows_its_emoji_pictures_and_blank_link(self):
+        """``pic_ids`` says there are pictures but names no URL (the post table's own rule)."""
+        payload = {
+            'data': [
+                {
+                    'id': '1',
+                    'user': {'screen_name': '甲'},
+                    'created_at': 'Sun Jul 26 09:49:46 +0800 2026',
+                    'text_raw': '看图[手指比心]',
+                    'pic_ids': ['00676tnMly1ijy8wvf4fjj30b40aegmf'],
+                }
+            ]
+        }
+        row = parse_weibo_comments(payload, 'https://weibo.com/1/a')[0]
+        assert row['类型'] == '文本 | 表情 | 图片'
+        assert row['图片链接'] == '', 'a pic id is not a URL'
+
+    def test_a_weibo_payload_that_names_its_picture_url_is_used(self):
+        payload = {
+            'data': [
+                {
+                    'id': '2',
+                    'user': {'screen_name': '乙'},
+                    'text': '<a href="/u/1">@甲</a> 的表态:',
+                    'pic_infos': {'00676tnM': {'large': {'url': 'https://wx1.sinaimg.cn/orj360/x.jpg'}}},
+                }
+            ]
+        }
+        row = parse_weibo_comments(payload, 'https://weibo.com/1/a')[0]
+        assert row['类型'] == '文本 | 图片'
+        assert row['图片链接'] == 'https://wx1.sinaimg.cn/orj360/x.jpg'
+
+    def test_a_weibo_emoji_drawn_as_a_picture_is_one(self):
+        """Measured DOM: an inline emoji is ``<img alt="[手指比心]" src="…face.t.sinajs.cn…">``."""
+        payload = {
+            'data': [
+                {
+                    'id': '3',
+                    'user': {'screen_name': '丙'},
+                    'text': '<img alt="[手指比心]" src="https://face.t.sinajs.cn/t4/x.png">',
+                }
+            ]
+        }
+        row = parse_weibo_comments(payload, 'https://weibo.com/1/a')[0]
+        assert row['类型'] == '表情'
+        assert row['图片链接'] == '', 'an emoji is not a comment picture'

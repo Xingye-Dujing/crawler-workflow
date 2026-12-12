@@ -1,13 +1,72 @@
 """weibo comments: the ``buildComments`` JSON endpoint, its rows and its walk."""
 
 import json
+import re
 
 from crawlers.commenting.protocol import BLOCKED, DEAD, OK, _strip_tags, as_count
 from crawlers.commenting.walks import register, replies_wanted
-from crawlers.engine import times
+from crawlers.engine import media, times
 from crawlers.engine.wall import looks_blocked, looks_like_login_page
-from crawlers.platforms.weibo.rows import show_url, weibo_bid
+from crawlers.platforms.weibo.rows import show_url, video_in, weibo_bid
 from i18n import t
+
+#: Where weibo serves the emoji it prints as pictures. Measured 2026-12-13 on the 评论 page: an inline
+#: emoji is ``<img alt="[手指比心]" src="https://face.t.sinajs.cn/t4/appstyle/expression/…png">``, and the
+#: ``alt`` carries the same bracketed name ``text_raw`` spells — so either one names it.
+FACE_HOST = 'face.t.sinajs.cn'
+
+_IMG_TAG = re.compile(r'<img\b[^>]*>', re.IGNORECASE)
+_SRC_ATTR = re.compile(r"""\bsrc\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_ALT_ATTR = re.compile(r"""\balt\s*=\s*["']([^"']*)["']""", re.IGNORECASE)
+
+
+def _text_media(html: str) -> tuple[bool, list]:
+    """(an emoji was drawn as a picture, the pictures the rendered text links to).
+
+    Only the payload's own HTML is read — the same ``text`` field the row already falls back to. A
+    comment's picture is not in that HTML on this endpoint (measured: pictures arrive as ``pic_ids``
+    with no URLs), so what lands here is a picture the site embedded inline; anything on the emoji host
+    is the emoji, never a picture of the comment.
+    """
+    emoji = False
+    pictures = []
+    for tag in _IMG_TAG.findall(str(html or '')):
+        alt = _ALT_ATTR.search(tag)
+        if alt and media.emoji_in(alt.group(1)):
+            emoji = True
+            continue
+        src = _SRC_ATTR.search(tag)
+        url = str(src.group(1) or '').strip() if src else ''
+        if not url:
+            continue
+        if FACE_HOST in url:
+            emoji = True
+        else:
+            pictures.append(url)
+    return emoji, pictures
+
+
+def _payload_pictures(item: dict) -> list:
+    """Picture URLs the payload itself spells out, if it spells any.
+
+    The desktop endpoint normally sends ``pic_ids`` only (no URLs) — the same shape a weibo post has,
+    which is why the post table leaves 图片链接 blank there. When an answer DOES carry ``pic_infos``
+    with a ``large``/``largest``/``original`` block, that URL is the picture and is used; no URL is
+    invented from an id.
+    """
+    infos = item.get('pic_infos')
+    if not isinstance(infos, dict):
+        return []
+    urls = []
+    for value in infos.values():
+        if not isinstance(value, dict):
+            continue
+        for key in ('largest', 'large', 'original'):
+            box = value.get(key)
+            if isinstance(box, dict) and box.get('url'):
+                urls.append(str(box['url']))
+                break
+    return urls
 
 
 def _walled(session, body: str) -> bool:
@@ -115,12 +174,27 @@ def _one_row(item: dict, article_url: str, fallback_floor: int, parent_floor: in
     # read it this way all along (``rows.post_row`` prefers ``text_raw`` then strips); the
     # comment adapter never copied the rule, and an empty row is the half of 漏采 nobody sees in a summary.
     body = str(item.get('text_raw') or '').strip() or _strip_tags(str(item.get('text') or ''))
+    # 类型/图片链接: the comment's own media, in the vocabulary the post tables use. 文本/表情 come from
+    # the text (``text_raw`` spells the site's emoji as ``[可怜]``) or from an emoji drawn as a picture;
+    # 图片 comes from a real picture URL, else from the payload's own ``pic_ids``/``pic_num`` count —
+    # a comment that says it has pictures is 图片 even when the payload names no URL, and 图片链接 then
+    # stays blank rather than being filled with a guess.
+    emoji, pictures = _text_media(item.get('text'))
+    pictures += _payload_pictures(item)
+    has_pictures = bool(pictures) or bool(item.get('pic_ids')) or _as_int(item.get('pic_num')) > 0
     return {
         '平台': 'weibo',
         '文章URL': article_url,
         '评论者': str(user.get('screen_name') or ''),
         '评论者主页': _user_home(user),
         '评论内容': body,
+        '类型': media.kinds(
+            text=media.words_in(body),
+            emoji=emoji or media.emoji_in(body),
+            images=has_pictures,
+            video=video_in(item),
+        ),
+        '图片链接': media.JOIN.join(pictures),
         # ``absolute``, not the RFC-822-only helper: the JSON path is normally the RFC stamp,
         # but the same column also carries the site's own wording when the payload falls back
         # to it, and a relative one there would be a time series' missing row.

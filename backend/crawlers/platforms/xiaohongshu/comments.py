@@ -27,9 +27,10 @@ from selenium.webdriver.common.action_chains import ActionChains
 
 from crawlers.commenting.protocol import BLOCKED, DEAD, OK
 from crawlers.commenting.walks import register, replies_wanted
-from crawlers.engine import times
+from crawlers.engine import media, times
 from crawlers.engine.counters import parse_count
 from crawlers.engine.wall import classify
+from crawlers.platforms.xiaohongshu.comment_panel import LOGIN_CLOSE_JS, PANEL_JS, PANEL_KEY_JS
 from crawlers.platforms.xiaohongshu.rows import note_id, with_feed_source
 from i18n import stop_reason_label, t
 
@@ -38,104 +39,7 @@ from i18n import stop_reason_label, t
 #: Structural selectors only — ``data-v-*`` attributes are per-deploy build hashes and are never
 #: used. ``.parent-comment`` is the measured wrapper; the ``.comment-item:not(.comment-item-sub)``
 #: fallback keeps an older layout readable rather than returning an empty panel.
-PANEL_JS = r"""
-return (function () {
-  var root = document.querySelector('.comments-container');
-  if (!root) { return {mounted: false}; }
-  var text = function (el) { return ((el && el.innerText) || '').replace(/\s+/g, ' ').trim(); };
-  var visible = function (el) {
-    if (!el) { return false; }
-    var r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  };
-  function one(card) {
-    if (!card) { return null; }
-    var linkEl = card.querySelector('.author a, .author-wrapper a, .avatar a[href*="/user/profile/"]');
-    var locEl = card.querySelector('.date .location');
-    var dateEl = card.querySelector('.date');
-    var dateText = '';
-    if (dateEl) {
-      var spans = dateEl.querySelectorAll('span');
-      for (var i = 0; i < spans.length; i++) {
-        if (spans[i].classList.contains('location')) { continue; }
-        var piece = text(spans[i]);
-        if (piece) { dateText = piece; break; }
-      }
-      if (!dateText) { dateText = text(dateEl); }
-    }
-    return {
-      id: card.getAttribute('id') || '',
-      author: text(card.querySelector('.author-wrapper .name, .name')),
-      href: linkEl ? (linkEl.getAttribute('href') || '') : '',
-      body: text(card.querySelector('.content')),
-      date: dateText,
-      region: text(locEl),
-      likes: text(card.querySelector('.like .count, .like-wrapper .count')),
-      replies: text(card.querySelector('.reply .count'))
-    };
-  }
-  var parents = Array.prototype.slice.call(root.querySelectorAll('.parent-comment'));
-  var holders = parents.length ? parents : Array.prototype.slice.call(
-    root.querySelectorAll('.comment-item:not(.comment-item-sub)')
-  );
-  var cards = holders.map(function (holder) {
-    var own = (holder.classList && holder.classList.contains('comment-item'))
-      ? holder
-      : holder.querySelector('.comment-item:not(.comment-item-sub)');
-    var subs = Array.prototype.slice.call(holder.querySelectorAll('.comment-item-sub'));
-    return {
-      own: one(own),
-      subs: subs.map(one).filter(Boolean),
-      has_replies: !!holder.querySelector('.reply-container')
-    };
-  }).filter(function (card) { return !!card.own; });
-  var openers = Array.prototype.slice.call(root.querySelectorAll('.reply-container .show-more')).map(
-    function (el) {
-      var holder = el.closest('.parent-comment');
-      var own = holder ? holder.querySelector('.comment-item:not(.comment-item-sub)') : null;
-      return {card: own ? (own.getAttribute('id') || '') : '', text: text(el)};
-    }
-  );
-  return {
-    mounted: true,
-    total: text(root.querySelector('.total')),
-    login_modal: visible(root.querySelector('.login-modal')) || visible(document.querySelector('.login-modal')),
-    login_gate: visible(root.querySelector('.comments-login')) || visible(document.querySelector('.comments-login')),
-    ended: /THE END|没有更多|到底/.test(text(root.querySelector('.end-container')) || ''),
-    cards: cards,
-    openers: openers
-  };
-})();
-"""
-
-#: The mounted card ids, in order — the panel's own fingerprint. Scrolling that changes nothing here
-#: bought nothing, and that (not a round budget) is what ends the walk.
-PANEL_KEY_JS = r"""
-return (function () {
-  var root = document.querySelector('.comments-container');
-  if (!root) { return ''; }
-  return Array.prototype.map.call(root.querySelectorAll('.comment-item'), function (el) {
-    return el.getAttribute('id') || '';
-  }).join('|');
-})();
-"""
-
-#: The note's own login dialog, dismissed through its own control. Measured: an anonymous panel is
-#: covered by ``.reds-mask`` and every click on a 展开 control answers ``element click intercepted``,
-#: so the dialog is closed before the panel is read. Nothing is hidden or manipulated — the control
-#: the site renders is the one clicked, and a dialog with no close control is left alone.
-LOGIN_CLOSE_JS = r"""
-return (function () {
-  var modal = document.querySelector('.login-modal');
-  if (!modal) { return ''; }
-  var r = modal.getBoundingClientRect();
-  if (!r.width) { return ''; }
-  var close = modal.querySelector('[class*="close"], [aria-label*="关闭"], [aria-label*="close"]');
-  if (!close) { return 'no-control'; }
-  close.click();
-  return 'closed';
-})();
-"""
+#: (The script itself lives in :mod:`crawlers.platforms.xiaohongshu.comment_panel`.)
 
 #: How many consecutive screens may add nothing AND leave no thread that grew before the walk believes
 #: the panel is done. Patience, not a budget: the panel answers a scroll in ~2 s, and one quiet round is
@@ -172,12 +76,24 @@ def parse_xhs_threads(threads, url: str) -> list:
 
 
 def _row(url: str, card: dict, floor, parent_floor, replies: int) -> dict:
+    content = str(card.get('body') or '')
+    # The card's own media, in the shared 文本/表情/图片/视频 vocabulary the post tables already use.
+    # A pure-emoji comment is 表情 alone (``words_in`` removes the emoji); a comment whose emoji is an
+    # image node is 表情 because the panel says so, not because its text looked odd.
+    pictures = [str(src).strip() for src in (card.get('pictures') or []) if str(src).strip()]
     return {
         '平台': 'xiaohongshu',
         '文章URL': url,
         '评论者': str(card.get('author') or ''),
         '评论者主页': _profile_url(card.get('href')),
-        '评论内容': str(card.get('body') or ''),
+        '评论内容': content,
+        '类型': media.kinds(
+            text=media.words_in(content),
+            emoji=bool(card.get('emoji')) or media.emoji_in(content),
+            images=bool(pictures),
+            video=bool(card.get('video')),
+        ),
+        '图片链接': media.JOIN.join(pictures),
         # The panel's own date cell is a relative wording for anything recent ("3小时前"): resolved
         # here, because a time series built on the site's words silently loses those rows.
         '评论时间': times.absolute(card.get('date')),
