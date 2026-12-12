@@ -116,6 +116,32 @@ THREADS_JS = r"""
     return out;
     """
 
+#: The 评论 tab's label, located by its TEXT and clicked where the letters are drawn.
+#:
+#: Measured 2026-12-13: the tab strip lives inside ``feed-active-video`` and prints ``相关推荐`` /
+#: ``评论(440)``, yet no element answers a small text query — the words are there in the composed text and
+#: no single node owns them — so selector clicks found nothing and a JS ``.click()`` on the nearest wrapper
+#: did not move the site's React handler. What a person does is click the letters, so this returns the
+#: centre of each ``评论…`` text rect and the caller clicks that point with a REAL mouse event (CDP).
+FIND_TAB_JS = r"""
+return (function () {
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  var hits = [];
+  while (walker.nextNode()) {
+    var t = (walker.currentNode.nodeValue || '').trim();
+    if (!/^评论/.test(t) || t.length > 16) continue;
+    var range = document.createRange();
+    range.selectNodeContents(walker.currentNode);
+    var r = range.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    hits.push({
+      text: t, x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2)
+    });
+  }
+  return hits;
+})();
+"""
+
 #: Stamps the expander's comment-item with ``data-dy-tried`` and reports whether THIS is a first try,
 #: so a thread is clicked ONCE and never re-clicked — a second click while its signed reply request is
 #: still loading can COLLAPSE it, which is what made a big thread re-open/lose-loop. False = already tried.

@@ -18,6 +18,7 @@ from crawlers.engine.wall import looks_blocked
 from crawlers.platforms.douyin.comment_fields import exact_declared, merge_media, read_comment, rows_of_threads
 from crawlers.platforms.douyin.comment_panel import (
     EXPAND_RE,
+    FIND_TAB_JS,
     MARK_JS,
     POPUP_CLOSE_JS,
     THREADS_JS,
@@ -62,6 +63,12 @@ def walk(session, url: str, limit: int) -> tuple:
         return [], DEAD
     session.get(target)
     mounted = _wait_for_panel(session)
+    if mounted:
+        # The right rail may stay on 相关推荐; the list is still mounted and scrolls (measured 2026-12-13:
+        # 63 → 105 items across three scrolls), so a tab that will not open is named, never fatal.
+        tab = _open_comment_tab(session)
+        if tab not in ('already', 'clicked'):
+            session.log(t('comment.dyBehindTab'))
     if looks_blocked(session.body_head()):
         # A security-check body is 风控, not a dead session: latch it on the owning
         # crawler so the node reports “退避重试”, never “重新保存 Cookie” for a session
@@ -356,13 +363,63 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
 QUIET_ROUNDS = 3
 
 
+def _painted(element) -> bool:
+    """Whether an element is actually laid out (a list behind another tab measures 0×0)."""
+    try:
+        size = element.size or {}
+    except Exception:
+        return False
+    return bool(size.get('width', 0) and size.get('height', 0))
+
+
+def _open_comment_tab(session) -> str:
+    """Open the site's 评论 tab, whose list is otherwise mounted but invisible and unscrollable.
+
+    Measured 2026-12-13 by the user: on a gallery post the right rail stays on 相关推荐, the comment list
+    is in the DOM at 0×0, and NOTHING scrolls until a person clicks 评论 — after that the list scrolls
+    normally. No single element carries the label (a small-text query finds none), and the site ignores a
+    synthetic ``.click()``, so the click is a REAL mouse event dispatched at the centre of the letters.
+    Returns ``'already'`` / ``'clicked'`` / ``'no-tab'`` / ``'no-paint'`` so the console can say what
+    happened instead of the crawl looking frozen.
+    """
+    items = session.driver.find_elements('css selector', '[data-e2e="comment-item"]')
+    if items and _painted(items[0]):
+        return 'already'
+    hits = []
+    with contextlib.suppress(JavascriptException):
+        hits = session.driver.execute_script(FIND_TAB_JS) or []
+    for hit in hits:
+        try:
+            x, y = int(hit.get('x') or 0), int(hit.get('y') or 0)
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if not x or not y:
+            continue
+        with contextlib.suppress(Exception):
+            session.driver.execute_cdp_cmd(
+                'Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': x, 'y': y, 'button': 'left', 'clickCount': 1}
+            )
+            session.driver.execute_cdp_cmd(
+                'Input.dispatchMouseEvent', {'type': 'mouseReleased', 'x': x, 'y': y, 'button': 'left', 'clickCount': 1}
+            )
+        if feed.wait_for(
+            lambda: any(
+                _painted(el) for el in session.driver.find_elements('css selector', '[data-e2e="comment-item"]')[:2]
+            ),
+            1,
+            timeout=pacing.click_wait(4.0),
+            tick=0.5,
+        ):
+            return 'clicked'
+    return 'no-tab' if not hits else 'no-paint'
+
+
 def _wait_for_panel(session, timeout: float = 24.0) -> bool:
     """Poll until the comment list actually holds items.
 
-    Measured: the ``[data-e2e="comment-list"]`` container mounts on the route
-    *before* its first comment is rendered, so treating the container as
-    "mounted" let a crawl read an empty list, break out of the loop on the
-    first pass and return zero rows as a success. The item is the evidence.
+    Measured: the ``[data-e2e="comment-list"]`` container mounts on the route *before* its first comment
+    is rendered, so treating the container as "mounted" let a crawl read an empty list, break out of the
+    loop on the first pass and return zero rows as a success. The item is the evidence.
     """
     ticks = max(1, int(timeout / 2.0))
     for _ in range(ticks):
