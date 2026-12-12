@@ -204,6 +204,21 @@ def test_a_platform_that_needs_images_still_gets_them(captured_options):
     crawler.driver = None
 
 
+def test_douyin_loads_its_pictures(captured_options):
+    """Douyin declares the images the crawl default blocks, and the launch says so.
+
+    Its table publishes 图片数/图片链接 and 类型's 图片 marker off the page's own gallery, and a
+    blocked page shows an empty grid (reported by the user 2026-12-13) — a figure that names
+    pictures must be checkable on the screen the same browser renders.
+    """
+    from crawlers.platforms.douyin.crawler import DouyinCrawler
+
+    assert DouyinCrawler.needs_images is True
+    crawler = DouyinCrawler(headless=True)
+    assert _prefs(captured_options) == IMAGES_ALLOWED
+    crawler.driver = None
+
+
 def test_get_crawler_passes_the_login_mode_through(captured_options):
     from crawlers import get_crawler
 

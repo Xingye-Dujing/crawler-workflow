@@ -222,6 +222,25 @@ class DouyinOverlayMixin:
 
     # ─── one post's own page ──────────────────────────────────────────
 
+    def get_detail(self, url: str) -> dict | None:
+        """One post by its own link: a video page, a 图文 note page, or a search-result modal link.
+
+        帖子正文's reader. A pasted search-result link (``…&modal_id=<id>``) already names its post
+        and the site opens it in an overlay — the one route measured to serve a 图文 post's gallery —
+        so that is tried first; when the overlay does not come up, the post's own page is opened as
+        the fallback. A ``/note/`` link skips the overlay (there is no page to click) and opens the
+        note route directly.
+        """
+        aweme_id = rows.aweme_id(url)
+        if not aweme_id:
+            return None
+        route = rows.route_of(url)
+        if route == 'modal':
+            row = self._linked_modal_row(aweme_id, url)
+            if row is not None:
+                return row
+        return self._detail_row(aweme_id, note=route == 'note')
+
     def _detail_row(self, aweme_id: str, note: bool = False) -> dict | None:
         """Open one post's own page and read the counters that name themselves.
 

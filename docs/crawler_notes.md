@@ -334,6 +334,8 @@
   **“没有 Cookie 文件”不等于“没有会话”**：profile 只导入一次且不再重种，所以任一来源存在就探测，只有都不存在才答阻塞的
   `nocookie`。
 - **浏览器选项**：`page_load_strategy='eager'`，默认拦图片，只有类声明 `needs_images` 才开（爬虫读文本与属性，不读像素）。
+  目前只有抖音声明：它的图文帖就是一组图片，`图片数/图片链接/类型` 的“图片”标记都读那一页，拦掉图片后窗口里是一片空网格
+  （2026-12-13 用户实测），表里点了名的图必须能在同一个浏览器里看见。
   页面可见的自动化面在每个浏览器上都遮：`crawlers/core/browser.py::apply_stealth` 只删 chromedriver 注入的 `cdc_` 全局，
   不重定义 webdriver/languages，也不伪造 `window.chrome.runtime`（正常页本来就是 undefined）。无头伪装
   （`disguise_headless`：去 Headless 的 UA + 用运行时读到的可见窗口真实值回填 screen/outer/inner/dpr）与可见窗口在 20 项指纹上

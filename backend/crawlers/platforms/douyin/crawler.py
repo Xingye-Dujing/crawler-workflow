@@ -28,6 +28,12 @@ class DouyinCrawler(DouyinOverlayMixin, VideoCrawler):
     cookie_domains = ('douyin.com', 'www.iesdouyin.com')
     login_url = 'https://www.douyin.com/'
     supports_crawl = True
+    #: Douyin's pages ARE media: a 图文 post is a gallery the reader finds by its pictures, and the
+    #: table publishes 图片数/图片链接/类型's 图片 marker off that same page. The crawl default blocks
+    #: images to save a navigation's bytes, and on this site that is not a free saving — the page the
+    #: user watches is an empty grid (reported 2026-12-13) and a table that names pictures must be
+    #: checkable against what the browser shows. So this platform says the opposite of the default.
+    needs_images = True
 
     #: How many cards this walk could not open the overlay on (virtualised away / a click swallowed
     #: / the slide never painted), after their bounded retries were used up. Named at the end of the
@@ -622,24 +628,3 @@ class DouyinCrawler(DouyinOverlayMixin, VideoCrawler):
             return value if value else ''
 
         return _num(self.PROFILE_FANS), _num(self.PROFILE_LIKED)
-
-    # ─── one video ────────────────────────────────────────────────────
-
-    def get_detail(self, url: str) -> dict | None:
-        """One post by its own link: a video page, a 图文 note page, or a search-result modal link.
-
-        帖子正文's reader. A pasted search-result link (``…&modal_id=<id>``) already names its post
-        and the site opens it in an overlay — the one route measured to serve a 图文 post's gallery —
-        so that is tried first; when the overlay does not come up, the post's own page is opened as
-        the fallback. A ``/note/`` link skips the overlay (there is no page to click) and opens the
-        note route directly.
-        """
-        aweme_id = rows.aweme_id(url)
-        if not aweme_id:
-            return None
-        route = rows.route_of(url)
-        if route == 'modal':
-            row = self._linked_modal_row(aweme_id, url)
-            if row is not None:
-                return row
-        return self._detail_row(aweme_id, note=route == 'note')
