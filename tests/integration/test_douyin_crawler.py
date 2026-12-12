@@ -55,6 +55,10 @@ COMMENT_BLOCK = '\n'.join(
 
 
 class El:
+    #: Laid out, as every rendered element answers: the comment drawer's "is it open" question reads
+    #: this box (a hidden list measures 0×0 on the real page).
+    size = {'width': 200, 'height': 80}
+
     def __init__(self, text='', attrs=None, intercept=False, on_click=None, on_send_keys=None, replies=None):
         self.text = text
         self._attrs = attrs or {}

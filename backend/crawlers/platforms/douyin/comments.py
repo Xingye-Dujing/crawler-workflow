@@ -75,16 +75,15 @@ def walk(session, url: str, limit: int) -> tuple:
         target = f'https://www.douyin.com/video/{post}'
     session.get(target)
     mounted = _wait_for_panel(session)
-    if not mounted and _open_comment_panel(session) == 'opened':
-        # The drawer is closed on arrival; the site's own comment button is what opens it (measured by
-        # the user: clicking 全部评论 by hand is what makes the list appear and scroll).
+    # The drawer is shut on arrival on a feed/overlay page: its items are absent or sit at 0×0, and the
+    # site's own comment button is what opens it (measured by the user 2026-12-13). Ask either way.
+    panel = _open_comment_panel(session)
+    if panel == 'opened':
         mounted = True
-    if mounted:
-        # The right rail may stay on 相关推荐; the list is still mounted and scrolls (measured 2026-12-13:
-        # 63 → 105 items across three scrolls), so a tab that will not open is named, never fatal.
-        tab = _open_comment_tab(session)
-        if tab not in ('already', 'clicked'):
-            session.log(t('comment.dyBehindTab'))
+    if mounted and panel == 'no-paint' and _open_comment_tab(session) not in ('already', 'clicked'):
+        # Last resort: a rail whose tab is the only control. Named either way, never fatal — a mounted
+        # list is still read by scrolling.
+        session.log(t('comment.dyBehindTab'))
     if looks_blocked(session.body_head()):
         # A security-check body is 风控, not a dead session: latch it on the owning
         # crawler so the node reports “退避重试”, never “重新保存 Cookie” for a session
@@ -448,11 +447,14 @@ def _open_comment_panel(session) -> str:
 
     Measured by the user 2026-12-13: a post page (the feed overlay included) opens with the comment
     drawer CLOSED — a person clicks the comment counter to see 全部评论, and only then does the list
-    exist and scroll. ``[data-e2e="feed-comment-icon"]`` is the site's own hook for that button (the same
-    one this adapter reads the declared count from), so the click is addressed, never guessed by text.
-    Returns ``'already'`` (a list was there), ``'opened'``, ``'no-button'`` or ``'no-paint'``.
+    appear and scroll. The list's ITEMS can already be in the DOM at 0×0 while the drawer is shut, so
+    "items exist" is not "it is open": the painted box is the answer, and the button is clicked when the
+    box is empty. ``[data-e2e="feed-comment-icon"]`` is the site's own hook for that button (the same one
+    this adapter reads the declared count from), so the click is addressed, never guessed by text.
+    Returns ``'already'``, ``'opened'``, ``'no-button'`` or ``'no-paint'``.
     """
-    if session.driver.find_elements('css selector', '[data-e2e="comment-item"]'):
+    items = session.driver.find_elements('css selector', '[data-e2e="comment-item"]')
+    if any(_painted(el) for el in items[:3]):
         return 'already'
     button = None
     for el in session.driver.find_elements('css selector', COMMENT_BUTTON):
@@ -470,14 +472,15 @@ def _open_comment_panel(session) -> str:
             button.click()
         except Exception:
             return 'no-button'
-    if feed.wait_for(
-        lambda: bool(session.driver.find_elements('css selector', '[data-e2e="comment-item"]')),
+    painted = feed.wait_for(
+        lambda: any(
+            _painted(el) for el in session.driver.find_elements('css selector', '[data-e2e="comment-item"]')[:3]
+        ),
         1,
         timeout=pacing.click_wait(6.0),
         tick=0.5,
-    ):
-        return 'opened'
-    return 'no-paint'
+    )
+    return 'opened' if painted else 'no-paint'
 
 
 def _wait_for_panel(session, timeout: float = 24.0) -> bool:
