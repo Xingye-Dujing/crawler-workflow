@@ -835,7 +835,7 @@ class TestPostsTitlesIsCardOnly:
     def test_search_never_opens_the_note(self, make_grid):
         link = 'https://www.xiaohongshu.com/explore/' + 'a' * 18 + '?xsec_token=T'
         crawler = make_grid([_GridCard(link, title='三亚攻略', author='某人', like='9')])
-        crawler._read_note = lambda *a, **k: (_ for _ in ()).throw(AssertionError('帖子标题 must not open notes'))
+        crawler._scrape_note = lambda *a, **k: (_ for _ in ()).throw(AssertionError('帖子标题 must not open notes'))
         rows = crawler.search('三亚', target_count=1)
         assert rows == [{'笔记链接': link, '笔记ID': 'a' * 18, '标题': '三亚攻略', '作者': '某人', '点赞数': 9}], rows
         # only the search page was navigated; no note URL was opened
@@ -850,11 +850,11 @@ class TestPostsBody:
         crawler, _driver = make_crawler()
         opened = []
 
-        def fake_read_note(url):
+        def fake_get_detail(url):
             opened.append(url)
             return detail(url) if callable(detail) else detail
 
-        crawler._read_note = fake_read_note
+        crawler.get_detail = fake_get_detail
         return crawler, opened
 
     def test_one_row_per_link_and_no_comment_panel(self, make_crawler):
@@ -884,7 +884,7 @@ class TestPostsBody:
 
     def test_an_exception_from_one_note_costs_its_row_not_the_walk(self, make_crawler):
         crawler, _opened = self._crawler(make_crawler, lambda url: {'笔记链接': url})
-        crawler._read_note = lambda url: (_ for _ in ()).throw(RuntimeError('x'))
+        crawler.get_detail = lambda url: (_ for _ in ()).throw(RuntimeError('x'))
         links = ['https://www.xiaohongshu.com/explore/' + 'a' * 18]
         assert crawler.posts_body(urls=links) == []
         assert crawler.position['url_index'] == 0

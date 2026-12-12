@@ -99,7 +99,7 @@ DY_ROW_REFUSALS = (
     'crawl.dy.detailSwapped',
 )
 
-#: The 12 columns a stored video row carries (author mode is the shape), the 8 a board row carries, and
+#: The 15 columns a stored post row carries (author mode is the shape), the 8 a board row carries, and
 #: the 11 the comment panel yields. The matrix holds no column names, so this tier is where they are
 #: pinned against the live page.
 POST_COLUMNS = (
@@ -109,11 +109,14 @@ POST_COLUMNS = (
     '粉丝数',
     '获赞数',
     '发布时间',
+    '类型',
     '视频ID',
     '点赞数',
     '评论数',
     '收藏数',
     '转发数',
+    '图片数',
+    '图片链接',
     '链接',
 )
 HOT_COLUMNS = ('排名', '标题', '热度', '观看数', '视频数', '讨论视频数', '发布时间', '链接')

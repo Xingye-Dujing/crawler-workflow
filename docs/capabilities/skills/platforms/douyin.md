@@ -1,6 +1,6 @@
 # platform.douyin
 
-抖音：某个创作者的主页视频、热榜、视频评论（含楼中楼）。
+抖音：按链接读一条视频、某个创作者的主页视频、热榜、视频评论（含楼中楼）。
 
 ## When to use
 
@@ -13,12 +13,12 @@ Do not use it when:
 ## Prerequisites
 
 - A network this platform answers from: 国内.
-- A saved login for the modes that need one: author, hot, comments.
+- A saved login for the modes that need one: author, posts_body, hot, comments.
 - Every required box of the chosen mode filled (or fed from an upstream column).
 
 ## Steps
 
-1. Put a `source` node with `platform` `douyin` and `collect` one of: `author`, `hot`, `comments`.
+1. Put a `source` node with `platform` `douyin` and `collect` one of: `author`, `posts_body`, `hot`, `comments`.
 2. Fill the mode’s required boxes; a comment walk takes the article/video links.
 3. A mode this machine cannot run is refused by name before the run starts.
 

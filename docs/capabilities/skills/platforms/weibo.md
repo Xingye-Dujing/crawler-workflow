@@ -1,6 +1,6 @@
 # platform.weibo
 
-微博：关键词搜索（可限定起止时间）、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。
+微博：关键词搜索（可限定起止时间）、按链接读一条微博、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。
 
 ## When to use
 
@@ -13,12 +13,12 @@ Do not use it when:
 ## Prerequisites
 
 - A network this platform answers from: 国内.
-- A saved login for the modes that need one: posts, author, comments.
+- A saved login for the modes that need one: posts, posts_body, author, comments.
 - Every required box of the chosen mode filled (or fed from an upstream column).
 
 ## Steps
 
-1. Put a `source` node with `platform` `weibo` and `collect` one of: `posts`, `author`, `hot`, `comments`.
+1. Put a `source` node with `platform` `weibo` and `collect` one of: `posts`, `posts_body`, `author`, `hot`, `comments`.
 2. Fill the mode’s required boxes; a comment walk takes the article/video links.
 3. A mode this machine cannot run is refused by name before the run starts.
 

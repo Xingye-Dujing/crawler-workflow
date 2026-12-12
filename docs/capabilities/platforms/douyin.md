@@ -3,7 +3,7 @@
 > 由 `tools/gen_capabilities.py` 从 `backend/capabilities_kernel/platforms/` 的清单生成，请勿手改。
 > 技能正文：`docs/capabilities/skills/platforms/douyin.md`；机器可读：`backend/capabilities_kernel/generated/catalog.json`。
 
-抖音：某个创作者的主页视频、热榜、视频评论（含楼中楼）。
+抖音：按链接读一条视频、某个创作者的主页视频、热榜、视频评论（含楼中楼）。
 
 ## 何时使用
 
@@ -23,6 +23,11 @@
 - 产出：posts；屏幕行为：`modal_per_row`；需要登录。
 - 必填：`author`
 - 可选：`target_count`、`backend`、`catbus_account`、`account`、`recrawl`
+
+### `posts_body`（settings.collectPostBody）
+- 产出：posts；屏幕行为：`page_per_row`；需要登录。
+- 必填：`urls`
+- 可选：`input_column`、`backend`、`catbus_account`、`account`、`recrawl`
 
 ### `hot`（settings.collectHot）
 - 产出：posts；屏幕行为：`fetch`；需要登录。

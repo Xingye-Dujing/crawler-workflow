@@ -16664,7 +16664,7 @@
     {
       "kind": "platform",
       "id": "zhihu",
-      "digest": "38438ce0f99d9e3b3760b6542509cb33b852197be658d9da2dd43bdb2146b151",
+      "digest": "cf9b9448ba226e1149bcf52acd6801c23365d434722c77db9fce702d46d31e25",
       "manifest": {
         "identity": {
           "id": "zhihu",
@@ -16673,7 +16673,7 @@
           "title_key": "platform.zhihu",
           "category": "cn",
           "order": 10,
-          "description": "知乎：关键词搜索（可展开全文）、创作者回答、站内热榜、问题/回答评论（含楼中楼）。",
+          "description": "知乎：关键词搜索（可展开全文）、按链接读一篇回答/文章、创作者回答、站内热榜、问题/回答评论（含楼中楼）。",
           "when_to_use": "要分析知乎的问答语料、某个作者的回答，或一个问题下的评论互动。"
         },
         "modes": [
@@ -16821,6 +16821,136 @@
             "action_key": "",
             "action_js": "",
             "collects": "dom_scroll",
+            "needs_session": true,
+            "requires": ""
+          },
+          {
+            "key": "posts_body",
+            "label_key": "settings.collectPostBody",
+            "handler": "posts_body",
+            "fields": [
+              {
+                "key": "urls",
+                "control": "textarea",
+                "label_key": "settings.commentUrls",
+                "default": "",
+                "hint_key": "",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": true,
+                "coerce": "urls",
+                "links_of": "zhihu",
+                "placeholder": "https://www.zhihu.com/question/.../answer/...",
+                "name_key": "field.urls",
+                "fed_by": "input_column",
+                "accepts_names": false
+              },
+              {
+                "key": "input_column",
+                "control": "text",
+                "label_key": "settings.inputColumn",
+                "default": "",
+                "hint_key": "settings.inputColumnHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "backend",
+                "control": "select",
+                "label_key": "field.backend",
+                "default": "selenium",
+                "hint_key": "settings.backendHint",
+                "options": [
+                  [
+                    "selenium",
+                    "settings.backendSelenium"
+                  ],
+                  [
+                    "catbus",
+                    "settings.backendCatbus"
+                  ]
+                ],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.backend",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "catbus_account",
+                "control": "text",
+                "label_key": "field.catbusAccount",
+                "default": "",
+                "hint_key": "settings.catbusAccountHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.catbusAccount",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "account",
+                "control": "select",
+                "label_key": "field.account",
+                "default": "default",
+                "hint_key": "",
+                "options": [
+                  [
+                    "default",
+                    "cookies.accountDefault"
+                  ]
+                ],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.account",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "recrawl",
+                "control": "checkbox",
+                "label_key": "settings.recrawl",
+                "default": false,
+                "hint_key": "settings.recrawlHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "bool",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "",
+                "fed_by": "",
+                "accepts_names": false
+              }
+            ],
+            "rows": "posts",
+            "note_key": "",
+            "action_key": "",
+            "action_js": "",
+            "collects": "page_per_row",
             "needs_session": true,
             "requires": ""
           },
@@ -17298,17 +17428,17 @@
         },
         "ai": {
           "tool": "",
-          "summary": "知乎：关键词搜索（可展开全文）、创作者回答、站内热榜、问题/回答评论（含楼中楼）。",
+          "summary": "知乎：关键词搜索（可展开全文）、按链接读一篇回答/文章、创作者回答、站内热榜、问题/回答评论（含楼中楼）。",
           "when_not_to_use": [
             "热榜只有 30 条且需要登录；匿名浏览会被 401 拒绝。"
           ],
           "prerequisites": [
             "A network this platform answers from: 国内.",
-            "A saved login for the modes that need one: posts, author, hot, comments.",
+            "A saved login for the modes that need one: posts, posts_body, author, hot, comments.",
             "Every required box of the chosen mode filled (or fed from an upstream column)."
           ],
           "steps": [
-            "Put a `source` node with `platform` `zhihu` and `collect` one of: `posts`, `author`, `hot`, `comments`.",
+            "Put a `source` node with `platform` `zhihu` and `collect` one of: `posts`, `posts_body`, `author`, `hot`, `comments`.",
             "Fill the mode’s required boxes; a comment walk takes the article/video links.",
             "A mode this machine cannot run is refused by name before the run starts."
           ],
@@ -17355,7 +17485,7 @@
     {
       "kind": "platform",
       "id": "weibo",
-      "digest": "0082fe165b641ef9997c401b30c26e0f4a6e6b6d071d5a86b05fbea7487df6e7",
+      "digest": "4c692b9acaeabeeda8c4bdcac5faeef371bfaa37666c867c2872bb1e2f91f392",
       "manifest": {
         "identity": {
           "id": "weibo",
@@ -17364,7 +17494,7 @@
           "title_key": "platform.weibo",
           "category": "cn",
           "order": 20,
-          "description": "微博：关键词搜索（可限定起止时间）、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。",
+          "description": "微博：关键词搜索（可限定起止时间）、按链接读一条微博、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。",
           "when_to_use": "舆情事件研究的主力语料：搜索 + 时间窗，或按账号追踪。"
         },
         "modes": [
@@ -17529,6 +17659,136 @@
             "action_key": "",
             "action_js": "",
             "collects": "dom_scroll",
+            "needs_session": true,
+            "requires": ""
+          },
+          {
+            "key": "posts_body",
+            "label_key": "settings.collectPostBody",
+            "handler": "posts_body",
+            "fields": [
+              {
+                "key": "urls",
+                "control": "textarea",
+                "label_key": "settings.commentUrls",
+                "default": "",
+                "hint_key": "",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": true,
+                "coerce": "urls",
+                "links_of": "weibo",
+                "placeholder": "https://weibo.com/detail/...",
+                "name_key": "field.urls",
+                "fed_by": "input_column",
+                "accepts_names": false
+              },
+              {
+                "key": "input_column",
+                "control": "text",
+                "label_key": "settings.inputColumn",
+                "default": "",
+                "hint_key": "settings.inputColumnHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "backend",
+                "control": "select",
+                "label_key": "field.backend",
+                "default": "selenium",
+                "hint_key": "settings.backendHint",
+                "options": [
+                  [
+                    "selenium",
+                    "settings.backendSelenium"
+                  ],
+                  [
+                    "catbus",
+                    "settings.backendCatbus"
+                  ]
+                ],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.backend",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "catbus_account",
+                "control": "text",
+                "label_key": "field.catbusAccount",
+                "default": "",
+                "hint_key": "settings.catbusAccountHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.catbusAccount",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "account",
+                "control": "select",
+                "label_key": "field.account",
+                "default": "default",
+                "hint_key": "",
+                "options": [
+                  [
+                    "default",
+                    "cookies.accountDefault"
+                  ]
+                ],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.account",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "recrawl",
+                "control": "checkbox",
+                "label_key": "settings.recrawl",
+                "default": false,
+                "hint_key": "settings.recrawlHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "bool",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "",
+                "fed_by": "",
+                "accepts_names": false
+              }
+            ],
+            "rows": "posts",
+            "note_key": "",
+            "action_key": "",
+            "action_js": "",
+            "collects": "page_per_row",
             "needs_session": true,
             "requires": ""
           },
@@ -17984,17 +18244,17 @@
         },
         "ai": {
           "tool": "",
-          "summary": "微博：关键词搜索（可限定起止时间）、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。",
+          "summary": "微博：关键词搜索（可限定起止时间）、按链接读一条微博、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。",
           "when_not_to_use": [
             "热搜是匿名接口，不需要登录；其他模式必须用能保持登录态的浏览器。"
           ],
           "prerequisites": [
             "A network this platform answers from: 国内.",
-            "A saved login for the modes that need one: posts, author, comments.",
+            "A saved login for the modes that need one: posts, posts_body, author, comments.",
             "Every required box of the chosen mode filled (or fed from an upstream column)."
           ],
           "steps": [
-            "Put a `source` node with `platform` `weibo` and `collect` one of: `posts`, `author`, `hot`, `comments`.",
+            "Put a `source` node with `platform` `weibo` and `collect` one of: `posts`, `posts_body`, `author`, `hot`, `comments`.",
             "Fill the mode’s required boxes; a comment walk takes the article/video links.",
             "A mode this machine cannot run is refused by name before the run starts."
           ],
@@ -19453,7 +19713,7 @@
     {
       "kind": "platform",
       "id": "douyin",
-      "digest": "712f3cc90e765a540ffc66dfd55891dc525cb821e3e2b6f1703cfaf8d9e3a5eb",
+      "digest": "e3e52255a3595bd272021b0896ddf9c51c4b37411bbff0c9c575b723eeb346f6",
       "manifest": {
         "identity": {
           "id": "douyin",
@@ -19462,7 +19722,7 @@
           "title_key": "platform.douyin",
           "category": "cn",
           "order": 60,
-          "description": "抖音：某个创作者的主页视频、热榜、视频评论（含楼中楼）。",
+          "description": "抖音：按链接读一条视频、某个创作者的主页视频、热榜、视频评论（含楼中楼）。",
           "when_to_use": "短视频平台的热点与评论研究。"
         },
         "modes": [
@@ -19593,6 +19853,136 @@
             "action_key": "",
             "action_js": "",
             "collects": "modal_per_row",
+            "needs_session": true,
+            "requires": ""
+          },
+          {
+            "key": "posts_body",
+            "label_key": "settings.collectPostBody",
+            "handler": "posts_body",
+            "fields": [
+              {
+                "key": "urls",
+                "control": "textarea",
+                "label_key": "settings.commentUrls",
+                "default": "",
+                "hint_key": "",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": true,
+                "coerce": "urls",
+                "links_of": "douyin",
+                "placeholder": "https://www.douyin.com/video/...",
+                "name_key": "field.urls",
+                "fed_by": "input_column",
+                "accepts_names": false
+              },
+              {
+                "key": "input_column",
+                "control": "text",
+                "label_key": "settings.inputColumn",
+                "default": "",
+                "hint_key": "settings.inputColumnHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "backend",
+                "control": "select",
+                "label_key": "field.backend",
+                "default": "selenium",
+                "hint_key": "settings.backendHint",
+                "options": [
+                  [
+                    "selenium",
+                    "settings.backendSelenium"
+                  ],
+                  [
+                    "catbus",
+                    "settings.backendCatbus"
+                  ]
+                ],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.backend",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "catbus_account",
+                "control": "text",
+                "label_key": "field.catbusAccount",
+                "default": "",
+                "hint_key": "settings.catbusAccountHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.catbusAccount",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "account",
+                "control": "select",
+                "label_key": "field.account",
+                "default": "default",
+                "hint_key": "",
+                "options": [
+                  [
+                    "default",
+                    "cookies.accountDefault"
+                  ]
+                ],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "text",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "field.account",
+                "fed_by": "",
+                "accepts_names": false
+              },
+              {
+                "key": "recrawl",
+                "control": "checkbox",
+                "label_key": "settings.recrawl",
+                "default": false,
+                "hint_key": "settings.recrawlHint",
+                "options": [],
+                "minimum": null,
+                "maximum": null,
+                "required": false,
+                "coerce": "bool",
+                "links_of": "",
+                "placeholder": "",
+                "name_key": "",
+                "fed_by": "",
+                "accepts_names": false
+              }
+            ],
+            "rows": "posts",
+            "note_key": "",
+            "action_key": "",
+            "action_js": "",
+            "collects": "page_per_row",
             "needs_session": true,
             "requires": ""
           },
@@ -19940,17 +20330,17 @@
         },
         "ai": {
           "tool": "",
-          "summary": "抖音：某个创作者的主页视频、热榜、视频评论（含楼中楼）。",
+          "summary": "抖音：按链接读一条视频、某个创作者的主页视频、热榜、视频评论（含楼中楼）。",
           "when_not_to_use": [
             "无头的投递浏览器经常被验证码中间页挡住；用你自己的浏览器配置更可靠。"
           ],
           "prerequisites": [
             "A network this platform answers from: 国内.",
-            "A saved login for the modes that need one: author, hot, comments.",
+            "A saved login for the modes that need one: author, posts_body, hot, comments.",
             "Every required box of the chosen mode filled (or fed from an upstream column)."
           ],
           "steps": [
-            "Put a `source` node with `platform` `douyin` and `collect` one of: `author`, `hot`, `comments`.",
+            "Put a `source` node with `platform` `douyin` and `collect` one of: `author`, `posts_body`, `hot`, `comments`.",
             "Fill the mode’s required boxes; a comment walk takes the article/video links.",
             "A mode this machine cannot run is refused by name before the run starts."
           ],

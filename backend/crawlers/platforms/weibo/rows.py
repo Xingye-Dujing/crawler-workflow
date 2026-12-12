@@ -12,12 +12,15 @@ path shares). So importing this module loads that module — what it does NOT ne
 selector or a site.
 """
 
+import json
 import re
+from datetime import timedelta
 from urllib.parse import quote, unquote
 
 from crawlers.core.crawler import as_index
 from crawlers.engine import media, times
 from crawlers.engine.counters import parse_count
+from crawlers.engine.wall import looks_blocked, looks_like_login_page
 
 # The author walk addresses a person by their numeric uid only; the mymblog endpoint
 # honours `uid`, and a screen name addresses nobody (measured).
@@ -105,17 +108,19 @@ def _int(value) -> int:
         return 0
 
 
-def author_row(raw: dict, uid: str) -> dict | None:
-    """Flatten one mymblog item into the SEARCH mode's column set.
+def post_row(raw: dict, uid: str = '') -> dict | None:
+    """Flatten one status payload into the SEARCH mode's column set.
 
-    Same keys as the search card on purpose: author and keyword crawls of one
-    platform feed the same cleaning/analysis nodes, and a table that differs per
-    mode is the "same video, two tables" trap. The counters are already ints here,
-    so they are NOT run through :func:`parse_count` (which reads the search page's
-    万-labelled text). Columns the payload cannot fill honestly — 图片链接 (only
-    ``pic_ids``, no URLs), 话题 beyond ``topic_struct`` — are left empty rather than
-    guessed; 视频数 and 类型's 视频 marker DO read the payload's own ``page_info``
-    (see :func:`video_in`), so a video post is not filed as a text post.
+    Both walks that read a status as JSON use it: the author timeline (``mymblog``) and 帖子正文
+    (``statuses/show``). Same keys as the search card on purpose: author, keyword and link crawls of
+    one platform feed the same cleaning/analysis nodes, and a table that differs per mode is the
+    "same video, two tables" trap. ``uid`` is the author a timeline walk ADDRESSED (whose page the
+    row belongs to); a pasted link names its own post instead, so 用户链接 comes from the payload's
+    user. The counters are already ints here, so they are NOT run through :func:`parse_count` (which
+    reads the search page's 万-labelled text). Columns the payload cannot fill honestly — 图片链接
+    (only ``pic_ids``, no URLs), 话题 beyond ``topic_struct`` — are left empty rather than guessed;
+    视频数 and 类型's 视频 marker DO read the payload's own ``page_info`` (see :func:`video_in`), so a
+    video post is not filed as a text post.
     """
     user = (raw or {}).get('user') or {}
     mid = str(raw.get('mid') or raw.get('id') or '')
@@ -124,6 +129,7 @@ def author_row(raw: dict, uid: str) -> dict | None:
     text = str(raw.get('text_raw') or '') or strip_html(str(raw.get('text') or ''))
     pictures = _int(raw.get('pic_num'))
     video = video_in(raw)
+    owner = str(uid or user.get('id') or '')
     return {
         '发布者': str(user.get('screen_name') or ''),
         '发布时间': normalise_time(raw.get('created_at')),
@@ -137,10 +143,75 @@ def author_row(raw: dict, uid: str) -> dict | None:
         '图片数': pictures,
         '话题': author_topics(raw.get('topic_struct')),
         '视频数': 1 if video else 0,
-        '用户链接': f'https://weibo.com/u/{uid}',
+        '用户链接': f'https://weibo.com/u/{owner}' if owner else '',
         '链接': f'https://weibo.com/detail/{mid}',
         '微博ID': mid,
     }
+
+
+def weibo_bid(url: str) -> str:
+    """Extract the weibo id — /detail/<mid> or weibo.com/<uid>/<bid>. A profile is not a post."""
+    text = str(url or '')
+    if re.search(r'weibo\.com/u/\d+', text):
+        # `/u/<uid>` is a person's page. Reading it as a post id would ask the status endpoint for a
+        # user and file the refusal as "this link answered nothing" — the same address is a valid
+        # answer to 某作者的作品, and a wrong one to 帖子正文/评论.
+        return ''
+    m = re.search(r'/detail/(\d+)', text)
+    if m:
+        return m.group(1)
+    m = re.search(r'weibo\.com(?:/.*)?/([A-Za-z0-9]{6,})', text)
+    return m.group(1) if m else ''
+
+
+def show_url(bid: str) -> str:
+    """One post's own payload, fetched in-page: the answer the comment walk already reads."""
+    return f'https://weibo.com/ajax/statuses/show?id={bid}'
+
+
+def mymblog_url(uid: str, page: int) -> str:
+    """One page of an account's timeline (the author walk's cursor rides in the address)."""
+    return f'https://weibo.com/ajax/statuses/mymblog?uid={uid}&page={page}&feature=0'
+
+
+def hourly_urls(keyword: str, start, end) -> list:
+    """The search windows a date range becomes: one address per hour, end exclusive.
+
+    Built from the two dates by ``timedelta`` — never by the clock — so a resume REBUILDS the same
+    list instead of carrying it in the cursor.
+    """
+    encoded = quote(keyword)
+    urls = []
+    cur = start
+    while cur < end:
+        nxt = min(cur + timedelta(hours=1), end)
+        ss = cur.strftime('%Y-%m-%d-%H')
+        es = nxt.strftime('%Y-%m-%d-%H')
+        urls.append(f'https://s.weibo.com/weibo?q={encoded}&typeall=1&suball=1&timescope=custom%3A{ss}%3A{es}&Refer=g')
+        cur = nxt
+    return urls
+
+
+def detail_row(answer: dict, parked: str = '') -> tuple[dict | None, str]:
+    """(row, refusal) for one ``statuses/show`` answer — see :meth:`WeiboCrawler.get_detail`.
+
+    The endpoint answers JSON only while the session is alive: a dead one is served the passport or
+    risk page as HTML. That is why the body is judged before it is parsed — the comment walk draws
+    the same line, and a link that merely cannot be read must not be reported as a dead cookie.
+    """
+    body = str((answer or {}).get('body') or '')
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        payload = None
+    row = post_row(payload) if isinstance(payload, dict) else None
+    if row:
+        return row, ''
+    if looks_like_login_page(parked, body):
+        return None, 'login'
+    if looks_blocked(body, url=parked):
+        return None, 'blocked'
+    return None, ''
 
 
 def normalise_time(value) -> str:

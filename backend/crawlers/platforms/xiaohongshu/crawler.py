@@ -21,9 +21,10 @@ class XiaohongshuCrawler(Crawler):
 
     Two post modes share one crawler. ``search`` (帖子标题) harvests the search grid and emits one
     row per card; ``posts_body`` (帖子正文) opens each note link and reads the note body and its
-    data. The search grid is an infinite scroll of ``section.note-item`` cards, and every card
-    already carries the note link, title, author and like count. The note *body* only exists on
-    the detail page, and a detail page costs a navigation.
+    data — the same :meth:`get_detail` a single pasted URL uses, walked by the shared
+    :meth:`Crawler.posts_body`. The search grid is an infinite scroll of ``section.note-item``
+    cards, and every card already carries the note link, title, author and like count. The note
+    *body* only exists on the detail page, and a detail page costs a navigation.
 
     In ``search`` the card-only walk emits a row per note as soon as that card is read, and it
     stops the moment the target is met instead of pre-collecting a link list. A combined
@@ -57,13 +58,6 @@ class XiaohongshuCrawler(Crawler):
     STUCK_ROUNDS = 3
     POLITE_BASE = 0.9
     POLITE_SPREAD = 0.3
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        #: Notes this session has opened. The page-to-page interval is paid before the
-        #: SECOND and later ones only — a batch's first page has nothing to follow, and a
-        #: resumed cursor landing on one note pays nothing either.
-        self._notes_opened = 0
 
     def search(self, keyword: str, target_count: int = 50, **_kwargs):
         resume = self.resume_of(_kwargs)
@@ -147,59 +141,6 @@ class XiaohongshuCrawler(Crawler):
             self.note_end(UNDER_TARGET, scanned=result.scanned, kept=result.kept, refused=result.refused)
 
         logger.info(t('crawl.xhs.collect_done', n=len(seen)))
-        logger.info(t('crawl.xhs.finished', n=self.collected()))
-        return self.results()
-
-    def posts_body(self, urls: list | None = None, **_kwargs):
-        """帖子正文：open each note link and read its body and data, one row per link.
-
-        The link-list form mirrors 评论采集 (``urls``, feedable from an upstream column) but the
-        walk is NOT the comment engine: one note page per link, one body row out, no comment panel.
-        Full comments belong on the ``comments`` mode.
-
-        Resume is position-only, like ``wechat``: the cursor carries ``url_total``/``url_index``/
-        ``done`` and never the link list (§6 U5); ``url_index`` advances past a link only once it
-        produced a row — a dead note (``crawl.xhs.deadNote``: 安全验证 / timeout / token expired)
-        names itself, yields no row, leaves a hole at its position, and the walk keeps going. A
-        stopped crawl and a session wall settle upstream; this handler makes no under-target claim
-        (a link list has no site-attested total).
-        """
-        resume = self.resume_of(_kwargs)
-        links = [str(u).strip() for u in (urls or []) if str(u).strip()]
-        start_index = as_index(resume.get('url_index'))
-        have = self.collected()
-        if have:
-            logger.info(t('crawl.resume_have', n=have))
-        total = len(links)
-        logger.info(t('crawl.xhs.body_start', n=total))
-        self.mark_position(url_total=total, url_index=start_index, done=have)
-
-        unproven = False
-        for idx, url in enumerate(links, start=1):
-            if idx <= start_index:
-                continue
-            # Per-link progress, like the comment walk: which note is in flight, and out of how many.
-            logger.info(t('crawl.xhs.body_processing', i=idx, total=total, url=url))
-            try:
-                detail = self._read_note(url)
-            except Exception as e:
-                # One unopenable note costs its row, not the walk; ``_scrape_note`` names a dead
-                # note itself, this catches whatever escapes it.
-                logger.error(t('crawl.xhs.note_error', err=e), exc_info=True)
-                detail = None
-            if detail:
-                self._emit_note(detail)
-            else:
-                # A link that produced no row is not proof: it leaves a hole at its position.
-                unproven = True
-            # The cursor moves with the note ONLY while no hole has appeared; past the first failed
-            # link ``url_index`` stays pinned (``done`` keeps advancing) so 继续 re-fetches it
-            # rather than silently skipping a link that failed.
-            if unproven:
-                self.mark_position(done=self.collected())
-            else:
-                self.mark_position(url_index=idx, done=self.collected())
-
         logger.info(t('crawl.xhs.finished', n=self.collected()))
         return self.results()
 
@@ -299,20 +240,6 @@ class XiaohongshuCrawler(Crawler):
         return {str(row.get('笔记ID')) for row in self.results() if row.get('笔记ID')}
 
     # ─── note detail ─────────────────────────────────────────────────
-
-    def _read_note(self, url: str) -> dict | None:
-        """Scrape one note in the current tab.
-
-        A human does not open forty notes back to back. The pause sits here, on the one path that
-        opens a note (a single open after a 停止/resume pays nothing), and it is the page-interval
-        knob — 小红书 watches the rate at which pages are opened, not only how their panels scroll.
-        """
-        opened = self._notes_opened
-        if opened:
-            pacing.between_pages()
-        self._notes_opened = opened + 1
-        logger.info(t('crawl.xhs.detail_visit', url=url))
-        return self._scrape_note(url)
 
     def _scrape_note(self, url: str) -> dict | None:
         # Same reason as the search page: this navigation is where a note row is paid

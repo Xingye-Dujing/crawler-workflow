@@ -269,6 +269,13 @@ ZH = {
     'crawl.loginWall': '登录墙：{platform} 的 {where} 被重定向到登录页',
     'crawl.platformNotCrawlable': '该平台目前只支持保存登录 Cookie，还不支持采集（{platform}）——'
     '请先改用已支持的平台，或等待该平台的抓取实现完成',
+    # 帖子正文：一组用户给的链接，逐条打开。只有“哪一条是空的/哪一条出错”属于平台，
+    # 其余（顺序、进度、游标）所有平台共用一套话。
+    'crawl.postBody.done': '[帖子正文] 收尾：读完 {total} 条链接，保存 {n} 行',
+    'crawl.postBody.empty': '[帖子正文] 这条链接没有读出内容（已删除、需要登录或链接不对），跳过：{url}',
+    'crawl.postBody.error': '[帖子正文] 读取这条链接时出错：{err}',
+    'crawl.postBody.processing': '[帖子正文] 开始第 {i}/{total} 条：{url}',
+    'crawl.postBody.start': '[帖子正文] 共 {n} 条链接，逐条打开读正文与站点自己给出的数据',
     'crawl.profile_gave_up': '本次运行已停止：不再等待该 profile（{dir}），这次采集就此让路',
     'crawl.profile_stuck': (
         '等待 profile 释放超时（{seconds} 秒）：{dir} —— 可能有浏览器没被关闭，请在进程面板结束残留的 Chrome 后重试'
@@ -409,14 +416,11 @@ ZH = {
     'crawl.x.target_reached': '[X] 已达目标 {n} 条，停止滚动',
     'crawl.x.wall': '[X] 被拒绝访问（登录墙或 403）：{url}',
     'crawl.xhs.author': '[爬取详情] 作者: {author}',
-    'crawl.xhs.body_processing': '[帖子正文] 开始第 {i}/{total} 篇：{url}',
-    'crawl.xhs.body_start': '[帖子正文] 共 {n} 条链接，逐篇爬取正文及相关数据',
     'crawl.xhs.collect_done': '[收集链接] 收集完成，共 {n} 条链接',
     'crawl.xhs.content_len': '[爬取详情] 正文长度: {n} 字',
     'crawl.xhs.deadNote': '[详情] 笔记被安全验证挡住（非会话失效），跳过：{url}',
     'crawl.xhs.detail_ready': '[爬取详情] 详情页加载完成',
     'crawl.xhs.detail_timeout': '[爬取详情] 详情页加载超时',
-    'crawl.xhs.detail_visit': '[爬取详情] 正在访问详情页: {url}',
     'crawl.xhs.finished': '[小红书搜索] 搜索完成，共获取 {n} 条有效笔记数据',
     'crawl.xhs.links': '[小红书搜索] 共收集到 {n} 条笔记链接',
     'crawl.xhs.media': '[爬取详情] 笔记媒体: {kind}，图片 {n} 张',
@@ -476,6 +480,9 @@ ZH = {
     # so the mode never promises more than the board holds.
     'crawl.zhihu.hotStart': '开始采集知乎热榜，目标 {n} 条',
     'crawl.zhihu.hotWall': '知乎热榜需要登录：当前 Cookie 被挡在登录页，无法读取榜单',
+    'crawl.zhihu.linkNotPost': (
+        '[帖子正文] 这个链接不是“一篇”：问题页里有多个回答，请给回答链接（/answer/）或文章链接（/p/）：{url}'
+    ),
     'crawl.zhihu.loaded': '搜索页面已加载，开始滚动加载更多内容...',
     'crawl.zhihu.no_growth': '卡片数未增长 ({n}/3)，再次滚动确认...',
     'crawl.zhihu.no_more': '检测到"没有更多了"，停止滚动（滚动 {i} 次）',
@@ -777,6 +784,15 @@ EN = {
     'crawl.loginWall': 'Login wall: {platform} redirected {where} to a login page',
     'crawl.platformNotCrawlable': 'This platform only supports storing a login cookie so far, not crawling '
     '({platform}) \u2014 use a supported platform, or wait for its crawler to land',
+    'crawl.postBody.done': '[Post body] done: read {total} link(s), stored {n} row(s)',
+    'crawl.postBody.empty': (
+        '[Post body] this link answered no content (deleted, login-only or wrong link), skipped: {url}'
+    ),
+    'crawl.postBody.error': '[Post body] reading this link raised: {err}',
+    'crawl.postBody.processing': '[Post body] opening {i}/{total}: {url}',
+    'crawl.postBody.start': (
+        '[Post body] {n} link(s): each one opened once, reading the post and what the page publishes'
+    ),
     'crawl.profile_gave_up': 'this run was stopped: no longer waiting for the profile ({dir}), this crawl stands down',
     'crawl.profile_stuck': (
         'timed out waiting {seconds} s for the profile to free up: {dir} — a browser may have been left '
@@ -928,14 +944,11 @@ EN = {
     'crawl.x.target_reached': '[X] target of {n} rows reached, stop scrolling',
     'crawl.x.wall': '[X] access was refused (login wall or 403): {url}',
     'crawl.xhs.author': '[Note detail] Author: {author}',
-    'crawl.xhs.body_processing': '[Post body] opening note {i}/{total}: {url}',
-    'crawl.xhs.body_start': '[Post body] {n} links, reading each note body and its data',
     'crawl.xhs.collect_done': '[Collect links] Done, {n} links collected',
     'crawl.xhs.content_len': '[Note detail] Content length: {n} characters',
     'crawl.xhs.deadNote': '[Detail] note blocked by 安全验证 (session is fine) — skipped: {url}',
     'crawl.xhs.detail_ready': '[Note detail] Detail page loaded',
     'crawl.xhs.detail_timeout': '[Note detail] Detail page timed out',
-    'crawl.xhs.detail_visit': '[Note detail] Opening detail page: {url}',
     'crawl.xhs.finished': '[XHS search] Done, {n} valid notes collected',
     'crawl.xhs.links': '[XHS search] Collected {n} note links',
     'crawl.xhs.media': '[Note detail] Media: {kind}, {n} picture(s)',
@@ -1001,6 +1014,8 @@ EN = {
     'crawl.zhihu.hotRefused': 'The zhihu hot-list endpoint gave no board (answered {answer})',
     'crawl.zhihu.hotStart': 'Collecting the zhihu hot board, target {n}',
     'crawl.zhihu.hotWall': 'The zhihu hot board needs a login: the current cookie was held at the sign-in page',
+    'crawl.zhihu.linkNotPost': '[Post body] this link does not name one piece of content: a question page '
+    'holds many answers — paste an answer (/answer/) or article (/p/) link: {url}',
     'crawl.zhihu.loaded': 'Search page loaded, scrolling for more content...',
     'crawl.zhihu.no_growth': 'Card count did not grow ({n}/3), scrolling once more to confirm...',
     'crawl.zhihu.no_more': 'Reached "no more content", stopping (after {i} scrolls)',

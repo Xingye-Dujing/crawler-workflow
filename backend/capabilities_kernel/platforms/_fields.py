@@ -309,6 +309,39 @@ def posts_mode(
     )
 
 
+def post_body_mode(platform: str, example: str) -> Mode:
+    """帖子正文: a list of post links, one page opened per link.
+
+    The form is 评论采集's (``urls``, feedable from an upstream column) and the walk is
+    :meth:`~crawlers.core.crawler.Crawler.posts_body`; what a platform contributes is only the reader
+    behind its ``get_detail`` — the same one a single pasted URL already uses — so this factory takes
+    just the link shape to show as a placeholder. ``page_per_row`` is what the mode visibly does.
+    """
+    return Mode(
+        key='posts_body',
+        label_key='settings.collectPostBody',
+        handler='posts_body',
+        fields=(
+            Field(
+                key='urls',
+                control='textarea',
+                label_key='settings.commentUrls',
+                name_key='field.urls',
+                required=True,
+                coerce='urls',
+                links_of=platform,
+                placeholder=example,
+                fed_by='input_column',
+            ),
+            INPUT_COLUMN,
+            *BACKEND_FIELDS,
+            ACCOUNT,
+            RECOLLECT,
+        ),
+        collects='page_per_row',
+    )
+
+
 def author_mode(
     *extra: Field,
     target: int = 50,

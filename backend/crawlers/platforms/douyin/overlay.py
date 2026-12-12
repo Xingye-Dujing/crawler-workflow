@@ -1,4 +1,4 @@
-"""The overlay protocol: read one video *inside the profile document*, with no navigation.
+"""Reading one douyin post off the DOM: the in-page overlay, and the post's own page.
 
 Measured 2026-09-30 (``scratchpad/dy_phase0.log``): clicking a
 ``user-post-list a[href*="/video/<id>"]`` swaps the URL to ``…?modal_id=<id>`` while
@@ -7,6 +7,11 @@ document. That makes it a different job from walking the grid: the grid code ans
 more cards" and this answers "how do I read this card without spending a page load on it". The cost
 difference is the whole reason it exists — a 20-video author walk used to pay 20 navigations and now
 pays one, and the walk's ``visited`` assertions are exactly that claim.
+
+The same file owns the other way to read one post: :meth:`_detail_row`, which opens the post's own
+page. Both are "one post in, one row out": they hit the same ``data-e2e`` names and build the row with
+the same :func:`crawlers.platforms.douyin.rows.post_row`. A 帖子正文 link has no grid to click and
+needs the page route; a search-result link carries ``modal_id`` and needs the overlay.
 
 Why a mixin and not free functions taking the crawler: nothing here changes name or call site, so the
 seams stay exactly where the suite put them. ``tests/integration/test_douyin_crawler.py`` models the
@@ -22,7 +27,6 @@ import logging
 from collections.abc import Callable
 
 from crawlers.engine import feed, pacing
-from crawlers.engine.counters import has_count, parse_count
 from crawlers.platforms.douyin import rows
 from i18n import t
 
@@ -142,7 +146,13 @@ class DouyinOverlayMixin:
           share: t('[data-e2e="video-player-share"]'),
           desc: t('[data-e2e="video-desc"]'),
           info: t('[data-e2e="video-info"]'),
-          nickname: t('[data-e2e="feed-video-nickname"]')
+          nickname: t('[data-e2e="feed-video-nickname"]'),
+          pictures: (function () {
+            var out = [], imgs = root.querySelectorAll('img[src]');
+            for (var i = 0; i < imgs.length; i++) { out.push(imgs[i].getAttribute('src') || ''); }
+            return out;
+          })(),
+          video: !!root.querySelector('video')
         };
         """
         with contextlib.suppress(Exception):
@@ -150,6 +160,44 @@ class DouyinOverlayMixin:
             if isinstance(found, dict):
                 return found
         return {}
+
+    def _overlay_row(self, aweme_id: str) -> dict | None:
+        """Read the ACTIVE slide into a row (the caller has already proven it is this post)."""
+        facts = self._active_facts()
+        text = facts.get('desc') or ''
+        publish = rows.publish_from_info(facts.get('info') or '')
+        nickname = (facts.get('nickname') or '').lstrip('@').strip()
+        followers, liked = self._profile_totals
+        row = rows.post_row(
+            {**facts, 'text': text, 'publish': publish, 'author': nickname, 'followers': followers, 'liked': liked},
+            aweme_id,
+        )
+        if row is None:
+            # Identity is the caption or its date — an overlay still hydrating has neither, and an
+            # empty row is not data no matter whose counters briefly rendered.
+            logger.warning(t('crawl.dy.detailNoIdentity', i=aweme_id))
+        return row
+
+    def _linked_modal_row(self, aweme_id: str, url: str) -> dict | None:
+        """Open a pasted search/feed link AS GIVEN so the site shows the post in its own overlay.
+
+        A search-result link carries ``modal_id=<id>`` and the page opens that post in the same
+        overlay a profile card does — which is the only route measured to serve a 图文 post's gallery
+        (a bare ``/note/`` navigation is often answered with the captcha interstitial). Returns None
+        when the overlay did not show THIS id, so the caller can fall back to the post's own page.
+        """
+        self.open(url)
+        if not feed.wait_for(
+            lambda: self._active_modal_id() == str(aweme_id) and self._slide_painted(),
+            1,
+            timeout=pacing.click_wait(self.MODAL_WAIT),
+            tick=0.5,
+        ):
+            return None
+        try:
+            return self._overlay_row(aweme_id)
+        finally:
+            self._close_modal()
 
     def _modal_row(self, aweme_id: str) -> dict | None:
         """One row read off the overlay, or :attr:`DEFER` if it would not open (never a navigation).
@@ -162,40 +210,163 @@ class DouyinOverlayMixin:
         if not self._open_modal(aweme_id):
             return self.DEFER
         try:
-            facts = self._active_facts()
             shown = self._active_modal_id()
             if shown and shown != str(aweme_id):
                 # The active slide is a different video than the card we asked for — a wrong row is
                 # data, so refuse it; deferring lets the next look try this id again.
                 logger.warning(t('crawl.dy.detailSwapped', i=aweme_id, shown=shown))
                 return self.DEFER
-            text = facts.get('desc') or ''
-            publish = rows.publish_from_info(facts.get('info') or '')
-            nickname = (facts.get('nickname') or '').lstrip('@').strip()
-            followers, liked = self._profile_totals
-            if not text and not publish:
-                # Identity is the caption or its date — an overlay still hydrating has neither, and an
-                # empty row is not data no matter whose counters briefly rendered. CONSUMED (not
-                # deferred): a slide that opened and stayed empty is that post having no text, not a
-                # stuck card, so re-reading it next round would only spend the budget again.
-                logger.warning(t('crawl.dy.detailNoIdentity', i=aweme_id))
-                return None
-            return {
-                # 标题 is the caption on this site (there is no separate video title in the overlay);
-                # never ``self._title()`` — that is the PROFILE document's title, not this video's.
-                '标题': text[:120],
-                '正文': text,
-                '作者': nickname,
-                '粉丝数': followers,
-                '获赞数': liked,
-                '发布时间': publish,
-                '视频ID': str(aweme_id),
-                # A key the overlay payload did not carry is blank, never a measured 0.
-                '点赞数': parse_count(facts.get('digg')) if has_count(facts.get('digg')) else '',
-                '评论数': parse_count(facts.get('comment')) if has_count(facts.get('comment')) else '',
-                '收藏数': parse_count(facts.get('collect')) if has_count(facts.get('collect')) else '',
-                '转发数': parse_count(facts.get('share')) if has_count(facts.get('share')) else '',
-                '链接': f'https://www.douyin.com/video/{aweme_id}',
-            }
+            return self._overlay_row(aweme_id)
         finally:
             self._close_modal()
+
+    # ─── one post's own page ──────────────────────────────────────────
+
+    def _detail_row(self, aweme_id: str, note: bool = False) -> dict | None:
+        """Open one post's own page and read the counters that name themselves.
+
+        ``_ROUTER_DATA`` is undefined on this build and ``#RENDER_DATA`` holds
+        only ``{app}``, so the numbers come from the DOM — and only from the
+        ``data-e2e`` attributes that state what they count. The 播放数 column is
+        deliberately absent: ``detail-video-info``'s second number equals the 点赞
+        counter, so it *is* the like count, and publishing it as 播放数 would be a
+        wrong figure with a plausible column name.
+
+        ``note`` opens ``/note/<id>`` — a 图文 post's own route. Its readiness is a caption, a date
+        OR a gallery picture, because the publish label the video page prints is not promised there.
+        """
+        # Taken from the call, not from ``navigation_settled``: ``check_login_wall``
+        # below may navigate again, and by the time the line is written the stored fact
+        # would no longer be about this page.
+        link = f'https://www.douyin.com/{"note" if note else "video"}/{aweme_id}'
+        settled = self.open(link)
+        # A 图文 post's `/video/<id>` link is answered by a redirect to `/note/<id>`, so the page we
+        # ENDED on decides which readiness answer applies — not the route we asked for.
+        note = note or rows.route_of(self._current_url()) == 'note'
+        ready = (
+            feed.wait_for(
+                lambda: bool((f := self._driver_facts()).get('info') or f.get('publish') or f.get('pictures')),
+                1,
+                timeout=pacing.wait(20.0),
+                tick=1.0,
+            )
+            if note
+            else self._wait_for_text(('发布时间',), timeout=20.0)
+        )
+        if not ready:
+            self.check_login_wall(link)
+            if self._is_walled() and not self.login_wall:
+                # One row's wall, said as a wall. Measured 2026-09-28: a search of “旅行攻略” opened 39
+                # detail pages and 15 came back “验证码中间页” — those ids are 图文 posts, whose route the
+                # site refuses for this browser while the video pages round it answer perfectly (the card
+                # itself always links ``/video/<id>``; the redirect to ``/note/<id>`` is what gives it away).
+                # “没有渲染出数据” was therefore a wrong sentence about a real event, and the wrong sentence
+                # invites the wrong repair. It is NOT the session either: latching ``login_wall`` here would
+                # hand the whole node to “COOKIE 可能过期” while the next card crawls fine, so the flag is
+                # read but not set, and the walk keeps going — this single post is refused, the crawl moves on.
+                logger.warning(t('crawl.dy.detailWalled', i=aweme_id))
+                return None
+            # Two different complaints. "No data rendered" says the page arrived and
+            # published nothing; "the page never finished loading" says the request is
+            # still owed — which is what a slow connection actually produces, and the
+            # row may well be there on a retry.
+            logger.warning(
+                t('crawl.dy.detailSlow', i=aweme_id) if not settled else t('crawl.dy.detailEmpty', i=aweme_id)
+            )
+            return None
+        shown = rows.aweme_id(self.driver.current_url or '')
+        if shown and shown != str(aweme_id):
+            # The address the browser ended on is not the post this row was asked for. Measured 2026-09-28
+            # on ``7664182466315794939`` (a 图文 id): the walk landed on ``/video/7029265830722489634`` — a
+            # real, fully-published video that has nothing to do with the search — and every field on that
+            # page (文案, 发布时间, the four counters, the author) belonged to somebody else's post. Filed
+            # anyway, the table would claim "this is the video the list linked" under a link that opens
+            # another one; the user watched that happen on screen before any test described it. Read after
+            # the wait and before anything is taken from the page, so the address, the settled content and
+            # this judgement are all about the same document. Refused by name with both ids: a missing row
+            # is a gap the walk can still be asked about, a wrong row is data.
+            logger.warning(t('crawl.dy.detailSwapped', i=aweme_id, shown=shown))
+            return None
+        facts = self._driver_facts()
+        info_lines = [line.strip() for line in str(facts.get('info') or '').split('\n') if line.strip()]
+        related = rows.author_from_related(str(facts.get('related') or ''))
+        # Measured twice on 2026-09-28, and the second reading corrected the first: the creator's name is
+        # the text of ``[data-e2e="user-info"] a[href*="/user/<sec_uid>"]``, and the ``related-video`` block
+        # *begins* with that same block (``白水鉴心 |  | 粉丝4399获赞341.9万 |  | 关注``), so it is the fallback
+        # that also carries the two account totals. The morning's read — that the block had stopped
+        # rendering — was taken on a page still hydrating, which is the same condition that filled 作者 with
+        # a rail creator and let an empty row through the old guard; hence the scoping in
+        # :meth:`_driver_facts` and the identity test in :func:`rows.post_row`.
+        row = rows.post_row(
+            {
+                **facts,
+                'text': info_lines[0] if info_lines else '',
+                # 标题 is the document title on this site, and the caption is the fallback.
+                'title': self._title().removesuffix(' - 抖音').strip(),
+                'publish': rows.clean_publish(facts.get('publish')),
+                'author': str(facts.get('author') or '').strip() or related[0],
+                # The creator's totals come from that one block and nowhere else on the page: measured,
+                # the words 粉丝/获赞 also appear as bare nav labels with no figure beside them, so a 0
+                # read from one of those would be a count saying “这个账号没人关注”.
+                'followers': related[1] or '',
+                'liked': related[2] or '',
+            },
+            aweme_id,
+        )
+        if row is None:
+            # Identity is the caption, its date or a gallery picture — **not** the author. Measured
+            # 2026-09-28: a page still hydrating handed over an id, four zero counters and a 作者 read
+            # off the recommendation rail, and an author-or-date guard let it through and consumed a
+            # slot of the user's target. An empty row is not data no matter whose name is on the page.
+            logger.warning(t('crawl.dy.detailNoIdentity', i=aweme_id))
+        return row
+
+    def _driver_facts(self) -> dict:
+        """Every self-describing counter on the open post page, in one pass."""
+        script = """
+        function txt(sel) {
+          var el = document.querySelector(sel);
+          return el ? (el.innerText || '').trim() : '';
+        }
+        function author() {
+          // The creator block, by its own name. A document-wide ``a[href*=\"/user/\"]`` scan is NOT that:
+          // measured 2026-09-28 on a page still hydrating, the first bare sec_uid anchor with text on the
+          // document belonged to the recommendation rail, so the row was stored with a stranger's shop
+          // account as its 作者 (“青小鲜三门青蟹 海鲜礼包” on a video by 白水鉴心). The rail is rendered
+          // before the header on a slow page, so the order that saves the caption's owner can also hand
+          // over somebody else's name — and a wrong figure under a plausible column is the harm this
+          // repo refuses elsewhere (see why there is no 播放数).
+          var scope = document.querySelector('[data-e2e="user-info"]');
+          if (!scope) return '';
+          var links = scope.querySelectorAll('a[href*="/user/"]');
+          for (var i = 0; i < links.length; i++) {
+            var href = links[i].href || '';
+            var name = (links[i].innerText || '').trim();
+            if (name && /^https:\\/\\/www\\.douyin\\.com\\/user\\/[A-Za-z0-9_-]{20,}$/.test(href)) return name;
+          }
+          return '';
+        }
+        return {
+          digg: txt('[data-e2e="video-player-digg"]'),
+          comment: txt('[data-e2e="feed-comment-icon"]'),
+          collect: txt('[data-e2e="video-player-collect"]'),
+          share: txt('[data-e2e="video-player-share"]'),
+          info: txt('[data-e2e="detail-video-info"]'),
+          publish: txt('[data-e2e="detail-video-publish-time"]'),
+          author: author(),
+          related: txt('[data-e2e="related-video"]'),
+          // The post's own pictures (图文帖). The filter is the tag the site serves them under, not a
+          // class: measured 2026-12-12, a gallery image is ``…~tplv-dy-aweme-images…&biz_tag=aweme_images``
+          // while a comment's picture says ``aweme_comment``. A video's poster is not a post picture, so
+          // the video flag lets the row builder drop pictures for a video post.
+          pictures: Array.prototype.map.call(document.querySelectorAll('img[src]'), function (el) {
+            return el.getAttribute('src') || '';
+          }),
+          video: !!document.querySelector('video')
+        };
+        """
+        with contextlib.suppress(Exception):
+            found = self.driver.execute_script(script)
+            if isinstance(found, dict):
+                return found
+        return {}

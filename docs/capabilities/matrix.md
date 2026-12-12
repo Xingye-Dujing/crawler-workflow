@@ -188,7 +188,7 @@
 
 | 能力 | 契约用例 | 专属测试文件 |
 |---|---|---|
-| `zhihu` | `tests/unit/capabilities/test_platform_manifests.py` | `tests/unit/crawlers/test_zhihu_resume_hole.py` |
+| `zhihu` | `tests/unit/capabilities/test_platform_manifests.py` | `tests/unit/crawlers/test_zhihu_detail.py`<br>`tests/unit/crawlers/test_zhihu_resume_hole.py` |
 | `weibo` | `tests/unit/capabilities/test_platform_manifests.py` | `tests/unit/crawlers/test_weibo_media.py`<br>`tests/unit/crawlers/test_weibo_search_cursor.py` |
 | `xiaohongshu` | `tests/unit/capabilities/test_platform_manifests.py` | **—** |
 | `wechat` | `tests/unit/capabilities/test_platform_manifests.py` | `tests/unit/crawlers/test_wechat_diagnose.py`<br>`tests/unit/crawlers/test_wechat_search_cursor.py` |

@@ -4168,9 +4168,9 @@
     {
       "capability": "platform:zhihu",
       "tool": "",
-      "summary": "知乎：关键词搜索（可展开全文）、创作者回答、站内热榜、问题/回答评论（含楼中楼）。",
+      "summary": "知乎：关键词搜索（可展开全文）、按链接读一篇回答/文章、创作者回答、站内热榜、问题/回答评论（含楼中楼）。",
       "steps": [
-        "Put a `source` node with `platform` `zhihu` and `collect` one of: `posts`, `author`, `hot`, `comments`.",
+        "Put a `source` node with `platform` `zhihu` and `collect` one of: `posts`, `posts_body`, `author`, `hot`, `comments`.",
         "Fill the mode’s required boxes; a comment walk takes the article/video links.",
         "A mode this machine cannot run is refused by name before the run starts."
       ],
@@ -4196,9 +4196,9 @@
     {
       "capability": "platform:weibo",
       "tool": "",
-      "summary": "微博：关键词搜索（可限定起止时间）、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。",
+      "summary": "微博：关键词搜索（可限定起止时间）、按链接读一条微博、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。",
       "steps": [
-        "Put a `source` node with `platform` `weibo` and `collect` one of: `posts`, `author`, `hot`, `comments`.",
+        "Put a `source` node with `platform` `weibo` and `collect` one of: `posts`, `posts_body`, `author`, `hot`, `comments`.",
         "Fill the mode’s required boxes; a comment walk takes the article/video links.",
         "A mode this machine cannot run is refused by name before the run starts."
       ],
@@ -4309,9 +4309,9 @@
     {
       "capability": "platform:douyin",
       "tool": "",
-      "summary": "抖音：某个创作者的主页视频、热榜、视频评论（含楼中楼）。",
+      "summary": "抖音：按链接读一条视频、某个创作者的主页视频、热榜、视频评论（含楼中楼）。",
       "steps": [
-        "Put a `source` node with `platform` `douyin` and `collect` one of: `author`, `hot`, `comments`.",
+        "Put a `source` node with `platform` `douyin` and `collect` one of: `author`, `posts_body`, `hot`, `comments`.",
         "Fill the mode’s required boxes; a comment walk takes the article/video links.",
         "A mode this machine cannot run is refused by name before the run starts."
       ],

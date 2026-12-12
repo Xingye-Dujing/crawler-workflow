@@ -35,10 +35,12 @@ from crawlers.platforms.douyin.comments import douyin_comment_fields, parse_douy
 from crawlers.platforms.douyin.crawler import DouyinCrawler
 from crawlers.platforms.douyin.rows import (
     author_from_related,
+    aweme_id,
     clean_publish,
+    gallery,
     publish_from_info,
+    route_of,
     sec_uid,
-    video_id,
 )
 from i18n import stop_reason_label, t
 
@@ -228,6 +230,18 @@ class FakeDriver:
         self._profile_base = self.current_url
         self.current_url = f'{self._profile_base}?modal_id={aweme_id}'
 
+    def _open_overlay_id(self) -> str:
+        """Which post the overlay is showing — from the card click, or from a pasted ``modal_id=`` URL.
+
+        The real reader takes it from the address bar (``_active_modal_id``), so a search-result link
+        that the site opens in its overlay shows a post with no click at all; the fake owes the same
+        answer or that path is untestable here.
+        """
+        if self._modal_id:
+            return self._modal_id
+        match = re.search(r'modal_id=(\d+)', self.current_url)
+        return match.group(1) if match else ''
+
     def _close_modal(self):
         if self._modal_id:
             self._modal_id = ''
@@ -235,7 +249,7 @@ class FakeDriver:
 
     def _modal_facts(self):
         """The ACTIVE slide's fields, mapped onto the names the overlay reader expects."""
-        src = dict(self.facts_by_id.get(self._modal_id, self.facts))
+        src = dict(self.facts_by_id.get(self._open_overlay_id(), self.facts))
         caption = (src.get('info') or '').split('\n')[0].strip()
         # Real ``video-info`` reads ``@作者 · 2025年11月12日 #话题`` — date then hashtags, no prose
         # between — so the publish parse must see that shape, not the caption's leading words.
@@ -247,6 +261,9 @@ class FakeDriver:
             'desc': caption,
             'info': '@测试作者 · 2026-08-04 #示例',
             'nickname': '@测试作者',
+            # The gallery and the player flag are part of the same one-pass read on the real page.
+            'pictures': list(src.get('pictures') or []),
+            'video': src.get('video', True),
         }
 
     def get(self, url):
@@ -401,7 +418,7 @@ class FakeDriver:
             # root. Returning the neighbour's/global facts for any other root is exactly the mix-up
             # the docs warn about, so an un-scoped reader gets nothing rather than wrong data.
             scoped = args and args[0] == DouyinCrawler.ACTIVE_SLIDE
-            return self._modal_facts() if (self._modal_id and scoped) else {}
+            return self._modal_facts() if (self._open_overlay_id() and scoped) else {}
         if 'documentURI' in script:
             return self.document_uri
         if 'innerText' in script and args:
@@ -435,7 +452,7 @@ class FakeDriver:
                     self.grid = self.grid + self.grid_batches.pop(0)
             return 'container'
         if 'video-player-digg' in script:
-            asked = video_id(self.current_url)
+            asked = aweme_id(self.current_url)
             return dict(self.facts_by_id.get(asked, self.facts))
         return None
 
@@ -470,6 +487,9 @@ def _default_facts():
         'info': INFO_TEXT,
         'publish': '发布时间：2026-08-04 16:32',
         'related': RELATED_TEXT,
+        # A video page: the player is mounted and the gallery tag is not, so 图片数 stays 0.
+        'pictures': [],
+        'video': True,
     }
 
 
@@ -491,12 +511,14 @@ def make_crawler(monkeypatch):
 
 class TestPureHelpers:
     def test_id_from_every_link_shape(self):
-        assert video_id(f'https://www.douyin.com/video/{ID}') == ID
-        assert video_id(f'https://www.douyin.com/root/video/{ID}?modal_id={ID}') == ID
-        assert video_id(f'https://v.douyin.com/x/?modal_id={ID}') == ID
-        assert video_id(ID) == ID
-        assert video_id('https://www.douyin.com/jingxuan') == ''
-        assert video_id('') == ''
+        assert aweme_id(f'https://www.douyin.com/video/{ID}') == ID
+        assert aweme_id(f'https://www.douyin.com/root/video/{ID}?modal_id={ID}') == ID
+        assert aweme_id(f'https://www.douyin.com/note/{ID}') == ID, 'a 图文 post names the same aweme'
+        assert aweme_id(f'https://www.douyin.com/search/IU?modal_id={ID}&type=general') == ID
+        assert aweme_id(f'https://v.douyin.com/x/?modal_id={ID}') == ID
+        assert aweme_id(ID) == ID
+        assert aweme_id('https://www.douyin.com/jingxuan') == ''
+        assert aweme_id('') == ''
 
     def test_the_overlay_publish_date_accepts_only_a_full_calendar_date(self):
         """The overlay has no dedicated publish node — its date hides inside ``video-info``. Only a
@@ -711,6 +733,79 @@ class TestVideoDetail:
 
 SEC = 'MS4wLjABAAAAehSj560Se_lTjmmy0imDx_2qKW_Lj8zS45rbZriU62h5ADwatvOxdaZ8lu_SjOGD'
 OTHER = '7678996507694094827'
+
+#: A 图文 post as the site serves its gallery: two pictures under the ``aweme_images`` tag (the same
+#: URL mounted twice by the swiper) and a comment's picture under ``aweme_comment``, which is NOT the
+#: post's. Measured shape 2026-12-12 from a search result's own gallery markup.
+PICTURE = (
+    'https://p3-pc-sign.douyinpic.com/tos-cn-i-0813c000-ce/ogAn0UEwe8Aipi2xAmeo9gfoAOBBEEAI2Ay12G'
+    '~tplv-dy-aweme-images:q75.webp?biz_tag=aweme_images&sc=image'
+)
+PICTURE_B = 'https://p3-pc-sign.douyinpic.com/tos-cn-i-0813c000-ce/B~tplv-dy-aweme-images:q75.webp?biz_tag=aweme_images'
+COMMENT_PICTURE = (
+    'https://p11-sign.douyinpic.com/tos-cn-i-p14lwwcsbr/7149~tplv-p14lwwcsbr-medium-webp:248:332?biz_tag=aweme_comment'
+)
+
+
+class TestPicturePosts:
+    """图文 posts: a gallery instead of a player, read off the overlay first and the page second.
+
+    Measured 2026-12-12 (the user's own search-result markup): a 图文 post is opened from a search
+    result at ``…&modal_id=<id>`` and its pictures are served with ``biz_tag=aweme_images``, while a
+    comment's picture says ``aweme_comment``. The overlay is the route that serves the gallery, so a
+    pasted search link is read there; a bare ``/note/<id>`` link has no page to click and opens the
+    note route instead.
+    """
+
+    def _gallery(self):
+        return {**_default_facts(), 'info': '三亚 vlog\n', 'pictures': [PICTURE, PICTURE, PICTURE_B], 'video': False}
+
+    def test_a_search_result_modal_link_files_a_gallery_row(self, make_crawler):
+        link = f'https://www.douyin.com/search/IU?aid=bf598462&modal_id={ID}&type=general'
+        crawler, driver = make_crawler(cards=[], facts_by_id={ID: self._gallery()})
+        row = crawler.get_detail(link)
+        assert row is not None, 'the overlay of a search result is where a 图文 post is read'
+        assert driver.visited == [link], f'only the pasted page was opened: {driver.visited}'
+        assert row['图片数'] == 2 and row['图片链接'] == ' | '.join([PICTURE, PICTURE_B]), row
+        assert '图片' in row['类型'].split(' | '), row['类型']
+        assert row['链接'] == f'https://www.douyin.com/note/{ID}', 'a gallery is published at /note/'
+
+    def test_a_bare_note_link_opens_the_note_route(self, make_crawler):
+        crawler, driver = make_crawler(cards=[], facts_by_id={ID: self._gallery()})
+        row = crawler.get_detail(f'https://www.douyin.com/note/{ID}')
+        assert f'https://www.douyin.com/note/{ID}' in driver.visited, driver.visited
+        assert row and row['图片数'] == 2, row
+
+    def test_a_video_link_the_site_sends_to_note_is_read_as_a_gallery(self, make_crawler):
+        """``/video/<id>`` of a 图文 post redirects to ``/note/<id>``: the page we ENDED on is the
+        one whose readiness applies, and the video page's 发布时间 label is not promised there."""
+        asked = f'https://www.douyin.com/video/{ID}'
+        crawler, _driver = make_crawler(
+            cards=[],
+            facts_by_id={ID: self._gallery()},
+            redirects={asked: f'https://www.douyin.com/note/{ID}'},
+        )
+        row = crawler.get_detail(asked)
+        assert row is not None, 'the redirect is the site answering with the gallery, not a failure'
+        assert row['图片数'] == 2 and row['链接'] == f'https://www.douyin.com/note/{ID}'
+
+    def test_a_videos_own_poster_is_not_filed_as_a_picture(self, make_crawler):
+        """A video post can carry ``aweme_images``-tagged cover art; the post published no gallery."""
+        poster = {**_default_facts(), 'pictures': [PICTURE], 'video': True}
+        crawler, _driver = make_crawler(cards=[], facts_by_id={ID: poster})
+        row = crawler.get_detail(f'https://www.douyin.com/video/{ID}')
+        assert row['图片数'] == 0 and row['图片链接'] == '', row
+        assert '视频' in row['类型'].split(' | ') and '图片' not in row['类型'].split(' | '), row['类型']
+
+    def test_a_comment_picture_is_not_a_post_picture(self):
+        """The same page carries comment thumbnails under ``aweme_comment`` — never the post's."""
+        assert gallery([PICTURE, COMMENT_PICTURE, PICTURE]) == [PICTURE]
+
+    def test_every_link_shape_names_its_route(self):
+        assert route_of(f'https://www.douyin.com/search/IU?modal_id={ID}') == 'modal'
+        assert route_of(f'https://www.douyin.com/note/{ID}') == 'note'
+        assert route_of(f'https://www.douyin.com/video/{ID}') == 'video'
+        assert route_of('https://www.douyin.com/jingxuan') == ''
 
 
 class TestAuthorProfile:

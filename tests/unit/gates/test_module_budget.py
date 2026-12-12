@@ -62,7 +62,10 @@ BUDGETS: dict[str, int] = {
     'services/datasets/store.py': 838,
     'services/charts/tikz_console.py': 809,
     'capabilities/registry.py': 789,
-    'crawlers/platforms/douyin/crawler.py': 776,
+    # 2026-12-12: one post's two readers (the in-page overlay and the post's own page) moved to
+    # ``crawlers/platforms/douyin/overlay.py`` so a row is built once, in ``rows.post_row``; this
+    # file keeps the two walks (author, hot) and the link routing that feeds them.
+    'crawlers/platforms/douyin/crawler.py': 645,
     'services/accounts/service.py': 763,
     'sessions/preflight.py': 689,
     'nodes/executors/comment.py': 753,

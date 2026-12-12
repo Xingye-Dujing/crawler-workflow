@@ -16,25 +16,104 @@ import re
 from urllib.parse import quote
 
 from crawlers.core.video import _stamp
-from crawlers.engine import times
-from crawlers.engine.counters import parse_count
+from crawlers.engine import media, times
+from crawlers.engine.counters import has_count, parse_count
 
-#: A video id, as it appears in ``/video/<id>``, ``?modal_id=<id>`` or a pasted share link.
-_VIDEO_ID_RE = re.compile(r'/video/(\d{15,20})')
+#: A post id, as it appears in ``/video/<id>``, ``/note/<id>`` (图文帖), ``?modal_id=<id>`` or a
+#: pasted share link. Both routes name the same aweme; measured 2026-12-12, a 图文 post is linked as
+#: ``/note/<id>`` while a search result opens it through ``…&modal_id=<id>``.
+_POST_ID_RE = re.compile(r'/(?:video|note)/(\d{15,20})')
 _MODAL_ID_RE = re.compile(r'[?&]modal_id=(\d{15,20})')
 
 #: A full calendar date with a four-digit year: 2025年11月12日, 2026-08-04, 2026/8/4, 2026.8.4.
 #: Anchored at the start of a segment so trailing tags/prose are not captured.
 _DATE_RE = re.compile(r'^(\d{4}\s*[年./-]\s*\d{1,2}\s*[月./-]\s*\d{1,2}\s*日?)')
 
+#: The gallery's own tag. Measured 2026-12-12 on a 图文 search result: a post's pictures are served
+#: from ``douyinpic.com`` with ``biz_tag=aweme_images`` (``tplv-dy-aweme-images``), while a comment's
+#: picture says ``aweme_comment`` — so the tag picks the post's pictures out of every ``<img>`` on a
+#: page whose class names are build hashes, and the swiper mounting one URL twice is deduped away.
+GALLERY_TAG = 'aweme_images'
 
-def video_id(url: str) -> str:
-    """The aweme id from a video URL, a share link or a bare id."""
+
+def aweme_id(url: str) -> str:
+    """The aweme id from a video link, a 图文 link, a search-result modal link or a bare id."""
     text = str(url or '').strip()
     if re.fullmatch(r'\d{15,20}', text):
         return text
-    match = _VIDEO_ID_RE.search(text) or _MODAL_ID_RE.search(text)
+    match = _POST_ID_RE.search(text) or _MODAL_ID_RE.search(text)
     return match.group(1) if match else ''
+
+
+def route_of(url: str) -> str:
+    """Which page a link asks for: ``modal`` (a page carrying modal_id), ``note`` or ``video``.
+
+    ``''`` means the link names no post this crawl can open. The distinction is load-bearing for
+    帖子正文: a search-result link shows its post in the site's overlay (the only route measured to
+    serve a 图文 gallery), while ``/note/`` and ``/video/`` are the post's own pages.
+    """
+    text = str(url or '').strip()
+    if _MODAL_ID_RE.search(text):
+        return 'modal'
+    if re.search(r'/note/\d{15,20}', text):
+        return 'note'
+    return 'video' if _POST_ID_RE.search(text) or re.fullmatch(r'\d{15,20}', text) else ''
+
+
+def gallery(urls) -> list:
+    """The post's own pictures among a page's image URLs, in DOM order, one per picture."""
+    pictures = []
+    for src in urls or []:
+        text = str(src or '').strip()
+        if GALLERY_TAG in text and text not in pictures:
+            pictures.append(text)
+    return pictures
+
+
+def _counter(value):
+    """A counter's own label → its number; a label the page never printed → blank, never 0."""
+    return parse_count(value) if has_count(value) else ''
+
+
+def post_row(facts: dict, post_id: str) -> dict | None:
+    """One post's row, from the facts both readers collect (the overlay and the page itself).
+
+    The two readers hit the same ``data-e2e`` names, so the row is built once here. A 图文 post
+    (``aweme_type=68`` on the site — a gallery of ``aweme_images``) gets 图片数/图片链接 and 类型's
+    图片 marker; a video's poster is the player's cover and is not a picture the post published, so
+    pictures are only read off a post that is not a video. Identity is the caption, its date or — for
+    a gallery — its pictures: a page that printed none of the three is not data.
+    """
+    text = str(facts.get('text') or '')
+    publish = str(facts.get('publish') or '')
+    pictures = [] if facts.get('video') else gallery(facts.get('pictures'))
+    if not text and not publish and not pictures:
+        return None
+    # A gallery is published at /note/<id> and a video at /video/<id>; the two routes redirect into
+    # each other, so naming the one this row's own content answers to keeps the link honest.
+    route = 'note' if pictures else 'video'
+    return {
+        '标题': str(facts.get('title') or text)[:120],
+        '正文': text,
+        '作者': str(facts.get('author') or ''),
+        '粉丝数': facts.get('followers') or '',
+        '获赞数': facts.get('liked') or '',
+        '发布时间': publish,
+        '类型': media.kinds(
+            text=media.words_in(text),
+            emoji=media.emoji_in(text),
+            images=bool(pictures),
+            video=bool(facts.get('video')),
+        ),
+        '视频ID': str(post_id),
+        '点赞数': _counter(facts.get('digg')),
+        '评论数': _counter(facts.get('comment')),
+        '收藏数': _counter(facts.get('collect')),
+        '转发数': _counter(facts.get('share')),
+        '图片数': len(pictures),
+        '图片链接': ' | '.join(pictures),
+        '链接': f'https://www.douyin.com/{route}/{post_id}',
+    }
 
 
 def sec_uid(value: str) -> str:

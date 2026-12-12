@@ -1,5 +1,4 @@
 import contextlib
-import json
 import logging
 import re
 from urllib.parse import quote
@@ -11,72 +10,10 @@ from crawlers.core.crawler import UNDER_TARGET, Crawler, as_index
 from crawlers.core.faults import CrawlerStopped
 from crawlers.engine import feed, pacing, pagefetch, times
 from crawlers.engine.counters import parse_count
+from crawlers.platforms.zhihu import rows as shaping
 from i18n import stop_reason_label, t
 
 logger = logging.getLogger(__name__)
-
-
-def zhihu_profile_token(value: str) -> str:
-    """``zshu-83`` / ``@zshu-83`` / a pasted profile link → the profile token.
-
-    The token cannot be derived from what the crawler already reads: measured on an
-    answer permalink, the page carries 86 anchors and **not one** of them is a
-    ``/people/`` link, so a display name is all a row can offer. That is why the
-    panel asks for a profile link or the token at its end rather than for a name to
-    search for — the search-by-name route would be a second, weaker opinion about
-    who the user meant.
-    """
-    text = str(value or '').strip()
-    if not text:
-        return ''
-    if '/people/' in text:
-        tail = text.split('/people/', 1)[-1]
-        for cut in ('?', '#', '/'):
-            tail = tail.split(cut)[0]
-        return tail.strip()
-    if '://' in text or text.startswith('/'):
-        # Some other page's address (an answer or question link is what the
-        # clipboard usually holds). There is no token in it, and inventing one
-        # would open /people/https: and report an empty profile as if the author
-        # had published nothing — refuse with the actionable message instead.
-        return ''
-    return text.lstrip('@').strip('/').split('/')[0]
-
-
-def zhihu_item_meta(raw: str) -> dict:
-    """The ``data-zop`` JSON a content item carries, or ``{}``.
-
-    It is the site's own tracking payload — ``authorName`` / ``itemId`` / ``title``
-    / ``type`` — and on a profile page it is the only place the author's name is
-    spelled out as data instead of as markup.
-    """
-    try:
-        parsed = json.loads(str(raw or ''))
-    except (TypeError, ValueError):
-        return {}
-    return parsed if isinstance(parsed, dict) else {}
-
-
-#: ``data-zop``'s kind → the 分类 label. Two vocabularies are the site's, not ours:
-#: the search page names a card through ``data-za-detail-view-path-module``
-#: (``AnswerItem``) while the row's own tracking payload says ``answer``.
-ZOP_KIND_LABELS = {'answer': '回答', 'article': '文章', 'zvideo': '视频', 'question': '提问'}
-
-
-def zhihu_item_link(meta: dict) -> str:
-    """The address of an item, built from the kind and id the page itself names."""
-    item_id = str((meta or {}).get('itemId') or '')
-    kind = str((meta or {}).get('type') or '')
-    question = str((meta or {}).get('questionId') or '')
-    if not item_id:
-        return ''
-    if kind == 'answer' and question:
-        return f'https://www.zhihu.com/question/{question}/answer/{item_id}'
-    if kind == 'answer':
-        return f'https://www.zhihu.com/answer/{item_id}'
-    if kind == 'article':
-        return f'https://www.zhihu.com/p/{item_id}'
-    return ''
 
 
 class ZhihuCrawler(Crawler):
@@ -144,6 +81,11 @@ class ZhihuCrawler(Crawler):
     EXPAND_GIVEUP = 3
     #: The one link shape whose 阅读全文 was measured to expand instead of navigating.
     ANSWER_LINK = '/answer/'
+    #: 帖子正文's two link shapes, and what its page renders: the title both a question page and an
+    #: answer page print, and the content item whose ``data-zop`` names the item the link asked for.
+    POST_LINK = re.compile(r'/(?:answer|p)/\d+')
+    DETAIL_TITLE = '.ContentItem-title, .QuestionHeader-title'
+    CONTENT_ITEM = '.AnswerItem, .ContentItem'
 
     SCROLL_STEPS = 3
     STUCK_ROUNDS = 3
@@ -421,7 +363,7 @@ class ZhihuCrawler(Crawler):
         on a column card navigates — which is why that walk gates by link and this one
         expands every row.
         """
-        token = zhihu_profile_token(author)
+        token = shaping.profile_token(author)
         if not token:
             raise ValueError(t('crawl.zhihu.authorEmpty', author=author))
         logger.info(t('crawl.zhihu.authorStart', author=token, n=target_count))
@@ -533,7 +475,7 @@ class ZhihuCrawler(Crawler):
         """
         self._expand_body(card)
         item = self._scrape_card(card)
-        meta = zhihu_item_meta(card.get_attribute('data-zop') or '')
+        meta = shaping.item_meta(card.get_attribute('data-zop') or '')
         # ``data-zop`` is the site's own tracking payload: it names the author, the
         # kind and the id, which is more than the visible markup gives — a profile
         # row has no “作者名：” prefix inside its text, so ``_get_author`` comes back
@@ -541,9 +483,9 @@ class ZhihuCrawler(Crawler):
         if meta.get('authorName'):
             item['作者'] = meta['authorName']
         if not item.get('分类'):
-            item['分类'] = ZOP_KIND_LABELS.get(str(meta.get('type') or ''), '')
+            item['分类'] = shaping.KIND_LABELS.get(str(meta.get('type') or ''), '')
         if not item.get('链接'):
-            item['链接'] = zhihu_item_link(meta)
+            item['链接'] = shaping.item_link(meta)
         if not item.get('发布时间'):
             item['发布时间'] = self._profile_time(card)
         if not (item.get('正文') or item.get('标题')):
@@ -878,15 +820,49 @@ class ZhihuCrawler(Crawler):
         return ''
 
     def get_detail(self, url: str) -> dict | None:
+        """One answer or article page, read into the search mode's own column set.
+
+        帖子正文's reader. A pasted link is the search card with the page itself as its source — the
+        same readers, the same columns — so a canvas can chain 搜索 and 帖子正文 without a second
+        table shape. What the card prints as a name prefix, the page publishes as data: the first
+        content item's own ``data-zop`` payload names the author and the kind, and ``分類``/
+        ``作者`` fall back to the visible markup for a page whose payload is missing.
+
+        The link has to NAME one item. A bare question page holds many answers, and filing its first
+        one under that link would be a wrong row with a plausible address, so it is refused by name.
+        """
+        if not self.POST_LINK.search(str(url or '')):
+            logger.info(t('crawl.zhihu.linkNotPost', url=url))
+            return None
         # Same reason as ``search``: one slow article must answer "this one did not load",
         # not end the batch with a traceback.
         self.open(url)
-        if not self.wait_for_element('.ContentItem-title, .QuestionHeader-title'):
+        if not self.wait_for_element(self.DETAIL_TITLE):
             return None
-        return {
-            '标题': self._get_title(self.driver),
-            '正文': self._get_content(self.driver),
-            '赞同数': self._get_vote_count(self.driver),
-            '评论数': self._get_comment_count(self.driver),
-            '链接': url,
-        }
+        node = self._element_or_none(self.CONTENT_ITEM)
+        item = self._scrape_card(node or self.driver)
+        item['链接'] = url
+        item['标题'] = item.get('标题') or self._text_of(self.driver, '.QuestionHeader-title')
+        # An article page renders its body under ``.RichText`` without the card's wrapper, and the
+        # answer pages keep the wrapper; both are the same node, so the second selector is the
+        # article's and costs nothing on an answer.
+        item['正文'] = item.get('正文') or self._text_of(self.driver, '.RichText')
+        meta = shaping.item_meta(self._attribute_of(node, 'data-zop'))
+        # NOT ``_scrape_card``'s 作者: that reader strips a "名字：" prefix off a card's inlined
+        # preview, and a page's body has no prefix — an answer opening with "结论：" would be filed
+        # under 作者=结论.
+        item['作者'] = str(meta.get('authorName') or '') or self._text_of(self.driver, '.AuthorInfo-name')
+        item['分类'] = item.get('分类') or shaping.KIND_LABELS.get(str(meta.get('type') or ''), '')
+        if not (item.get('正文') or item.get('标题')):
+            # An address that renders a title and a body is a post; one that renders neither is this
+            # link being dead, and 帖子正文 names that per link rather than filing an empty row.
+            return None
+        return item
+
+    @staticmethod
+    def _attribute_of(node, name: str) -> str:
+        """One attribute of an already-located element, or ``''`` when it has none."""
+        try:
+            return str(node.get_attribute(name) or '')
+        except Exception:
+            return ''

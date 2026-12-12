@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**545**
-- 用例（定义数，参数化会展开成更多次运行）：**9436**
+- 文件：**547**
+- 用例（定义数，参数化会展开成更多次运行）：**9469**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**15**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -108,7 +108,7 @@
 | `tests/integration/test_browser_profile_launch.py` | 5 | 0 | 0 | 0 |
 | `tests/integration/test_catbus_adapter.py` | 5 | 0 | 0 | 0 |
 | `tests/integration/test_catbus_run_fake.py` | 4 | 0 | 0 | 0 |
-| `tests/integration/test_douyin_crawler.py` | 80 | 0 | 0 | 0 |
+| `tests/integration/test_douyin_crawler.py` | 86 | 0 | 0 | 0 |
 | `tests/integration/test_douyin_detail_dom.py` | 2 | 0 | 0 | 0 |
 | `tests/integration/test_driver_surface.py` | 5 | 0 | 0 | 0 |
 | `tests/integration/test_llm_client_mock.py` | 33 | 0 | 0 | 0 |
@@ -318,6 +318,7 @@
 | `tests/unit/crawlers/test_hongguo_comments.py` | 22 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_hongguo_crawler.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_hongguo_harvest.py` | 89 | 0 | 0 | 0 |
+| `tests/unit/crawlers/test_links.py` | 14 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_login_wall.py` | 23 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_media.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_pagefetch_timeout.py` | 6 | 0 | 0 | 0 |
@@ -328,9 +329,10 @@
 | `tests/unit/crawlers/test_source_hygiene.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_wechat_diagnose.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_wechat_search_cursor.py` | 5 | 0 | 0 | 0 |
-| `tests/unit/crawlers/test_weibo_media.py` | 8 | 0 | 0 | 0 |
+| `tests/unit/crawlers/test_weibo_media.py` | 17 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_weibo_search_cursor.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_xhs_crawler.py` | 38 | 0 | 0 | 0 |
+| `tests/unit/crawlers/test_zhihu_detail.py` | 4 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_zhihu_resume_hole.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/datasets/test_cumulative_dataset.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/datasets/test_dataset_merge.py` | 5 | 0 | 0 | 0 |

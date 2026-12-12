@@ -670,7 +670,7 @@ def execute_source_node(
     wall = bool(getattr(crawler, 'login_wall', False))
     _merge_parts(rows)
     if wall:
-        if len(rows) < target_count:
+        if len(rows) < target_count or getattr(crawler, 'links_left', 0):
             attempt = pool.Attempt(pool.health.LOGIN_WALL, _proved_rows() - stored_before, pooled=pool_mode)
             if pool.decide(attempt).rotates():
                 # Nothing was paid for by this attempt, so a different login may take the
@@ -696,8 +696,8 @@ def execute_source_node(
             # every failure as '节点 X 执行失败：…', which names the node. Both
             # calls made the same sentence appear twice, once without the node.
             raise ValueError(t('run.cookieExpired', platform=platform))
-        # Wall met exactly as the target was reached: the session died at the finish
-        # line, so there is nothing missing — do not raise a false alarm.
+        # Wall met exactly as the target was reached: nothing is missing, so no false
+        # alarm — ``links_left`` is a link-list crawl saying some of its links went unread.
         add_log(t('run.cookieExpiredOk', platform=platform))
     # A 风控 bounce that left the crawl short is named here — the sibling of U1, and the
     # opposite advice. A login wall says "re-save the cookie"; risk control says the session
@@ -706,7 +706,7 @@ def execute_source_node(
     # re-run. Before U1, because a risk short must report 风控, never 采得不足. (A login wall
     # already raised in the block above, so reaching here short with ``wall`` set is impossible —
     # the two refusals are mutually exclusive by control flow, not by an added guard.)
-    if target_count and len(rows) < target_count and getattr(crawler, 'risk_blocked', False):
+    if getattr(crawler, 'risk_blocked', False) and (len(rows) < target_count or getattr(crawler, 'links_left', 0)):
         attempt = pool.Attempt(pool.health.RISK, _proved_rows() - stored_before, pooled=pool_mode)
         if pool.decide(attempt).rotates():
             raise SessionBlockedError(

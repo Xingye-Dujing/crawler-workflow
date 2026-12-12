@@ -423,7 +423,7 @@ def _assert_post_rows(rows, *, minimum: int) -> None:
 def _assert_author_rows(rows, *, uid: str) -> None:
     """The author table is the search table, and it is *this account's* — column set and ownership.
 
-    ``rows.author_row`` mirrors the search card's keys on purpose (author and keyword crawls of one platform
+    ``rows.post_row`` mirrors the search card's keys on purpose (author and keyword crawls of one platform
     feed the same cleaning and chart nodes), so the shape check is the search one. The two author-only
     facts come from the measurement: the crawler refuses the whole walk unless the first row's ``user.id``
     equals the requested uid, because a home-timeline mirror answers ``200`` with the same envelope — so

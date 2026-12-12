@@ -321,9 +321,9 @@ class TestModeResolution:
         # has no board surface at all (its /hot redirects to the ordinary feed), so it
         # must NOT appear here. Douyin's board was the one still unsettled when this
         # test was written; it shipped once its own answer was measured end to end.
-        assert mode_keys_for('zhihu') == ('posts', 'author', 'hot', 'comments')
-        assert mode_keys_for('weibo') == ('posts', 'author', 'hot', 'comments')
-        assert mode_keys_for('douyin') == ('author', 'hot', 'comments')
+        assert mode_keys_for('zhihu') == ('posts', 'posts_body', 'author', 'hot', 'comments')
+        assert mode_keys_for('weibo') == ('posts', 'posts_body', 'author', 'hot', 'comments')
+        assert mode_keys_for('douyin') == ('author', 'posts_body', 'hot', 'comments')
         assert mode_keys_for('hongguo') == ('hot', 'comments'), 'boards, plus the player-backed comment harvest'
         assert mode_keys_for('wechat') == ('posts',), 'WeChat has no comment adapter'
         assert mode_keys_for('cnki') == ('posts',), 'CNKI has one crawl: search, select and export RefWorks records'
@@ -891,7 +891,12 @@ class TestFeed:
     def test_the_feedable_set_is_exactly_the_link_list_modes(self):
         got = {f'{cap.platform}/{mode.key}' for cap in CAPABILITIES for mode in cap.modes if feed_of(mode)}
         want = {f'{cap.platform}/comments' for cap in CAPABILITIES if any(m.key == 'comments' for m in cap.modes)}
-        want |= {'wechat/posts', 'xiaohongshu/posts_body'}
+        # Every 帖子正文 form is a link list too, so it is feedable wherever it is declared — and a
+        # platform gaining it must not need an edit here (that is the matrix's own rule).
+        want |= {
+            f'{cap.platform}/{mode.key}' for cap in CAPABILITIES for mode in cap.modes if mode.handler == 'posts_body'
+        }
+        want |= {'wechat/posts'}
         assert got == want, f'link modes without a feed, or scalar modes with one: {got ^ want}'
 
     def test_only_link_list_fields_may_be_fed(self):

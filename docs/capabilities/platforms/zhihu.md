@@ -3,7 +3,7 @@
 > 由 `tools/gen_capabilities.py` 从 `backend/capabilities_kernel/platforms/` 的清单生成，请勿手改。
 > 技能正文：`docs/capabilities/skills/platforms/zhihu.md`；机器可读：`backend/capabilities_kernel/generated/catalog.json`。
 
-知乎：关键词搜索（可展开全文）、创作者回答、站内热榜、问题/回答评论（含楼中楼）。
+知乎：关键词搜索（可展开全文）、按链接读一篇回答/文章、创作者回答、站内热榜、问题/回答评论（含楼中楼）。
 
 ## 何时使用
 
@@ -23,6 +23,11 @@
 - 产出：posts；屏幕行为：`dom_scroll`；需要登录。
 - 必填：`keyword`
 - 可选：`target_count`、`full_body`、`backend`、`catbus_account`、`account`、`recrawl`
+
+### `posts_body`（settings.collectPostBody）
+- 产出：posts；屏幕行为：`page_per_row`；需要登录。
+- 必填：`urls`
+- 可选：`input_column`、`backend`、`catbus_account`、`account`、`recrawl`
 
 ### `author`（settings.collectAuthor）
 - 产出：posts；屏幕行为：`dom_scroll`；需要登录。

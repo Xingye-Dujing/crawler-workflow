@@ -1,12 +1,12 @@
 """weibo comments: the ``buildComments`` JSON endpoint, its rows and its walk."""
 
 import json
-import re
 
 from crawlers.commenting.protocol import BLOCKED, DEAD, OK, _strip_tags, as_count
 from crawlers.commenting.walks import register, replies_wanted
 from crawlers.engine import times
 from crawlers.engine.wall import looks_blocked, looks_like_login_page
+from crawlers.platforms.weibo.rows import show_url, weibo_bid
 from i18n import t
 
 
@@ -82,7 +82,7 @@ def _one_row(item: dict, article_url: str, fallback_floor: int, parent_floor: in
       an emoji-only one**: measured, such a row's ``text`` is a run of ``<img alt="[可怜]" …>`` tags and the
       strip leaves ``''`` — an empty row that still carries an id, an author and a timestamp, so no count,
       summary or preview can see that content was lost. The payload's own ``text_raw`` (``'[可怜][鼓掌][黑线]'``)
-      is the text, and it is now what the column reads, exactly as ``rows.author_row`` has always done.
+      is the text, and it is now what the column reads, exactly as ``rows.post_row`` has always done.
     * **父楼层** is new: ``is_sub_cmt`` (measured on a preview child) and ``rootid != id`` both mark a
       reply, so the two shapes are told apart from the payload rather than by call-site position.
     """
@@ -112,7 +112,7 @@ def _one_row(item: dict, article_url: str, fallback_floor: int, parent_floor: in
     # ``scratchpad/weibo_*.json``: the same object carries ``text_raw='[可怜][鼓掌][黑线]'``, and **every** real
     # comment with a stripped-empty ``text`` had a non-empty ``text_raw`` (17 of 17; the four lacking that
     # key entirely are DOM records an earlier probe saved, not comments). This platform's post rows have
-    # read it this way all along (``rows.author_row`` prefers ``text_raw`` then strips); the
+    # read it this way all along (``rows.post_row`` prefers ``text_raw`` then strips); the
     # comment adapter never copied the rule, and an empty row is the half of 漏采 nobody sees in a summary.
     body = str(item.get('text_raw') or '').strip() or _strip_tags(str(item.get('text') or ''))
     return {
@@ -167,19 +167,6 @@ def parse_weibo_comments(payload: dict, article_url: str, include_replies: bool 
     return rows
 
 
-def weibo_bid(url: str) -> str:
-    """Extract the weibo id — /detail/<mid> or weibo.com/<uid>/<bid>."""
-    m = re.search(r'/detail/(\d+)', url or '')
-    if m:
-        return m.group(1)
-    m = re.search(r'weibo\.com(?:/.*)?/([A-Za-z0-9]{6,})', url or '')
-    return m.group(1) if m else ''
-
-
-def weibo_show_js(bid: str) -> str:
-    return f'https://weibo.com/ajax/statuses/show?id={bid}'
-
-
 def weibo_comments_js(mid: str, max_id: int = 0, count: int = 20) -> str:
     return (
         'https://weibo.com/ajax/statuses/buildComments?is_reload=1&id='
@@ -219,7 +206,7 @@ def walk(session, url: str, limit: int) -> tuple:
             raise
     raw = ''
     try:
-        raw = session.fetch_in_page(weibo_show_js(bid))
+        raw = session.fetch_in_page(show_url(bid))
         show = json.loads(raw)
     except Exception:
         # A dead session answers the show endpoint with HTML, and the parse is the first thing that

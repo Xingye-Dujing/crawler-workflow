@@ -3,7 +3,7 @@
 > 由 `tools/gen_capabilities.py` 从 `backend/capabilities_kernel/platforms/` 的清单生成，请勿手改。
 > 技能正文：`docs/capabilities/skills/platforms/weibo.md`；机器可读：`backend/capabilities_kernel/generated/catalog.json`。
 
-微博：关键词搜索（可限定起止时间）、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。
+微博：关键词搜索（可限定起止时间）、按链接读一条微博、某个 UID 的微博、热搜榜、微博评论（含楼中楼）。
 
 ## 何时使用
 
@@ -24,6 +24,11 @@
 - 产出：posts；屏幕行为：`dom_scroll`；需要登录。
 - 必填：`keyword`
 - 可选：`target_count`、`start_time`、`end_time`、`backend`、`catbus_account`、`account`、`recrawl`
+
+### `posts_body`（settings.collectPostBody）
+- 产出：posts；屏幕行为：`page_per_row`；需要登录。
+- 必填：`urls`
+- 可选：`input_column`、`backend`、`catbus_account`、`account`、`recrawl`
 
 ### `author`（settings.collectAuthor）
 - 产出：posts；屏幕行为：`fetch`；需要登录。

@@ -3,7 +3,7 @@ import logging
 import math
 import re
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from urllib.parse import quote
 
 from selenium.common.exceptions import NoSuchElementException
@@ -350,7 +350,7 @@ class WeiboCrawler(Crawler):
 
         def _fetch(cursor):
             state['page'] = int(cursor)
-            answer = pagefetch.fetch(self.driver, self._mymblog(uid, cursor), requests=self.requests)
+            answer = pagefetch.fetch(self.driver, shaping.mymblog_url(uid, cursor), requests=self.requests)
             body = str(answer.get('body') or '')
             if answer.get('status') != 200 or not body.lstrip().startswith('{'):
                 # 403 edge, an HTML wall, or a transport death: a refused page, not
@@ -367,7 +367,7 @@ class WeiboCrawler(Crawler):
             return rows, state['page'] + 1
 
         def _emit(raw):
-            row = shaping.author_row(raw, uid)
+            row = shaping.post_row(raw, uid)
             if not row:
                 return False
             kept = self.emit(row)
@@ -422,10 +422,6 @@ class WeiboCrawler(Crawler):
                 self.note_end(UNDER_TARGET, scanned=scanned, kept=walk.fresh, refused=walk.repeats)
         return self.results()
 
-    @staticmethod
-    def _mymblog(uid: str, page: int) -> str:
-        return f'https://weibo.com/ajax/statuses/mymblog?uid={uid}&page={page}&feature=0'
-
     def _build_urls(self, keyword: str, start_time: str, end_time: str) -> list:
         if start_time or end_time:
             # One bound alone used to be ignored silently, which quietly ran a
@@ -436,7 +432,7 @@ class WeiboCrawler(Crawler):
             end = self._parse_date(end_time)
             if end <= start:
                 raise ValueError(t('crawl.weibo.bad_range', start=start_time, end=end_time))
-            urls = self._generate_hourly_urls(keyword, start, end)
+            urls = shaping.hourly_urls(keyword, start, end)
             logger.info(t('crawl.weibo.keyword', kw=keyword))
             logger.info(t('crawl.weibo.range', start=start.strftime('%Y-%m-%d'), end=end.strftime('%Y-%m-%d')))
             logger.info(t('crawl.weibo.links', n=len(urls)))
@@ -444,22 +440,6 @@ class WeiboCrawler(Crawler):
         encoded = quote(keyword)
         logger.info(t('crawl.weibo.keyword_plain', kw=keyword))
         return [f'https://s.weibo.com/weibo?q={encoded}&typeall=1&suball=1&Refer=g']
-
-    def _generate_hourly_urls(self, keyword: str, start: datetime, end: datetime):
-        # No width cap: how far a range reaches is the user's own choice, and the
-        # walk already ends on the target, on the last window, or on a wall.
-        urls = []
-        cur = start
-        while cur < end:
-            nxt = min(cur + timedelta(hours=1), end)
-            ss = cur.strftime('%Y-%m-%d-%H')
-            es = nxt.strftime('%Y-%m-%d-%H')
-            encoded = quote(keyword)
-            urls.append(
-                f'https://s.weibo.com/weibo?q={encoded}&typeall=1&suball=1&timescope=custom%3A{ss}%3A{es}&Refer=g'
-            )
-            cur = nxt
-        return urls
 
     # ─── one search window ────────────────────────────────────────────
 
@@ -874,4 +854,22 @@ class WeiboCrawler(Crawler):
         return max_page
 
     def get_detail(self, url: str) -> dict | None:
-        return None
+        """One post by its own link: the site's status payload, shaped like a search row.
+
+        帖子正文's reader, and the only place in this class that answers a single pasted URL.
+        ``statuses/show`` is the answer the comment walk already reads, and it carries the post's
+        own counters — the detail page draws that same post in a second DOM, which would be a
+        second set of selectors to keep true. The endpoint answers JSON only from inside a loaded
+        weibo.com document, so the browser is parked there first; an HTML answer is judged by
+        :func:`rows.detail_row` rather than filed as an empty post.
+        """
+        bid = shaping.weibo_bid(url)
+        if not bid:
+            return None
+        if not self._current_url().startswith('https://weibo.com'):
+            self.open('https://weibo.com/')
+        answer = pagefetch.fetch(self.driver, shaping.show_url(bid), requests=self.requests)
+        row, refusal = shaping.detail_row(answer, self._current_url())
+        if refusal:
+            self._record(refusal, where=url)
+        return row

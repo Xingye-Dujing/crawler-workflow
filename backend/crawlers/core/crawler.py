@@ -99,6 +99,12 @@ class Crawler(ABC):
     #: answers no, was the only class carrying the fact. A subclass that cannot crawl says ``False``.
     supports_crawl = True
 
+    #: Links of a 帖子正文 walk this crawl did not read, written by
+    #: :func:`crawlers.core.links.walk_links`. The executor reads it BY ATTRIBUTE: a link-list crawl
+    #: promises no row count, so a session that died mid-list is the only "short" such a node can
+    #: name, and without this number it settled DONE over a table it never finished.
+    links_left = 0
+
     # First-run dialogs this site shows. Empty for most platforms; a platform
     # that has one names it, so the wait for its auto-dismiss is never paid.
     prompts: tuple = ()
@@ -1124,6 +1130,17 @@ class Crawler(ABC):
     @abstractmethod
     def search(self, keyword: str, **_kwargs):
         pass
+
+    def posts_body(self, urls: list | None = None, **_kwargs):
+        """帖子正文: one row per given post link, through this platform's own ``get_detail``.
+
+        Shared by every platform whose matrix declares the mode (see
+        :mod:`crawlers.core.links`); a platform adds nothing to it, and the mode's handler names
+        this method. Imported inside the method because ``links`` reads this module's ``as_index``.
+        """
+        from crawlers.core.links import walk_links
+
+        return walk_links(self, urls, self.resume_of(_kwargs))
 
     @abstractmethod
     def get_detail(self, url: str) -> dict | None:
