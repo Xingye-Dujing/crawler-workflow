@@ -734,6 +734,7 @@ class TestWeiboAuthorWalk:
             '发布时间',
             '发布来源',
             '正文',
+            '类型',
             '转发数',
             '评论数',
             '点赞数',
@@ -747,11 +748,30 @@ class TestWeiboAuthorWalk:
         }
         assert set(row) == search_columns, 'author rows speak the search mode columns'
         assert row['正文'] == '正文700', 'text_raw is the body'
+        assert row['类型'] == '文本 | 图片', 'a caption beside two pictures is both, in the fixed order'
         assert row['话题'] == '晚安', 'the topic name is url-encoded in topic_url, not the empty title'
         assert row['发布时间'] == '2026-09-24 15:42', 'the English stamp is normalised, not passed through'
         assert row['点赞数'] == 3 and isinstance(row['点赞数'], int), 'the JSON counters are ints already'
         assert row['图片链接'] == '', 'pic_ids are not image URLs; the column stays empty, never guessed'
         assert row['链接'] == 'https://weibo.com/detail/700'
+
+    def test_a_video_item_is_named_a_video_by_its_own_attachment_block(self, make_author):
+        item = _mymblog_item('900', '6302837173')
+        item['page_info'] = {'type': 'video', 'object_type': 'video'}
+        crawler, _driver = make_author({1: [item]})
+        row = crawler.author('6302837173', target_count=1)[0]
+        assert row['视频数'] == 1, 'the attachment block is the site saying video'
+        assert row['类型'] == '文本 | 图片 | 视频'
+        assert row['图片链接'] == '', 'a video still has no image URLs to give'
+
+    def test_a_post_that_is_only_emoji_is_not_filed_as_text(self, make_author):
+        item = _mymblog_item('901', '6302837173')
+        item['text_raw'] = '[可怜][可怜]'
+        item['pic_num'] = 0
+        item['pic_ids'] = []
+        crawler, _driver = make_author({1: [item]})
+        row = crawler.author('6302837173', target_count=1)[0]
+        assert row['类型'] == '表情', 'the bracketed site form is an emoji, and no words remain'
 
     def test_a_resumed_walk_starts_at_the_recorded_page(self, make_author):
         pages = {2: [_mymblog_item('200', '6302837173'), _mymblog_item('201', '6302837173')]}

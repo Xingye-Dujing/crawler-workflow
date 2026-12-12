@@ -69,6 +69,15 @@ class WeiboCrawler(Crawler):
     login_url = 'https://weibo.com/'
 
     CARD_SELECTOR = '.card-wrap'
+    #: The body nodes ``_get_full_text`` reads, with the emoji pictures inside them.
+    #: Measured on comments (docs/crawler_notes.md): an emoji is
+    #: ``<img alt="[可怜]" …>``, and ``innerText`` does not carry an image's alt, so
+    #: the 正文 built from it cannot say whether the post carries an emoji.
+    EMOJI_IMAGES = (
+        '[node-type="feed_list_content_full"] img[alt]',
+        '[node-type="feed_list_content"] img[alt]',
+        '.content p.txt img[alt]',
+    )
     # Rows per feed page is ~9-10. The walk goes as deep as the site's own pager
     # says it can; what bounds it is the target (break on reaching it) and the
     # wall (break on latching it), never a hardcoded page count — capping at 5
@@ -358,7 +367,7 @@ class WeiboCrawler(Crawler):
             return rows, state['page'] + 1
 
         def _emit(raw):
-            row = self._author_row(raw, uid)
+            row = shaping.author_row(raw, uid)
             if not row:
                 return False
             kept = self.emit(row)
@@ -416,45 +425,6 @@ class WeiboCrawler(Crawler):
     @staticmethod
     def _mymblog(uid: str, page: int) -> str:
         return f'https://weibo.com/ajax/statuses/mymblog?uid={uid}&page={page}&feature=0'
-
-    def _author_row(self, raw: dict, uid: str) -> dict | None:
-        """Flatten one mymblog item into the SEARCH mode's column set.
-
-        Same keys as :meth:`_scrape_card` on purpose: author and keyword crawls of
-        one platform feed the same cleaning/analysis nodes, and a table that differs
-        per mode is the "same video, two tables" trap. The counters are already ints
-        here, so they are NOT run through :func:`parse_count` (which reads the
-        search page's 万-labelled text). Columns the payload cannot fill honestly —
-        图片链接 (only ``pic_ids``, no URLs), 话题 beyond ``topic_struct``, 视频数
-        beyond what ``page_info`` says — are left empty/zero rather than guessed.
-        """
-        user = raw.get('user') or {}
-        mid = str(raw.get('mid') or raw.get('id') or '')
-        if not mid:
-            return None
-        return {
-            '发布者': str(user.get('screen_name') or ''),
-            '发布时间': shaping.normalise_time(raw.get('created_at')),
-            '发布来源': str(raw.get('source') or ''),
-            '正文': str(raw.get('text_raw') or '') or shaping.strip_html(str(raw.get('text') or '')),
-            '转发数': self._as_int(raw.get('reposts_count')),
-            '评论数': self._as_int(raw.get('comments_count')),
-            '点赞数': self._as_int(raw.get('attitudes_count')),
-            '图片链接': '',
-            '图片数': self._as_int(raw.get('pic_num')),
-            '话题': shaping.author_topics(raw.get('topic_struct')),
-            '视频数': 0,
-            '用户链接': f'https://weibo.com/u/{uid}',
-            '链接': f'https://weibo.com/detail/{mid}',
-            '微博ID': mid,
-        }
-
-    @staticmethod
-    def _as_int(value) -> int:
-        try:
-            return int(value or 0)
-        except (TypeError, ValueError):
-            return 0
 
     def _build_urls(self, keyword: str, start_time: str, end_time: str) -> list:
         if start_time or end_time:
@@ -710,6 +680,8 @@ class WeiboCrawler(Crawler):
         comment = parse_count(self._text_of(card, '[action-type="feed_list_comment"]'))
         like = parse_count(self._text_of(card, '.woo-like-count'))
         images = self._get_images(card)
+        videos = self._count(card, '.media-video-a')
+        emoji = self._has_emoji(card)
         mid = card.get_attribute('mid') or ''
         logger.debug(t('crawl.debug.card_author', i=idx, v=author))
         logger.debug(t('crawl.debug.card_time', i=idx, v=publish_time))
@@ -721,13 +693,14 @@ class WeiboCrawler(Crawler):
             '发布时间': publish_time,
             '发布来源': source,
             '正文': text,
+            '类型': shaping.post_kind(text=text, images=len(images), video=bool(videos), emoji=emoji),
             '转发数': forward,
             '评论数': comment,
             '点赞数': like,
             '图片链接': ' | '.join(images),
             '图片数': len(images),
             '话题': ' | '.join(self._get_topics(card)),
-            '视频数': self._count(card, '.media-video-a'),
+            '视频数': videos,
             '用户链接': self._abs_url(self._attr(card, '.name', 'href')),
             # The post's own permalink (``//weibo.com/<uid>/<bid>``), tracking
             # query stripped — the row's strongest identity. ``微博ID`` keeps the
@@ -839,6 +812,26 @@ class WeiboCrawler(Crawler):
             if src and not src.startswith('data:') and src not in urls:
                 urls.append(src)
         return urls
+
+    def _has_emoji(self, card) -> bool:
+        """Whether the body rendered a weibo emoji picture.
+
+        A picture of the post itself lives in ``.media-piclist``, never inside the
+        body node, so only an ``img`` in the body whose alt is the site's bracket
+        form (``[可怜]``) counts. ``innerText`` skips the image entirely, which is
+        why the body text cannot answer this — the same gap the comment adapter
+        fixes by reading ``text_raw``.
+        """
+        for selector in self.EMOJI_IMAGES:
+            try:
+                found = card.find_elements(By.CSS_SELECTOR, selector)
+            except Exception:
+                continue
+            for img in found:
+                alt = (img.get_attribute('alt') or '').strip()
+                if alt.startswith('[') and alt.endswith(']'):
+                    return True
+        return False
 
     # ─── pager ────────────────────────────────────────────────────────
 

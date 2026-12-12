@@ -45,6 +45,9 @@
   id 被换成另一条视频（地址 id 与要的不一致）→ `comment.dyGone` + DEAD，绝不念替身视频的计数。四个计数选择器
   （`video-player-digg`/`feed-comment-icon`/`video-player-collect`/`video-player-share`）有效；`detail-video-info` 的第二个数
   就是赞数，所以**没有播放数**——加一列就是名字对、值错。粉丝/获赞页面不发布时留空。
+- **图文帖不在 Selenium 路径**：作品网格只认 `/video/` 链接，`/note/<id>` 打开常是验证码中间页（见上一条的逐行 WALLED），
+  所以抖音**不产 `类型`/`图片链接` 两列**，只采视频帖；CatBus 源数据里有 `aweme_type=68` 与 `images[]`，但适配器尚未映射，
+  本期不改（改在 `F:/catbus-0.2.1`）。不要用“详情页没图”推断站点没有图文帖。
 - **评论**：面板挂载与每次滚动都由爬虫内部轮询，绝不靠调用方 `nap`。列表**虚拟化**（滚过去即卸载），身份按
   `(作者,正文,时间)` 全局去重；回复也是 `[data-e2e="comment-item"]` 但嵌在父项 `.replyContainer` 里，用
   `closest('[class*="replyContainer"]')` 跳过顶层读取。`楼层` 整栏连续编号，`父楼层` 指向父评论楼层，`子回复数` = 实际展开
@@ -92,7 +95,9 @@
   （0 行则 `empty`）；`no_new`（游标重放）与 mid-walk 403 仍留下行 → `UNDER_TARGET`。首行 `user.id == uid` 是区分“真作者”
   与“首页时间线镜像”的唯一锚（两者都 200、同信封）。`text_raw` 是完整正文，**不需要逐条详情**；话题在 `topic_struct` 的
   `topic_url` 的 `q=%23…%23`（title 是空的）；行有 `pic_num`/`pic_ids` 但没有 `pics[]`，所以图片数有、图片链接留空；
-  视频数不伪造。身份是数字 `mid`/`id`，链接按搜索模式 `weibo.com/detail/<mid>`。作者走 JSON、不抄搜索卡的 DOM。
+  `类型` 由 `pic_num > 0` 判图片、`text_raw` 判文本/表情（`[可怜]` 是站点自己的表情写法），`视频数` 与 `视频` 标记只读载荷的
+  `page_info`（`type`/`object_type` 为 `video`），不再恒为 0。
+  身份是数字 `mid`/`id`，链接按搜索模式 `weibo.com/detail/<mid>`。作者走 JSON、不抄搜索卡的 DOM。
   该端点会回 `<h2>403 Forbidden</h2>`（每会话 edge/WAF），必须**出声拒绝**，绝不空表。
 - **评论**：`flow=0&fetch_level=0` 只给主楼；`count=100` 被服务端无视（仍 20/页）；`total_number`（信封）是唯一可信分母，
   `trendsText`“已加载全部评论”不可信。`楼层` 用站点 `floor_number`（全楼层号，不是每页从 1 数）；赞数是 `like_counts`；
@@ -198,6 +203,11 @@
 - **帖子正文**（链接列表 → 逐篇读正文及相关数据，设置形态照评论，但**不走评论引擎、不采评论**）：一条链接一行；
   游标只记 `url_total`/`url_index`/`done`，**不存链接表**（§6 U5）；`url_index` 只在产出后推进，第一个洞停住、洞后照走；
   死链具名、不产行、不中断；无 `target_count`，**不做 UNDER_TARGET 定罪**；`评论数` 保留站点自印数，不读评论面板；完整评论走 `comments`。
+- **帖子正文的媒体列**：`类型` 与 `图片链接` 只在正文模式输出（帖子标题只有卡片字段）。视频/图文据 `#noteContainer[data-type]`
+  （`video`/`normal`）判，`<video>` 是第二答案；图文页的图在 `.note-slider`，**每个 swiper 页挂两份**（真页 + `swiper-slide-duplicate`
+  克隆，共用 `data-swiper-slide-index`），所以按唯一 index 取 `src`（背景图样式是退路），`图片数` 是去重后的张数。
+  视频笔记的 `<video>` 封面是播放器海报、不是帖子图片，两列都留空。表情读 `#detail-desc .note-content-emoji`（`innerText` 不带图片 alt），
+  文本判断排除表情后还有字才算 `文本`——纯表情帖是 `表情` 而不是 `文本`。
 - **笔记入口**：链接按站点“复制链接”的写法补 `xsec_source=pc_feed`（`rows.with_feed_source`：缺就补，**非空原样保留**，
   `pc_search`/`pc_user` 是站点为那个入口签发的）；只改导航 URL，行里的 `笔记链接`/`文章URL` 保持用户给的身份。只处理
   `xiaohongshu.com` 主域，`xhslink.com` 短链原样交给站点跳转，`xsec_token` 逐字符透传。`xsec_token` 过期/被剥掉会被送回
@@ -325,6 +335,10 @@
   计费流量（抖音每视频约 0.6 MB）。
 - **采集成本是可测属性**：`Crawler.requests` 按顺序记每一次导航与页内 fetch，`open()` 在问 driver **之前**记 URL（超时的导航
   也算到过站点）。承诺“每页一次请求”的模式要在台账上钉住，不能只看表。
+- **`类型` 是共享词汇，平台只回答问题**：`crawlers/engine/media.py` 定 `文本/表情/图片/视频` 与固定顺序（`文本 | 表情 | 图片 | 视频`），
+  平台把自己的事实交进来（有没有正文、有没有渲染出表情图、图片/视频数）。`文本` 是“去掉表情后还有字”，所以纯表情帖是 `表情` 不是
+  `文本`；`[可怜]`/`[完啦R]` 这类站点括号写法算表情，`[1]` 这类引用不算。新平台加这一列时复用该模块，不另造词汇或顺序。
+  目前只有小红书帖子正文与微博搜索/作者输出它；图片 URL 的列（`图片链接`）由平台自己给，给不出就留空。
 
 ## 各模式在屏幕上的行为
 

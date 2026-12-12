@@ -82,7 +82,7 @@ def _one_row(item: dict, article_url: str, fallback_floor: int, parent_floor: in
       an emoji-only one**: measured, such a row's ``text`` is a run of ``<img alt="[可怜]" …>`` tags and the
       strip leaves ``''`` — an empty row that still carries an id, an author and a timestamp, so no count,
       summary or preview can see that content was lost. The payload's own ``text_raw`` (``'[可怜][鼓掌][黑线]'``)
-      is the text, and it is now what the column reads, exactly as ``_author_row`` has always done.
+      is the text, and it is now what the column reads, exactly as ``rows.author_row`` has always done.
     * **父楼层** is new: ``is_sub_cmt`` (measured on a preview child) and ``rootid != id`` both mark a
       reply, so the two shapes are told apart from the payload rather than by call-site position.
     """
@@ -112,7 +112,7 @@ def _one_row(item: dict, article_url: str, fallback_floor: int, parent_floor: in
     # ``scratchpad/weibo_*.json``: the same object carries ``text_raw='[可怜][鼓掌][黑线]'``, and **every** real
     # comment with a stripped-empty ``text`` had a non-empty ``text_raw`` (17 of 17; the four lacking that
     # key entirely are DOM records an earlier probe saved, not comments). This platform's post rows have
-    # read it this way all along (``WeiboCrawler._author_row`` prefers ``text_raw`` then strips); the
+    # read it this way all along (``rows.author_row`` prefers ``text_raw`` then strips); the
     # comment adapter never copied the rule, and an empty row is the half of 漏采 nobody sees in a summary.
     body = str(item.get('text_raw') or '').strip() or _strip_tags(str(item.get('text') or ''))
     return {

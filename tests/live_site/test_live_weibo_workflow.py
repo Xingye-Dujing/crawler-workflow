@@ -177,7 +177,7 @@ WEIBO_NAMED_DEATHS = (
     'crawl.weibo.hotNoHost',
 )
 
-#: The 14 columns ``WeiboCrawler.search``/``author`` emit for one post, the 5 the board emits, and the 10
+#: The 15 columns ``WeiboCrawler.search``/``author`` emit for one post, the 5 the board emits, and the 10
 #: the comment adapter emits. The crawl matrix carries no column names, so this tier is where they are
 #: pinned against the live page.
 POST_COLUMNS = (
@@ -185,6 +185,7 @@ POST_COLUMNS = (
     '发布时间',
     '发布来源',
     '正文',
+    '类型',
     '转发数',
     '评论数',
     '点赞数',
@@ -409,6 +410,12 @@ def _assert_post_rows(rows, *, minimum: int) -> None:
         # papered over by an assertion that quietly passes on it.
         media = int(row.get('图片数') or 0) + int(row.get('视频数') or 0)
         assert body or media, f'a row carrying neither text nor media is not a post: {row}'
+        # 类型 is a reading of the same counters, so a marker and its count must agree — a post filed
+        # 图片 with 图片数 0 means the two got their facts from different places.
+        kind = str(row.get('类型') or '')
+        assert kind, f'every post is something, yet 类型 is empty: {row}'
+        assert ('图片' in kind) == bool(int(row.get('图片数') or 0)), f'类型 and 图片数 disagree: {row}'
+        assert ('视频' in kind) == bool(int(row.get('视频数') or 0)), f'类型 and 视频数 disagree: {row}'
         for counter in ('转发数', '评论数', '点赞数'):
             assert isinstance(row.get(counter), int), f'{counter} is not a number: {row.get(counter)!r}'
 
@@ -416,7 +423,7 @@ def _assert_post_rows(rows, *, minimum: int) -> None:
 def _assert_author_rows(rows, *, uid: str) -> None:
     """The author table is the search table, and it is *this account's* — column set and ownership.
 
-    ``_author_row`` mirrors ``_scrape_card``'s keys on purpose (author and keyword crawls of one platform
+    ``rows.author_row`` mirrors the search card's keys on purpose (author and keyword crawls of one platform
     feed the same cleaning and chart nodes), so the shape check is the search one. The two author-only
     facts come from the measurement: the crawler refuses the whole walk unless the first row's ``user.id``
     equals the requested uid, because a home-timeline mirror answers ``200`` with the same envelope — so

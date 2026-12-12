@@ -16,7 +16,7 @@ import re
 from urllib.parse import quote, unquote
 
 from crawlers.core.crawler import as_index
-from crawlers.engine import times
+from crawlers.engine import media, times
 from crawlers.engine.counters import parse_count
 
 # The author walk addresses a person by their numeric uid only; the mymblog endpoint
@@ -65,6 +65,81 @@ def hot_row(item: dict, rank: int) -> dict | None:
         '话题': scheme,
         '热度': as_index(heat, 0) if str(heat or '').strip() else parse_count(str(item.get('label') or '')),
         '链接': f'https://s.weibo.com/weibo?q={quote(scheme)}',
+    }
+
+
+def video_in(raw: dict) -> bool:
+    """Whether the payload's own attachment block says this post is a video.
+
+    ``page_info`` names the attachment, and a video post says ``video`` under
+    ``type`` or ``object_type`` — the same pair CatBus' weibo normalizer reads.
+    Anything else (an article card, a music card, no block at all) is not a video,
+    so 视频 is never inferred from a caption.
+    """
+    info = (raw or {}).get('page_info')
+    if not isinstance(info, dict):
+        return False
+    named = {str(info.get('type') or '').strip().lower(), str(info.get('object_type') or '').strip().lower()}
+    return 'video' in named
+
+
+def post_kind(*, text: str, images: int, video: bool, emoji: bool = False) -> str:
+    """One post's 类型 cell, in the shared 文本/表情/图片/视频 vocabulary.
+
+    ``emoji`` is the platform's DOM answer for a rendered emoji picture; the two
+    text forms (a unicode character and the site's ``[完啦R]`` token) are read from
+    *text* itself. A pure-emoji post is 表情 alone because ``words_in`` removes both.
+    """
+    return media.kinds(
+        text=media.words_in(text),
+        emoji=emoji or media.emoji_in(text),
+        images=images > 0,
+        video=video,
+    )
+
+
+def _int(value) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def author_row(raw: dict, uid: str) -> dict | None:
+    """Flatten one mymblog item into the SEARCH mode's column set.
+
+    Same keys as the search card on purpose: author and keyword crawls of one
+    platform feed the same cleaning/analysis nodes, and a table that differs per
+    mode is the "same video, two tables" trap. The counters are already ints here,
+    so they are NOT run through :func:`parse_count` (which reads the search page's
+    万-labelled text). Columns the payload cannot fill honestly — 图片链接 (only
+    ``pic_ids``, no URLs), 话题 beyond ``topic_struct`` — are left empty rather than
+    guessed; 视频数 and 类型's 视频 marker DO read the payload's own ``page_info``
+    (see :func:`video_in`), so a video post is not filed as a text post.
+    """
+    user = (raw or {}).get('user') or {}
+    mid = str(raw.get('mid') or raw.get('id') or '')
+    if not mid:
+        return None
+    text = str(raw.get('text_raw') or '') or strip_html(str(raw.get('text') or ''))
+    pictures = _int(raw.get('pic_num'))
+    video = video_in(raw)
+    return {
+        '发布者': str(user.get('screen_name') or ''),
+        '发布时间': normalise_time(raw.get('created_at')),
+        '发布来源': str(raw.get('source') or ''),
+        '正文': text,
+        '类型': post_kind(text=text, images=pictures, video=video),
+        '转发数': _int(raw.get('reposts_count')),
+        '评论数': _int(raw.get('comments_count')),
+        '点赞数': _int(raw.get('attitudes_count')),
+        '图片链接': '',
+        '图片数': pictures,
+        '话题': author_topics(raw.get('topic_struct')),
+        '视频数': 1 if video else 0,
+        '用户链接': f'https://weibo.com/u/{uid}',
+        '链接': f'https://weibo.com/detail/{mid}',
+        '微博ID': mid,
     }
 
 

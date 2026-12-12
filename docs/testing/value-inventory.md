@@ -3,8 +3,8 @@
 > 由 `tools/test_inventory.py` 用 `ast` 读出，请勿手改。`python tools/test_inventory.py --check` 比较字节；
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
-- 文件：**543**
-- 用例（定义数，参数化会展开成更多次运行）：**9408**
+- 文件：**545**
+- 用例（定义数，参数化会展开成更多次运行）：**9436**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**15**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -120,7 +120,7 @@
 | `tests/integration/test_twitter_crawler.py` | 19 | 0 | 0 | 0 |
 | `tests/integration/test_ui_layout.py` | 79 | 0 | 0 | 0 |
 | `tests/integration/test_wechat_crawler.py` | 5 | 0 | 0 | 0 |
-| `tests/integration/test_weibo_crawler.py` | 49 | 0 | 0 | 0 |
+| `tests/integration/test_weibo_crawler.py` | 51 | 0 | 0 | 0 |
 | `tests/integration/test_youtube_crawler.py` | 32 | 0 | 0 | 0 |
 | `tests/integration/test_zhihu_author.py` | 12 | 0 | 0 | 0 |
 | `tests/integration/test_zhihu_crawler.py` | 45 | 0 | 0 | 0 |
@@ -319,6 +319,7 @@
 | `tests/unit/crawlers/test_hongguo_crawler.py` | 20 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_hongguo_harvest.py` | 89 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_login_wall.py` | 23 | 0 | 0 | 0 |
+| `tests/unit/crawlers/test_media.py` | 9 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_pagefetch_timeout.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_platform_prompts.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_platform_rules.py` | 81 | 0 | 4 | 0 |
@@ -327,8 +328,9 @@
 | `tests/unit/crawlers/test_source_hygiene.py` | 2 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_wechat_diagnose.py` | 11 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_wechat_search_cursor.py` | 5 | 0 | 0 | 0 |
+| `tests/unit/crawlers/test_weibo_media.py` | 8 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_weibo_search_cursor.py` | 8 | 0 | 0 | 0 |
-| `tests/unit/crawlers/test_xhs_crawler.py` | 30 | 0 | 0 | 0 |
+| `tests/unit/crawlers/test_xhs_crawler.py` | 38 | 0 | 0 | 0 |
 | `tests/unit/crawlers/test_zhihu_resume_hole.py` | 6 | 0 | 0 | 0 |
 | `tests/unit/datasets/test_cumulative_dataset.py` | 16 | 0 | 0 | 0 |
 | `tests/unit/datasets/test_dataset_merge.py` | 5 | 0 | 0 | 0 |
@@ -548,7 +550,7 @@
 | `tests/unit/tools/test_migrate_export_groups.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/tools/test_mutation_sweep.py` | 13 | 0 | 0 | 0 |
 | `tests/unit/tools/test_prune_gitee_releases.py` | 6 | 0 | 0 | 0 |
-| `tests/unit/tools/test_publish_gitee.py` | 13 | 0 | 0 | 0 |
+| `tests/unit/tools/test_publish_gitee.py` | 14 | 0 | 0 | 0 |
 | `tests/unit/tools/test_release_components.py` | 3 | 0 | 0 | 0 |
 | `tests/unit/tools/test_write_release_feed.py` | 15 | 0 | 0 | 0 |
 | `tests/unit/update/test_update.py` | 30 | 0 | 0 | 0 |

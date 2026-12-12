@@ -20,6 +20,7 @@ import pytest
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
 
 import crawlers.core.crawler as base_module
+import crawlers.platforms.xiaohongshu.crawler as xhs_module
 from crawlers.core.crawler import UNDER_TARGET, Crawler
 from crawlers.platforms.xiaohongshu.crawler import XiaohongshuCrawler as Xhs
 from crawlers.platforms.xiaohongshu.rows import with_feed_source
@@ -291,6 +292,118 @@ class _NoteDriver:
         pass
 
 
+class _AttrElement:
+    """An element whose only answer is its attributes (the note container's ``data-type``)."""
+
+    def __init__(self, attrs):
+        self.attrs = attrs
+
+    def get_attribute(self, name):
+        return self.attrs.get(name, '')
+
+
+class _SrcElement:
+    """An ``img``: ``src`` is the one attribute the reader asks for."""
+
+    def __init__(self, src):
+        self.src = src
+
+    def get_attribute(self, name):
+        return self.src if name == 'src' else ''
+
+
+class _SlideElement:
+    """One swiper slide: its own index, an ``img``, and sometimes only a background style."""
+
+    def __init__(self, index, src='', style=''):
+        self.index = str(index)
+        self.src = src
+        self.style = style
+
+    def get_attribute(self, name):
+        return {'data-swiper-slide-index': self.index, 'style': self.style}.get(name, '')
+
+    def find_element(self, by, selector):
+        if selector == 'img' and self.src:
+            return _SrcElement(self.src)
+        raise NoSuchElementException(selector)
+
+
+class _NotePageDriver:
+    """A note detail page with the media facts the 类型 column reads.
+
+    Measured 2026-12-12 on one 图文 note and one video note: ``#noteContainer`` says
+    ``data-type="normal"``/``"video"``, the picture note's swiper mounts every image twice
+    (same ``data-swiper-slide-index`` on the clone), and an emoji is
+    ``img.note-content-emoji`` inside the description. The texts answer the composite
+    selectors ``_scrape_note`` polls, so a row is built without a real tab.
+    """
+
+    TEXTS = {
+        '.title, #detail-title': '标题',
+        '#detail-title, .note-content .title, .title': '标题',
+        '#detail-desc .note-text, .desc .note-text, #detail-desc': '正文',
+        '.author-container .name, .author-wrapper .name, .username': '作者',
+        '.date': '09-10 辽宁',
+    }
+
+    def __init__(self, url=NOTE, note_type='normal', slides=(), pictures=(), emoji=0, video=False, body='正文'):
+        self.current_url = url
+        self.note_type = note_type
+        self.slides = list(slides)
+        self.pictures = list(pictures)
+        self.emoji = emoji
+        self.video = video
+        self.body = body
+        self.visited = []
+
+    def get(self, url):
+        self.visited.append(url)
+        self.current_url = url
+
+    def find_element(self, by, selector):
+        if selector == 'body':
+            return _TextElement('')
+        if selector == Xhs.NOTE_CONTAINER:
+            if self.note_type is None:
+                raise NoSuchElementException(selector)
+            return _AttrElement({'data-type': self.note_type})
+        if selector in self.TEXTS:
+            return _TextElement(self.body if 'detail-desc' in selector else self.TEXTS[selector])
+        raise NoSuchElementException(selector)
+
+    def find_elements(self, by, selector):
+        if selector == Xhs.NOTE_VIDEOS:
+            return [_SrcElement('')] if self.video else []
+        if selector == Xhs.NOTE_SLIDES:
+            return self.slides
+        if selector == Xhs.NOTE_IMAGES:
+            return [_SrcElement(src) for src in self.pictures]
+        if selector == Xhs.NOTE_EMOJI:
+            return [_SrcElement('')] * self.emoji
+        return []
+
+    def execute_script(self, script, *args):
+        for arg in args:
+            text = getattr(arg, 'text', None)
+            if text:
+                return text
+        return ''
+
+    def quit(self):
+        pass
+
+
+class _ReadyWait:
+    """The detail page's readiness wait, answered at once (the row is the subject here)."""
+
+    def __init__(self, _driver, _timeout):
+        pass
+
+    def until(self, _condition):
+        return True
+
+
 class RecyclingGridDriver:
     """A virtualised feed: a FLAT number of mounted cards whose identities rotate on scroll.
 
@@ -493,6 +606,68 @@ class TestDeadNoteDetail:
         assert t('crawl.xhs.deadNote', url=NOTE) not in [r.getMessage() for r in caplog.records], (
             'a note with no refusal on screen must not be skipped as dead'
         )
+
+
+class TestNoteMedia:
+    """帖子正文's 类型/图片数/图片链接 are the note's own media facts.
+
+    Measured 2026-12-12 on one 图文 note and one video note: the note container says
+    ``data-type="normal"``/``"video"``, the picture note's swiper mounts each image twice
+    (a real slide plus a clone repeating ``data-swiper-slide-index``), and a caption's
+    emoji is ``img.note-content-emoji`` inside the description — which ``innerText``
+    cannot carry. A video note has no post pictures: its poster is the player's cover,
+    so both picture columns stay empty.
+    """
+
+    def _row(self, make_crawler, monkeypatch, **attrs):
+        monkeypatch.setattr(xhs_module, 'WebDriverWait', _ReadyWait)
+        crawler, _driver = make_crawler(driver_cls=_NotePageDriver, **attrs)
+        row = crawler._scrape_note(NOTE)
+        assert row is not None, 'premise: a healthy note must produce a row'
+        return row
+
+    def test_a_picture_note_names_its_pictures_once_regardless_of_swiper_clones(self, make_crawler, monkeypatch):
+        slides = [
+            _SlideElement(0, src='https://sns-img/1.jpg'),
+            _SlideElement(0, src='https://sns-img/1.jpg'),  # the swiper clone of slide 0
+            _SlideElement(1, src='https://sns-img/2.jpg'),
+            _SlideElement(1, src='https://sns-img/2.jpg'),  # its clone
+        ]
+        row = self._row(make_crawler, monkeypatch, slides=slides, body='三亚 五天四晚 攻略')
+        assert row['类型'] == '文本 | 图片'
+        assert row['图片数'] == 2, 'a cloned slide is the same picture, not a second one'
+        assert row['图片链接'] == 'https://sns-img/1.jpg | https://sns-img/2.jpg', 'the slider order is the site order'
+
+    def test_a_video_note_keeps_its_poster_out_of_both_picture_columns(self, make_crawler, monkeypatch):
+        row = self._row(make_crawler, monkeypatch, note_type='video', video=True, body='海边的日落')
+        assert row['类型'] == '文本 | 视频'
+        assert row['图片数'] == 0 and row['图片链接'] == '', 'the video poster is not a post picture'
+
+    def test_the_player_is_the_second_answer_when_the_container_loses_its_type(self, make_crawler, monkeypatch):
+        row = self._row(make_crawler, monkeypatch, note_type=None, video=True, body='海边的日落')
+        assert '视频' in row['类型'], 'a <video> in the media box still says video'
+
+    def test_an_emoji_only_note_is_emoji_and_not_text(self, make_crawler, monkeypatch):
+        row = self._row(make_crawler, monkeypatch, body='', emoji=2)
+        assert row['类型'] == '表情', 'emoji pictures are the whole post, so it is not a text post'
+
+    def test_a_caption_beside_an_emoji_is_text_and_emoji(self, make_crawler, monkeypatch):
+        row = self._row(make_crawler, monkeypatch, body='好喜欢[完啦R]')
+        assert row['类型'] == '文本 | 表情'
+
+    def test_the_emoji_picture_is_seen_when_the_text_cannot_carry_it(self, make_crawler, monkeypatch):
+        row = self._row(make_crawler, monkeypatch, body='今天很开心', emoji=1)
+        assert row['类型'] == '文本 | 表情', 'an img.note-content-emoji is invisible to innerText'
+
+    def test_a_slide_that_renders_its_picture_as_a_background_is_still_a_picture(self, make_crawler, monkeypatch):
+        slides = [_SlideElement(0, style='background-image: url("https://sns-img/3.jpg")')]
+        row = self._row(make_crawler, monkeypatch, slides=slides)
+        assert row['图片链接'] == 'https://sns-img/3.jpg'
+
+    def test_a_page_without_slides_falls_back_to_its_image_nodes(self, make_crawler, monkeypatch):
+        row = self._row(make_crawler, monkeypatch, pictures=['https://sns-img/4.jpg', 'https://sns-img/4.jpg'])
+        assert row['图片数'] == 1, 'an exact repeat is the same picture'
+        assert row['类型'] == '文本 | 图片'
 
 
 class TestVirtualisedFeed:

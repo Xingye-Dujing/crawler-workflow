@@ -8,7 +8,7 @@ from selenium.webdriver.support import expected_conditions as ec
 from selenium.webdriver.support.ui import WebDriverWait
 
 from crawlers.core.crawler import UNDER_TARGET, Crawler, as_index
-from crawlers.engine import feed, pacing, times
+from crawlers.engine import feed, media, pacing, times
 from crawlers.engine.counters import has_count, parse_count
 from crawlers.platforms.xiaohongshu.rows import note_id, with_feed_source
 from i18n import t
@@ -41,6 +41,16 @@ class XiaohongshuCrawler(Crawler):
 
     CARD_SELECTOR = 'section.note-item, .note-item'
     LINK_SELECTORS = ('a.cover', '.footer .title a', 'a[href*="/search_result/"]')
+    #: The note's own media facts. Measured 2026-12-12 on one 图文 note and one video note:
+    #: ``#noteContainer`` says ``data-type="normal"`` / ``"video"``, the picture note mounts
+    #: each image twice (a real swiper slide plus its duplicate clone, both carrying the same
+    #: ``data-swiper-slide-index``) and prints ``1/2``, and an emoji in the caption is
+    #: ``img.note-content-emoji`` inside the description rather than a character.
+    NOTE_CONTAINER = '#noteContainer'
+    NOTE_SLIDES = '.note-slider .swiper-slide[data-swiper-slide-index]'
+    NOTE_VIDEOS = '.media-container video, .note-slider video'
+    NOTE_EMOJI = '#detail-desc .note-content-emoji'
+    NOTE_IMAGES = '.media-container img, .note-slider img'
     NOTE_WAIT = 2.5
     CARD_WAIT = 1.5
     SCROLL_STEPS = 3
@@ -357,10 +367,29 @@ class XiaohongshuCrawler(Crawler):
         comment_count = self._engage_count('chat-wrapper')
         logger.info(t('crawl.xhs.metrics', likes=like_count, favs=collect_count, comments=comment_count))
 
+        # 类型 and 图片链接 come from the note's own media box, one scoped read: the
+        # video/picture distinction is the container's `data-type`, not a guess from
+        # the address, and a video note's poster is the player's cover — not a post
+        # picture — so both picture columns stay empty for it.
+        is_video, pictures = self._note_media()
+        logger.info(
+            t(
+                'crawl.xhs.media',
+                kind=t('crawl.xhs.mediaVideo') if is_video else t('crawl.xhs.mediaNormal'),
+                n=len(pictures),
+            )
+        )
+
         return {
             '笔记链接': url,
             '笔记ID': note_id(url),
             '标题': title,
+            '类型': media.kinds(
+                text=media.words_in(content),
+                emoji=media.emoji_in(content) or self._note_has_emoji(),
+                images=bool(pictures),
+                video=is_video,
+            ),
             '正文': content,
             '作者': author,
             '作者链接': self._first_href('.author-container a, .author-wrapper a'),
@@ -369,9 +398,81 @@ class XiaohongshuCrawler(Crawler):
             '点赞数': like_count,
             '收藏数': collect_count,
             '评论数': comment_count,
-            '图片数': len(self.driver.find_elements(By.CSS_SELECTOR, '.media-container img, .note-slider img')),
+            '图片数': len(pictures),
+            '图片链接': ' | '.join(pictures),
             '话题': ' | '.join(self._topics(content)),
         }
+
+    def _note_media(self) -> tuple[bool, list[str]]:
+        """(is_video, picture urls) of one note, read from its own media box.
+
+        Measured 2026-12-12, one note of each kind: ``#noteContainer`` carries
+        ``data-type="normal"`` on a 图文 note and ``data-type="video"`` on a video
+        one, and the video note's box holds a ``<video>`` where the picture note
+        holds a swiper. The ``<video>`` is the second answer in case the attribute
+        goes away; it is scoped to the same box because a document-wide ``video``
+        would pick up an unrelated player.
+
+        A picture note's swiper mounts each image twice — a real slide plus its
+        ``swiper-slide-duplicate`` clone — so counting ``img`` nodes reports twice
+        the pictures (the measured 2-picture note carried four). The clone repeats
+        the source slide's ``data-swiper-slide-index``, which is the site's own
+        position, so one URL per unique index is the picture list and its length is
+        ``图片数``. A video note has no post pictures at all: its poster is the
+        player's cover, so returning none keeps that cover out of both columns.
+        """
+        node = self._element_or_none(self.NOTE_CONTAINER)
+        kind = (node.get_attribute('data-type') or '').strip().lower() if node is not None else ''
+        if kind == 'video' or self.driver.find_elements(By.CSS_SELECTOR, self.NOTE_VIDEOS):
+            return True, []
+        return False, self._note_pictures()
+
+    def _note_pictures(self) -> list[str]:
+        """The note's picture URLs, one per slide, in the slider's own order."""
+        urls: list[str] = []
+        seen_indexes: set[str] = set()
+        slides = self.driver.find_elements(By.CSS_SELECTOR, self.NOTE_SLIDES)
+        for slide in slides:
+            index = (slide.get_attribute('data-swiper-slide-index') or '').strip()
+            if index in seen_indexes:
+                continue
+            seen_indexes.add(index)
+            src = self._slide_picture(slide)
+            if src and src not in urls:
+                urls.append(src)
+        if slides:
+            return urls
+        # A page whose slider markup changed still answers with its image nodes, and
+        # a duplicate URL is dropped: an exact repeat is the same picture, not two.
+        for img in self.driver.find_elements(By.CSS_SELECTOR, self.NOTE_IMAGES):
+            src = (img.get_attribute('src') or '').strip()
+            if src and not src.startswith('data:') and src not in urls:
+                urls.append(src)
+        return urls
+
+    @staticmethod
+    def _slide_picture(slide) -> str:
+        """The URL one swiper slide renders — its ``img``, else its background style."""
+        try:
+            src = (slide.find_element(By.CSS_SELECTOR, 'img').get_attribute('src') or '').strip()
+        except Exception:
+            src = ''
+        if not src:
+            style = slide.get_attribute('style') or ''
+            found = re.search(r'url\("?([^")]+)"?\)', style)
+            src = found.group(1).strip() if found else ''
+        return '' if src.startswith('data:') else src
+
+    def _note_has_emoji(self) -> bool:
+        """Whether the note's own description rendered an emoji picture.
+
+        Measured 2026-12-12: 小红书 prints an emoji as ``img.note-content-emoji``
+        inside the description, and ``innerText`` skips an image's alt — so the
+        body text cannot answer this on its own. Scoped to the description because
+        comments carry the same class. The bracket form (``[完啦R]``) is read from
+        the text by :func:`crawlers.engine.media.emoji_in`.
+        """
+        return bool(self.driver.find_elements(By.CSS_SELECTOR, self.NOTE_EMOJI))
 
     def _wait_for_text(self, selector: str, polls: int = 6) -> str:
         """Poll a field until it has text — the note body hydrates piecewise.
