@@ -123,6 +123,7 @@ def walk(session, url: str, limit: int) -> tuple:
     reply_seen: set = set()
     prev_count = 0
     quiet = 0
+    last_logged = 0
     exit_reason = 'stuck'
     # 爬楼中楼 off: no 展开 is clicked and no reply row is filed. The walk then ends on the panel's
     # own growth evidence alone — a collapsed opener is only "more to read" when we mean to open it.
@@ -132,6 +133,11 @@ def walk(session, url: str, limit: int) -> tuple:
         items = session.driver.find_elements('css selector', '[data-e2e="comment-item"]')
         count = len(items)
         _absorb_threads(_read_threads(session), threads, reply_seen, seen_identity, with_replies)
+        if len(threads) > last_logged:
+            # The list can be scrolling behind another tab, so a silent panel looks like a frozen crawl;
+            # a progress line each time something new lands is what makes the wait readable.
+            last_logged = len(threads)
+            session.log(t('comment.dyProgress', rows=last_logged))
         if session.may_stop():
             exit_reason = 'stopped'
             break

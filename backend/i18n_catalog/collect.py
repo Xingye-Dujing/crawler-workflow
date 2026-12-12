@@ -75,6 +75,7 @@ ZH = {
         '[抖音评论] {url}：站点写着 {declared} 条，本表 {rows} 条 + 子回复 {nested} 条（还差 {gap} 条未采到）'
         ' —— 本次收尾原因是“{reason}”，所以差额不是“这条视频就这么多”'
     ),
+    'comment.dyProgress': '[抖音评论] 已读 {rows} 条主评论，继续向下滚动（评论区在“相关推荐”页签下也会后台挂载）',
     'comment.browserFaults': '评论采集遇到浏览器故障：{n} 个链接未能证明，节点保留已采行并需要继续：{names}',
     'comment.linkFailed': '这条链接的页面加载失败，已跳过（其余链接继续）：{url}（{err}）',
     'comment.need_both': '节点 {nid}：按评论时间筛选必须同时给出开始和结束时间（半个区间无法界定范围）',
@@ -318,6 +319,10 @@ EN = {
         '[douyin comments] {url}: the page says {declared}, this table holds {rows} plus {nested} counted '
         'replies ({gap} still not collected) — this walk ended because: {reason}, so the gap is not a claim '
         'that the thread is that short'
+    ),
+    'comment.dyProgress': (
+        '[douyin comments] {rows} top-level comments read, scrolling on (the list is also mounted behind '
+        'the “相关推荐” tab)'
     ),
     'comment.browserFaults': (
         'comment crawl hit a browser fault: {n} link(s) could not be proven; the stored rows are kept and the '
