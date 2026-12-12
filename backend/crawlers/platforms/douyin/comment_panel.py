@@ -18,12 +18,22 @@ import re
 EXPAND_RE = re.compile(r'展开\s*\d+\s*条回复')
 
 #: One round trip for the whole mounted panel: each TOP-LEVEL ``[data-e2e="comment-item"]`` as
-#: ``{own, replies}``. A reply is itself a ``[data-e2e="comment-item"]`` nested inside the parent's
-#: ``.replyContainer``; those are SKIPPED as parents (``it.closest``) and read only via the parent's
-#: ``replies`` — otherwise they double-file and their innerText line order (timestamp before the
-#: author) produces malformed rows with a blank region (both live bugs this guards). ``own`` is the
-#: parent's LIVE ``innerText``; ``replies`` is each ``.replyContainer``'s text. Chrome's ``innerText``
-#: on a detached ``cloneNode`` is empty, so the parent is read from the rendered element directly.
+#: ``{own, replies, blocks, pictures, video}``. A reply is itself a ``[data-e2e="comment-item"]`` nested
+#: inside the parent's ``.replyContainer``; those are SKIPPED as parents (``it.closest``) and read only
+#: via the parent's ``replies`` — otherwise they double-file and their innerText line order (timestamp
+#: before the author) produces malformed rows with a blank region.
+#:
+#: ``blocks`` is why this reads the DOM and not just ``innerText``: measured 2026-12-13, the SAME panel
+#: is rendered two ways. On a video page each comment's ``innerText`` is line-broken (author / body /
+#: date / likes), while the gallery page (``/note/<id>``, where a 图文 id redirects) renders the whole
+#: comment on ONE line — the line splitter then filed the entire item as the author and left 评论内容
+#: empty. Leaf blocks are the element boundaries both layouts share, so the Python side classifies those.
+#:
+#: Media: a comment's picture is an image whose URL carries ``biz_tag=aweme_comment`` (video page,
+#: measured 2026-12-12) or the ``~tplv-…-248:332`` transform template (gallery page, measured
+#: 2026-12-13 — the same picture, without the tag); an emoji is an inline image inside a TEXT block.
+#: Rendered size is deliberately not the discriminator anymore: a picture that has not painted yet
+#: measures 0×0 and was counted as an emoji for every row.
 THREADS_JS = r"""
     // The comment's site id (`cid`) when the rendered item prints one. Only an EXPLICIT comment id is
     // trusted: `data-comment-id` or `id="comment-<digits>"`. A bare `data-id` is deliberately not
@@ -37,28 +47,46 @@ THREADS_JS = r"""
       var hit = /^comment-(\d{6,})$/.exec(String(el.id || ''));
       return hit ? hit[1] : '';
     }
-    var items = document.querySelectorAll('[data-e2e="comment-item"]');
-    // A comment's own media, read off the elements the site draws it with (measured 2026-12-13 on a
-    // real panel): a picture is an ``<img>`` whose URL carries ``biz_tag=aweme_comment`` and is
-    // rendered as a thumbnail, while an emoji is drawn small, and the author's face is excluded by
-    // its avatar container / URL. Rendered size is the discriminator because the URL tag alone can
-    // also label a sticker: a 20px image is an emoji, a 120px one is a picture the comment posted.
-    function mediaOf(scope) {
-      var out = {pictures: [], emoji: false, video: false};
-      if (!scope) return out;
-      var imgs = scope.querySelectorAll('img[src]');
-      for (var i = 0; i < imgs.length; i++) {
-        var el = imgs[i];
-        var src = el.getAttribute('src') || '';
-        if (!src || el.closest('[class*="avatar"]') || src.indexOf('aweme-avatar') >= 0) continue;
-        var box = el.getBoundingClientRect();
-        var big = box.width > 40 && box.height > 40;
-        if (big && src.indexOf('aweme_comment') >= 0) out.pictures.push(src);
-        else if (!big) out.emoji = true;
-      }
-      out.video = !!scope.querySelector('video');
+    function isPicture(src) {
+      return src.indexOf('aweme_comment') >= 0 || /~tplv-[^?]*-\d+:\d+/.test(src);
+    }
+    // Leaf text blocks in document order: an element that prints text and has no child element which
+    // prints any. ``author`` marks a block inside this comment's own user link; ``tag`` marks the
+    // site's own label chip (“作者回复过”), which is not part of what the person wrote.
+    function blocksOf(scope) {
+      var out = [];
+      var nodes = scope.querySelectorAll('div, span, p, a, b, em, strong');
+      Array.prototype.forEach.call(nodes, function (el) {
+        var text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+        if (!text) return;
+        var hasTextChild = false;
+        Array.prototype.forEach.call(el.children, function (ch) {
+          if (((ch.innerText || '') || '').trim()) hasTextChild = true;
+        });
+        if (hasTextChild) return;
+        out.push({
+          text: text,
+          author: !!el.closest('a[href*="/user/"]'),
+          tag: !!el.closest('.semi-tag, [class*="semi-tag"]'),
+          imgs: Array.prototype.map.call(el.querySelectorAll('img[src]'), function (img) {
+            return img.getAttribute('src') || '';
+          }).filter(function (src) {
+            return src && !isPicture(src) && src.indexOf('aweme-avatar') < 0;
+          })
+        });
+      });
       return out;
     }
+    function mediaOf(scope) {
+      var pictures = [];
+      Array.prototype.forEach.call(scope.querySelectorAll('img[src]'), function (el) {
+        var src = el.getAttribute('src') || '';
+        if (!src || el.closest('[class*="avatar"]') || src.indexOf('aweme-avatar') >= 0) return;
+        if (isPicture(src) && pictures.indexOf(src) < 0) pictures.push(src);
+      });
+      return {pictures: pictures, video: !!scope.querySelector('video')};
+    }
+    var items = document.querySelectorAll('[data-e2e="comment-item"]');
     var out = [];
     Array.prototype.forEach.call(items, function (it) {
       if (it.closest('[class*="replyContainer"]')) return;  // a reply: read under its parent, not as a thread
@@ -66,13 +94,24 @@ THREADS_JS = r"""
       // leave it blank and let the content identity decide, rather than attributing reply A to B.
       var reps = Array.prototype.map.call(it.querySelectorAll('[class*="replyContainer"]'), function (r) {
         var nested = r.querySelectorAll('[data-e2e="comment-item"]');
+        var rm = mediaOf(r);
         return {
           text: (r.innerText || '').trim(),
           id: nested.length === 1 ? ownId(nested[0]) : '',
-          media: mediaOf(r)
+          blocks: blocksOf(r),
+          pictures: rm.pictures,
+          video: rm.video
         };
       });
-      out.push({ own: (it.innerText || '').trim(), id: ownId(it), replies: reps, media: mediaOf(it) });
+      var m = mediaOf(it);
+      out.push({
+        own: (it.innerText || '').trim(),
+        id: ownId(it),
+        replies: reps,
+        blocks: blocksOf(it),
+        pictures: m.pictures,
+        video: m.video
+      });
     });
     return out;
     """

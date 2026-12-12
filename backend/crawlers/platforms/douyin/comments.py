@@ -1,172 +1,32 @@
-"""douyin comments: the rendered-block field splitter, the tuple adapter and the panel walk.
+"""douyin comments: the panel walk — mount, read, expand, scroll.
 
-The panel's line order is fixed but not dense, so the fields are recognised by
-*shape* rather than by index — that is also what keeps a truncated preview from
-becoming comment text.
+What a rendered comment SAYS (fields, 类型/图片链接 cells, rows) lives in
+:mod:`crawlers.platforms.douyin.comment_fields`, and the page-side scripts in
+:mod:`crawlers.platforms.douyin.comment_panel`.
 """
 
 import contextlib
-import re
 
 from selenium.common.exceptions import JavascriptException
 from selenium.webdriver.common.action_chains import ActionChains
 
 from crawlers.commenting.protocol import BLOCKED, DEAD, OK
 from crawlers.commenting.walks import register, replies_wanted
-from crawlers.engine import feed, media, pacing, times
+from crawlers.engine import feed, pacing
 from crawlers.engine.counters import parse_count
 from crawlers.engine.wall import looks_blocked
+from crawlers.platforms.douyin.comment_fields import exact_declared, merge_media, read_comment, rows_of_threads
 from crawlers.platforms.douyin.comment_panel import EXPAND_RE, MARK_JS, POPUP_CLOSE_JS, THREADS_JS, UNTRIED_JS
 from crawlers.platforms.douyin.rows import aweme_id
 from i18n import stop_reason_label, t
 
-# ``1周前·江苏`` / ``刚刚`` / ``2026-08-04`` — douyin puts the relative time and
-# the IP 地区 in one line, and it is the only line of the block that is neither a
-# name, the text itself, nor a number.
-_DOUYIN_WHEN_RE = re.compile(r'^(?:刚刚|\d+\s*(?:分钟|小时|天|周|月|年)前|\d{4}-\d{1,2}-\d{1,2})(?:·.+)?$')
-_DOUYIN_SUBS_RE = re.compile(r'展开\s*(\d+)\s*条回复')
-#: A cell that is nothing but a count: ``12`` / ``1.2万`` / ``1.2w`` / ``3,204`` / ``99+``.
-#: Anchored on purpose — a comment that merely mentions a number is not its like count.
-_BARE_COUNT_RE = re.compile(r'^\s*\d[\d,.]*\s*(?:万|亿|[wWkK])?\+?\s*$')
-
-
-def douyin_comment_fields(text: str) -> tuple:
-    """One rendered comment block → (author, content, when, region, likes, subs).
-
-    The panel's line order is fixed but not dense: an author whose name is empty
-    collapses a line, so the fields are recognised by *shape* (a date-shaped line,
-    a bare number, a 展开N条回复 label) rather than by index. That is also what
-    keeps a truncated preview (``展开更多`` inserts a literal ``...`` line) from
-    becoming comment text.
-
-    The time line is the anchor, not just another field. The text used to be
-    ``lines[1]`` unconditionally, which filed ``1天前·北京`` as the comment when the
-    author line had absorbed it — a row whose 评论内容 is a timestamp is a lie in the
-    column the user reads — and it dropped every line after the first on a comment
-    that wraps, so a two-line comment lost its second line (“不漏采” is the whole
-    point of this table). Lines between the author and the anchor are therefore the
-    text, joined; a number standing there is part of what someone wrote, not the
-    like count, which only ever sits below the anchor.
-    """
-    lines = [line.strip() for line in str(text or '').split('\n') if line.strip() and line.strip() != '...']
-    author = lines[0] if lines else ''
-    when, region, likes, subs = '', '', 0, 0
-    anchor = next((i for i, one in enumerate(lines[1:], 1) if _DOUYIN_WHEN_RE.match(one)), None)
-    head = lines[1:anchor] if anchor is not None else lines[1:2]
-    content = '\n'.join(head)
-    tail_start = (anchor + 1) if anchor is not None else 2
-    for line in lines[tail_start:]:
-        match = _DOUYIN_SUBS_RE.search(line)
-        if match and not subs:
-            subs = int(match.group(1))
-            continue
-        # A like count is not always bare digits: past 10k the panel renders 1.2万 / 1.2w.
-        # ``isdigit()`` rejected those and the line was then ignored entirely, so the most
-        # liked comments — the ones a summary leans on — were filed as 0 likes.
-        if not likes and _BARE_COUNT_RE.match(line):
-            likes = parse_count(line)
-    if anchor is not None:
-        when, _, region = lines[anchor].partition('·')
-        when, region = when.strip(), region.strip()
-    return author, content, when, region, likes, subs
-
-
-def _kind_cells(content: str, reading) -> dict:
-    """类型 and 图片链接 for one comment, in the same vocabulary the post tables use."""
-    facts = _media_of(reading)
-    return {
-        '类型': media.kinds(
-            text=media.words_in(content),
-            emoji=facts['emoji'] or media.emoji_in(content),
-            images=bool(facts['pictures']),
-            video=facts['video'],
-        ),
-        '图片链接': media.JOIN.join(facts['pictures']),
-    }
-
-
-def parse_douyin_threads(threads: dict, url: str) -> tuple:
-    """Ordered parent→reply rows and the UNCOLLECTED reply count, numbered across the whole panel.
-
-    ``threads`` is ``{parent_key: {author, content, when, region, likes, subs, replies: {key: {...}}}}``
-    in first-seen order (``dict`` preserves it). 楼层 is a single continuous floor over parents and
-    their replies (so a reply's 父楼层 can point back at its parent's number), exactly like zhihu's.
-
-    A parent's **子回复数** is the number of reply rows we actually landed (the user's "实际子行数"),
-    falling back to the site's declared “展开N条回复” when the thread could not be opened. ``nested`` is
-    the sum of ``declared − captured`` over every parent — the replies the denominator counts but this
-    walk never reached — so the ``comment.dyShort`` gap stays honest whether or not the threads opened,
-    and reply rows (now real rows) are never double-counted against it.
-    """
-    rows = []
-    nested = 0
-    floor = 0
-    for slot in threads.values():
-        floor += 1
-        parent_floor = floor
-        captured = len(slot['replies'])
-        nested += max(slot['subs'] - captured, 0)
-        rows.append(
-            {
-                '平台': 'douyin',
-                '文章URL': url,
-                '评论ID': str(slot.get('cid') or ''),
-                '评论者': slot['author'],
-                '评论者主页': '',
-                '评论内容': slot['content'],
-                **_kind_cells(slot['content'], slot),
-                # The panel prints a relative wording for anything recent ("1天前"), which
-                # is the cell ``comments.py``'s own time matcher exists to find. Resolved at
-                # the row boundary so every platform's 评论时间 is one format; the region
-                # that shares the same line is split off before this and is unaffected.
-                '评论时间': times.absolute(slot['when']),
-                '评论地区': slot['region'],
-                '点赞数': slot['likes'],
-                '子回复数': captured if captured else slot['subs'],
-                '楼层': parent_floor,
-                '父楼层': '',
-            }
-        )
-        for reply in slot['replies'].values():
-            floor += 1
-            rows.append(
-                {
-                    '平台': 'douyin',
-                    '文章URL': url,
-                    '评论ID': str(reply.get('cid') or ''),
-                    '评论者': reply['author'],
-                    '评论者主页': '',
-                    '评论内容': reply['content'],
-                    **_kind_cells(reply['content'], reply),
-                    '评论时间': times.absolute(reply['when']),
-                    '评论地区': reply['region'],
-                    '点赞数': reply['likes'],
-                    '子回复数': 0,
-                    '楼层': floor,
-                    '父楼层': parent_floor,
-                }
-            )
-    return rows, nested
-
+#: The field rules, the 类型 cells and the row builder live in
+#: :mod:`crawlers.platforms.douyin.comment_fields` — every rule there is a statement about a value and
+#: is tested without a browser. This module drives the panel: mount, read, expand, scroll.
 
 #: douyin's comment walk runs its page-side scripts out of
 #: :mod:`crawlers.platforms.douyin.comment_panel` — the panel read (``THREADS_JS``), the once-only
-#: expander marks, the popup closer and the expander's own matcher. This module stays about what a
-#: comment means, and the split is the same one ``douyin/overlay.py`` made for the post reader.
-
-
-def _exact_declared(reported) -> bool:
-    """Whether the site's own counter is an EXACT figure rather than a rounded label.
-
-    douyin prints ``3388`` on small threads and ``3.4万`` / ``99+`` on large ones. A shortfall
-    against an exact denominator is a hole in the walk; against a rounded one it may simply be
-    the rounding, and pinning the cursor there would make 继续 replay a link that was already
-    complete.
-    """
-    text = str(reported or '').strip()
-    if not _BARE_COUNT_RE.match(text) or re.search(r'[万亿wWkK+]', text):
-        return False
-    return parse_count(text) > 0
+#: expander marks and the popup closer.
 
 
 @register('douyin')
@@ -292,7 +152,7 @@ def walk(session, url: str, limit: int) -> tuple:
     # Numbered once, over the whole thread (parent then its replies), because 楼层 is a continuous
     # floor across the panel and a reply's 父楼层 points back at that number — so it is assigned after
     # the walk, never per screen (AGENTS: a list is a document).
-    rows, nested = parse_douyin_threads(threads, target)
+    rows, nested = rows_of_threads(threads, target)
     moved = aweme_id(session.driver.current_url or '')
     if rows and moved and moved != aweme_id(target):
         # The address moved while the panel was being walked, so every row above belongs to a video
@@ -314,7 +174,7 @@ def walk(session, url: str, limit: int) -> tuple:
     asked = bool(limit and len(rows) >= limit)
     # The site's denominator may be a ROUNDED label (“3.4万”): a gap against it is not proof of
     # a hole, so the cursor is only pinned when the label is an exact count.
-    exact_declared = _exact_declared(reported)
+    exact = exact_declared(reported)
     short = False
     if not with_replies:
         # The replies are the node's own omission, so only a hole in the TOP-LEVEL comments is a
@@ -348,7 +208,7 @@ def walk(session, url: str, limit: int) -> tuple:
                 reason=stop_reason_label(exit_reason),
             )
         )
-    if short and exact_declared:
+    if short and exact:
         # The same rule every other adapter follows (AGENTS §6): a walk that came home short of
         # what the site counted is a HOLE, and the cursor must stop at it — otherwise the node
         # settles DONE over a gap it just printed and 继续 has nothing to replay for this link.
@@ -402,28 +262,6 @@ def _read_threads(session) -> list:
     return []
 
 
-def _media_of(reading) -> dict:
-    """The 类型/图片链接 facts one reading carries, with the empty answer for a probe/old fixture."""
-    raw = reading.get('media') if isinstance(reading, dict) else None
-    if not isinstance(raw, dict):
-        return {'pictures': [], 'emoji': False, 'video': False}
-    return {
-        'pictures': [str(src) for src in (raw.get('pictures') or []) if str(src).strip()],
-        'emoji': bool(raw.get('emoji')),
-        'video': bool(raw.get('video')),
-    }
-
-
-def _merge_media(into: dict, reading) -> None:
-    """Fold a re-read's media in: a picture mounts late, and the same item is read every round it shows."""
-    fresh = _media_of(reading)
-    for src in fresh['pictures']:
-        if src not in into['pictures']:
-            into['pictures'].append(src)
-    into['emoji'] = into['emoji'] or fresh['emoji']
-    into['video'] = into['video'] or fresh['video']
-
-
 def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set, with_replies: bool = True) -> None:
     """Fold one round's mounted readings into the ordered thread map, filing each identity ONCE.
 
@@ -438,11 +276,10 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
     ``子回复数``) but its mounted replies are not filed, so no reply row reaches the table.
     """
     for one in readings or []:
-        author, content, when, region, likes, subs = douyin_comment_fields(one.get('own'))
+        author, content, when, region, likes, subs, facts = read_comment(one)
         # A comment that is only a picture/emoji/video prints no text at all — its innerText is the
         # author, the date and the counters. Dropping it for an empty 评论内容 lost exactly the rows
         # the 类型 column exists for, so the row stays when it carries media.
-        facts = _media_of(one)
         if not content and not (facts['pictures'] or facts['emoji'] or facts['video']):
             continue
         cid = str(one.get('id') or '')
@@ -452,7 +289,7 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
         key = ('cid', cid) if cid else (author, content, when)
         if key in threads:
             threads[key]['subs'] = max(threads[key]['subs'], subs)
-            _merge_media(threads[key]['media'], one)
+            merge_media(threads[key]['media'], {'media': facts})
         elif key in reply_seen:
             # This comment is already filed as a reply under another parent — not a top-level thread;
             # skip it (and its nested replies, which are the same comments) so it appears exactly once.
@@ -467,22 +304,20 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
                 'likes': likes,
                 'subs': subs,
                 'cid': cid,
-                'media': _media_of(one),
+                'media': facts,
                 'replies': {},
             }
         slot = threads[key]
         if not with_replies:
             continue
         for reply in one.get('replies') or []:
-            # The newer reader answers ``{text, id}``; a plain string is still accepted so a probe
-            # or an older fixture keeps working (and simply has no id).
-            rtext = reply.get('text') if isinstance(reply, dict) else reply
-            rcid = str(reply.get('id') or '') if isinstance(reply, dict) else ''
-            ra, rc, rw, rr, rl, _rs = douyin_comment_fields(rtext)
-            rfacts = _media_of(reply)
+            # The newer reader answers ``{text, id, blocks, pictures}``; a plain string is still
+            # accepted so a probe or an older fixture keeps working (and simply has no id).
+            reading = reply if isinstance(reply, dict) else {'own': reply}
+            ra, rc, rw, rr, rl, _rs, rfacts = read_comment(reading)
             if not rc and not (rfacts['pictures'] or rfacts['emoji'] or rfacts['video']):
                 continue
-            rkey = ('cid', rcid) if rcid else (ra, rc, rw)
+            rkey = ('cid', str(reading.get('id') or '')) if reading.get('id') else (ra, rc, rw)
             if rkey in seen_identity or rkey in slot['replies']:
                 continue
             seen_identity.add(rkey)
@@ -493,8 +328,8 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
                 'when': rw,
                 'region': rr,
                 'likes': rl,
-                'cid': rcid,
-                'media': _media_of(reply),
+                'cid': str(reading.get('id') or ''),
+                'media': rfacts,
             }
 
 

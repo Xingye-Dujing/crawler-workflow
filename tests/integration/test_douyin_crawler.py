@@ -31,7 +31,7 @@ from crawlers.commenting.protocol import BLOCKED, DEAD, OK
 from crawlers.commenting.session import CommentSession
 from crawlers.core.crawler import UNDER_TARGET, Crawler
 from crawlers.engine.counters import parse_count
-from crawlers.platforms.douyin.comments import douyin_comment_fields, parse_douyin_threads
+from crawlers.platforms.douyin.comment_fields import fields_of_text, rows_of_threads
 from crawlers.platforms.douyin.crawler import DouyinCrawler
 from crawlers.platforms.douyin.rows import (
     author_from_related,
@@ -553,14 +553,14 @@ class TestPureHelpers:
         assert author_from_related('没有这个结构') == ('', 0, 0)
 
     def test_comment_fields_are_read_by_shape(self):
-        author, content, when, region, likes, subs = douyin_comment_fields(COMMENT_BLOCK)
+        author, content, when, region, likes, subs = fields_of_text(COMMENT_BLOCK)
         assert (author, content) == ('盖世英雄小行者', '作者的脑洞太强大了，这才叫科幻')
         assert when == '1月前' and region == '北京' and likes == 5 and subs == 1
 
     def test_comment_fields_tolerate_a_sparse_block(self):
-        author, content, when, region, likes, subs = douyin_comment_fields('路人\n只有一句话')
+        author, content, when, region, likes, subs = fields_of_text('路人\n只有一句话')
         assert (author, content, when, region, likes, subs) == ('路人', '只有一句话', '', '', 0, 0)
-        assert douyin_comment_fields('') == ('', '', '', '', 0, 0)
+        assert fields_of_text('') == ('', '', '', '', 0, 0)
 
     def test_a_wrapped_comment_keeps_every_line_and_its_own_numbers(self):
         """A comment that wraps is one comment, not a first line plus a lost tail.
@@ -570,9 +570,7 @@ class TestPureHelpers:
         点赞数 by the bare-digit rule — a figure under a plausible column name that nobody on the page
         ever claimed was a like count.
         """
-        author, content, when, region, likes, subs = douyin_comment_fields(
-            '路人\n第一行\n114514\n第二行\n1天前·广东\n7'
-        )
+        author, content, when, region, likes, subs = fields_of_text('路人\n第一行\n114514\n第二行\n1天前·广东\n7')
         assert content == '第一行\n114514\n第二行', content
         assert (author, when, region, likes, subs) == ('路人', '1天前', '广东', 7, 0)
 
@@ -584,7 +582,7 @@ class TestPureHelpers:
         a timestamp. Nothing is invented in its place: the text stays empty and the caller drops the row,
         which costs a line and does not buy a lie.
         """
-        _author, content, when, region, likes, _subs = douyin_comment_fields('路人\n1天前·北京\n5')
+        _author, content, when, region, likes, _subs = fields_of_text('路人\n1天前·北京\n5')
         assert (when, region, likes) == ('1天前', '北京', 5)
         assert content == '', f'the anchor line was filed as the comment: {content!r}'
 
@@ -1232,7 +1230,7 @@ class TestComments:
     def test_the_floor_number_runs_across_the_panel_not_down_one_screen_at_a_time(self, make_crawler):
         """The panel lazy-fills; 楼层 is a running number over the whole thread.
 
-        ``parse_douyin_threads`` numbers the whole panel, and the walk used to
+        ``rows_of_threads`` numbers the whole panel, and the walk used to
         hand it one scroll round at a time — so a video read across two screens stored ``1,2,1,2`` and
         nothing in the table said which screen a row came from. Measured shape (live site, 2026-09-28):
         the second screen *contains* the first, because the list is a document, not a page.
@@ -1456,7 +1454,7 @@ class TestComments:
                 },
             }
         }
-        rows, nested = parse_douyin_threads(threads, url)
+        rows, nested = rows_of_threads(threads, url)
         for row in rows:
             for name in row:
                 assert name not in _URL_FIELDS + _AUTHOR_FIELDS + _BODY_FIELDS, name

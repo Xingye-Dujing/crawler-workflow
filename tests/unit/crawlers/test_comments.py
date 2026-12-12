@@ -20,6 +20,7 @@ from crawlers.commenting.protocol import BLOCKED, DEAD, OK
 from crawlers.commenting.session import CommentSession
 from crawlers.engine.wall import looks_blocked, looks_like_login_page
 from crawlers.platforms.bilibili.comments import bilibili_reply_js, bilibili_view_js, parse_bilibili_comments
+from crawlers.platforms.douyin import comment_fields as dy_fields
 from crawlers.platforms.weibo import comments as weibo_comments
 from crawlers.platforms.weibo.comments import parse_weibo_comments, weibo_bid
 from crawlers.platforms.xiaohongshu import comments as xhs_comments
@@ -1434,19 +1435,15 @@ class TestDouyinDeclaredCounter:
     """
 
     def test_an_exact_count_is_provable(self):
-        from crawlers.platforms.douyin import comments as dy
-
-        assert dy._exact_declared('3388') is True
-        assert dy._exact_declared('3,388') is True
+        assert dy_fields.exact_declared('3388') is True
+        assert dy_fields.exact_declared('3,388') is True
 
     def test_a_rounded_or_floored_label_is_not(self):
-        from crawlers.platforms.douyin import comments as dy
-
-        assert dy._exact_declared('3.4万') is False
-        assert dy._exact_declared('1.2w') is False
-        assert dy._exact_declared('99+') is False
-        assert dy._exact_declared('') is False
-        assert dy._exact_declared(None) is False
+        assert dy_fields.exact_declared('3.4万') is False
+        assert dy_fields.exact_declared('1.2w') is False
+        assert dy_fields.exact_declared('99+') is False
+        assert dy_fields.exact_declared('') is False
+        assert dy_fields.exact_declared(None) is False
 
 
 class TestDouyinCommentIds:
@@ -1470,7 +1467,7 @@ class TestDouyinCommentIds:
             ]
         )
         assert len(threads) == 2, 'the content key merged two comments the site ids tell apart'
-        rows, _ = _dy.parse_douyin_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
+        rows, _ = dy_fields.rows_of_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
         assert [row['评论ID'] for row in rows] == ['7300000000000000001', '7300000000000000002']
         assert item_key(rows[0]) != item_key(rows[1])
 
@@ -1484,13 +1481,13 @@ class TestDouyinCommentIds:
                 }
             ]
         )
-        rows, _ = _dy.parse_douyin_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
+        rows, _ = dy_fields.rows_of_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
         assert [row['评论ID'] for row in rows] == ['7300000000000000001', '7300000000000000002']
         assert rows[1]['父楼层'] == 1
 
     def test_an_unidentified_reading_keeps_the_content_key(self):
         _dy, threads = self._fold([{'own': '甲\n没有 id\n1天前·北京\n0', 'replies': []}])
-        rows, _ = _dy.parse_douyin_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
+        rows, _ = dy_fields.rows_of_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
         assert rows[0]['评论ID'] == ''
 
 
@@ -1884,7 +1881,8 @@ class TestCommentMediaColumns:
                 {
                     'own': '￴￴ Meetyou\n2周前·湖南\n16',
                     'id': '7712258146296103717',
-                    'media': {'pictures': [picture], 'emoji': False, 'video': False},
+                    'pictures': [picture],
+                    'video': False,
                     'replies': [],
                 }
             ],
@@ -1892,10 +1890,48 @@ class TestCommentMediaColumns:
             reply_seen,
             seen,
         )
-        rows, _ = dy.parse_douyin_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
+        rows, _ = dy_fields.rows_of_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
         assert len(rows) == 1, 'a picture comment is data even when it has no text'
         assert rows[0]['类型'] == '图片'
         assert rows[0]['图片链接'] == picture
+
+    def test_a_gallery_comment_is_split_by_its_blocks_not_its_one_line_text(self):
+        """Measured 2026-12-13 on the gallery page: every comment is ONE line of innerText.
+
+        The same panel on a video page is line-broken; the gallery page prints author, body, the
+        “作者回复过” chip, the date and the counters as sibling blocks with no newlines, so the line
+        splitter filed the whole item as 评论者 and left 评论内容 empty. Blocks are what both share.
+        """
+        from crawlers.platforms.douyin import comments as dy
+
+        blocks = [
+            {'text': 'coconut（见过徐良版）', 'author': True},
+            {'text': '...'},
+            {'text': '这个大屏这么高清的吗'},
+            {'text': '作者回复过', 'tag': True},
+            {'text': '2周前·湖北'},
+            {'text': '879'},
+            {'text': '分享'},
+            {'text': '回复'},
+            {'text': '展开9条回复'},
+        ]
+        reading = {
+            'own': 'coconut（见过徐良版）...这个大屏这么高清的吗作者回复过2周前·湖北879分享回复展开9条回复',
+            'id': '7712258146296103717',
+            'blocks': blocks,
+            'pictures': [],
+            'video': False,
+            'replies': [],
+        }
+        threads, reply_seen, seen = {}, set(), set()
+        dy._absorb_threads([reading], threads, reply_seen, seen)
+        rows, nested = dy_fields.rows_of_threads(threads, 'https://www.douyin.com/note/7712070414474166779')
+        assert len(rows) == 1
+        assert rows[0]['评论者'] == 'coconut（见过徐良版）'
+        assert rows[0]['评论内容'] == '这个大屏这么高清的吗', 'the chip and the counters are not the comment'
+        assert rows[0]['点赞数'] == 879 and rows[0]['评论地区'] == '湖北'
+        assert rows[0]['子回复数'] == 9 and nested == 9
+        assert rows[0]['类型'] == '文本'
 
     def test_a_douyin_picture_mounting_late_is_merged_not_lost(self):
         from crawlers.platforms.douyin import comments as dy
@@ -1907,14 +1943,14 @@ class TestCommentMediaColumns:
             [
                 {
                     **reading,
-                    'media': {'pictures': ['https://p.douyinpic.com/a.jpg?biz_tag=aweme_comment'], 'video': False},
+                    'pictures': ['https://p.douyinpic.com/a.jpg?biz_tag=aweme_comment'],
                 }
             ],
             threads,
             reply_seen,
             seen,
         )
-        rows, _ = dy.parse_douyin_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
+        rows, _ = dy_fields.rows_of_threads(threads, 'https://www.douyin.com/video/7000000000000000001')
         assert rows[0]['类型'] == '文本 | 图片'
         assert rows[0]['图片链接'] == 'https://p.douyinpic.com/a.jpg?biz_tag=aweme_comment'
 
