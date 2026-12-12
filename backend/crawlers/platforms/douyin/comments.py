@@ -24,7 +24,7 @@ from crawlers.platforms.douyin.comment_panel import (
     THREADS_JS,
     UNTRIED_JS,
 )
-from crawlers.platforms.douyin.rows import aweme_id
+from crawlers.platforms.douyin.rows import aweme_id, overlay_link, route_of
 from i18n import stop_reason_label, t
 
 #: The field rules, the 类型 cells and the row builder live in
@@ -57,12 +57,28 @@ def walk(session, url: str, limit: int) -> tuple:
     douyin virtualises the list: an item scrolled past is unmounted, so a single final read
     would silently lose it.
     """
-    target = f'https://www.douyin.com/video/{aweme_id(url)}' if aweme_id(url) else url
-    if not aweme_id(url):
+    post = aweme_id(url)
+    if not post:
         session.log(t('comment.dyNoId', url=url))
         return [], DEAD
+    route = route_of(url)
+    if route == 'modal':
+        # The link the user pasted IS the page whose comment panel is open (measured 2026-12-13 from a
+        # screenshot of `jingxuan?modal_id=<id>`: 全部评论(439) on the right). Rewriting it to
+        # /video/<id> sent a gallery id to /note/<id>, whose rail shows 相关推荐 and keeps the list
+        # hidden — the reported "it never switches to 评论".
+        target = url
+    elif route == 'note':
+        # A note page has no open comment panel; the same post's overlay does.
+        target = overlay_link(post)
+    else:
+        target = f'https://www.douyin.com/video/{post}'
     session.get(target)
     mounted = _wait_for_panel(session)
+    if not mounted and _open_comment_panel(session) == 'opened':
+        # The drawer is closed on arrival; the site's own comment button is what opens it (measured by
+        # the user: clicking 全部评论 by hand is what makes the list appear and scroll).
+        mounted = True
     if mounted:
         # The right rail may stay on 相关推荐; the list is still mounted and scrolls (measured 2026-12-13:
         # 63 → 105 items across three scrolls), so a tab that will not open is named, never fatal.
@@ -363,6 +379,10 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
 QUIET_ROUNDS = 3
 
 
+#: The site's own comment button (the counter bubble beside 点赞): the drawer the user opens by hand.
+COMMENT_BUTTON = '[data-e2e="feed-comment-icon"]'
+
+
 def _painted(element) -> bool:
     """Whether an element is actually laid out (a list behind another tab measures 0×0)."""
     try:
@@ -421,6 +441,43 @@ def _open_comment_tab(session) -> str:
         ):
             return 'clicked'
     return 'no-tab' if not hits else 'no-paint'
+
+
+def _open_comment_panel(session) -> str:
+    """Click the site's own comment button so the comment drawer opens, then wait for its list.
+
+    Measured by the user 2026-12-13: a post page (the feed overlay included) opens with the comment
+    drawer CLOSED — a person clicks the comment counter to see 全部评论, and only then does the list
+    exist and scroll. ``[data-e2e="feed-comment-icon"]`` is the site's own hook for that button (the same
+    one this adapter reads the declared count from), so the click is addressed, never guessed by text.
+    Returns ``'already'`` (a list was there), ``'opened'``, ``'no-button'`` or ``'no-paint'``.
+    """
+    if session.driver.find_elements('css selector', '[data-e2e="comment-item"]'):
+        return 'already'
+    button = None
+    for el in session.driver.find_elements('css selector', COMMENT_BUTTON):
+        try:
+            if el.is_displayed():
+                button = el
+        except Exception:
+            continue
+    if button is None:
+        return 'no-button'
+    try:
+        ActionChains(session.driver).move_to_element(button).pause(0.1).click().perform()
+    except Exception:
+        try:
+            button.click()
+        except Exception:
+            return 'no-button'
+    if feed.wait_for(
+        lambda: bool(session.driver.find_elements('css selector', '[data-e2e="comment-item"]')),
+        1,
+        timeout=pacing.click_wait(6.0),
+        tick=0.5,
+    ):
+        return 'opened'
+    return 'no-paint'
 
 
 def _wait_for_panel(session, timeout: float = 24.0) -> bool:

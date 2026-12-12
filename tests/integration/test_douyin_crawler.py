@@ -1256,6 +1256,35 @@ class TestComments:
         assert status == OK
         assert len(rows) == 3, f'the batch that arrived late was dropped: {len(rows)} rows'
 
+    def test_a_note_link_is_walked_on_the_overlay_the_user_saw(self, make_crawler):
+        """Measured 2026-12-13 from the user's screenshot: ``jingxuan?modal_id=<id>`` shows
+        全部评论(439) on the right, while ``/video/<id>`` sends a gallery id to ``/note/<id>`` whose
+        rail stays on 相关推荐 and keeps the list hidden — the reported “it never switches to 评论”."""
+        _crawler, driver = make_crawler(cards=[], comment_pages=[[El(COMMENT_BLOCK)]])
+        session = self._session(driver)
+        session.walk('douyin', f'https://www.douyin.com/note/{ID}', 0)
+        assert driver.visited[0] == f'https://www.douyin.com/?modal_id={ID}', driver.visited
+
+    def test_a_modal_link_is_opened_exactly_as_pasted(self, make_crawler):
+        link = f'https://www.douyin.com/jingxuan?modal_id={ID}'
+        _crawler, driver = make_crawler(cards=[], comment_pages=[[El(COMMENT_BLOCK)]])
+        session = self._session(driver)
+        session.walk('douyin', link, 0)
+        assert driver.visited[0] == link, driver.visited
+
+    def test_a_closed_comment_drawer_is_named_when_the_site_shows_no_button(self, make_crawler):
+        """The drawer opens from the site's own comment button; with none, the refusal says so."""
+        from crawlers.platforms.douyin import comments as dy
+
+        _crawler, driver = make_crawler(cards=[], comment_pages=[[]])
+        assert dy._open_comment_panel(self._session(driver)) == 'no-button'
+
+    def test_an_already_open_drawer_is_left_alone(self, make_crawler):
+        from crawlers.platforms.douyin import comments as dy
+
+        _crawler, driver = make_crawler(cards=[], comment_pages=[[El(COMMENT_BLOCK)]])
+        assert dy._open_comment_panel(self._session(driver)) == 'already'
+
     def test_a_thread_is_walked_to_its_end_not_to_a_round_count(self, make_crawler):
         """No walk carries a budget (AGENTS) — measured against the live site as U43.
 
