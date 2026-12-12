@@ -45,7 +45,7 @@ def aweme_id(url: str) -> str:
     return match.group(1) if match else ''
 
 
-def overlay_link(aweme_id: str) -> str:
+def overlay_link(post_id: str) -> str:
     """The feed page's own overlay link for one post id (``?modal_id=<id>``).
 
     Measured 2026-12-13 on the user's ``7712070414474166779``: opening ``/note/<id>`` renders the
@@ -55,7 +55,7 @@ def overlay_link(aweme_id: str) -> str:
     点赞/收藏/评论/分享, ``@作者 · 11-5 · 图文``, and the gallery under ``biz_tag=aweme_images``).
     A video id asked this way opens the same overlay, so the link is safe for any post.
     """
-    return f'https://www.douyin.com/?modal_id={aweme_id}'
+    return f'https://www.douyin.com/?modal_id={post_id}'
 
 
 def route_of(url: str) -> str:
