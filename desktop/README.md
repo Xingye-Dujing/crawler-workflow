@@ -250,7 +250,7 @@ loader 才在管理员令牌下解包。其余保持 `CloseApplications=yes`、U
 
 ## 体积边界
 
-**2026-12-09 构建（2026.12.9.1：AI 工作区「AI 岛」、面板内核 P13 与插件生态、操作注册表与外部 Agent、LangGraph + Deep Agents 引擎）**：
+**2026-12-09 构建（2026.12.9.1：AI 工作区“AI 岛”、面板内核 P13 与插件生态、操作注册表与外部 Agent、LangGraph + Deep Agents 引擎）**：
 `CaiXiHui-win64.zip` **179,655,436 B（171.3 MB）**、`CaiXiHui-Setup.exe` **166,449,480 B（158.7 MB）**；
 `CaiXiHui-Online-Setup.exe` **17,332,234 B（16.5 MB）**——安装器自 11-30 未改动，本轮只是重打并随包上传，`patch_manifest.py --check` 仍是 `requireAdministrator`。
 构建用 `-Installer -Version 2026.12.9.1 -SkipInstall`（沿用已有构建环境），UPX 默认开：281 个二进制 260.8 → 112.9 MB（省 147.9 MB），0 跳过 0 失败；prune 释放 65.4 MB；zip 顶层仍只有 `CaiXiHui/`。
