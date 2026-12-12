@@ -377,8 +377,8 @@ def _open_comment_tab(session) -> str:
 
     Measured 2026-12-13 by the user: on a gallery post the right rail stays on 相关推荐, the comment list
     is in the DOM at 0×0, and NOTHING scrolls until a person clicks 评论 — after that the list scrolls
-    normally. No single element carries the label (a small-text query finds none), and the site ignores a
-    synthetic ``.click()``, so the click is a REAL mouse event dispatched at the centre of the letters.
+    normally. No single element answers a small-text query, so the label is located by its TEXT RECT and
+    the element drawn at those letters is clicked with a normal WebDriver click.
     Returns ``'already'`` / ``'clicked'`` / ``'no-tab'`` / ``'no-paint'`` so the console can say what
     happened instead of the crawl looking frozen.
     """
@@ -395,13 +395,22 @@ def _open_comment_tab(session) -> str:
             continue
         if not x or not y:
             continue
-        with contextlib.suppress(Exception):
-            session.driver.execute_cdp_cmd(
-                'Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': x, 'y': y, 'button': 'left', 'clickCount': 1}
+        # Ask the page which element is drawn at those letters, then click it with a normal WebDriver
+        # click — no injected input events, so this is the same path every other click in the crawler takes.
+        element = None
+        with contextlib.suppress(JavascriptException):
+            element = session.driver.execute_script(
+                'return document.elementFromPoint(arguments[0], arguments[1]);', x, y
             )
-            session.driver.execute_cdp_cmd(
-                'Input.dispatchMouseEvent', {'type': 'mouseReleased', 'x': x, 'y': y, 'button': 'left', 'clickCount': 1}
-            )
+        if element is None:
+            continue
+        try:
+            ActionChains(session.driver).move_to_element(element).pause(0.1).click().perform()
+        except Exception:
+            try:
+                element.click()
+            except Exception:
+                continue
         if feed.wait_for(
             lambda: any(
                 _painted(el) for el in session.driver.find_elements('css selector', '[data-e2e="comment-item"]')[:2]
