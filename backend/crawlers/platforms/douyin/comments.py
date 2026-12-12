@@ -16,7 +16,13 @@ from crawlers.engine import feed, pacing
 from crawlers.engine.counters import parse_count
 from crawlers.engine.wall import looks_blocked
 from crawlers.platforms.douyin.comment_fields import exact_declared, merge_media, read_comment, rows_of_threads
-from crawlers.platforms.douyin.comment_panel import EXPAND_RE, MARK_JS, POPUP_CLOSE_JS, THREADS_JS, UNTRIED_JS
+from crawlers.platforms.douyin.comment_panel import (
+    EXPAND_RE,
+    MARK_JS,
+    POPUP_CLOSE_JS,
+    THREADS_JS,
+    UNTRIED_JS,
+)
 from crawlers.platforms.douyin.rows import aweme_id
 from i18n import stop_reason_label, t
 
@@ -116,6 +122,7 @@ def walk(session, url: str, limit: int) -> tuple:
     # re-collapsed parent on a later round, which would otherwise re-attach its replies as duplicates.
     reply_seen: set = set()
     prev_count = 0
+    quiet = 0
     exit_reason = 'stuck'
     # 爬楼中楼 off: no 展开 is clicked and no reply row is filed. The walk then ends on the panel's
     # own growth evidence alone — a collapsed opener is only "more to read" when we mean to open it.
@@ -131,17 +138,21 @@ def walk(session, url: str, limit: int) -> tuple:
         if limit and len(threads) >= limit:
             exit_reason = 'target'
             break
-        # The panel is drained only when nothing new mounted AND no thread was left to open. An
-        # opener is proof there is more to read, so the walk must not stop while one remains.
-        if count == prev_count and not opened and not (with_replies and _has_collapsed_opener(session)):
-            exit_reason = 'no_new'
-            break
+        # The panel is drained only after QUIET_ROUNDS consecutive rounds in which nothing mounted and
+        # no thread was left to open. Measured 2026-12-13 on a 440-comment gallery post: one scroll paid
+        # out two rounds LATE (30 mounted → 30 → 95), so the old "one quiet round ends the walk" rule
+        # stopped the crawl at its first screen and reported the post as having ten comments.
+        grew = count > prev_count
         prev_count = count
-        # Stopped growing, but a thread openable by a further scroll means there is still more to read;
-        # give up only when the scroll moved nothing AND nothing is openable.
-        if not _scroll_panel(session) and not opened and not (with_replies and _has_collapsed_opener(session)):
-            exit_reason = 'stuck'
-            break
+        openers = with_replies and _has_collapsed_opener(session)
+        if grew or opened or openers:
+            quiet = 0
+        else:
+            quiet += 1
+            if quiet >= QUIET_ROUNDS:
+                exit_reason = 'stuck'
+                break
+        _scroll_panel(session)
         # One scroll is one beat: the panel's own mount time plus the interval the user
         # set between scrolls — this is the shared scroll pause, so 慢速采集 and a longer
         # scroll interval both reach THIS screen, the one after it, and so on. The other
@@ -331,6 +342,12 @@ def _absorb_threads(readings, threads: dict, reply_seen: set, seen_identity: set
                 'cid': str(reading.get('id') or ''),
                 'media': rfacts,
             }
+
+
+#: How many consecutive rounds may add nothing before the panel is believed drained. Measured
+#: 2026-12-13 on a 440-comment gallery post: a scroll pays its rows out two rounds late (30 mounted →
+#: 30 → 95), so one quiet round is the site still fetching, not the end of the thread.
+QUIET_ROUNDS = 3
 
 
 def _wait_for_panel(session, timeout: float = 24.0) -> bool:

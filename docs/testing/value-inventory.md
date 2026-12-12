@@ -4,7 +4,7 @@
 > `tests/unit/gates/test_test_inventory.py` 在 CI 里跑同一份检查，并拒绝“没有断言又没写理由”的用例。
 
 - 文件：**547**
-- 用例（定义数，参数化会展开成更多次运行）：**9481**
+- 用例（定义数，参数化会展开成更多次运行）：**9482**
 - 无断言的用例：**0**（每一条都必须在 `tools/test_inventory.py` 的豁免表里写明理由）
 - 带 skip/skipif 标记的用例：**15**（环境型 skip 由 `CRAWLER_REQUIRE_*` 变成失败）
 - xfail：**0**
@@ -108,7 +108,7 @@
 | `tests/integration/test_browser_profile_launch.py` | 5 | 0 | 0 | 0 |
 | `tests/integration/test_catbus_adapter.py` | 5 | 0 | 0 | 0 |
 | `tests/integration/test_catbus_run_fake.py` | 4 | 0 | 0 | 0 |
-| `tests/integration/test_douyin_crawler.py` | 88 | 0 | 0 | 0 |
+| `tests/integration/test_douyin_crawler.py` | 89 | 0 | 0 | 0 |
 | `tests/integration/test_douyin_detail_dom.py` | 2 | 0 | 0 | 0 |
 | `tests/integration/test_driver_surface.py` | 5 | 0 | 0 | 0 |
 | `tests/integration/test_llm_client_mock.py` | 33 | 0 | 0 | 0 |

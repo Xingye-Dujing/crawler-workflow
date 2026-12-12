@@ -1244,6 +1244,18 @@ class TestComments:
         assert [row['楼层'] for row in rows] == [1, 2, 3, 4], f'楼层 restarted per screen: {rows}'
         assert len({str(row['评论内容']) for row in rows}) == 4, 'the second screen re-filed the first'
 
+    def test_a_scroll_that_pays_out_late_is_not_the_end_of_the_panel(self, make_crawler):
+        """Measured 2026-12-13 on a 440-comment gallery post: the panel paid a scroll's rows out TWO
+        rounds late (30 mounted → 30 → 95). The old “one quiet round ends the walk” rule stopped the
+        crawl at its first screen — the post then looked like it had ten comments."""
+        first = [El(COMMENT_BLOCK), El('路人\n第二条评论\n3天前·广东\n1')]
+        second = first + [El('第三个人\n第三条内容\n2天前·上海\n4')]
+        _crawler, driver = make_crawler(cards=[], comment_pages=[first, first, second])
+        session = self._session(driver)
+        rows, status = session.walk('douyin', f'https://www.douyin.com/video/{ID}', 0)
+        assert status == OK
+        assert len(rows) == 3, f'the batch that arrived late was dropped: {len(rows)} rows'
+
     def test_a_thread_is_walked_to_its_end_not_to_a_round_count(self, make_crawler):
         """No walk carries a budget (AGENTS) — measured against the live site as U43.
 
