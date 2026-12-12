@@ -250,6 +250,14 @@ loader 才在管理员令牌下解包。其余保持 `CloseApplications=yes`、U
 
 ## 体积边界
 
+**2026-12-13 构建（2026.12.13.1：抖音评论抽屉与图文帖采集补齐，「类型」「图片链接」推广到小红书/微博/抖音，知乎/微博/抖音新增帖子正文模式）**：
+`CaiXiHui-win64.zip` **180,119,962 B（171.8 MB）**、`CaiXiHui-Setup.exe` **166,885,514 B（159.2 MB）**；
+`CaiXiHui-Online-Setup.exe` **17,332,234 B（16.5 MB）**——安装器自 12-09 未改动，本轮只是随包重传，`patch_manifest.py --check` 仍是 `requireAdministrator`。
+构建用 `-Clean -Installer -Version 2026.12.13.1`（重建构建环境），UPX 默认开：281 个二进制 261.2 → 113.3 MB（省 147.9 MB），0 跳过 0 失败；prune 释放 65.4 MB，文件夹 220.6 MB；zip 顶层仍只有 `CaiXiHui/`。
+Gitee 分片按 **99,614,720 B** 切（zip：99,614,720 + 80,505,242；Setup：99,614,720 + 67,270,794），拼接后的总摘要写在 `version.json`。
+macOS 应用 DMG 为 **238,340,678 / 243,631,795 B**（arm64 / x86_64），由 `macos-build.yml` 在 `exe-2026-12-13.1` 上构建并上传；两个在线安装器 DMG 为 18,917,999 / 20,009,012 B。
+发布前全量 fast **13312 passed / 7 skipped**，ruff 与两档 pylint 均通过；本轮没有量启动毫秒数。
+
 **2026-12-09 构建（2026.12.9.1：AI 工作区“AI 岛”、面板内核 P13 与插件生态、操作注册表与外部 Agent、LangGraph + Deep Agents 引擎）**：
 `CaiXiHui-win64.zip` **179,655,436 B（171.3 MB）**、`CaiXiHui-Setup.exe` **166,449,480 B（158.7 MB）**；
 `CaiXiHui-Online-Setup.exe` **17,332,234 B（16.5 MB）**——安装器自 11-30 未改动，本轮只是重打并随包上传，`patch_manifest.py --check` 仍是 `requireAdministrator`。

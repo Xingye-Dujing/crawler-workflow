@@ -1,37 +1,37 @@
 {
   "schema": 1,
-  "version": "2026.12.9.1",
-  "released": "2026-12-9",
-  "notes": "AI 工作区整体重塑为 assistant-ui 的「AI 岛」：纸墨动效、命令面板、草稿按会话独立保留，会话侧栏可按工作文件夹分组，长任务有进度与上下文账本。会话支持分项目、分支、计划模式、归档、游标分页与静态网页导出；面板内核 P13 让 Git、知识库、待办、查看器与产物都成为插件化面板。插件生态支持 Provider 包、HTTP 工具包、远程 MCP 与本地代码插件；操作注册表统一投影出 MCP / CLI / OpenAPI，并接入 CodeBuddy / OpenCode 等外部 Agent。AI 引擎迁到 LangGraph + Deep Agents，AI 可驱动真机浏览器、做文献检索与术语查询，并读写 .cixi 项目。另修复了一批 AI 面板交互缺陷与工作流问题（小红书帖子标题/正文拆分、运行门、续跑输出节点），并把 ollama 依赖钉到 0.6.5 以解除桌面构建的版本冲突。",
+  "version": "2026.12.13.1",
+  "released": "2026-12-13",
+  "notes": "这一版把抖音采集补齐，并把「类型」「图片链接」两列推广到三个平台。\n\n- 抖音评论区改由你手动点开：程序不再自己去点站点评论按钮，打开后按元素块读取评论，连续三轮没有新行才收工，滚动晚到的批次不再丢失；读到新评论就打一行进度，后台挂载时不会看着像卡住。\n- 抖音图文帖（`/note/` 链接）改走遮罩读取，按站点的图文标记判断图片，爬取时加载图片并补采媒体列。\n- 小红书、微博、抖音的评论行新增「类型」与「图片链接」列；微博与小红书帖子行同步新增这两列。\n- 知乎、微博、抖音新增帖子正文模式。\n- 同时修正了评论文本与图片/表情的识别方式，评论图片与表情按 URL 形状判断，不再靠位置猜。",
   "platforms": {
     "win32": {
       "archive": "zip",
-      "sha256": "f9843c4fa7f14e80dfdc068d70f0a589007470777cd643cba954f24090706ed3",
-      "size": 179655436,
+      "sha256": "f5a71ce2273bdc2310228543c82f2632f3c1f9e8f920be1791052f36334d4646",
+      "size": 180119962,
       "parts": [
         {
-          "url": "https://gitee.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-12-9.1/CaiXiHui-win64.zip.001",
-          "sha256": "6ec778a4837449c7170e205b240229e95f8627f8e5f0418573cf9c4f8c21c15d",
+          "url": "https://gitee.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-12-13.1/CaiXiHui-win64.zip.001",
+          "sha256": "e6c7350d1bd44e65713ef4290476eaf8de771ba58f825059f0ebc4635013f64d",
           "size": 99614720
         },
         {
-          "url": "https://gitee.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-12-9.1/CaiXiHui-win64.zip.002",
-          "sha256": "e29737f884e64db7d8d26ec7e5038b05a3cf07673ac4bd1d38ee87df6c6c5065",
-          "size": 80040716
+          "url": "https://gitee.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-12-13.1/CaiXiHui-win64.zip.002",
+          "sha256": "8e339f45c853384a402bdd1eeb4ad30df5b6223de74ce4f7d69dcc680c3ea311",
+          "size": 80505242
         }
       ]
     },
     "darwin-arm64": {
       "archive": "dmg",
-      "url": "https://github.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-12-9.1/CaiXiHui-macOS-arm64.dmg",
-      "sha256": "56baad599843eb6fea3bdf60afe5cc4c7ef87c8768858d5a5e4d8dad60cc3ac0",
-      "size": 238961179
+      "url": "https://github.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-12-13.1/CaiXiHui-macOS-arm64.dmg",
+      "sha256": "3da3fc997751589b3987097dcb0bc7daa47058159224ca85de385e6528bd64f9",
+      "size": 238340678
     },
     "darwin-x64": {
       "archive": "dmg",
-      "url": "https://github.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-12-9.1/CaiXiHui-macOS-x86_64.dmg",
-      "sha256": "b3768c770630816a77d3bff529e84f8e7d536bf864e1a2f3b08e0bae80baf900",
-      "size": 243280977
+      "url": "https://github.com/Xingye-Dujing/crawler-workflow/releases/download/exe-2026-12-13.1/CaiXiHui-macOS-x86_64.dmg",
+      "sha256": "c7694980d9f10608f96290adb94f7c56a4adf0b8b8031e202d2ab9df16632cb9",
+      "size": 243631795
     }
   }
 }
