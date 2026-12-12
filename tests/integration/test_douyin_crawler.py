@@ -252,14 +252,17 @@ class FakeDriver:
         src = dict(self.facts_by_id.get(self._open_overlay_id(), self.facts))
         caption = (src.get('info') or '').split('\n')[0].strip()
         # Real ``video-info`` reads ``@作者 · 2025年11月12日 #话题`` — date then hashtags, no prose
-        # between — so the publish parse must see that shape, not the caption's leading words.
+        # between — and a gallery's line carries the site's own ``图文`` word (measured 2026-12-13:
+        # ``@dlwlrma · 11-5 · 图文 欧尼…``). So a fixture that says 图文 in its meta line is served as a
+        # gallery here; everything else is mapped to the video shape this fake was built on.
+        mark = ' · 图文' if '图文' in str(src.get('info') or '') else ''
         return {
             'digg': src.get('digg', ''),
             'comment': src.get('comment', ''),
             'collect': src.get('collect', ''),
             'share': src.get('share', ''),
             'desc': caption,
-            'info': '@测试作者 · 2026-08-04 #示例',
+            'info': f'@测试作者 · 2026-08-04{mark} #示例',
             'nickname': '@测试作者',
             # The gallery and the player flag are part of the same one-pass read on the real page.
             'pictures': list(src.get('pictures') or []),
@@ -748,17 +751,25 @@ COMMENT_PICTURE = (
 
 
 class TestPicturePosts:
-    """图文 posts: a gallery instead of a player, read off the overlay first and the page second.
+    """图文 posts: a gallery instead of a player, read through the overlay the site opens for an id.
 
-    Measured 2026-12-12 (the user's own search-result markup): a 图文 post is opened from a search
-    result at ``…&modal_id=<id>`` and its pictures are served with ``biz_tag=aweme_images``, while a
-    comment's picture says ``aweme_comment``. The overlay is the route that serves the gallery, so a
-    pasted search link is read there; a bare ``/note/<id>`` link has no page to click and opens the
-    note route instead.
+    Measured 2026-12-12 (the user's own search-result markup) and again 2026-12-13 on a live note:
+    a 图文 post is opened from a search result at ``…&modal_id=<id>``, its pictures are served with
+    ``biz_tag=aweme_images`` (a comment's picture says ``aweme_comment``), and the note's own page
+    renders the author and the gallery but **no counters, caption or publish date**. So every shape
+    that names a gallery leads to the same overlay, and a bare ``/note/<id>`` link is asked for as
+    ``?modal_id=<id>`` — its own page is the fallback, and it answers nothing.
     """
 
     def _gallery(self):
-        return {**_default_facts(), 'info': '三亚 vlog\n', 'pictures': [PICTURE, PICTURE, PICTURE_B], 'video': False}
+        # The site's own meta line calls a gallery 图文 (measured 2026-12-13); the tag alone cannot,
+        # because a video's cover carries it too.
+        return {
+            **_default_facts(),
+            'info': '@三亚 vlog · 11-5 · 图文 · 三亚\n',
+            'pictures': [PICTURE, PICTURE, PICTURE_B],
+            'video': False,
+        }
 
     def test_a_search_result_modal_link_files_a_gallery_row(self, make_crawler):
         link = f'https://www.douyin.com/search/IU?aid=bf598462&modal_id={ID}&type=general'
@@ -770,11 +781,40 @@ class TestPicturePosts:
         assert '图片' in row['类型'].split(' | '), row['类型']
         assert row['链接'] == f'https://www.douyin.com/note/{ID}', 'a gallery is published at /note/'
 
-    def test_a_bare_note_link_opens_the_note_route(self, make_crawler):
+    def test_a_bare_note_link_asks_for_the_overlay(self, make_crawler):
+        """``/note/<id>`` names a post whose own page cannot name it: the overlay is asked for instead."""
         crawler, driver = make_crawler(cards=[], facts_by_id={ID: self._gallery()})
         row = crawler.get_detail(f'https://www.douyin.com/note/{ID}')
-        assert f'https://www.douyin.com/note/{ID}' in driver.visited, driver.visited
+        assert driver.visited == [f'https://www.douyin.com/?modal_id={ID}'], driver.visited
         assert row and row['图片数'] == 2, row
+
+    def test_a_note_link_whose_overlay_never_opens_falls_back_to_its_page(self, make_crawler):
+        """The note page renders pictures but cannot name the post — the row stays refused, by name."""
+        page_only = {
+            'pictures': ['https://p3-pc.douyinpic.com/untagged.webp'],
+            'info': '',
+            'publish': '',
+            'video': False,
+        }
+        crawler, driver = make_crawler(cards=[], facts_by_id={ID: page_only})
+        assert crawler.get_detail(f'https://www.douyin.com/note/{ID}') is None
+        assert driver.visited == [
+            f'https://www.douyin.com/?modal_id={ID}',
+            f'https://www.douyin.com/note/{ID}',
+        ], driver.visited
+
+    def test_a_gallery_with_a_player_block_on_it_is_still_pictures(self, make_crawler):
+        """Measured 2026-12-13: the note page and the overlay both mount a ``<video>`` block.
+
+        The post the user brought is a 图文 gallery, and its page (and overlay) carry the site's own
+        player element anyway — so the tagged pictures, not ``<video>``, decide what the post is.
+        """
+        link = f'https://www.douyin.com/?modal_id={ID}'
+        crawler, _driver = make_crawler(cards=[], facts_by_id={ID: {**self._gallery(), 'video': True}})
+        row = crawler.get_detail(link)
+        assert row['类型'] == '文本 | 图片', row['类型']
+        assert row['图片数'] == 2, row
+        assert row['链接'] == f'https://www.douyin.com/note/{ID}', row['链接']
 
     def test_a_video_link_the_site_sends_to_note_is_read_as_a_gallery(self, make_crawler):
         """``/video/<id>`` of a 图文 post redirects to ``/note/<id>``: the page we ENDED on is the

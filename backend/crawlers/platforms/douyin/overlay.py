@@ -225,11 +225,19 @@ class DouyinOverlayMixin:
     def get_detail(self, url: str) -> dict | None:
         """One post by its own link: a video page, a 图文 note page, or a search-result modal link.
 
-        帖子正文's reader. A pasted search-result link (``…&modal_id=<id>``) already names its post
-        and the site opens it in an overlay — the one route measured to serve a 图文 post's gallery —
-        so that is tried first; when the overlay does not come up, the post's own page is opened as
-        the fallback. A ``/note/`` link skips the overlay (there is no page to click) and opens the
-        note route directly.
+        帖子正文's reader. Measured 2026-12-13, the three link shapes do NOT read the same way:
+
+        * a search-result link (``…&modal_id=<id>``) opens the post in the site's overlay **as given**,
+          and that overlay is what serves a 图文 gallery;
+        * a ``/note/<id>`` page renders the author and the pictures but no counters, caption or publish
+          date, so reading it alone yields no row — the same id asked for as ``?modal_id=<id>`` is the
+          post in the overlay, with every field;
+        * a video's own ``/video/<id>`` page is the cheapest and fully rendered route, EXCEPT when it
+          answers with a redirect to ``/note/<id>`` (the site does that for a 图文 id pasted as video).
+
+        So the overlay is tried first for the overlay and note shapes, and second for a video shape
+        whose page named nothing. Each attempt is a real page load, and the fallback is the post's own
+        page — a link that answers nothing is still skipped by name, never stored as a guess.
         """
         aweme_id = rows.aweme_id(url)
         if not aweme_id:
@@ -237,9 +245,18 @@ class DouyinOverlayMixin:
         route = rows.route_of(url)
         if route == 'modal':
             row = self._linked_modal_row(aweme_id, url)
-            if row is not None:
-                return row
-        return self._detail_row(aweme_id, note=route == 'note')
+            return row if row is not None else self._detail_row(aweme_id)
+        if route == 'note':
+            row = self._linked_modal_row(aweme_id, rows.overlay_link(aweme_id))
+            return row if row is not None else self._detail_row(aweme_id, note=True)
+        row = self._detail_row(aweme_id)
+        if row is None and rows.route_of(self._current_url() or '') == 'note':
+            # A 图文 id pasted as ``/video/<id>`` is answered with a redirect to ``/note/<id>``, and
+            # that page renders no counters or caption (measured 2026-12-13) — so the site itself is
+            # saying "this is a gallery". Its readable route is the overlay, tried once, never for a
+            # video page that merely failed to render (that would double every page load).
+            row = self._linked_modal_row(aweme_id, rows.overlay_link(aweme_id))
+        return row
 
     def _detail_row(self, aweme_id: str, note: bool = False) -> dict | None:
         """Open one post's own page and read the counters that name themselves.

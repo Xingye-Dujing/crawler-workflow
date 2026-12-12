@@ -45,6 +45,19 @@ def aweme_id(url: str) -> str:
     return match.group(1) if match else ''
 
 
+def overlay_link(aweme_id: str) -> str:
+    """The feed page's own overlay link for one post id (``?modal_id=<id>``).
+
+    Measured 2026-12-13 on the user's ``7712070414474166779``: opening ``/note/<id>`` renders the
+    author and the gallery but **no counters, no caption and no publish date**, so the note page alone
+    cannot name the post; the same id asked for through ``douyin.com/?modal_id=<id>`` lands on
+    ``/jingxuan?modal_id=<id>`` with the post in the site's overlay and every field present (desc,
+    点赞/收藏/评论/分享, ``@作者 · 11-5 · 图文``, and the gallery under ``biz_tag=aweme_images``).
+    A video id asked this way opens the same overlay, so the link is safe for any post.
+    """
+    return f'https://www.douyin.com/?modal_id={aweme_id}'
+
+
 def route_of(url: str) -> str:
     """Which page a link asks for: ``modal`` (a page carrying modal_id), ``note`` or ``video``.
 
@@ -75,18 +88,36 @@ def _counter(value):
     return parse_count(value) if has_count(value) else ''
 
 
+#: The word the site prints in a post's own meta line for a gallery: ``@dlwlrma · 11-5 · 图文 …``.
+#: Measured 2026-12-13 on a live 图文 post, and it is the one signal that survives both edges: a 图文
+#: page (and its overlay) also mounts the site's ``<video>`` player block, while a video's cover art can
+#: carry the same ``aweme_images`` URL tag (measured 2026-12-12). Neither of those alone says what the
+#: post is; the site's own word does.
+GALLERY_MARK = '图文'
+
+
+def marked_gallery(facts: dict) -> bool:
+    """Whether the post's own meta line calls it a 图文 post."""
+    return GALLERY_MARK in str((facts or {}).get('info') or '')
+
+
 def post_row(facts: dict, post_id: str) -> dict | None:
     """One post's row, from the facts both readers collect (the overlay and the page itself).
 
     The two readers hit the same ``data-e2e`` names, so the row is built once here. A 图文 post
     (``aweme_type=68`` on the site — a gallery of ``aweme_images``) gets 图片数/图片链接 and 类型's
-    图片 marker; a video's poster is the player's cover and is not a picture the post published, so
-    pictures are only read off a post that is not a video. Identity is the caption, its date or — for
-    a gallery — its pictures: a page that printed none of the three is not data.
+    图片 marker. What decides "gallery" is the tagged pictures TOGETHER with the site's own 图文 word
+    (:func:`marked_gallery`), because measured on 2026-12-13 a gallery's page mounts a ``<video>``
+    block too, and a video's cover can carry the gallery tag — the meta line is the only answer that
+    is about the post rather than about the page. Identity is the caption, its date or — for a
+    gallery — its pictures: a page that printed none is not data.
     """
     text = str(facts.get('text') or '')
     publish = str(facts.get('publish') or '')
-    pictures = [] if facts.get('video') else gallery(facts.get('pictures'))
+    pictures = gallery(facts.get('pictures'))
+    if facts.get('video') and pictures and not marked_gallery(facts):
+        # The player's own cover is not a picture the post published.
+        pictures = []
     if not text and not publish and not pictures:
         return None
     # A gallery is published at /note/<id> and a video at /video/<id>; the two routes redirect into
@@ -103,7 +134,7 @@ def post_row(facts: dict, post_id: str) -> dict | None:
             text=media.words_in(text),
             emoji=media.emoji_in(text),
             images=bool(pictures),
-            video=bool(facts.get('video')),
+            video=bool(facts.get('video')) and not pictures,
         ),
         '视频ID': str(post_id),
         '点赞数': _counter(facts.get('digg')),
